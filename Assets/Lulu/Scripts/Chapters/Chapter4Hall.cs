@@ -175,12 +175,15 @@ namespace Lulu
                 if (!catching) { catching = Swarm.Catch(Body.PalmPoint); }
                 Body.pose = HandPose.Closed;
                 Body.handTremble = Swarm.Caught ? 1f : 0.2f;
+                // the caught one struggles in his palm: a strained, trembling string
+                if (Cal.voice != null) { Cal.voice.level = Swarm.Caught ? 0.7f : 0f; Cal.voice.error = 1f; Cal.voice.tremolo = 11f; Cal.voice.hz = 523f; }
                 Swarm.UpdatePalm(Body.PalmPoint);
                 if (catching && !Swarm.Caught) catching = false;
             }
             else if (catching || Body.pose == HandPose.Closed)
             {
                 catching = false; Body.pose = HandPose.Down; Body.handTremble = 0f;
+                if (Cal.voice != null) Cal.voice.level = 0f;
             }
             if (Body.grey > 0.05f && Random.value < Time.deltaTime * 3f) Body.EmitDust(1);
         }

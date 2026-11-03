@@ -107,7 +107,8 @@ namespace Lulu
             // ---- the first wind of the game; the tumbleweed ----
             if (windStill != null) LuluAudio.SetVolume(windStill, 0.15f);
             windDir = LuluAudio.Loop(Synth.WindLoop(true), null, 0.55f, Bus.World, false);
-            if (windDust != null) windDust.Play();
+            if (windDust == null) windDust = MakeWindDust();
+            windDust.Play();
             yield return SendTumbleweed();
             float lostTimer = 0f;
             while (!tumbleweed.collected)
@@ -136,6 +137,7 @@ namespace Lulu
             yield return new WaitUntil(() => door.Entered);
             guiding = false;
             trail.active = false;
+            if (windDust != null) windDust.Stop();
             Lulu.Footstep -= PianoStep;
             if (windDir != null) LuluAudio.SetVolume(windDir, 0.2f);
             Done = true;
@@ -204,6 +206,28 @@ namespace Lulu
             tumbleMover.index = 0; tumbleMover.running = true; tumbleMover.loop = false;
             yield return new WaitUntil(() => tumbleMover.Finished);
             tumbleMover.gameObject.SetActive(false);
+        }
+
+        /// <summary>The first wind of the game: dust and dry bits blown across, around Lulu (H04).</summary>
+        ParticleSystem MakeWindDust()
+        {
+            var go = new GameObject("WindDust");
+            go.transform.SetParent(Lulu.transform, false);
+            go.transform.localPosition = new Vector3(-6f, 0.6f, 4f);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.startLifetime = 3f; main.startSpeed = 0f; main.startSize = new ParticleSystem.MinMaxCurve(0.02f, 0.07f);
+            main.simulationSpace = ParticleSystemSimulationSpace.World; main.maxParticles = 1500;
+            main.startColor = new Color(0.75f, 0.68f, 0.55f, 0.6f);
+            var em = ps.emission; em.rateOverTime = 180f;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(2f, 1.2f, 18f);
+            var vel = ps.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = new ParticleSystem.MinMaxCurve(4f, 7f); vel.y = new ParticleSystem.MinMaxCurve(-0.2f, 0.6f); vel.z = new ParticleSystem.MinMaxCurve(1f, 2.5f);
+            var noise = ps.noise; noise.enabled = true; noise.strength = 0.6f; noise.frequency = 0.8f;
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = Mats.ParticleBase; r.renderMode = ParticleSystemRenderMode.Stretch; r.lengthScale = 3f;
+            return ps;
         }
 
         void PianoStep(int n)

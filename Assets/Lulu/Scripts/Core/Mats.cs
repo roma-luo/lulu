@@ -29,6 +29,9 @@ namespace Lulu
         public static Material UnlitBase => Base(ref unlit, "Unlit", "Universal Render Pipeline/Unlit");
         public static Material AdditiveBase => Base(ref additive, "Firefly", "Lulu/FireflyAdditive");
         public static Material LineBase => Base(ref line, "Line", "Lulu/FireflyAdditive");
+        static Material particle;
+        /// <summary>Opaque particles that take their colour from the particle (dust, sand, grass).</summary>
+        public static Material ParticleBase => Base(ref particle, "ParticleUnlit", "Universal Render Pipeline/Particles/Unlit");
 
         public static Material Lit(Color c, float smooth = 0.2f, Color? emission = null)
         {
