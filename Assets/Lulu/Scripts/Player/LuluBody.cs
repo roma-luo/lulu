@@ -24,6 +24,8 @@ namespace Lulu
         public bool sitting;
 
         Material bodyMat, clothMat, headMat;
+        CharacterModel model;
+        LuluController controller;
         ParticleSystem dust;
         float crouchNow;
         static readonly Color metal = new Color(0.62f, 0.55f, 0.47f);
@@ -59,6 +61,16 @@ namespace Lulu
             palm = new GameObject("Palm").transform;
             palm.SetParent(root, false);
             palm.localPosition = new Vector3(0, 0.55f, 0.28f);
+
+            // Eva's model, if it is in: the primitives stay as invisible targets, the model follows them
+            var slots = ArtSlots.Get();
+            if (slots != null && slots.lulu != null)
+            {
+                model = CharacterModel.Attach(slots.lulu, root, slots.luluAnimator);
+                model.ikLeft = handL; model.ikRight = handR;
+                foreach (var rend in root.GetComponentsInChildren<Renderer>())
+                    if (!rend.transform.IsChildOf(model.transform)) rend.enabled = false;
+            }
 
             var go = new GameObject("Dust");
             go.transform.SetParent(root, false);
@@ -127,6 +139,13 @@ namespace Lulu
             Color e = new Color(1f, 0.6f, 0.25f) * glow * 0.25f * (1f - grey);
             Mats.SetEmission(bodyMat, e);
             Mats.SetEmission(headMat, e);
+            if (model != null)
+            {
+                if (controller == null) controller = GetComponent<LuluController>();
+                model.SetSurface(Color.Lerp(Color.white, new Color(0.7f, 0.7f, 0.7f), grey), e);
+                model.handWeight = Mathf.MoveTowards(model.handWeight, pose == HandPose.Down ? 0f : 1f, dt * 4f);
+                model.SetAnim(controller != null ? controller.Velocity.magnitude : 0f, crouchNow, sitting);
+            }
             var em = dust.emission;
             em.rateOverTime = grey * 6f + peel * 40f;
             var main = dust.main;

@@ -46,6 +46,36 @@ namespace Lulu
             tail = Part(PrimitiveType.Cylinder, transform, new Vector3(0, 0.3f, -0.2f), new Vector3(0.03f, 0.08f, 0.03f), bodyMat, Quaternion.Euler(-40, 0, 0));
             for (int i = 0; i < 4; i++)
                 Part(PrimitiveType.Cylinder, transform, new Vector3(i < 2 ? -0.06f : 0.06f, 0.07f, i % 2 == 0 ? 0.1f : -0.1f), new Vector3(0.04f, 0.07f, 0.04f), bodyMat, Quaternion.identity);
+
+            // Eva's dog, if it is in: the primitives become invisible drivers for its ears and tail
+            var slots = ArtSlots.Get();
+            if (slots != null && slots.dog != null)
+            {
+                model = CharacterModel.Attach(slots.dog, transform, null);
+                foreach (var r in GetComponentsInChildren<Renderer>()) if (!r.transform.IsChildOf(model.transform)) r.enabled = false;
+                mEarL = model.Find("Ear_L"); mEarR = model.Find("Ear_R"); mTail = model.Find("Tail");
+                if (mEarL != null) restEarL = mEarL.localRotation;
+                if (mEarR != null) restEarR = mEarR.localRotation;
+                if (mTail != null) restTail = mTail.localRotation;
+                foreach (var r in model.GetComponentsInChildren<Renderer>()) if (r.name.ToLowerInvariant().Contains("eye")) modelEyes.Add(r);
+            }
+        }
+
+        CharacterModel model;
+        Transform mEarL, mEarR, mTail;
+        Quaternion restEarL, restEarR, restTail;
+        readonly List<Renderer> modelEyes = new List<Renderer>();
+        MaterialPropertyBlock eyeBlock;
+
+        void LateUpdate()
+        {
+            if (model == null) return;
+            if (mEarL != null) mEarL.localRotation = restEarL * earL.localRotation;
+            if (mEarR != null) mEarR.localRotation = restEarR * earR.localRotation;
+            if (mTail != null) mTail.localRotation = restTail * Quaternion.Euler(0, tail.localEulerAngles.y, 0);
+            if (eyeBlock == null) eyeBlock = new MaterialPropertyBlock();
+            foreach (var r in modelEyes) { r.GetPropertyBlock(eyeBlock); eyeBlock.SetColor("_EmissionColor", new Color(1f, 0.55f, 0.15f) * eyes * 3f); r.SetPropertyBlock(eyeBlock); }
+            model.SetSurface(Color.Lerp(Color.white, new Color(0.8f, 0.78f, 0.75f), dust), Color.black);
         }
 
         Transform Part(PrimitiveType t, Transform parent, Vector3 pos, Vector3 scale, Material m, Quaternion rot)

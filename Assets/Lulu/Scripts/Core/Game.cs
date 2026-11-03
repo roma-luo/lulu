@@ -83,6 +83,7 @@ namespace Lulu
             if (last != Chapter.Title && last != Chapter.Lab)
             {
                 Minutes[last] = (now - lastTime) / 60f;
+                PrototypeLog.LogChapter(last, Minutes[last]);
                 Debug.Log($"[Lulu] {last} took {(now - lastTime) / 60f:F2} min");
             }
             last = c; lastTime = now;
