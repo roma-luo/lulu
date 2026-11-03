@@ -95,6 +95,14 @@ namespace Lulu
             return res;
         }
 
+        public override Vector2 BotAim(CalContext c, float dt, out bool lmb)
+        {
+            lmb = false;
+            if (c.overlap && sep < 0.5f) return new Vector2((((int)(c.time * 60f)) % 2 == 0 ? 1 : -1) * 4f, 0);
+            // close at a steady three quarters of the fastest safe speed
+            return new Vector2(0, vmax * 0.75f * dt / 0.006f);
+        }
+
         void Jiggle(CalContext c, float dt, float amount)
         {
             float room = 0.1f + gap * 0.6f;

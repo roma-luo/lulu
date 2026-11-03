@@ -60,13 +60,20 @@ namespace Lulu
         void Log(string s) { log?.WriteLine($"{Time.realtimeSinceStartup - started,7:F1}s  {s}"); }
 
         Chapter lastChapter = (Chapter)(-1);
+        int frames; float ftSum, ftMax;
 
         void Update()
         {
             if (G == null || G.lulu == null) return;
             if (!Game.Paused) Time.timeScale = speed;
+            // frame time per chapter (the budget: steady at the river and the summit, where fireflies peak)
+            float ft = Time.unscaledDeltaTime;
+            frames++; ftSum += ft; if (ft > ftMax && frames > 30) ftMax = ft;
+            if (ft > 0.1f && frames > 30) Log($"hitch {ft * 1000f:F0} ms ({phase}, scenes loaded {UnityEngine.SceneManagement.SceneManager.sceneCount})");
             if (G.chapter != lastChapter)
             {
+                if (frames > 0) Log($"fps {lastChapter}: avg {frames / Mathf.Max(0.001f, ftSum):F0}, worst frame {ftMax * 1000f:F0} ms, fireflies {G.swarm.EntityCount} + cloud {G.swarm.cloudCount}");
+                frames = 0; ftSum = 0f; ftMax = 0f;
                 lastChapter = G.chapter;
                 Log($"chapter {G.chapter}");
                 StartCoroutine(Shot("ch" + (int)G.chapter));

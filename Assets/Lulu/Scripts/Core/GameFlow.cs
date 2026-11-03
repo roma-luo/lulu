@@ -14,6 +14,7 @@ namespace Lulu
 
         IEnumerator Start()
         {
+            StartCoroutine(Synth.Warmup());
             var start = G.startChapter;
             string arg = Arg("-chapter");
             if (!string.IsNullOrEmpty(arg) && int.TryParse(arg, out int n)) start = (Chapter)n;

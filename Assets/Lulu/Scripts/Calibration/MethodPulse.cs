@@ -121,6 +121,19 @@ namespace Lulu
             return res;
         }
 
+        public override Vector2 BotAim(CalContext c, float dt, out bool lmb)
+        {
+            lmb = false;
+            if (rings.Count == 0) return Vector2.zero;
+            if (c.overlap && sep < 0.55f) return new Vector2((((int)(c.time * 60f)) % 2 == 0 ? 1 : -1) * 4f, 0);   // drag them apart
+            if (c.special == CalSpecial.Join)
+            {
+                float want = own.Count > 0 ? own[own.Count - 1].y / 0.6f : 0f, have = trail.Count > 0 ? trail[trail.Count - 1].y : 0f;
+                return new Vector2(0, (want - have) / 0.01f);
+            }
+            return new Vector2((Std - rings[active].rate) / 0.006f, 0);
+        }
+
         static float Pulse(float phase) => Mathf.Pow(0.5f + 0.5f * Mathf.Cos(phase * Mathf.PI * 2f), 2f);
 
         void Draw(CalContext c, float dt)

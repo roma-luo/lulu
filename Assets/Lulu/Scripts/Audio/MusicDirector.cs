@@ -20,6 +20,7 @@ namespace Lulu
         {
             public string name; public float level, target, fade = 2f;
             public Action<long, double, float> play;
+            public AudioSource stem;     // a real stem replaces the synth layer
         }
 
         readonly Dictionary<string, Layer> layers = new Dictionary<string, Layer>();
@@ -47,6 +48,31 @@ namespace Lulu
         {
             if (engine == null) engine = GetComponent<SynthEngine>();
             Define();
+            LoadStems();
+        }
+
+        /// <summary>
+        /// AI stems: an AudioClip at Resources/Music/&lt;layer name&gt; (e.g. Music/ch3_marimba) replaces that synth layer.
+        /// All stems start on the same dsp tick and loop, so stems of equal length stay in sync; the layer level
+        /// becomes the stem's volume.
+        /// </summary>
+        void LoadStems()
+        {
+            double start = AudioSettings.dspTime + 0.5;
+            int n = 0;
+            foreach (var l in layers.Values)
+            {
+                var clip = Resources.Load<AudioClip>("Music/" + l.name);
+                if (clip == null) continue;
+                var go = new GameObject("stem_" + l.name);
+                go.transform.SetParent(transform, false);
+                var src = go.AddComponent<AudioSource>();
+                src.clip = clip; src.loop = true; src.spatialBlend = 0f; src.playOnAwake = false; src.ignoreListenerPause = true;
+                LuluAudio.I.Register(src, Bus.Music, 0f);
+                src.PlayScheduled(start);
+                l.stem = src; n++;
+            }
+            if (n > 0) Debug.Log($"[Lulu] {n} music stems loaded");
         }
 
         void Define()
@@ -127,14 +153,18 @@ namespace Lulu
         {
             if (engine == null) return;
             float dt = Time.unscaledDeltaTime;
-            foreach (var l in layers.Values) l.level = Mathf.MoveTowards(l.level, l.target, dt / l.fade);
+            foreach (var l in layers.Values)
+            {
+                l.level = Mathf.MoveTowards(l.level, l.target, dt / l.fade);
+                if (l.stem != null) LuluAudio.SetVolume(l.stem, l.level);
+            }
 
             double now = AudioSettings.dspTime;
             if (nextStep < 0 || nextStep < now - 1.0) nextStep = now + 0.1;
             while (running && nextStep < now + 0.2)
             {
                 foreach (var l in layers.Values)
-                    if (l.level > 0.01f) l.play(step, nextStep, l.level);
+                    if (l.level > 0.01f && l.stem == null) l.play(step, nextStep, l.level);
                 if (step % 2 == 0) beatQueue.Enqueue((nextStep, step / 2));
                 step++;
                 nextStep += StepLen;

@@ -76,6 +76,7 @@ namespace Lulu.EditorTools
             PlayerSettings.defaultScreenWidth = 1920; PlayerSettings.defaultScreenHeight = 1080;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
             PlayerSettings.runInBackground = true;
+            PlayerSettings.bakeCollisionMeshes = true;   // no collider cooking hitch when a space streams in
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();

@@ -56,6 +56,12 @@ namespace Lulu
             }
         }
 
+        /// <summary>
+        /// What a perfect player would do with the mouse this frame (testing only: the method bench and the
+        /// autopilot add human lag and noise on top). Units are LuluInput.RawMouseDelta.
+        /// </summary>
+        public abstract Vector2 BotAim(CalContext c, float dt, out bool lmb);
+
         public static CalibrationMethod Create(CalMethod m)
         {
             switch (m)

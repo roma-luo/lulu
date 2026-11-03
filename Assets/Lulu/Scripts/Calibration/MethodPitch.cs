@@ -16,7 +16,7 @@ namespace Lulu
         const float TolCents = 18f;
         const float FailOff = 6f;
 
-        float hum, offTime, hold, jumpCool, laughAt = -1;
+        float hum, offTime, jumpCool, laughAt = -1, lastTarget;
         readonly List<float> targets = new List<float>();
         readonly List<float> holds = new List<float>();
         int active;
@@ -27,7 +27,7 @@ namespace Lulu
             targets.Clear(); holds.Clear();
             int n = c.overlap ? 2 : 1;
             for (int i = 0; i < n; i++) { float s = (Rnd(c, 0, 1) < 0.5f ? -1 : 1) * Rnd(c, 2.5f, 5.5f); targets.Add(s); holds.Add(0f); }
-            hum = 0f; offTime = 0f; hold = 0f; active = 0; jumpCool = 0; laughAt = -1;
+            hum = 0f; offTime = 0f; active = 0; jumpCool = 0; laughAt = -1;
         }
 
         public override CalResult Tick(CalContext c, float dt)
@@ -38,6 +38,7 @@ namespace Lulu
             if (c.moving) s += Mathf.Sin(c.time * 0.9f) * 0.6f * c.roughness;
             s += (Mathf.PerlinNoise(c.time * 0.4f, 5f) - 0.5f) * c.roughness * 0.8f;
             if (c.special == CalSpecial.Join) s = (Theme.Note((int)(c.time / 0.6f)) - Theme.Note(0)) * 0.6f;
+            lastTarget = s;
             float cents = (hum - s) * 100f;
             if (c.special == CalSpecial.Wind && laughAt >= 0) cents = Mathf.Max(Mathf.Abs(cents), 150f + 60f * Mathf.Sin(c.time * 3f));
             float ac = Mathf.Abs(cents);
@@ -61,7 +62,8 @@ namespace Lulu
                     if (c.time > WindAutoRelease) res = CalResult.Done;
                     break;
                 default:
-                    if (ac < TolCents) holds[active] += dt; else { holds[active] = Mathf.Max(0, holds[active] - dt * 1.5f); offTime += dt; }
+                    // only clearly off counts towards breaking (a near miss just does not progress)
+                    if (ac < TolCents) holds[active] += dt; else { holds[active] = Mathf.Max(0, holds[active] - dt * 1.5f); if (ac > TolCents * 3f) offTime += dt; }
                     if (holds[active] >= c.holdSeconds)
                     {
                         if (active + 1 < targets.Count) active++;
@@ -86,6 +88,12 @@ namespace Lulu
             }
             Draw(c, cents);
             return res;
+        }
+
+        public override Vector2 BotAim(CalContext c, float dt, out bool lmb)
+        {
+            lmb = false;
+            return new Vector2(0, (lastTarget - hum) / 0.03f);
         }
 
         void Draw(CalContext c, float cents)

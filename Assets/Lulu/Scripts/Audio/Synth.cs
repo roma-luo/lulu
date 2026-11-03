@@ -29,6 +29,22 @@ namespace Lulu
         public const int SR = 44100;
         static readonly Dictionary<string, AudioClip> cache = new Dictionary<string, AudioClip>();
 
+        /// <summary>Make every placeholder clip up front (during the title and the black opening), so none is
+        /// generated mid-chapter and causes a hitch.</summary>
+        public static System.Collections.IEnumerator Warmup()
+        {
+            var _ = DingDong; yield return null; _ = StringBreak; _ = ErrorBeep; _ = Da; _ = GlassScratch; yield return null;
+            _ = Laugh; _ = Bark; _ = DogWake; _ = LuluVoice; _ = Thump; _ = Pulse; yield return null;
+            _ = HumLastBar; _ = Footstep(false); _ = Footstep(true); yield return null;
+            _ = WindLoop(true); yield return null; _ = WindLoop(false); yield return null;
+            _ = WaterLoop; yield return null; _ = ReverbRoom; yield return null;
+            for (int i = 0; i < 16; i++) { _ = JoinPhrase(i); if (i % 4 == 3) yield return null; }
+            _ = JoinPhrase(99);
+            foreach (SoundKind k in System.Enum.GetValues(typeof(SoundKind))) { if (k == SoundKind.None) continue; _ = Raw(k); _ = Tuned(k); yield return null; }
+            foreach (var n in Theme.Notes) { _ = ClarinetTap(n + 12); _ = Piano(n); }
+            _ = ClarinetTap(Theme.Note(0) + 12);
+        }
+
         public static float Hz(float midi) => 440f * Mathf.Pow(2f, (midi - 69f) / 12f);
 
         static AudioClip Get(string name, float seconds, Func<float, System.Random, float> f, bool loop = false)

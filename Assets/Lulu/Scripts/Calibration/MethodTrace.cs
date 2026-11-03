@@ -17,7 +17,7 @@ namespace Lulu
         const float FailOff = 1.5f;    // seconds off the line → it snaps (C07)
         const float Window = 1.9f;     // palm units visible at once
 
-        float length, traced, start, offTime, tol, seed, springBack, laughAt = -1;
+        float length, traced, offTime, tol, seed, springBack, laughAt = -1;
         Vector2 cursor;
         int stage; // overlap: 0 braid to the fork, 1 upper strand, 2 lower strand
         float fork;
@@ -28,7 +28,7 @@ namespace Lulu
         public override void Begin(CalContext c)
         {
             length = Mathf.Max(1.6f, c.waveLength * 4f);
-            start = 0f; traced = 0f; offTime = 0f; stage = 0; springBack = 0f; laughAt = -1; sumDev = 0; devN = 0;
+            traced = 0f; offTime = 0f; stage = 0; springBack = 0f; laughAt = -1; sumDev = 0; devN = 0;
             tol = 0.13f + (1f - c.roughness) * 0.05f;
             if (c.special == CalSpecial.Join) tol = 0.5f;
             seed = Rnd(c, 0f, 100f);
@@ -129,6 +129,16 @@ namespace Lulu
             }
             Draw(c, viewStart);
             return res;
+        }
+
+        public override Vector2 BotAim(CalContext c, float dt, out bool lmb)
+        {
+            lmb = true;
+            float viewStart = Mathf.Max(0f, Mathf.Min(traced - Window * 0.35f, length - Window));
+            float wantCx = Mathf.Min(length, traced + 0.08f);
+            float wantX = (wantCx - viewStart) / Window * 1.9f - 0.95f;
+            float wantY = Wave(c, wantCx, Strand);
+            return new Vector2((wantX - cursor.x) / 0.012f, (wantY - cursor.y) / 0.012f);
         }
 
         void Draw(CalContext c, float viewStart)
