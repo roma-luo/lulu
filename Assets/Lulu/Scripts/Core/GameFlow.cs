@@ -15,6 +15,8 @@ namespace Lulu
         IEnumerator Start()
         {
             StartCoroutine(Synth.Warmup());
+            string audition = Arg("-audition");
+            if (!string.IsNullOrEmpty(audition)) { gameObject.AddComponent<AuditionDirector>().folder = audition; yield break; }
             var start = G.startChapter;
             string arg = Arg("-chapter");
             if (!string.IsNullOrEmpty(arg) && int.TryParse(arg, out int n)) start = (Chapter)n;
