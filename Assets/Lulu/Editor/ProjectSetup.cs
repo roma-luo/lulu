@@ -55,7 +55,8 @@ namespace Lulu.EditorTools
             var lit = Shader.Find("Universal Render Pipeline/Lit");
             var unlit = Shader.Find("Universal Render Pipeline/Unlit");
             var add = Shader.Find("Lulu/FireflyAdditive");
-            Mat("GreyLit", lit, m => { m.SetColor("_BaseColor", new Color(0.7f, 0.7f, 0.7f)); m.SetFloat("_Smoothness", 0.2f); });
+            // instancing on, so its instanced variants survive shader stripping (robots, flowers, fish are drawn instanced)
+            Mat("GreyLit", lit, m => { m.SetColor("_BaseColor", new Color(0.7f, 0.7f, 0.7f)); m.SetFloat("_Smoothness", 0.2f); m.enableInstancing = true; });
             Mat("Unlit", unlit, m => m.SetColor("_BaseColor", Color.white));
             Mat("Firefly", add, m => { m.SetFloat("_NearFade", 0.6f); m.SetFloat("_Intensity", 1.6f); });
             Mat("Line", add, m => { m.SetFloat("_NearFade", 0.02f); m.SetFloat("_ZTest", 8f); m.SetFloat("_Intensity", 1.2f); });

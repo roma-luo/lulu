@@ -104,7 +104,7 @@ namespace Lulu
                 float tilt = Mathf.Sin(Time.time * 3f + i) * 8f * b.sway + Mathf.Sin(Time.time * 0.8f + i * 0.3f) * 5f * breathSway;
                 mats[i] = Matrix4x4.TRS(p, face * Quaternion.Euler(tilt, 0, 0), bodyScale);
             }
-            var rp = new RenderParams(material) { shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On, receiveShadows = true };
+            var rp = new RenderParams(material) { shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On, receiveShadows = true, worldBounds = new Bounds(center, Vector3.one * 200f) };
             for (int start = 0; start < mats.Length; start += 1023)
                 Graphics.RenderMeshInstanced(rp, mesh, 0, mats, Mathf.Min(1023, mats.Length - start), start);
         }

@@ -103,7 +103,7 @@ namespace Lulu
 
         void Draw(Mesh mesh, Material mat, List<Matrix4x4> m)
         {
-            var rp = new RenderParams(mat) { shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off };
+            var rp = new RenderParams(mat) { shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off, worldBounds = new Bounds(new Vector3(0, 10, (z0 + z1) * 0.5f), new Vector3(200, 100, z1 - z0 + 100)) };
             for (int s = 0; s < m.Count; s += 1023)
             {
                 int n = Mathf.Min(1023, m.Count - s);
