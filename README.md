@@ -45,7 +45,7 @@ Textures, audio, video, models and fonts go through Git LFS (`.gitattributes`). 
 
 ## Calibration bench
 
-**Lulu ¡ú Calibration Bench** plays every method on the five test sounds with three simulated players (steady, average, clumsy) and writes [Docs/calibration_bench.md](Docs/calibration_bench.md): time to calibrate and failures per sound, against the 0.4 table. Re-run it after changing any difficulty number.
+**Lulu â†’ Calibration Bench** plays every method on the five test sounds with three simulated players (steady, average, clumsy) and writes [Docs/calibration_bench.md](Docs/calibration_bench.md): time to calibrate and failures per sound, against the 0.4 table. Re-run it after changing any difficulty number.
 
 ## AI music stems
 
