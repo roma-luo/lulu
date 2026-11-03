@@ -1,0 +1,2 @@
+Rename to theme_notes.txt once the theme is locked. MIDI note numbers, space separated, e.g.
+62 66 69 71 69 66 64 62

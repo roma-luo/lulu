@@ -1,0 +1,94 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Lulu
+{
+    public enum Chapter { Title = 0, Wasteland = 1, Library = 2, River = 3, ConcertHall = 4, Tower = 5, Epilogue = 6, Lab = 99 }
+
+    /// <summary>
+    /// Lives in 00_Boot (or the lab scene). Holds the persistent systems so chapter scripts in the
+    /// additive space scenes can reach them without cross-scene references.
+    /// </summary>
+    [DefaultExecutionOrder(-900)]
+    public class Game : MonoBehaviour
+    {
+        public static Game I { get; private set; }
+
+        public LuluController lulu;
+        public LuluCamera cam;
+        public FireflySwarm swarm;
+        public CalibrationManager calibration;
+        public SpaceStreamer streamer;
+        public TimeOfDay timeOfDay;
+        public MusicDirector music;
+        public QueueHarmony harmony;
+        public Transform tower;           // shared distant tower, always in view
+        public Transform towerSummit;
+
+        [Tooltip("Start straight into a chapter, for greybox testing. Title = normal start.")]
+        public Chapter startChapter = Chapter.Title;
+
+        public Chapter chapter = Chapter.Title;
+        public static bool Paused;
+        static readonly HashSet<string> flags = new HashSet<string>();
+
+        /// <summary>Book pages and pause menu; when false Tab does nothing (chapter 5 onwards).</summary>
+        public bool soundBookAllowed = true;
+
+        public event System.Action<Chapter> ChapterChanged;
+
+        void Awake()
+        {
+            I = this;
+            flags.Clear();
+            Paused = false;
+            Time.timeScale = 1f;
+            Settings.Load();
+            if (GetComponent<LuluInputDriver>() == null) gameObject.AddComponent<LuluInputDriver>();
+        }
+
+        void OnDestroy() { if (I == this) I = null; }
+
+        public void SetChapter(Chapter c)
+        {
+            if (chapter == c) return;
+            chapter = c;
+            Debug.Log($"[Lulu] Chapter -> {c} at t={Time.time:F1}s");
+            ChapterTimer.Mark(c);
+            ChapterChanged?.Invoke(c);
+        }
+
+        public static void Flag(string f) { flags.Add(f); }
+        public static bool Has(string f) => flags.Contains(f);
+        public static void Unflag(string f) { flags.Remove(f); }
+
+        public static void SetPaused(bool p)
+        {
+            Paused = p;
+            Time.timeScale = p ? 0f : 1f;
+            AudioListener.pause = false; // the sound book still plays sounds while paused
+        }
+    }
+
+    /// <summary>Measures play time per chapter against the 38-minute target (Alpha milestone).</summary>
+    public static class ChapterTimer
+    {
+        static float lastTime;
+        static Chapter last = Chapter.Title;
+        public static readonly Dictionary<Chapter, float> Minutes = new Dictionary<Chapter, float>();
+
+        public static void Mark(Chapter c)
+        {
+            float now = Time.unscaledTime;
+            if (last != Chapter.Title && last != Chapter.Lab)
+            {
+                Minutes[last] = (now - lastTime) / 60f;
+                Debug.Log($"[Lulu] {last} took {(now - lastTime) / 60f:F2} min");
+            }
+            last = c; lastTime = now;
+        }
+
+        public static float CurrentMinutes => (Time.unscaledTime - lastTime) / 60f;
+        public static Chapter Current => last;
+    }
+}

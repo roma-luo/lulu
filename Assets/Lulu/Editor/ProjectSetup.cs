@@ -1,0 +1,108 @@
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace Lulu.EditorTools
+{
+    /// <summary>
+    /// One-time project setup, safe to run again: URP asset and renderer, base materials in
+    /// Resources/Materials (so runtime-made materials keep their shaders in a build), the sky.
+    /// Menu: Lulu/Setup Project. Batch: -executeMethod Lulu.EditorTools.ProjectSetup.Run
+    /// </summary>
+    public static class ProjectSetup
+    {
+        const string Root = "Assets/Lulu";
+        const string Settings = Root + "/Settings";
+        const string MatDir = Root + "/Resources/Materials";
+
+        [MenuItem("Lulu/Setup Project")]
+        public static void Run()
+        {
+            Dir(Settings); Dir(MatDir); Dir(Root + "/Resources/Theme"); Dir(Root + "/Resources/Audio"); Dir(Root + "/Resources/Music");
+            Dir("Assets/Art/Incoming");
+
+            // URP
+            var rendererPath = Settings + "/LuluRenderer.asset";
+            var rd = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(rendererPath);
+            if (rd == null)
+            {
+                rd = ScriptableObject.CreateInstance<UniversalRendererData>();
+                AssetDatabase.CreateAsset(rd, rendererPath);
+            }
+            var urpPath = Settings + "/LuluURP.asset";
+            var urp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(urpPath);
+            if (urp == null)
+            {
+                urp = UniversalRenderPipelineAsset.Create(rd);
+                AssetDatabase.CreateAsset(urp, urpPath);
+            }
+            urp.renderScale = 1f;
+            urp.shadowDistance = 120f;
+            urp.supportsHDR = true;
+            urp.msaaSampleCount = 4;
+            EditorUtility.SetDirty(urp);
+            GraphicsSettings.defaultRenderPipeline = urp;
+            for (int i = 0; i < QualitySettings.names.Length; i++)
+            {
+                QualitySettings.SetQualityLevel(i, false);
+                QualitySettings.renderPipeline = urp;
+            }
+            QualitySettings.SetQualityLevel(QualitySettings.names.Length - 1, false);
+
+            // materials
+            var lit = Shader.Find("Universal Render Pipeline/Lit");
+            var unlit = Shader.Find("Universal Render Pipeline/Unlit");
+            var add = Shader.Find("Lulu/FireflyAdditive");
+            Mat("GreyLit", lit, m => { m.SetColor("_BaseColor", new Color(0.7f, 0.7f, 0.7f)); m.SetFloat("_Smoothness", 0.2f); });
+            Mat("Unlit", unlit, m => m.SetColor("_BaseColor", Color.white));
+            Mat("Firefly", add, m => { m.SetFloat("_NearFade", 0.6f); m.SetFloat("_Intensity", 1.6f); });
+            Mat("Line", add, m => { m.SetFloat("_NearFade", 0.02f); m.SetFloat("_ZTest", 8f); m.SetFloat("_Intensity", 1.2f); });
+            var sky = Mat("Sky", Shader.Find("Skybox/Procedural"), m =>
+            {
+                m.SetFloat("_SunSize", 0.03f); m.SetFloat("_AtmosphereThickness", 0.8f); m.SetFloat("_Exposure", 1.1f);
+            });
+            RenderSettings.skybox = sky;
+
+            // placeholder theme file so Roma knows where the real notes go
+            var themePath = Root + "/Resources/Theme/theme_notes_EXAMPLE.txt";
+            if (!File.Exists(themePath))
+                File.WriteAllText(themePath, "Rename to theme_notes.txt once the theme is locked. MIDI note numbers, space separated, e.g.\n62 66 69 71 69 66 64 62\n");
+
+            PlayerSettings.colorSpace = ColorSpace.Linear;
+            PlayerSettings.companyName = "LuluTeam";
+            PlayerSettings.productName = "Lulu";
+            PlayerSettings.defaultScreenWidth = 1920; PlayerSettings.defaultScreenHeight = 1080;
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+            PlayerSettings.runInBackground = true;
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("[Lulu] project setup done");
+        }
+
+        static Material Mat(string name, Shader sh, System.Action<Material> init)
+        {
+            string p = MatDir + "/" + name + ".mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(p);
+            if (m == null)
+            {
+                m = new Material(sh);
+                AssetDatabase.CreateAsset(m, p);
+            }
+            else m.shader = sh;
+            init(m);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        static void Dir(string p)
+        {
+            if (AssetDatabase.IsValidFolder(p)) return;
+            string parent = Path.GetDirectoryName(p).Replace('\\', '/');
+            Dir(parent);
+            AssetDatabase.CreateFolder(parent, Path.GetFileName(p));
+        }
+    }
+}
