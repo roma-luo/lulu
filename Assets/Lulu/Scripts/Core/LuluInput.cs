@@ -67,7 +67,8 @@ namespace Lulu
             }
             if (mouse != null)
             {
-                Vector2 d = mouse.delta.ReadValue() * 0.1f * Sensitivity;
+                // ignore the jump a locked cursor can report when the window gains focus
+                Vector2 d = Vector2.ClampMagnitude(mouse.delta.ReadValue(), 160f) * 0.1f * Sensitivity;
                 RawMouseDelta = d;
                 Look = new Vector2(d.x, InvertY ? -d.y : d.y);
                 RmbHeld = mouse.rightButton.isPressed;

@@ -273,6 +273,9 @@ namespace Lulu
             }
             if (holdW) { move.y = 1f; holdW = false; }
             if (wantW) LuluInput.AnyKeyDown = true;          // the title and the end wait for any key, even while blocked
+            // the real mouse on this machine must not steer anything during a run
+            LuluInput.Look = Vector2.zero; LuluInput.RawMouseDelta = Vector2.zero;
+            if (cam.FocusWeight <= 0f && cam.OverrideWeight <= 0f) cam.pitch = Mathf.Lerp(cam.pitch, cam.profile.pitch, Time.unscaledDeltaTime * 2f);
             if (Game.Paused || LuluInput.Blocked) return;
             LuluInput.Move = move;
             LuluInput.Jog = wantJog;
