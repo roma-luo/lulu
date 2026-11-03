@@ -20,6 +20,8 @@ namespace Lulu
 
         public static CalMethod Method = CalMethod.A_Pulse;
         public static bool HintShown;
+        /// <summary>Only for the automated run-through.</summary>
+        public static bool AutoSolve;
 
         public LuluController lulu;
         public LuluCamera cam;
@@ -88,6 +90,7 @@ namespace Lulu
             if (Active != null) return;
             HintShown = true; hintVisible = false;
             Active = s;
+            Debug.Log($"[Lulu] hold {s.displayName} ({forceSpecial ?? s.special}) with {Method}");
             Current = CalibrationMethod.Create(Method);
             Ctx = new CalContext
             {
@@ -141,6 +144,13 @@ namespace Lulu
             }
             else Current.Tick(Ctx, 0f);
             draw.End();
+            // automated run-through (Autopilot): treat normal sounds as calibrated once held long enough
+            if (AutoSolve && r == CalResult.Running && Ctx.time > Mathf.Min(Ctx.holdSeconds, 2.5f))
+            {
+                if (Ctx.special == CalSpecial.Normal) r = CalResult.Success;
+                else if (Ctx.special == CalSpecial.Join && Ctx.time > 4.6f) r = CalResult.Success;
+                else if (Ctx.special == CalSpecial.Wind && !Ctx.laughed) { Ctx.laughed = true; Ctx.Laugh?.Invoke(); }
+            }
             if (r == CalResult.Running && (!LuluInput.RmbHeld || LuluInput.RmbUp) && Ctx.special != CalSpecial.Summit && !Game.Paused)
                 r = Current.Release(Ctx);
             if (r != CalResult.Running) EndSession(r);
@@ -153,6 +163,7 @@ namespace Lulu
         {
             var s = Active;
             float held = Time.time - sessionStart;
+            Debug.Log($"[Lulu] {(s != null ? s.displayName : "?")} -> {r} after {held:F1}s");
             Vector3 palm = lulu.body.PalmPoint;
             Active = null;
             draw.Clear();

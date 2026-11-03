@@ -20,6 +20,7 @@ namespace Lulu
         public Mesh mesh;
         public Material material;
         public bool running = true;
+        Transform lulu;
         [Range(0, 1)] public float breathSway;   // epilogue: everyone sways
 
         struct Bot { public int ring; public float angle, sway; }
@@ -69,6 +70,7 @@ namespace Lulu
         void Update()
         {
             float dt = Time.deltaTime;
+            if (lulu == null && Game.I != null && Game.I.lulu != null) lulu = Game.I.lulu.transform;
             if (running)
                 for (int r = 0; r < rings; r++) ringAngle[r] += turnSpeed * dt * (r % 2 == 0 ? 1f : -1f) * (1f - r * 0.06f);
             for (int i = 0; i < bots.Count; i++)
@@ -77,6 +79,13 @@ namespace Lulu
                 b.sway = Mathf.MoveTowards(b.sway, 0f, dt * 0.6f);
                 bots[i] = b;
                 Vector3 p = Position(i);
+                // they make way for Lulu (no colliders; the hall is walked straight through)
+                if (lulu != null)
+                {
+                    Vector3 off = new Vector3(p.x - lulu.position.x, 0, p.z - lulu.position.z);
+                    float d = off.magnitude;
+                    if (d < 1.3f && d > 0.001f) p += off / d * (1.3f - d);
+                }
                 Vector3 toC = new Vector3(center.x - p.x, 0, center.z - p.z);
                 Quaternion face = toC.sqrMagnitude > 0.01f ? Quaternion.LookRotation(toC) : Quaternion.identity;
                 float tilt = Mathf.Sin(Time.time * 3f + i) * 8f * b.sway + Mathf.Sin(Time.time * 0.8f + i * 0.3f) * 5f * breathSway;

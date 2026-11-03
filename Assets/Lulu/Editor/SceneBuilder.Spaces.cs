@@ -1,11 +1,417 @@
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
 namespace Lulu.EditorTools
 {
+    /// <summary>
+    /// The five spaces in one world frame along +Z (Docs/TECH_PLAN.md §3). Lulu is 1.1 m; everything is
+    /// scaled from that. Greybox only: Eva replaces the geometry scene by scene.
+    /// </summary>
     public static partial class SceneBuilder
     {
-        public static void BuildBoot() { }
-        public static void BuildWasteland() { }
-        public static void BuildLibrary() { }
-        public static void BuildRiver() { }
-        public static void BuildHallTower() { }
+        // ------------------------------------------------------------------ 00 Boot
+
+        [MenuItem("Lulu/Build/00 Boot")]
+        public static void BuildBoot()
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var core = BuildCore(Vector3.zero, 0f);
+            core.game.gameObject.AddComponent<GameFlow>();
+            core.game.startChapter = Chapter.Title;
+            GB.Save(scene, "00_Boot");
+        }
+
+        // ------------------------------------------------------------------ 10 Wasteland
+
+        public static float WasteHeight(float x, float z)
+        {
+            float h;
+            if (z < 0f) h = 0f;
+            else if (z < 300f) h = 18f * Mathf.SmoothStep(0f, 1f, z / 300f);
+            else if (z < 345f) h = 18f - 10f * Mathf.SmoothStep(0f, 1f, (z - 300f) / 45f);
+            else h = 8f;
+            // the dry gully on the left of the start (30 × 20 m)
+            float gx = (x + 25f) / 15f, gz = (z - 5f) / 10f;
+            float g = 1f - (gx * gx + gz * gz);
+            if (g > 0f) h -= 1.5f * Mathf.SmoothStep(0f, 1f, g);
+            // the slope's lumps
+            h += (Mathf.PerlinNoise(x * 0.03f + 10f, z * 0.03f) - 0.5f) * 1.2f * Mathf.Clamp01((Mathf.Abs(x) - 4f) / 20f);
+            return h;
+        }
+
+        [MenuItem("Lulu/Build/10 Wasteland")]
+        public static void BuildWasteland()
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var root = GB.Group("Wasteland");
+            GB.Ground(root, "wasteland_ground", WasteHeight, -170, 170, -70, 360, 3f, GB.Dust);
+            var rnd = new System.Random(1);
+            System.Func<float, float, Vector3> at = (x, z) => new Vector3(x, WasteHeight(x, z), z);
+
+            // dead, motionless plants
+            var plants = GB.Group("DeadPlants", root);
+            for (int i = 0; i < 260; i++)
+            {
+                float x = (float)rnd.NextDouble() * 200f - 100f, z = (float)rnd.NextDouble() * 360f - 40f;
+                if (Mathf.Abs(x) < 1.5f) continue;
+                float h = 0.2f + (float)rnd.NextDouble() * 0.5f;
+                GB.Box(plants, "stalk", at(x, z) + Vector3.up * h * 0.5f, new Vector3(0.03f, h, 0.03f), new Color(0.5f, 0.45f, 0.35f), Quaternion.Euler((float)rnd.NextDouble() * 30f - 15f, (float)rnd.NextDouble() * 360f, 0), false);
+            }
+            // the opening shot looks at a few still stalks first
+            var shot = GB.Group("GrassShot", root);
+            shot.position = at(0.3f, -15.3f);
+            for (int i = 0; i < 5; i++) GB.Box(shot, "stalk", shot.position + new Vector3(i * 0.06f - 0.12f, 0.15f, (i % 2) * 0.05f), new Vector3(0.012f, 0.3f + i * 0.04f, 0.012f), new Color(0.55f, 0.5f, 0.38f), Quaternion.Euler(i * 4f - 8f, 0, 0), false);
+
+            var ch = new GameObject("Chapter1").AddComponent<Chapter1Wasteland>();
+            ch.start = at(0, 0);
+            ch.grassShot = shot;
+
+            // the glowing crack: the underground hum (tutorial, ~5 s)
+            GB.Box(root, "Crack", at(1.5f, 33f) + Vector3.up * 0.01f, new Vector3(0.25f, 0.05f, 1.8f), GB.Dark, Quaternion.Euler(0, 20, 0), false);
+            ch.hum = GB.Source(root, "Underground Hum", at(1.5f, 33f) + Vector3.up * 0.05f, SoundKind.Hum, FireflySwarm.White, 1.5f, 0.15f, 0.4f, 98f);
+
+            // the orange appears in the grass ~5 m to the right
+            var spot = GB.Group("OrangeSpot", root); spot.position = at(6.5f, 34f) + Vector3.up * 0.15f;
+            for (int i = 0; i < 6; i++) GB.Box(spot, "stalk", spot.position + new Vector3(i * 0.1f - 0.25f, 0.1f, (i % 3) * 0.08f), new Vector3(0.015f, 0.35f, 0.015f), new Color(0.55f, 0.5f, 0.38f), null, false);
+            ch.orangeSpot = spot;
+            ch.orangeSource = GB.Source(root, "—", spot.position + Vector3.up * 0.3f, SoundKind.Orange, Story.Orange, 2f, 0.7f, 0.5f, 392f);
+            ch.orangeSource.special = CalSpecial.Impossible; ch.orangeSource.available = false;
+
+            // the tumbleweed (moving, ~8 s, needs a jog)
+            var tw = new GameObject("Tumbleweed");
+            tw.transform.SetParent(root, false);
+            tw.transform.position = at(-10, 45) + Vector3.up * 0.35f;
+            var ball = GB.Ball(tw.transform, "Ball", tw.transform.position, 0.35f, new Color(0.6f, 0.5f, 0.35f));
+            var tsrc = tw.AddComponent<SoundSource>();
+            tsrc.displayName = "Tumbleweed"; tsrc.kind = SoundKind.Tumbleweed; tsrc.moving = true; tsrc.holdSeconds = 2f; tsrc.roughness = 0.35f; tsrc.waveLength = 0.45f; tsrc.toneHz = 147f; tsrc.startRadius = 2f; tsrc.slipRadius = 3f; tsrc.available = false;
+            var mover = tw.AddComponent<PathMover>();
+            mover.speed = 3f; mover.roll = true; mover.visual = ball.transform; mover.running = false; mover.loop = false;
+            ch.tumbleweed = tsrc; ch.tumbleMover = mover;
+
+            // the optional gully: a seed pod on a dead shrub, a sun-warmed cracking stone
+            var shrub = GB.Group("Shrub", root); shrub.position = at(-30, 9);
+            for (int i = 0; i < 8; i++) GB.Box(shrub, "branch", shrub.position + Vector3.up * 0.4f, new Vector3(0.04f, 0.9f, 0.04f), new Color(0.45f, 0.38f, 0.28f), Quaternion.Euler(i * 9f - 30f, i * 45f, 0), false);
+            ch.seedPod = GB.Source(shrub, "Seed Pods", shrub.position + Vector3.up * 0.8f, SoundKind.SeedPod, FireflySwarm.White, 2f, 0.3f, 0.4f, 330f);
+            ch.seedPod.optional = true;
+            GB.Prim(PrimitiveType.Sphere, root, "CrackedStone", at(-20, 0) + Vector3.up * 0.3f, new Vector3(1.2f, 0.6f, 0.9f), new Color(0.5f, 0.48f, 0.45f));
+            ch.crackStone = GB.Source(root, "Cracking Stone", at(-20, 0) + Vector3.up * 0.65f, SoundKind.CrackStone, FireflySwarm.White, 2f, 0.3f, 0.4f, 523f);
+            ch.crackStone.optional = true;
+
+            ch.gully = GB.Zone(root, "gully", at(-25, 5), new Vector3(32, 12, 22));
+            GB.Zone(root, "preload_library", at(0, 220), new Vector3(400, 80, 6), SpaceStreamer.Library);
+            ch.crest = GB.Zone(root, "crest", at(0, 296), new Vector3(400, 80, 6));
+            ch.door = GB.Zone(root, "library_door", new Vector3(0, 9f, 403f), new Vector3(6, 5, 3));
+
+            var trailGo = new GameObject("GreenTrail");
+            trailGo.transform.SetParent(root, false);
+            var trail = trailGo.AddComponent<GreenTrail>();
+            trail.grassMaterial = GrassMaterial();
+            ch.trail = trail;
+            GB.Save(scene, "10_Wasteland");
+        }
+
+        static Material GrassMaterial()
+        {
+            const string p = "Assets/Lulu/Greybox/Materials/Grass.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(p);
+            if (m == null)
+            {
+                m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+                AssetDatabase.CreateAsset(m, p);
+            }
+            m.SetColor("_BaseColor", Color.white);
+            return m;
+        }
+
+        // ------------------------------------------------------------------ 20 Library
+
+        const float LibY = 8f;
+        static readonly Vector3 LibC = new Vector3(0, LibY, 420f);
+
+        [MenuItem("Lulu/Build/20 Library")]
+        public static void BuildLibrary()
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var root = GB.Group("Library");
+            var white = GB.White; var shelf = GB.Shelf;
+            GB.Box(root, "Grounds", new Vector3(0, LibY - 0.51f, 412f), new Vector3(140, 1f, 115), new Color(0.5f, 0.6f, 0.45f));
+            GB.Prim(PrimitiveType.Cylinder, root, "HallFloor", LibC + Vector3.down * 0.24f, new Vector3(30f, 0.25f, 30f), new Color(0.9f, 0.88f, 0.84f));
+
+            // round hall, 30 m across, openings for the door and the three corridors
+            var walls = GB.Group("HallWalls", root);
+            int segs = 36;
+            for (int i = 0; i < segs; i++)
+            {
+                float a = (i + 0.5f) / segs * 360f;
+                bool opening = Mathf.Abs(Mathf.DeltaAngle(a, 270f)) < 8f || Mathf.Abs(Mathf.DeltaAngle(a, 180f)) < 8f || Mathf.Abs(Mathf.DeltaAngle(a, 0f)) < 8f || Mathf.Abs(Mathf.DeltaAngle(a, 90f)) < 8f;
+                if (opening) continue;
+                float r = a * Mathf.Deg2Rad;
+                Vector3 p = LibC + new Vector3(Mathf.Cos(r) * 15f, 5f, Mathf.Sin(r) * 15f);
+                GB.Box(walls, "wall", p, new Vector3(0.6f, 10f, 2.7f), white, Quaternion.Euler(0, -a, 0));
+            }
+            // glass dome: just the ribs, so the tower shows through (I01)
+            var dome = GB.Group("DomeRibs", root);
+            for (int k = 0; k < 12; k++)
+            {
+                float a = k * 30f;
+                for (int s = 0; s < 8; s++)
+                {
+                    float t0 = s / 8f, t1 = (s + 1) / 8f;
+                    Vector3 p0 = DomePt(a, t0), p1 = DomePt(a, t1);
+                    GB.Box(dome, "rib", (p0 + p1) * 0.5f, new Vector3(0.25f, 0.25f, Vector3.Distance(p0, p1)), white, Quaternion.LookRotation(p1 - p0), false);
+                }
+            }
+            for (int i = 0; i < 40; i++)
+            {
+                float a = i * 9f * Mathf.Deg2Rad;
+                GB.Box(root, "vine", LibC + new Vector3(Mathf.Cos(a) * 14.6f, 2f + (i % 5) * 1.5f, Mathf.Sin(a) * 14.6f), new Vector3(0.2f, 1.6f, 0.6f), GB.Vine, null, false);
+            }
+
+            var ch = new GameObject("Chapter2").AddComponent<Chapter2Library>();
+            ch.entrance = new Vector3(0, LibY, 407f);
+
+            // front door frame (towards the slope)
+            Frame(root, new Vector3(0, LibY, 405f), 0f);
+            // three corridors, 25 m long, 6 m shelves
+            Corridor(root, new Vector3(-15f, LibY, 420f), new Vector3(-40f, LibY, 420f));   // left: the table by the window
+            Corridor(root, new Vector3(15f, LibY, 420f), new Vector3(40f, LibY, 420f));     // right: the librarian robot
+            Corridor(root, new Vector3(0, LibY, 435f), new Vector3(0, LibY, 460f));         // ahead: the two old robots, the back door
+            GB.Box(root, "EndWallLeft", new Vector3(-40.5f, LibY + 4f, 420f), new Vector3(0.5f, 8f, 5f), white);
+            GB.Box(root, "Window", new Vector3(-40.2f, LibY + 2.5f, 420f), new Vector3(0.1f, 1.8f, 2.2f), new Color(1f, 0.97f, 0.85f), null, false);
+            GB.Box(root, "EndWallRight", new Vector3(40.5f, LibY + 4f, 420f), new Vector3(0.5f, 8f, 5f), white);
+
+            // pages: an open book on a wooden table by the window
+            GB.Box(root, "Table", new Vector3(-38f, LibY + 0.4f, 420f), new Vector3(0.9f, 0.8f, 1.4f), GB.Wood);
+            GB.Box(root, "Book", new Vector3(-38f, LibY + 0.83f, 420f), new Vector3(0.35f, 0.06f, 0.5f), new Color(0.95f, 0.93f, 0.85f), null, false);
+            ch.pages = GB.Source(root, "Pages", new Vector3(-38f, LibY + 0.95f, 420f), SoundKind.Pages, Story.PagesColor, 3f, 0.45f, 0.6f, 330f);
+
+            // the librarian robot, ≈1 m/s, stops 2 s at each shelf, loops forever
+            var robot = new GameObject("LibrarianRobot");
+            robot.transform.SetParent(root, false);
+            robot.transform.position = new Vector3(18f, LibY, 419f);
+            GB.Prim(PrimitiveType.Capsule, robot.transform, "Body", robot.transform.position + Vector3.up * 0.9f, new Vector3(0.5f, 0.9f, 0.5f), GB.Robot, null, false);
+            GB.Box(robot.transform, "Books", robot.transform.position + new Vector3(0, 1.1f, 0.3f), new Vector3(0.35f, 0.4f, 0.25f), new Color(0.6f, 0.4f, 0.3f), null, false);
+            var stepsSrc = robot.AddComponent<SoundSource>();
+            stepsSrc.displayName = "Footsteps"; stepsSrc.kind = SoundKind.Footsteps; stepsSrc.moving = true; stepsSrc.holdSeconds = 3f; stepsSrc.roughness = 0.4f; stepsSrc.waveLength = 0.6f; stepsSrc.toneHz = 262f; stepsSrc.startRadius = 2.5f; stepsSrc.slipRadius = 3f;
+            var rm = robot.AddComponent<PathMover>();
+            rm.points = new List<Vector3> { new Vector3(18, LibY, 419), new Vector3(26, LibY, 419), new Vector3(34, LibY, 419), new Vector3(38, LibY, 421), new Vector3(30, LibY, 421), new Vector3(22, LibY, 421) };
+            rm.speed = 1f; rm.pauseAtPoints = 2f; rm.loop = true; rm.source = stepsSrc; rm.followGround = false;
+            ch.steps = stepsSrc; ch.robot = rm;
+
+            // the conversation: two old robots leaning together, switched off until the other two are in
+            var a1 = GB.Prim(PrimitiveType.Capsule, root, "OldRobotA", new Vector3(-0.7f, LibY + 0.9f, 450f), new Vector3(0.5f, 0.9f, 0.5f), new Color(0.85f, 0.85f, 0.83f), Quaternion.Euler(0, 0, -8));
+            var a2 = GB.Prim(PrimitiveType.Capsule, root, "OldRobotB", new Vector3(0.7f, LibY + 0.9f, 450f), new Vector3(0.5f, 0.9f, 0.5f), new Color(0.85f, 0.85f, 0.83f), Quaternion.Euler(0, 0, 8));
+            a1.GetComponent<Renderer>().sharedMaterial = GB.M(new Color(0.85f, 0.85f, 0.83f), 0.2f, Color.black);
+            a2.GetComponent<Renderer>().sharedMaterial = GB.M(new Color(0.85f, 0.85f, 0.83f), 0.2f, Color.black);
+            ch.oldRobotA = a1.GetComponent<Renderer>(); ch.oldRobotB = a2.GetComponent<Renderer>();
+            ch.talk = GB.Source(root, "Conversation", new Vector3(0, LibY + 1.3f, 449.2f), SoundKind.Conversation, Story.TalkColor, 3f, 0.5f, 0.7f, 175f);
+            ch.talk.overlap = true; ch.talk.available = false;
+
+            // the dusty dog under a small table at the end of the shelves
+            GB.Box(root, "SmallTable", new Vector3(1.3f, LibY + 0.35f, 456f), new Vector3(0.9f, 0.05f, 0.7f), GB.Wood, null, false);
+            for (int i = 0; i < 4; i++) GB.Box(root, "leg", new Vector3(1.3f + (i < 2 ? -0.4f : 0.4f), LibY + 0.17f, 456f + (i % 2 == 0 ? -0.3f : 0.3f)), new Vector3(0.05f, 0.35f, 0.05f), GB.Wood, null, false);
+            var dogGo = new GameObject("MechDog");
+            dogGo.transform.SetParent(root, false);
+            dogGo.transform.position = new Vector3(1.3f, LibY, 456f);
+            dogGo.transform.rotation = Quaternion.Euler(0, 200f, 0);
+            ch.dog = dogGo.AddComponent<MechDog>();
+            var route = GB.Group("DogRoute", root);
+            foreach (var p in new[] { new Vector3(0.5f, LibY, 458f), new Vector3(0, LibY, 461.5f), new Vector3(0, 6.6f, 466f), new Vector3(0, 6f, 470f) })
+            {
+                var w = new GameObject("wp").transform; w.SetParent(route, false); w.position = p; ch.dogRoute.Add(w);
+            }
+
+            // optional: vines creaking above the left corridor, the dome ticking in the heat, the return-slot bell
+            ch.vine = GB.Source(root, "Vines", new Vector3(-30f, LibY + 3.4f, 418.2f), SoundKind.Vine, FireflySwarm.White, 2f, 0.3f, 0.4f, 196f); ch.vine.optional = true;
+            ch.dome = GB.Source(root, "Glass Dome", LibC + Vector3.up * 3.6f, SoundKind.Dome, FireflySwarm.White, 2f, 0.3f, 0.4f, 1046f); ch.dome.optional = true;
+            GB.Box(root, "ReturnSlot", new Vector3(3f, LibY + 0.6f, 407f), new Vector3(0.6f, 1.2f, 0.4f), new Color(0.6f, 0.55f, 0.5f));
+            ch.bell = GB.Source(root, "Return Bell", new Vector3(3f, LibY + 1.3f, 407f), SoundKind.Bell, FireflySwarm.White, 2f, 0.2f, 0.35f, 784f); ch.bell.optional = true;
+
+            // back door, steps down to the river bank
+            Frame(root, new Vector3(0, LibY, 460.6f), 0f);
+            for (int i = 0; i < 7; i++) GB.Box(root, "step", new Vector3(0, LibY - 0.15f - i * 0.3f, 461.8f + i * 0.7f), new Vector3(3f, 0.3f, 0.7f), new Color(0.8f, 0.78f, 0.74f));
+            GB.Box(root, "Dock", new Vector3(0, 5.75f, 471f), new Vector3(4f, 0.5f, 5f), GB.Wood);
+            ch.backDoor = GB.Zone(root, "back_door", new Vector3(0, LibY + 1.5f, 461.4f), new Vector3(4, 4, 1.5f));
+            GB.Save(scene, "20_Library");
+        }
+
+        static Vector3 DomePt(float aDeg, float t)
+        {
+            float a = aDeg * Mathf.Deg2Rad;
+            float phi = t * Mathf.PI * 0.5f;
+            return LibC + new Vector3(Mathf.Cos(a) * 15f * Mathf.Cos(phi), 10f + 12f * Mathf.Sin(phi), Mathf.Sin(a) * 15f * Mathf.Cos(phi));
+        }
+
+        static void Frame(Transform root, Vector3 p, float yaw)
+        {
+            var q = Quaternion.Euler(0, yaw, 0);
+            GB.Box(root, "doorL", p + q * new Vector3(-2.2f, 2.5f, 0), new Vector3(0.5f, 5f, 0.8f), GB.White, q);
+            GB.Box(root, "doorR", p + q * new Vector3(2.2f, 2.5f, 0), new Vector3(0.5f, 5f, 0.8f), GB.White, q);
+            GB.Box(root, "doorTop", p + q * new Vector3(0, 5.2f, 0), new Vector3(4.9f, 0.5f, 0.8f), GB.White, q);
+        }
+
+        static void Corridor(Transform root, Vector3 a, Vector3 b)
+        {
+            Vector3 d = (b - a); float len = d.magnitude; d.Normalize();
+            Vector3 side = Vector3.Cross(Vector3.up, d);
+            var q = Quaternion.LookRotation(d);
+            GB.Box(root, "corridorFloor", (a + b) * 0.5f + Vector3.down * 0.24f, new Vector3(4.6f, 0.5f, len), new Color(0.88f, 0.86f, 0.82f), q);
+            int n = Mathf.FloorToInt(len / 2.5f);
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 c = a + d * (1.25f + i * 2.5f);
+                GB.Box(root, "shelf", c + side * 2.3f + Vector3.up * 3f, new Vector3(0.6f, 6f, 2.3f), GB.Shelf, q);
+                GB.Box(root, "shelf", c - side * 2.3f + Vector3.up * 3f, new Vector3(0.6f, 6f, 2.3f), GB.Shelf, q);
+                if (i % 2 == 0) GB.Box(root, "vine", c + side * 1.95f + Vector3.up * 5.4f, new Vector3(0.15f, 1.2f, 1.5f), GB.Vine, q, false);
+            }
+        }
+
+        // ------------------------------------------------------------------ 30 River
+
+        [MenuItem("Lulu/Build/30 River")]
+        public static void BuildRiver()
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var root = GB.Group("River");
+            float z0 = 468f, z1 = 1672f, len = z1 - z0, zc = (z0 + z1) * 0.5f;
+            var waterMat = GB.M(new Color(0.3f, 0.5f, 0.6f, 0.75f), 0.9f, null, true);
+            GB.Prim(PrimitiveType.Cube, root, "Water", new Vector3(0, 4.95f, zc), new Vector3(25f, 0.1f, len), GB.Water, null, false, waterMat);
+            GB.Box(root, "Bed", new Vector3(0, 3f, zc), new Vector3(25f, 1f, len), new Color(0.35f, 0.32f, 0.28f), null, false);
+            GB.Box(root, "BankL", new Vector3(-46.25f, 5.5f, zc), new Vector3(67.5f, 1f, len), new Color(0.45f, 0.6f, 0.4f));
+            GB.Box(root, "BankR", new Vector3(46.25f, 5.5f, zc), new Vector3(67.5f, 1f, len), new Color(0.45f, 0.6f, 0.4f));
+
+            var ch = new GameObject("Chapter3").AddComponent<Chapter3River>();
+            ch.dock = new Vector3(0, 6f, 470f);
+            // the little wooden boat
+            var boatGo = new GameObject("Boat");
+            boatGo.transform.SetParent(root, false);
+            boatGo.transform.position = new Vector3(0, 5f, 476f);
+            GB.Box(boatGo.transform, "Hull", boatGo.transform.position + Vector3.up * 0.1f, new Vector3(1.3f, 0.4f, 3f), GB.Wood, null, false);
+            GB.Box(boatGo.transform, "Bench", boatGo.transform.position + new Vector3(0, 0.3f, -0.3f), new Vector3(1.1f, 0.06f, 0.35f), new Color(0.55f, 0.4f, 0.28f), null, false);
+            var seat = new GameObject("Seat").transform; seat.SetParent(boatGo.transform, false); seat.position = boatGo.transform.position + new Vector3(0, 0.08f, -0.35f);
+            var bow = new GameObject("Bow").transform; bow.SetParent(boatGo.transform, false); bow.position = boatGo.transform.position + new Vector3(0, 0.3f, 1.2f);
+            var boat = boatGo.AddComponent<Boat>();
+            boat.seat = seat; boat.bow = bow; boat.endZ = 1670.5f;
+            ch.endZ = 1670.5f;
+            ch.boat = boat;
+            ch.boatZone = GB.Zone(root, "boat", boatGo.transform.position + Vector3.up * 0.8f, new Vector3(2.4f, 3f, 4f));
+            GB.Box(root, "Jetty", new Vector3(1.6f, 5.6f, 474.5f), new Vector3(1.2f, 0.3f, 3f), GB.Wood);
+
+            // sounds in the water and the flowers, about six on each bank, within 2 m of the bank
+            var kinds = new[] { SoundKind.RiverPetal, SoundKind.RiverSphere, SoundKind.RiverFish, SoundKind.RiverWave, SoundKind.RiverReed, SoundKind.RiverFlower };
+            var names = new[] { "Petals", "Rising Sphere", "Leaping Fish", "Lapping Water", "Reeds", "Opening Flower" };
+            for (int i = 0; i < 12; i++)
+            {
+                float z = 500f + i * 38f;
+                float x = (i % 2 == 0 ? -1 : 1) * 10.3f;
+                var s = GB.Source(root, names[i % 6], new Vector3(x, 5.4f, z), kinds[i % 6], new Color(1f, 0.8f, 0.6f), 2f, 0.4f, 0.5f, Synth_Hz(64 + (i * 2) % 12));
+                s.special = CalSpecial.Join;
+                ch.sources.Add(s);
+            }
+            for (int i = 0; i < 6; i++)
+            {
+                float z = 1010f + i * 50f;
+                float x = (i % 2 == 0 ? -1 : 1) * 6f;
+                var s = GB.Source(root, names[(i + 2) % 6], new Vector3(x, 5.6f, z), kinds[(i + 2) % 6], new Color(1f, 0.8f, 0.6f), 2f, 0.4f, 0.5f, Synth_Hz(69 + i));
+                s.special = CalSpecial.Join;
+                ch.sources.Add(s);
+            }
+            ch.wind = GB.Source(root, "Wind", new Vector3(0, 6f, 1330f), SoundKind.Wind, FireflySwarm.White, 1.5f, 0.15f, 0.4f, 262f);
+            ch.wind.available = false; ch.wind.special = CalSpecial.Wind; ch.wind.radius = 4f;
+
+            var lifeGo = new GameObject("RiverLife");
+            lifeGo.transform.SetParent(root, false);
+            ch.life = lifeGo.AddComponent<RiverLife>();
+            GB.Save(scene, "30_River");
+        }
+
+        static float Synth_Hz(int midi) => 440f * Mathf.Pow(2f, (midi - 69f) / 12f);
+
+        // ------------------------------------------------------------------ 40 Concert hall + tower
+
+        static readonly Vector3 HallC = new Vector3(0, -10f, 1830f);
+
+        public static float DiscHeight(float x, float z)
+        {
+            float r = Vector2.Distance(new Vector2(x, z), new Vector2(HallC.x, HallC.z));
+            if (r >= 40f) return 5f;
+            if (r <= 8f) return -10f;
+            return -10f + 15f * (r - 8f) / 32f;
+        }
+
+        [MenuItem("Lulu/Build/40 Hall and Tower")]
+        public static void BuildHallTower()
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var root = GB.Group("HallTower");
+            GB.Ground(root, "disc_ground", DiscHeight, -180, 180, 1670, 2160, 2f, new Color(0.95f, 0.95f, 0.94f));
+            // ring lines on the bowl so the concentric steps read
+            for (int k = 1; k < 8; k++)
+            {
+                float rr = 8f + k * 4.2f;
+                var ring = GB.Prim(PrimitiveType.Cylinder, root, "ringLine", new Vector3(HallC.x, DiscHeight(rr, HallC.z) + 0.02f, HallC.z), new Vector3(rr * 2f, 0.01f, rr * 2f), new Color(0.85f, 0.85f, 0.85f), null, false);
+                ring.GetComponent<Renderer>().sharedMaterial = GB.M(new Color(0.88f, 0.88f, 0.87f), 0.3f);
+            }
+            // the high wall that cuts off the river valley: hidden below, raised by chapter 4 once he is off the boat
+            var wall = GB.Box(root, "WallBehind", new Vector3(0, -26f, 1667f), new Vector3(240f, 50f, 2f), GB.White);
+
+            var c4 = new GameObject("Chapter4").AddComponent<Chapter4Hall>();
+            c4.landing = new Vector3(0, 5.1f, 1675f);
+            c4.wall = wall.transform;
+            c4.hallCenter = HallC;
+            c4.hallZone = GB.Zone(root, "hall", new Vector3(0, -2f, 1830f), new Vector3(70, 20, 70));
+
+            var robotsGo = new GameObject("Robots");
+            robotsGo.transform.SetParent(root, false);
+            var robots = robotsGo.AddComponent<RobotRings>();
+            robots.center = HallC; robots.floorY = -10f; robots.stepRise = 15f * 4.2f / 32f;
+            c4.robots = robots;
+            var tracksGo = new GameObject("LightTracks");
+            tracksGo.transform.SetParent(root, false);
+            var tracks = tracksGo.AddComponent<HallTracks>();
+            tracks.center = HallC + Vector3.up * 1f;
+            c4.tracks = tracks;
+
+            // the spiral stair round the tower, ~100 steps of 0.3 m
+            var stairGo = new GameObject("Stair");
+            stairGo.transform.SetParent(root, false);
+            var stair = stairGo.AddComponent<StairClimb>();
+            stair.axis = new Vector3(0, 0, TowerZ); stair.baseY = 5f; stair.radius = 17f; stair.rise = 0.3f; stair.degPerStep = 2.2f; stair.startAngle = -90f; stair.steps = 100;
+            for (int i = 0; i <= 100; i++)
+            {
+                Vector3 p = stair.StepPos(i);
+                GB.Box(stairGo.transform, "step" + i, p + Vector3.down * 0.15f, new Vector3(1.8f, 0.3f, 0.75f), new Color(0.93f, 0.93f, 0.92f), stair.StepRot(i));
+                // the stair's supporting wall underneath, every few steps
+                if (i % 3 == 0 && p.y > 5.6f) GB.Box(stairGo.transform, "support", new Vector3(p.x, (p.y + 5f) * 0.5f - 0.3f, p.z), new Vector3(0.6f, p.y - 5f, 0.6f), new Color(0.9f, 0.9f, 0.9f), stair.StepRot(i), false);
+            }
+            var entrance = new GameObject("StairEntrance").transform; entrance.SetParent(root, false); entrance.position = stair.StepPos(0);
+            c4.stairEntrance = entrance; c4.stair = stair;
+            c4.firstStep = GB.Zone(root, "first_step", stair.StepPos(1) + Vector3.up * 0.6f, new Vector3(2.4f, 2f, 1.4f));
+
+            var c5 = new GameObject("Chapter5").AddComponent<Chapter5Tower>();
+            c5.stair = stair; c5.tracks = tracks; c5.robots = robots; c5.hallCenter = HallC;
+            var rip = new GameObject("SilenceRipples").AddComponent<SilenceRipples>();
+            rip.transform.SetParent(root, false);
+            rip.topY = 120f; rip.radius = 22f;
+            c5.ripples = rip;
+            c5.summitSource = GB.Source(root, "Summit", new Vector3(0, TowerHeight + 1f, TowerZ - 3f), SoundKind.None, Color.white, 2f, 0f, 0.5f, 220f);
+            c5.summitSource.available = false; c5.summitSource.special = CalSpecial.Summit;
+
+            var ep = new GameObject("Epilogue").AddComponent<EpilogueScript>();
+            ep.robots = robots;
+            c5.epilogue = ep;
+
+            // a layer of cloud the lift breaks through
+            var cloudMat = GB.M(new Color(1f, 1f, 1f, 0.35f), 0.1f, null, true);
+            var rnd = new System.Random(2);
+            for (int i = 0; i < 14; i++)
+            {
+                float a = i / 14f * Mathf.PI * 2f; float r = 40f + (float)rnd.NextDouble() * 120f;
+                GB.Prim(PrimitiveType.Cylinder, root, "cloud", new Vector3(Mathf.Cos(a) * r, 200f + (float)rnd.NextDouble() * 15f, TowerZ + Mathf.Sin(a) * r), new Vector3(60f + (float)rnd.NextDouble() * 40f, 2f, 40f + (float)rnd.NextDouble() * 30f), Color.white, null, false, cloudMat);
+            }
+            GB.Save(scene, "40_HallTower");
+        }
     }
 }

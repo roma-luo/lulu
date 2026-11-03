@@ -159,6 +159,30 @@ namespace Lulu
             return s * 0.25f * Env(u, 0.04f, 0.3f);
         });
 
+        /// <summary>Epilogue: the song's last bar hummed by a voice, no words, the last note late (F01, M03). Placeholder.</summary>
+        public static AudioClip HumLastBar
+        {
+            get
+            {
+                int[] n = Theme.Notes;
+                int len = n.Length;
+                return Get("hum_lastbar", 5f, (t, r) =>
+                {
+                    float[] starts = { 0f, 0.9f, 1.8f, 3.05f };      // the last one, half a beat late
+                    float s = 0f;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        float u = t - starts[k];
+                        if (u < 0f || u > 1.6f) continue;
+                        float hz = Hz(n[(len - 4 + k + len) % len]) * (1f + 0.008f * Sin(t, 5f));
+                        float v = Sin(u, hz) + 0.25f * Sin(u, hz * 2f) + 0.08f * Sin(u, hz * 3f);
+                        s += v * Mathf.Min(1f, u / 0.12f) * Mathf.Exp(-u * 1.2f) * 0.25f;
+                    }
+                    return s;
+                });
+            }
+        }
+
         public static AudioClip Thump => Get("thump", 0.6f, (t, r) =>
             Sin(t, Mathf.Lerp(70f, 40f, t / 0.6f)) * 0.7f * Env(t, 0.005f, 0.12f));
 

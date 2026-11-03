@@ -4,13 +4,14 @@ namespace Lulu
 {
     /// <summary>
     /// Dawn → morning → noon → dusk → night across the one take (plan 02, "time of day").
-    /// Chapters set `goal`; the sky eases there. 0 dawn, 0.25 morning, 0.45 noon, 0.7 dusk, 0.9 night.
+    /// Chapters set `goal`; the sky eases there. 0 dawn, 0.25 morning, 0.45 noon, 0.7 dusk, 0.9 night,
+    /// 1.0 before dawn and 1.1 dawn again (the epilogue's last shot).
     /// </summary>
     public class TimeOfDay : MonoBehaviour
     {
         public Light sun;
-        [Range(0, 1)] public float progress;
-        [Range(0, 1)] public float goal;
+        [Range(0, 1.1f)] public float progress;
+        [Range(0, 1.1f)] public float goal;
         public float easeSpeed = 0.02f;
 
         struct Key { public float t, elev, azim, sunI; public Color sun, amb, fog, sky; public float fogD; }
@@ -21,7 +22,8 @@ namespace Lulu
             new Key { t = 0.45f, elev = 62f, azim = 40f,  sunI = 1.25f, sun = new Color(1f, 0.97f, 0.9f), amb = new Color(0.58f, 0.6f, 0.62f),  fog = new Color(0.82f, 0.88f, 0.92f), sky = new Color(0.45f, 0.65f, 0.9f), fogD = 0.0018f },
             new Key { t = 0.70f, elev = 6f,  azim = 300f, sunI = 0.7f, sun = new Color(1f, 0.5f, 0.3f),   amb = new Color(0.32f, 0.27f, 0.3f),  fog = new Color(0.55f, 0.4f, 0.38f), sky = new Color(0.8f, 0.45f, 0.35f), fogD = 0.003f },
             new Key { t = 0.90f, elev = -12f, azim = 290f, sunI = 0.12f, sun = new Color(0.5f, 0.6f, 1f), amb = new Color(0.07f, 0.08f, 0.14f), fog = new Color(0.05f, 0.06f, 0.1f), sky = new Color(0.02f, 0.03f, 0.08f), fogD = 0.002f },
-            new Key { t = 1.00f, elev = -12f, azim = 290f, sunI = 0.12f, sun = new Color(0.5f, 0.6f, 1f), amb = new Color(0.07f, 0.08f, 0.14f), fog = new Color(0.05f, 0.06f, 0.1f), sky = new Color(0.02f, 0.03f, 0.08f), fogD = 0.002f },
+            new Key { t = 1.00f, elev = -6f, azim = 10f, sunI = 0.2f, sun = new Color(0.8f, 0.6f, 0.7f), amb = new Color(0.15f, 0.15f, 0.22f), fog = new Color(0.25f, 0.24f, 0.3f), sky = new Color(0.3f, 0.25f, 0.35f), fogD = 0.003f },   // just before dawn (epilogue)
+            new Key { t = 1.10f, elev = 4f,  azim = 15f,  sunI = 0.6f, sun = new Color(1f, 0.62f, 0.42f), amb = new Color(0.35f, 0.36f, 0.42f), fog = new Color(0.62f, 0.6f, 0.62f), sky = new Color(0.75f, 0.6f, 0.55f), fogD = 0.004f },   // dawn again
         };
 
         public void SetGoal(float g, bool snap = false) { goal = g; if (snap) { progress = g; Apply(); } }

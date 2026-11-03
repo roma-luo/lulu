@@ -50,6 +50,8 @@ namespace Lulu
         public float shake;
 
         Func<CamPose> overrideFn;
+        CamPose lastOverride, xPrev;
+        float xT = 1f, xSpeed = 1f;
         float overrideW, overrideTarget, overrideSpeed = 1f;
         Func<CamPose> focusFn;
         float focusW, focusTarget, focusSpeed = 2.5f;
@@ -92,12 +94,21 @@ namespace Lulu
         /// <summary>Blend an absolute pose in over `blend` seconds. The function is evaluated every frame.</summary>
         public void SetOverride(Func<CamPose> fn, float blend)
         {
+            if (overrideFn == null) lastOverride = FinalPose;
+            else if (overrideW > 0f && blend > 0f)
+            {
+                // one shot into the next without a cut: cross-blend from where the old shot was
+                xPrev = lastOverride; xT = 0f; xSpeed = 1f / blend;
+            }
             overrideFn = fn; overrideTarget = 1f; overrideSpeed = blend <= 0 ? 1000f : 1f / blend;
             if (blend <= 0) overrideW = 1f;
         }
 
         public void ClearOverride(float blend)
         {
+            // blend out from where the shot last was: the shot's subject may be destroyed right after this call
+            var last = lastOverride;
+            if (overrideFn != null) overrideFn = () => last;
             overrideTarget = 0f; overrideSpeed = blend <= 0 ? 1000f : 1f / blend;
             if (blend <= 0) { overrideW = 0f; overrideFn = null; }
         }
@@ -164,7 +175,13 @@ namespace Lulu
             if (focusW <= 0f && focusTarget <= 0f) focusFn = null;
 
             overrideW = Mathf.MoveTowards(overrideW, overrideTarget, dt * overrideSpeed);
-            if (overrideFn != null && overrideW > 0f) pose = CamPose.Lerp(pose, overrideFn(), Smooth(overrideW));
+            if (overrideFn != null && overrideW > 0f)
+            {
+                var o = overrideFn();
+                if (xT < 1f) { xT = Mathf.Min(1f, xT + dt * xSpeed); o = CamPose.Lerp(xPrev, o, Smooth(xT)); }
+                lastOverride = o;
+                pose = CamPose.Lerp(pose, o, Smooth(overrideW));
+            }
             if (overrideW <= 0f && overrideTarget <= 0f) overrideFn = null;
 
             if (shake > 0f)

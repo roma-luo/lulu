@@ -90,7 +90,13 @@ namespace Lulu
             LuluAudio.Play(pg.orange ? Synth.ClarinetTap(Theme.Note(0) + 12) : Synth.Tuned(pg.kind), null, 0.8f, Bus.Sfx);
         }
 
-        public void ShowTitle(string text, float fadeIn, float hold, float fadeOut) { titleText = text; StartCoroutine(Fade(v => titleAlpha = v, fadeIn, hold, fadeOut)); }
+        Coroutine titleCo;
+        public void ShowTitle(string text, float fadeIn, float hold, float fadeOut)
+        {
+            titleText = text;
+            if (titleCo != null) StopCoroutine(titleCo);
+            titleCo = StartCoroutine(Fade(v => titleAlpha = v, fadeIn, hold, fadeOut));
+        }
         public void ShowCredits(string text, float fadeIn, float hold, float fadeOut) { creditsText = text; StartCoroutine(Fade(v => creditsAlpha = v, fadeIn, hold, fadeOut)); }
 
         IEnumerator Fade(System.Action<float> set, float a, float h, float b)
@@ -103,7 +109,7 @@ namespace Lulu
             set(0f);
         }
 
-        public void HideTitle() { titleAlpha = 0f; }
+        public void HideTitle() { if (titleCo != null) StopCoroutine(titleCo); titleCo = null; titleAlpha = 0f; }
 
         void OnGUI()
         {

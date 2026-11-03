@@ -1,0 +1,322 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+namespace Lulu
+{
+    /// <summary>
+    /// Plays the whole route by itself for testing: launch a build with
+    ///   -autopilot "C:/some/folder" [-autopilot-speed 4] [-chapter N]
+    /// It drives LuluInput directly (after the real poll), treats normal calibrations as solved
+    /// (CalibrationManager.AutoSolve), screenshots each chapter start and every 40 s, logs per-chapter
+    /// minutes and anything that got stuck, and quits after the epilogue.
+    /// </summary>
+    [DefaultExecutionOrder(-990)]
+    public class Autopilot : MonoBehaviour
+    {
+        string folder;
+        float speed = 4f;
+        Game G => Game.I;
+        Vector3? target;
+        float stuckT, checkT; Vector3 lastPos; string targetName = "";
+        int shot;
+        float nextShot = 5f;
+        StreamWriter log;
+        float wPulse;
+        float started;
+        bool wantRmb, wantLmb, wantJog, wantW;
+        string phase = "", lastPhase = "";
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Init()
+        {
+            string f = Arg("-autopilot");
+            if (string.IsNullOrEmpty(f) || FindAnyObjectByType<Autopilot>() != null) return;
+            var go = new GameObject("Autopilot");
+            DontDestroyOnLoad(go);
+            var a = go.AddComponent<Autopilot>();
+            a.folder = f;
+            if (float.TryParse(Arg("-autopilot-speed") ?? "", out float s)) a.speed = s;
+        }
+
+        static string Arg(string name)
+        {
+            var a = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < a.Length - 1; i++) if (a[i] == name) return a[i + 1];
+            return null;
+        }
+
+        void Start()
+        {
+            Directory.CreateDirectory(folder);
+            log = new StreamWriter(Path.Combine(folder, "autopilot.log"), false) { AutoFlush = true };
+            Log($"autopilot start, speed {speed}");
+            CalibrationManager.AutoSolve = true;
+            Application.logMessageReceived += (c, st, t) => { if (t == LogType.Exception || t == LogType.Error) Log("ERROR " + c + " | " + st.Split('\n')[0]); else if (c.StartsWith("[Lulu]")) Log(c); };
+            started = Time.realtimeSinceStartup;
+        }
+
+        void Log(string s) { log?.WriteLine($"{Time.realtimeSinceStartup - started,7:F1}s  {s}"); }
+
+        Chapter lastChapter = (Chapter)(-1);
+
+        void Update()
+        {
+            if (G == null || G.lulu == null) return;
+            if (!Game.Paused) Time.timeScale = speed;
+            if (G.chapter != lastChapter)
+            {
+                lastChapter = G.chapter;
+                Log($"chapter {G.chapter}");
+                StartCoroutine(Shot("ch" + (int)G.chapter));
+            }
+            if (Time.realtimeSinceStartup - started > nextShot) { nextShot += 40f; StartCoroutine(Shot("t" + (int)(Time.realtimeSinceStartup - started))); }
+
+            wantRmb = wantLmb = wantJog = wantW = false;
+            target = null;
+            Decide();
+            if (phase != lastPhase) { Log($"phase: {phase}  at {G.lulu.transform.position}  mode {G.lulu.mode}"); lastPhase = phase; }
+            Drive();
+        }
+
+        IEnumerator Shot(string name)
+        {
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{shot++:00}_{name}.png"));
+        }
+
+        // ------------------------------------------------------------ decisions per chapter
+
+        void Decide()
+        {
+            var l = G.lulu.transform.position;
+            var cal = G.calibration;
+            if (cal.Busy)
+            {
+                var a = cal.Active;
+                wantRmb = true;
+                if (a.special == CalSpecial.Wind && cal.Ctx.laughed && cal.Ctx.time > 4f) wantRmb = false;    // let it go
+                if (a.special == CalSpecial.Summit && Has("voice")) wantRmb = false;
+                if (a.moving) { target = a.transform.position; wantJog = a.FlatDistance(l) > 1.6f; if (a.FlatDistance(l) < 1.2f) target = null; }
+                if (CalibrationManager.Method == CalMethod.C_Trace) wantLmb = true;
+                phase = "calibrating " + a.displayName;
+                return;
+            }
+            switch (G.chapter)
+            {
+                case Chapter.Title: wantW = Time.frameCount % 60 == 0; break;
+                case Chapter.Wasteland: Wasteland(l); break;
+                case Chapter.Library: Library(l); break;
+                case Chapter.River: River(l); break;
+                case Chapter.ConcertHall: Hall(l); break;
+                case Chapter.Tower: Tower(l); break;
+                case Chapter.Epilogue: wantW = Time.frameCount % 90 == 0; break;
+            }
+        }
+
+        bool Has(string what)
+        {
+            if (what == "voice") { var c5 = FindAnyObjectByType<Chapter5Tower>(); return c5 != null && (bool)typeof(Chapter5Tower).GetField("voiceHeard", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(c5); }
+            return false;
+        }
+
+        SoundSource NextSource(Vector3 l, bool includeOptional = false)
+        {
+            SoundSource best = null; float bd = float.MaxValue;
+            foreach (var s in FindObjectsByType<SoundSource>(FindObjectsSortMode.None))
+            {
+                if (!s.available || s.collected || (s.optional && !includeOptional) || s.special == CalSpecial.Summit) continue;
+                if (s.gameObject.scene.name != SceneFor(G.chapter)) continue;
+                float d = Vector3.Distance(s.transform.position, l);
+                if (d < bd) { bd = d; best = s; }
+            }
+            return best;
+        }
+
+        static string SceneFor(Chapter c) => c switch
+        {
+            Chapter.Wasteland => SpaceStreamer.Wasteland,
+            Chapter.Library => SpaceStreamer.Library,
+            Chapter.River => SpaceStreamer.River,
+            _ => SpaceStreamer.HallTower
+        };
+
+        void Engage(SoundSource s, Vector3 l)
+        {
+            float d = s.FlatDistance(l);
+            float need = s.moving ? s.startRadius * 0.8f : Mathf.Min(2.2f, s.radius * 0.7f);
+            target = s.transform.position; targetName = s.displayName;
+            wantJog = s.moving && d > 3f;
+            if (d < need) { target = s.moving ? s.transform.position : (Vector3?)null; wantRmb = Time.frameCount % 30 < 24; }
+        }
+
+
+        void Wasteland(Vector3 l)
+        {
+            var s = NextSource(l);
+            if (s != null) { Engage(s, l); phase = "ch1 " + s.displayName; return; }
+            target = new Vector3(0, 9f, 404f); targetName = "library door"; phase = "ch1 walk";
+            if (!G.calibration.allowSessions) target = null;
+        }
+
+        static readonly Vector3 Hub = new Vector3(0, 8, 420);
+
+        void Library(Vector3 l)
+        {
+            var c2 = FindAnyObjectByType<Chapter2Library>();
+            if (PostFX.I != null && PostFX.I.memory > 0.5f) { wantLmb = true; phase = "memory"; return; }
+            if (G.lulu.mode == MoveMode.Scripted) { wantRmb = true; phase = "reach"; return; }
+            var s = NextSource(l);
+            Vector3 goal;
+            if (s != null) goal = s.transform.position;
+            else if (c2 != null && c2.Done) goal = new Vector3(0, 5.5f, 476f);
+            else goal = new Vector3(0, 8f, 462.5f);
+            // corridors open off the round hall: walk out of one corridor's mouth and into the next one's
+            int mine = Corr(l), theirs = Corr(goal);
+            if (mine != theirs)
+            {
+                if (mine != 0 && Vector3.Distance(Flat(l), Flat(Mouth(mine))) > 1.2f && Corr(l) == mine) { target = Mouth(mine); targetName = "out of corridor"; phase = "ch2 corridor out"; return; }
+                if (theirs != 0 && Vector3.Distance(Flat(l), Flat(Mouth(theirs))) > 1.2f && Vector3.Distance(Flat(l), Flat(goal)) > Vector3.Distance(Flat(Mouth(theirs)), Flat(goal))) { target = Mouth(theirs); targetName = "into corridor"; phase = "ch2 corridor in"; return; }
+            }
+            if (s != null) { Engage(s, l); phase = "ch2 " + s.displayName; return; }
+            target = goal; targetName = "back door"; phase = "ch2 out";
+        }
+
+        // 0 hall, 1 left corridor, 2 right, 3 ahead (and on through the back door)
+        static int Corr(Vector3 p) => p.x < -15.5f ? 1 : p.x > 15.5f ? 2 : p.z > 435.5f ? 3 : 0;
+        static Vector3 Mouth(int c) => c == 1 ? new Vector3(-13.5f, 8, 420) : c == 2 ? new Vector3(13.5f, 8, 420) : c == 3 ? new Vector3(0, 8, 433.5f) : Hub;
+
+        void River(Vector3 l)
+        {
+            var c3 = FindAnyObjectByType<Chapter3River>();
+            if (G.lulu.mode != MoveMode.Boat) { target = new Vector3(0, 5.5f, 476f); targetName = "boat"; phase = "to boat"; return; }
+            var boat = c3.boat;
+            phase = "boat " + boat.state;
+            if (PostFX.I != null && PostFX.I.memory > 0.5f) { wantRmb = true; return; }
+            var s = NextSource(l);
+            float steer = 0f;
+            if (s != null && s.transform.position.z > l.z - 1f && s.transform.position.z < l.z + 40f) steer = Mathf.Clamp((s.transform.position.x - boat.transform.position.x) * 0.3f, -1f, 1f);
+            moveOverride = new Vector2(steer, boat.state == Boat.State.Rowing ? 1f : 0f);
+            if (s != null && s.FlatDistance(l) < 3f) wantRmb = Time.frameCount % 30 < 24;
+        }
+
+        Vector2? moveOverride;
+
+        void Hall(Vector3 l)
+        {
+            var c4 = FindAnyObjectByType<Chapter4Hall>();
+            if (G.lulu.mode != MoveMode.Walk) return;
+            bool fled = G.swarm.WhiteColumnCount == 0 && G.music.slipped;
+            target = fled ? c4.stair.StepPos(1) + Vector3.up * 0.3f : new Vector3(0, -10f, 1826f);
+            targetName = fled ? "stair" : "hall";
+            phase = "ch4 " + targetName;
+            if (!fled && Vector3.Distance(Flat(l), Flat(target.Value)) < 3f) target = null;
+        }
+
+        void Tower(Vector3 l)
+        {
+            var c5 = FindAnyObjectByType<Chapter5Tower>();
+            if (G.lulu.mode == MoveMode.Climb)
+            {
+                wPulse += Time.unscaledDeltaTime;
+                if (wPulse > 0.25f) { wPulse = 0f; wantW = true; }
+                if (c5.stair.stalled) { phase = "stalled"; wantW = false; }
+                // in the dark: left, then right; then reach for her
+                if (PostFX.I.black > 0.9f) { wantLmb = Time.frameCount % 120 < 3; wantRmb = Time.frameCount % 120 > 60 && Time.frameCount % 120 < 63; phase = "dark"; }
+                else if (PostFX.I.memory > 0.5f) { holdW = true; phase = "her"; }
+                return;
+            }
+            if (G.lulu.mode == MoveMode.Walk && c5.summitSource.available)
+            {
+                Engage(c5.summitSource, l);
+                phase = "summit";
+            }
+        }
+
+        bool holdW;
+
+        // ------------------------------------------------------------ input
+
+        void Drive()
+        {
+            var l = G.lulu.transform;
+            var cam = G.cam;
+            Vector2 move = Vector2.zero;
+            if (moveOverride.HasValue) { move = moveOverride.Value; moveOverride = null; }
+            else if (target.HasValue)
+            {
+                Vector3 d = Flat(target.Value - l.position);
+                if (d.magnitude > 0.6f)
+                {
+                    cam.yaw = Mathf.LerpAngle(cam.yaw, Quaternion.LookRotation(d).eulerAngles.y, Time.unscaledDeltaTime * 6f);
+                    // movement is relative to the real camera (which may be in a close-up), as for a player
+                    float camYaw = cam.transform.eulerAngles.y;
+                    float ang = Mathf.DeltaAngle(camYaw, Quaternion.LookRotation(d).eulerAngles.y) * Mathf.Deg2Rad;
+                    move = new Vector2(Mathf.Sin(ang), Mathf.Cos(ang));
+                }
+                // stuck detection
+                // stuck = moved less than 0.5 m in the last 3 real seconds while trying to go somewhere
+                checkT += Time.unscaledDeltaTime;
+                if (checkT > 3f)
+                {
+                    bool barely = Vector3.Distance(l.position, lastPos) < 0.5f && d.magnitude > 1.5f && G.lulu.mode == MoveMode.Walk && !G.calibration.Busy;
+                    stuckT = barely ? stuckT + checkT : 0f;
+                    checkT = 0f; lastPos = l.position;
+                }
+                if (stuckT > 12f)
+                {
+                    Log($"STUCK going to {targetName} at {l.position} ({phase}); nudging");
+                    G.lulu.Teleport(l.position + d.normalized * 2f + Vector3.up * 0.5f, l.eulerAngles.y);
+                    stuckT = 0f;
+                }
+            }
+            if (holdW) { move.y = 1f; holdW = false; }
+            if (wantW) LuluInput.AnyKeyDown = true;          // the title and the end wait for any key, even while blocked
+            if (Game.Paused || LuluInput.Blocked) return;
+            LuluInput.Move = move;
+            LuluInput.Jog = wantJog;
+            bool prevR = rHeld;
+            rHeld = wantRmb;
+            LuluInput.RmbHeld = rHeld;
+            LuluInput.RmbDown = rHeld && !prevR;
+            LuluInput.RmbUp = !rHeld && prevR;
+            bool prevL = lHeld;
+            lHeld = wantLmb;
+            LuluInput.LmbHeld = lHeld;
+            LuluInput.LmbDown = lHeld && !prevL;
+            LuluInput.LmbUp = !lHeld && prevL;
+            if (wantW) { LuluInput.ForwardDown = true; }
+            LuluInput.ForwardHeld = LuluInput.ForwardHeld || move.y > 0.5f;
+            LuluInput.AnyKeyDown = LuluInput.AnyKeyDown || wantW || LuluInput.LmbDown || LuluInput.RmbDown;
+        }
+
+        bool rHeld, lHeld;
+
+        static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0, v.z);
+
+        void OnDestroy() { log?.Dispose(); }
+
+        void LateUpdate()
+        {
+            if (G != null && G.chapter == Chapter.Epilogue && !quitting && Time.realtimeSinceStartup - started > 10f && UnityEngine.SceneManagement.SceneManager.sceneCount == 1 && FindAnyObjectByType<Chapter1Wasteland>() == null)
+            { }
+        }
+
+        bool quitting;
+
+        void OnApplicationQuit() { Log("quit"); foreach (var kv in ChapterTimer.Minutes) Log($"minutes {kv.Key}: {kv.Value:F2} (game time x{speed})"); }
+
+        /// <summary>The epilogue ends by loading the title; autopilot stops there.</summary>
+        void OnEnable() { UnityEngine.SceneManagement.SceneManager.sceneLoaded += Loaded; }
+        void OnDisable() { UnityEngine.SceneManagement.SceneManager.sceneLoaded -= Loaded; }
+        int bootLoads;
+        void Loaded(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m)
+        {
+            if (s.name != "00_Boot") return;
+            bootLoads++;
+            if (bootLoads >= 2) { Log("back at title: route complete"); StartCoroutine(QuitSoon()); }
+        }
+        IEnumerator QuitSoon() { quitting = true; yield return new WaitForSecondsRealtime(3f); Application.Quit(); }
+    }
+}

@@ -73,6 +73,12 @@ namespace Lulu.EditorTools
             go.transform.localScale = scale;
             go.GetComponent<Renderer>().sharedMaterial = mat != null ? mat : M(c);
             if (!collider) UnityEngine.Object.DestroyImmediate(go.GetComponent<Collider>());
+            else if (t == PrimitiveType.Cylinder)
+            {
+                // a primitive cylinder's collider is a capsule: a flat disc becomes a huge sphere. Use the mesh.
+                UnityEngine.Object.DestroyImmediate(go.GetComponent<Collider>());
+                go.AddComponent<MeshCollider>().sharedMesh = go.GetComponent<MeshFilter>().sharedMesh;
+            }
             return go;
         }
 

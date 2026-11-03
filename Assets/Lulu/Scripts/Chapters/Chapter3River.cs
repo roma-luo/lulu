@@ -1,0 +1,282 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Lulu
+{
+    /// <summary>
+    /// 三 · 河 · 中午 (about 8 min). Row the boat and join sounds without straightening them (no standard, no
+    /// failure, a phrase instead of the ding-dong); orange fireflies multiply into a ribbon that drives the
+    /// boat; the reflection memory; the wind he holds and does not calibrate; the rush to the tower.
+    /// </summary>
+    public class Chapter3River : ChapterScript
+    {
+        public override Chapter Id => Chapter.River;
+
+        public Boat boat;
+        public Zone boatZone;
+        public List<SoundSource> sources = new List<SoundSource>();
+        public SoundSource wind;
+        public RiverLife life;
+        public float slowEndZ = 970f, windZ = 1330f, endZ = 1670.5f;
+        public Vector3 dock = new Vector3(0, 6, 468);
+
+        int joined;
+        bool riding, windDone, memoryDone;
+        static readonly string[] layers = { "ch3_marimba", "ch3_harp", "ch3_flute", "ch3_perc" };
+        AudioSource water, windLoop;
+        float lookDown;
+
+        public override Vector3 JumpInPosition => dock;
+
+        public override void PrepareJumpIn()
+        {
+            Persist.AfterLibrary(Swarm, dock);
+            Persist.EnsureDog(dock + Vector3.right);
+            G.timeOfDay.SetGoal(0.32f, true);
+        }
+
+        protected override IEnumerator Run()
+        {
+            // strings and guitar open up at the threshold
+            Music.Set("ch2_harp", 0f, 3f); Music.Set("ch2_flute", 0f, 3f); Music.Set("theme", 0f, 3f);
+            Music.Set("ch2_pages", 0f, 4f); Music.Set("ch2_steps", 0f, 4f); Music.Set("ch2_talk", 0f, 4f);
+            Music.Set("ch3_strings", 1f, 2f); Music.Set("ch3_guitar", 0.8f, 3f);
+            G.timeOfDay.goal = 0.45f;
+            G.streamer.Unload(SpaceStreamer.Wasteland);
+            water = LuluAudio.Loop(Synth.WaterLoop, boat.transform, 0.4f, Bus.World, true, 2f, 30f);
+            foreach (var s in sources) s.special = CalSpecial.Join;
+            Cal.overrideSuccess = OnJoined;
+            if (Dog != null) { Dog.mode = DogMode.Guide; Dog.route.Clear(); Dog.route.Add(boat.bow.position); Dog.routeIndex = 0; }
+
+            yield return new WaitUntil(() => boatZone.Inside);
+
+            // aboard: he sits, the dog hops onto the bow
+            Lulu.Attach(boat.seat, MoveMode.Boat);
+            Body.sitting = true;
+            if (Dog != null) { Dog.mode = DogMode.Ride; }
+            Cam.SetProfile(new CamProfile { distance = 3.4f, shoulder = 0.3f, pivotHeight = 1.4f, pitch = 12f, fov = 58f, minPitch = -20f, maxPitch = 70f }, 1.5f);
+            boat.state = Boat.State.Rowing;
+            Swarm.cloudTarget = (i, t) => boat.transform.position + Quaternion.Euler(0, t * 30f + i * 13f, 0) * new Vector3(0, 1f + (i % 9) * 0.25f, 1.5f + (i % 7) * 0.6f);
+            bool libraryUnloaded = false;
+
+            // rowing until the 500 m mark or six sounds, whichever first (J01)
+            while (boat.transform.position.z < slowEndZ && joined < 6)
+            {
+                if (!libraryUnloaded && boat.transform.position.z > dock.z + 150f) { libraryUnloaded = true; G.streamer.Unload(SpaceStreamer.Library); }
+                yield return null;
+            }
+            if (!libraryUnloaded) G.streamer.Unload(SpaceStreamer.Library);
+
+            // the ribbon: oranges push the boat, it rides by itself; only A/D and the camera
+            riding = true;
+            Cal.allowSessions = false;                // riding: holding RMB past a sound joins it by itself
+            boat.state = Boat.State.Riding;
+            boat.targetRide = 5.5f;
+            Swarm.SetCloudCount(Swarm.cloudCount + 250);
+            Swarm.cloudTarget = Ribbon;
+            Music.Set("ch3_perc", 1f, 3f);
+
+            // the reflection memory: look down at the water for 1.5 s, or at 70 % of the way it comes by itself
+            float autoZ = slowEndZ + (windZ - slowEndZ) * 0.7f;
+            while (!memoryDone)
+            {
+                if (Cam.pitch > 32f) lookDown += Time.deltaTime; else lookDown = 0f;
+                if (lookDown > 1.5f || boat.transform.position.z > autoZ) yield return ReflectionMemory();
+                if (boat.transform.position.z > SpaceStreamerHallPreloadZ) G.streamer.Load(SpaceStreamer.HallTower);
+                yield return null;
+            }
+            G.streamer.Load(SpaceStreamer.HallTower);
+
+            yield return new WaitUntil(() => boat.transform.position.z >= windZ);
+            yield return Wind();
+
+            // the rush: brighter than every white light behind him put together
+            boat.state = Boat.State.Riding;
+            boat.targetRide = 9f;
+            Cam.SetProfile(new CamProfile { distance = 3.8f, shoulder = 0.2f, pivotHeight = 1.5f, pitch = 4f, fov = 62f, minPitch = -20f, maxPitch = 60f }, 2f);
+            Music.Set("ch3_climax", 1f, 2f);
+            Swarm.cloudBrightness = 1.6f;
+            Swarm.orangeBrightness = 1.6f;
+            G.timeOfDay.goal = 0.55f;
+            yield return new WaitUntil(() => boat.transform.position.z >= endZ - 0.5f);
+
+            // the river hits the white disc and is gone; the music stops dead; no cut (J06)
+            boat.state = Boat.State.Aground;
+            Music.SilenceAll(0f);
+            if (water != null) LuluAudio.SetVolume(water, 0f);
+            if (windLoop != null) LuluAudio.SetVolume(windLoop, 0f);
+            Cam.shake = 0.6f;
+            yield return Wait(0.3f);
+            Cam.shake = 0f;
+            Cal.overrideSuccess = null;
+            Cal.allowSessions = true;
+            Swarm.cloudBrightness = 1f; Swarm.orangeBrightness = 1f;
+            Done = true;
+            var next = FindAnyObjectByType<Chapter4Hall>();
+            while (next == null) { G.streamer.Load(SpaceStreamer.HallTower); yield return null; next = FindAnyObjectByType<Chapter4Hall>(); }
+            next.boat = boat;
+            next.Begin();
+        }
+
+        const float SpaceStreamerHallPreloadZ = 1180f; // 60 % of the river
+
+        Vector3 Ribbon(int i, float t)
+        {
+            // a long, flowing band of light around and behind the boat
+            Vector3 b = boat.transform.position;
+            float along = (i % 200) / 200f;
+            float ang = t * 2.2f + along * 12f + (i / 200) * 0.7f;
+            float r = 1.6f + (i % 5) * 0.3f;
+            return b + new Vector3(Mathf.Cos(ang) * r, 1.2f + Mathf.Sin(ang) * r * 0.6f, -along * 18f + 2f);
+        }
+
+        bool OnJoined(SoundSource s)
+        {
+            if (s.special != CalSpecial.Join) return false;
+            Join(s, Body.PalmPoint);
+            return true;
+        }
+
+        void Join(SoundSource s, Vector3 from)
+        {
+            // it joins on to the one before; the tune gets longer (J02)
+            var col = Swarm.columns.Find(c => c.river);
+            if (col == null) col = Swarm.AddColumn("River", SoundKind.RiverPetal, Color.white, 0, from, true);
+            Swarm.AddToColumn(col, from);
+            LuluAudio.Play(Synth.JoinPhrase(joined), null, 0.8f, Bus.Sfx);
+            if (joined < layers.Length) Music.Set(layers[joined], 1f, 2f);
+            joined++;
+            boat.collected = joined;
+            // dozens of orange fireflies out of the flowers and the water at once
+            Vector3 at = s.transform.position;
+            int before = Swarm.cloudCount;
+            Swarm.cloudSpawn = i => at + Random.insideUnitSphere * 2.5f;
+            Swarm.SetCloudCount(before + 45);
+            Swarm.RespawnCloud(before, before + 45);
+            if (life != null) life.rippleZ = at.z;
+            s.MarkCalibrated();
+        }
+
+        IEnumerator ReflectionMemory()
+        {
+            memoryDone = true;
+            var l = Lulu.transform;
+            var warm = new Material(Mats.AdditiveBase) { mainTexture = Mats.Glow, color = new Color(1f, 0.55f, 0.2f, 0.6f) };
+            var mem = new GameObject("Memory_River").transform;
+            System.Func<Vector3> anchor = () => boat.transform.position + boat.transform.right * 2.6f + Vector3.up * 0.06f + boat.transform.forward * 2f;
+            mem.position = anchor();
+            // the girl (about 8) and her mechanical dog at the pond: pounce, miss, splash, laugh late
+            var girl = MakeFigure(mem, warm, 0.5f, out var girlHead);
+            var pup = MakeFigure(mem, warm, 0.18f, out _);
+            PostFX.I.memory = 1f;
+            Cam.SetOverride(() => CamPose.LookAt(l.position + Vector3.up * 1.6f - boat.transform.forward * 0.6f + boat.transform.right * 0.8f, mem.position, 50f), 2f);
+            if (Dog != null) Dog.Bark();
+            float t = 0f; bool reaching = false; float reachT = 0f; bool laughed = false;
+            while (true)
+            {
+                float dt = Time.deltaTime; t += dt;
+                mem.position = anchor();
+                float jump = Mathf.Abs(Mathf.Sin(t * 1.6f));
+                girl.localPosition = new Vector3(Mathf.Sin(t * 0.8f) * 0.4f, -jump * 0.15f, 0);
+                girl.localRotation = Quaternion.Euler(180f + jump * 25f, 0, 0);          // upside down: it is a reflection
+                pup.localPosition = new Vector3(0.6f + Mathf.Sin(t * 3.2f) * 0.3f, -Mathf.Abs(Mathf.Sin(t * 4f)) * 0.12f, 0.3f);
+                pup.localRotation = Quaternion.Euler(180f, t * 90f, 0);
+                if (!laughed && t > 6f) { laughed = true; LuluAudio.Play(Synth.Laugh, mem.position, 0.6f, Bus.Voice); if (Dog != null) Dog.Bark(); }
+                if (!reaching && ((t > 10f && LuluInput.RmbHeld) || t > 18f)) { reaching = true; Body.pose = HandPose.Reach; }
+                if (reaching)
+                {
+                    reachT += dt;
+                    Body.reachTarget = mem.position;
+                    if (reachT > 1.4f) break;   // his hand touches the water
+                }
+                yield return null;
+            }
+            // the reflection breaks into a riverful of starlight
+            int before = Swarm.cloudCount;
+            Vector3 at = mem.position;
+            Swarm.cloudSpawn = i => at + new Vector3(Random.Range(-3f, 3f), 0.05f, Random.Range(-3f, 6f));
+            Swarm.SetCloudCount(before + 300);
+            Swarm.RespawnCloud(before, before + 300);
+            LuluAudio.Play(Synth.JoinPhrase(99), at, 0.6f, Bus.Sfx);
+            Destroy(mem.gameObject);
+            PostFX.I.memory = 0f;
+            Body.pose = HandPose.Down;
+            Cam.ClearOverride(1.5f);
+        }
+
+        Transform MakeFigure(Transform parent, Material m, float h, out Transform head)
+        {
+            var root = new GameObject("fig").transform; root.SetParent(parent, false);
+            var b = GameObject.CreatePrimitive(PrimitiveType.Capsule); Destroy(b.GetComponent<Collider>());
+            b.transform.SetParent(root, false); b.transform.localScale = new Vector3(h * 0.5f, h * 0.5f, h * 0.5f); b.transform.localPosition = Vector3.up * h * 0.5f;
+            b.GetComponent<Renderer>().sharedMaterial = m;
+            var hd = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(hd.GetComponent<Collider>());
+            hd.transform.SetParent(root, false); hd.transform.localScale = Vector3.one * h * 0.4f; hd.transform.localPosition = Vector3.up * h * 1.15f;
+            hd.GetComponent<Renderer>().sharedMaterial = m;
+            head = hd.transform;
+            return root;
+        }
+
+        IEnumerator Wind()
+        {
+            // a great wind head-on; for the first time every flower bows at once (J05)
+            boat.state = Boat.State.Held;
+            windLoop = LuluAudio.Loop(Synth.WindLoop(true), null, 0.9f, Bus.World, false);
+            Cam.shake = 0.25f;
+            yield return Tween(1.5f, u => { if (life != null) life.windBend = u; });
+            wind.available = true;
+            wind.special = CalSpecial.Wind;
+            Cal.allowSessions = true;
+            Cal.overrideSuccess = null;
+            while (!windDone)
+            {
+                wind.transform.position = boat.bow.position + boat.transform.forward * 0.8f + Vector3.up * 0.6f;
+                yield return null;
+            }
+            // the wind becomes orange fireflies; his oranges flare up
+            Cal.allowSessions = false;
+            Cam.shake = 0f;
+            int before = Swarm.cloudCount;
+            Vector3 at = Body.PalmPoint;
+            Swarm.cloudSpawn = i => at + Random.insideUnitSphere * 0.5f;
+            Swarm.SetCloudCount(before + 1200);
+            Swarm.RespawnCloud(before, before + 1200);
+            Swarm.cloudTarget = Ribbon;
+            if (windLoop != null) LuluAudio.SetVolume(windLoop, 0.25f);
+            StartCoroutine(Tween(4f, u => { if (life != null) life.windBend = 1f - u; }));
+        }
+
+        void OnEnable() { if (Game.I != null) Game.I.calibration.SessionEnded += OnSession; }
+        void Start() { if (Game.I != null) { Game.I.calibration.SessionEnded -= OnSession; Game.I.calibration.SessionEnded += OnSession; } }
+        void OnDisable() { if (Game.I != null && Game.I.calibration != null) Game.I.calibration.SessionEnded -= OnSession; }
+
+        void OnSession(SoundSource s, CalResult r, float held)
+        {
+            if (s == wind && r == CalResult.Done) { windDone = true; wind.collected = true; wind.available = false; }
+        }
+
+        void Update()
+        {
+            if (!Running || Done || boat == null) return;
+            // the dog rides on the bow and barks at the nearest sound
+            if (Dog != null && Dog.mode == DogMode.Ride)
+            {
+                Dog.transform.SetPositionAndRotation(boat.bow.position, boat.transform.rotation);
+                var near = NearestUncollected(boat.transform.position, 10f);
+                Dog.listening = near != null;
+                if (near != null) { Dog.listenTarget = near.transform.position; if (Random.value < Time.deltaTime * 0.3f) Dog.Bark(); }
+            }
+            // slow down beside a sound so it can be held (J01)
+            var s = NearestUncollected(boat.transform.position, 3.5f);
+            boat.slowNear = s != null && s.special == CalSpecial.Join ? 1f : 0f;
+            // riding: holding RMB past a sound joins it by itself
+            if (riding && s != null && s.special == CalSpecial.Join && LuluInput.RmbHeld && !Cal.Busy)
+            {
+                Body.pose = HandPose.Cupped;
+                Join(s, s.transform.position);
+            }
+            G.timeOfDay.goal = Mathf.Max(G.timeOfDay.goal, Mathf.Lerp(0.42f, 0.5f, Mathf.InverseLerp(470f, endZ, boat.transform.position.z)));
+        }
+    }
+}
