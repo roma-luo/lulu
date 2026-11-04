@@ -64,7 +64,8 @@ namespace Lulu
             Swarm.cloudTarget = (i, t) => Lulu.transform.position + Quaternion.Euler(0, t * 25f + i * 11f, 0) * new Vector3(0, 0.8f + (i % 9) * 0.2f, 1.2f + (i % 7) * 0.5f);
 
             // down into the hall
-            yield return new WaitUntil(() => hallZone.Inside);
+            // walking round the rim instead of down into the hall still starts it, once he is past the middle
+            yield return new WaitUntil(() => hallZone.Inside || Lulu.transform.position.z > hallCenter.z + 25f);
             G.streamer.Unload(SpaceStreamer.River);
             Music.Set("ch4_box", 1f, 3f);                  // clear, for the first time, almost painful
             yield return Tween(4f, u => tracks.intensity = u);
@@ -153,7 +154,7 @@ namespace Lulu
                 first.target = stair != null ? stair.StepPos(3) + Vector3.up * 1.2f : up + Vector3.up * 1.5f;
             }
 
-            yield return new WaitUntil(() => firstStep.Entered);
+            yield return new WaitUntil(() => firstStep.Inside);
             Done = true;
             var next = FindAnyObjectByType<Chapter5Tower>();
             next.Begin();

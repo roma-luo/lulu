@@ -24,6 +24,7 @@ namespace Lulu.EditorTools
                    && Player(Root + "/LuluLab/LuluLab.exe", new[] { "90_CalibrationLab" });
             if (!ok) { if (Application.isBatchMode) EditorApplication.Exit(1); return; }
             File.WriteAllText(Root + "/试玩说明 README.txt", Instructions, new System.Text.UTF8Encoding(true));
+            File.WriteAllText(Root + "/Explore the world.bat", "@echo off\r\nstart \"\" \"%~dp0Lulu\\Lulu.exe\" -explore\r\n");
             string zip = $"Builds/Lulu_playtest_{System.DateTime.Now:yyyyMMdd}.zip";
             if (File.Exists(zip)) File.Delete(zip);
             ZipFile.CreateFromDirectory(Root, zip, System.IO.Compression.CompressionLevel.Optimal, false);
@@ -61,7 +62,11 @@ namespace Lulu.EditorTools
   WASD 走，Shift 小跑，鼠标转镜头，按住右键调音，左键在回忆和黑暗里用，Tab 打开声音册，Esc 暂停。
   画面全黑、完全没有声音的时候，游戏并没有卡死。
 
-三、交回
+三、逛世界（可选）  双击 Explore the world.bat
+  没有剧情，整个世界一次加载，可以从荒原一路走到塔下，看空间布局和距离感。
+  WASD 走，Shift 小跑，Ctrl 六倍速，F 飞行（Q/E 升降），数字键 1 到 8 跳到各个地点，M 开关地图。
+
+四、交回
   请把 Lulu\playtest_logs 和 LuluLab\playtest_logs 两个文件夹打包发回来。
   里面记录了每次调音用了多久、失败了几次，以及每一章玩了几分钟。
 

@@ -43,7 +43,7 @@ namespace Lulu
         public float orbitSpeed = 2.2f;
         public bool orbitEnabled = true;
         public float collisionRadius = 0.18f;
-        public LayerMask collisionMask = ~0;
+        public LayerMask collisionMask = ~(1 << 2);   // Ignore Raycast = invisible story gates, which must not bump the camera
 
         [Tooltip("Extra pull back / up, e.g. the crest of the slope.")]
         public float extraDistance, extraHeight;

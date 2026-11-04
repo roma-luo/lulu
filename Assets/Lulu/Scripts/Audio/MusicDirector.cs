@@ -73,10 +73,39 @@ namespace Lulu
                 l.stem = src; n++;
             }
             if (n > 0) Debug.Log($"[Lulu] {n} music stems loaded");
+            beds = layers["bed_d"].stem != null || layers["bed_e"].stem != null || layers["bed_f"].stem != null;
+        }
+
+        // ---------- beds: the chosen AI tracks (D, E, F) under the game until real stems exist ----------
+        // A bed plays the whole track in a loop. While beds are in, the synth's melodic layers feed their bed
+        // instead of playing (more of them on = a louder bed); the synth layers that ARE gameplay keep playing:
+        // the collected sounds' rhythms, the music box and its late breath, the march, the heartbeat.
+        static readonly Dictionary<string, string> bedFor = new Dictionary<string, string>
+        {
+            { "ch2_harp", "bed_d" }, { "ch2_flute", "bed_d" }, { "theme", "bed_d" }, { "summit", "bed_d" },
+            { "ch3_strings", "bed_e" }, { "ch3_guitar", "bed_e" }, { "ch3_marimba", "bed_e" }, { "ch3_harp", "bed_e" },
+            { "ch3_flute", "bed_e" }, { "ch3_climax", "bed_e" }, { "ch5_climax", "bed_e" },
+            { "ch5_strings", "bed_f" }, { "epilogue", "bed_f" },
+        };
+        static readonly Dictionary<string, float> bedBpm = new Dictionary<string, float> { { "bed_d", 60f }, { "bed_e", 56f }, { "bed_f", 58f } };
+        readonly Dictionary<string, float> feeders = new Dictionary<string, float>();
+        bool beds;
+
+        void UpdateBed(string bed, float fade)
+        {
+            int n = 0;
+            foreach (var kv in feeders) if (bedFor[kv.Key] == bed && kv.Value > 0.01f) n++;
+            float level = n == 0 ? 0f : Mathf.Clamp01(0.55f + 0.09f * n);
+            if (layers.TryGetValue(bed, out var l)) { l.target = level; l.fade = Mathf.Max(0.01f, fade); }
+            // the rhythm layers follow the bed's tempo (the climb sets its own 50 bpm afterwards)
+            if (n > 0 && bedBpm.TryGetValue(bed, out var b)) bpm = b;
         }
 
         void Define()
         {
+            Add("bed_d", (s, t, l) => { });
+            Add("bed_e", (s, t, l) => { });
+            Add("bed_f", (s, t, l) => { });
             // chapter 1 has no sequenced music: the piano single notes are played by footsteps.
             Add("ch2_harp", (s, t, l) => { var c = Chord(s); engine.Schedule(t, Inst.Harp, c[(int)(s % 3)] + 24, 0.35f * l); });
             Add("ch2_flute", (s, t, l) => { if (s % 4 == 0) engine.Schedule(t, Inst.Flute, Theme.Note((int)(s / 4)) + 12, 0.25f * l, (float)BeatLen * 1.8f); });
@@ -128,6 +157,12 @@ namespace Lulu
         /// <summary>Fade a layer towards a level (0..1) over `fade` seconds.</summary>
         public void Set(string name, float level, float fade = 2f)
         {
+            if (beds && bedFor.TryGetValue(name, out var bed) && layers[bed].stem != null)
+            {
+                feeders[name] = level;
+                UpdateBed(bed, fade);
+                return;
+            }
             if (layers.TryGetValue(name, out var l)) { l.target = level; l.fade = Mathf.Max(0.01f, fade); }
             else Debug.LogWarning("[Lulu] unknown music layer " + name);
         }
@@ -136,6 +171,7 @@ namespace Lulu
 
         public void SilenceAll(float fade = 0.01f)
         {
+            feeders.Clear();
             foreach (var l in layers.Values) { l.target = 0f; l.fade = fade; if (fade <= 0.02f) l.level = 0f; }
             if (fade <= 0.02f) engine.StopAll();
         }

@@ -19,6 +19,7 @@ namespace Lulu
         public MechDog dog;
         public List<Transform> dogRoute = new List<Transform>();
         public Zone backDoor;
+        public GameObject backDoorGate;
         public Vector3 entrance = new Vector3(0, 8, 404);
 
         readonly List<Transform> flyingPages = new List<Transform>();
@@ -112,8 +113,9 @@ namespace Lulu
             Lulu.mode = MoveMode.Walk;
             Body.pose = HandPose.Down;
             yield return WakeDog();
+            if (backDoorGate != null) backDoorGate.SetActive(false);     // the way out only opens now
 
-            yield return new WaitUntil(() => backDoor.Entered);
+            yield return new WaitUntil(() => backDoor.Inside);
             Done = true;
             var next = FindAnyObjectByType<Chapter3River>();
             while (next == null) { G.streamer.Load(SpaceStreamer.River); yield return null; next = FindAnyObjectByType<Chapter3River>(); }

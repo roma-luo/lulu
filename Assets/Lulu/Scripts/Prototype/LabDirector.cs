@@ -33,6 +33,7 @@ namespace Lulu
             g.SetChapter(Chapter.Lab);
             g.timeOfDay.SetGoal(0.3f, true);
             g.calibration.showLabReadout = true;
+            CalibrationManager.GreyboxHints = false;         // the lab tests whether it reads without text
             RebuildQueue();
             g.calibration.SessionEnded += OnEnded;
             g.lulu.GetComponent<LuluFootsteps>().volume = 0.3f;
@@ -111,8 +112,6 @@ namespace Lulu
                 }
 
             GUI.Label(new Rect(20, 16, 900, 26), $"CALIBRATION LAB   method: {CalibrationManager.Method}   (1 A · 2 C · 3 F · 4 H, F1 panel)", st);
-            if (g != null && g.calibration.Current != null && g.calibration.Busy)
-                GUI.Label(new Rect(20, 40, 900, 26), g.calibration.Current.Hint, st);
             if (!panel || g == null) return;
 
             float w = 380 * S, x = Screen.width - w - 16, y = 16;
@@ -127,6 +126,8 @@ namespace Lulu
                 if (GUILayout.Toggle(CalibrationManager.Method == m, m.ToString().Substring(0, 1), "Button")) if (!g.calibration.Busy) CalibrationManager.SetMethod(m);
             GUILayout.EndHorizontal();
             if (GUILayout.Button("Reset all sounds")) foreach (var s in FindObjectsByType<SoundSource>(FindObjectsSortMode.None)) s.ResetSource();
+
+            CalibrationManager.GreyboxHints = GUILayout.Toggle(CalibrationManager.GreyboxHints, " show the how-to line (off = testing without text)");
 
             GUILayout.Space(8);
             GUILayout.Label($"D01 · starting columns: {Story.StartColumns}");
