@@ -1,0 +1,429 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Lulu
+{
+    /// <summary>
+    /// 五 · 塔 · 夜 (about 8 min). One step per beat up about 100 steps while the silencing field strips the
+    /// sound layer by layer; the dog stops; the shell turns to sand; W stops working; he falls without a sound.
+    /// Absolute black and silence until the player taps: left hand, a late "da"; right hand, another.
+    /// She appears and reaches; the star river breaks the silence and lifts him to the summit. He holds every
+    /// sound he ever collected until he hears "Lulu.", and lets go.
+    /// </summary>
+    public class Chapter5Tower : ChapterScript
+    {
+        public override Chapter Id => Chapter.Tower;
+
+        public StairClimb stair;
+        public SilenceRipples ripples;
+        public HallTracks tracks;
+        public RobotRings robots;
+        public Vector3 hallCenter = new Vector3(0, -10, 1830);
+        public SoundSource summitSource;
+        public Transform antennaTip;
+        public EpilogueScript epilogue;
+        public float summitRadius = 7f;
+
+        LuluFootsteps steps;
+        int dogStopStep = 40;
+        bool voiceHeard;
+        Coroutine sequence;
+        float voiceAt = -1f;
+
+        public override Vector3 JumpInPosition => stair != null ? stair.StepPos(0) : transform.position;
+
+        public override void PrepareJumpIn()
+        {
+            Persist.AfterLibrary(Swarm, JumpInPosition);
+            var river = Swarm.AddColumn("River", SoundKind.RiverPetal, Color.white, 0, null, true);
+            for (int i = 0; i < 6; i++) Swarm.AddToColumn(river, JumpInPosition + Vector3.up);
+            // the white columns are already in the music box
+            foreach (var c in Swarm.columns) if (!c.river) { c.absorbed = true; c.pos.Clear(); c.vel.Clear(); if (Swarm.harmony != null) Swarm.harmony.SetVoice(c.voice, false); }
+            foreach (var o in Swarm.oranges) if (o != Swarm.First) o.alive = false;
+            var d = Persist.EnsureDog(stair.StepPos(4));
+            d.eyes = 1f;
+            Body.grey = 0.6f;
+            PostFX.I.desaturate = -0.55f;
+            Music.slipped = true;
+            Music.Set("ch4_box", 1f, 0.1f); Music.Set("ch4_march", 1f, 0.1f); Music.Set("ch4_breath", 1f, 0.1f);
+            G.timeOfDay.SetGoal(0.72f, true);
+        }
+
+        protected override IEnumerator Run()
+        {
+            if (antennaTip == null) { var t = GameObject.Find("AntennaTip"); if (t != null) antennaTip = t.transform; }
+            if (epilogue.antennaTip == null) epilogue.antennaTip = antennaTip;
+            G.soundBookAllowed = false;                        // from chapter 5 the book cannot be opened
+            Cal.allowSessions = false;
+            Lulu.canJog = false;
+            steps = Lulu.GetComponent<LuluFootsteps>();
+            steps.heavy = true; steps.creak = true;
+            Music.bpm = 50f;                                   // ~1.2 s a step
+            Music.Set("ch5_strings", 0.8f, 3f);
+            Music.Set("heart", 0.35f, 3f);
+            G.timeOfDay.easeSpeed = 0.03f;
+            G.timeOfDay.goal = 0.9f;
+
+            // ---- the climb ----
+            stair.Begin(Lulu, Music);
+            stair.Stepped += OnStep;
+            Cam.SetProfile(new CamProfile { distance = 2.6f, shoulder = 0.35f, pivotHeight = 0.75f, pitch = -14f, fov = 58f, minPitch = -40f, maxPitch = 50f }, 2f);
+            ripples.axis = new Vector3(0, 0, 1930f);
+            ripples.luluY = () => Lulu.transform.position.y;
+            ripples.running = true;
+            if (Dog != null)
+            {
+                Dog.route.Clear();
+                for (int i = 4; i <= dogStopStep; i += 2) Dog.route.Add(stair.StepPos(i));
+                Dog.routeIndex = 0; Dog.guideAhead = 2.5f; Dog.mode = DogMode.Guide;
+            }
+            var first = Swarm.First;
+            if (first != null) { first.mode = OrangeMode.FlyTo; first.speed = 1.5f; first.target = stair.StepPos(3) + Vector3.up * 1f; }
+
+            while (!stair.stalled)
+            {
+                ripples.interval = Mathf.Lerp(8f, 2.5f, stair.step / 90f);
+                // the camera turns with the spiral, unless the player looks around
+                if (LuluInput.Look.sqrMagnitude < 0.01f) Cam.yaw = Mathf.LerpAngle(Cam.yaw, Quaternion.LookRotation(stair.Tangent(stair.step)).eulerAngles.y, Time.deltaTime * 1.2f);
+                yield return null;
+            }
+
+            // ---- the fall (L04): five more seconds, then the pulse ----
+            yield return Wait(5f);
+            PostFX.I.Pulse(1.6f);
+            Cam.shake = 0.8f;
+            yield return Wait(0.15f);
+            Cam.shake = 0f;
+            // from this moment every sound is zero, including the UI
+            LuluAudio.Master = 0f;
+            Music.SilenceAll(0f);
+            ripples.running = false;
+            Body.crouch = 1f;
+            Body.sitting = true;
+            Lulu.transform.rotation *= Quaternion.Euler(25f, 0, 0);
+            Body.pose = HandPose.Reach;
+            Vector3 nextStep = stair.StepPos(stair.step + 1) + Vector3.up * 0.15f;
+            Body.reachTarget = nextStep;
+            var l = Lulu.transform;
+            Cam.SetOverride(() => CamPose.LookAt(l.position + l.right * 0.7f + Vector3.up * 0.25f - l.forward * 0.2f, Body.Fingertip, 46f), 1.2f);
+            yield return Wait(2f);
+            // the last orange settles on his fingertip and blinks, late, one last time
+            if (first != null)
+            {
+                first.mode = OrangeMode.FlyTo; first.speed = 0.6f; first.target = Body.Fingertip + Vector3.up * 0.03f;
+                yield return WaitUntilOr(() => first.Arrived, 6f);
+                first.mode = OrangeMode.Perch;
+                yield return Wait(1.6f);
+                yield return Tween(0.5f, u => first.brightness = 1f - u);
+            }
+            yield return Wait(0.6f);
+
+            // ---- absolute black (L05) ----
+            PostFX.I.FadeToBlack(0f);
+            LuluInput.Blocked = true;
+            // the far spaces come back quietly now, for the epilogue; the black hides it
+            G.streamer.Load(SpaceStreamer.Wasteland); G.streamer.Load(SpaceStreamer.Library); G.streamer.Load(SpaceStreamer.River);
+            yield return Wait(6f);                             // the first 6 s ignore every input
+            LuluInput.Blocked = false;
+            float dark = 0f;
+            Vector3 fingertip = Body.Fingertip;
+            (Vector3, float, Color) tipLight = (fingertip, 14f, new Color(1f, 0.6f, 0.3f, 0.25f));
+            while (!(LuluInput.LmbDown && LuluInput.Live))
+            {
+                dark += Time.deltaTime;
+                // 40 s and nothing: a faint, trembling point at his fingertip
+                PostFX.I.overBlack.Remove(tipLight);
+                if (dark > 40f) { tipLight.Item3.a = 0.15f + 0.1f * Mathf.PerlinNoise(Time.time * 6f, 0); PostFX.I.overBlack.Add(tipLight); }
+                yield return null;
+            }
+            PostFX.I.overBlack.Remove(tipLight);
+
+            // ---- the first tap (L06): left hand… half a beat late, "da" ----
+            yield return Wait(Random.Range(0.3f, 0.6f));
+            LuluAudio.Master = 1f;
+            LuluAudio.Play(Synth.Da, null, 1f, Bus.Sfx);
+            var glow = (first != null ? first.pos : fingertip, 22f, new Color(1f, 0.6f, 0.25f, 0.6f));
+            PostFX.I.overBlack.Add(glow);
+            while (!(LuluInput.RmbDown && LuluInput.Live)) yield return null;
+            yield return Wait(Random.Range(0.3f, 0.7f));
+            LuluAudio.Play(Synth.Da, null, 1f, Bus.Sfx);       // right hand: the rhythm she taught him
+
+            // ---- she appears (L07) ----
+            PostFX.I.overBlack.Remove(glow);
+            if (first != null) first.brightness = 0.6f;
+            PostFX.I.memory = 1f;
+            PostFX.I.black = 0.55f; PostFX.I.FadeFromBlack(4f);
+            var her = BuildHer(stair.StepPos(stair.step + 3), out var herHand, out var herEyes, out var herDog);
+            yield return Wait(2.5f);
+            // she taps the air: once, a long pause, once again — his rhythm, given back
+            yield return TapAir(herHand);
+            yield return Wait(0.8f);
+            yield return Tween(1.5f, u => { foreach (var e in herEyes) Mats.SetColor(e, new Color(1f, 0.8f, 0.5f, 0.3f + 0.7f * u)); }); // her eyes smile
+            yield return Wait(1f);
+
+            // she holds out her hand; push the mouse forward (or W) to lift his broken hand to hers (E02)
+            Vector3 herStart = herHand.position;
+            float reach = 0f, idle = 0f;
+            while (true)
+            {
+                float push = Mathf.Max(0f, LuluInput.RawMouseDelta.y) * 0.02f + (LuluInput.ForwardHeld ? Time.deltaTime * 0.35f : 0f);
+                if (push > 0f) idle = 0f; else idle += Time.deltaTime;
+                reach = Mathf.Clamp01(reach + push);
+                Body.reachTarget = Vector3.Lerp(fingertip, herStart, 0.5f * reach + 0.1f);
+                // she comes to meet him if he does not move
+                float meet = Mathf.Clamp01(idle > 3f ? (idle - 3f) * 0.08f : 0f);
+                herHand.position = Vector3.Lerp(herStart, Body.Fingertip, Mathf.Max(meet, reach));
+                if (Vector3.Distance(herHand.position, Body.Fingertip) < 0.12f) break;
+                yield return null;
+            }
+
+            // ---- the rise ----
+            yield return Rise(her, herHand);
+
+            // ---- the summit ----
+            yield return Summit();
+            Done = true;
+            epilogue.Begin();
+        }
+
+        void OnStep(int n)
+        {
+            // the silencing field strips the sound by step count (L03)
+            if (n == 25) Music.Set("ch5_strings", 0f, 2f);
+            if (n == 50) Music.boxLow = true;
+            if (n == 70) steps.creak = false;
+            if (n == 85)
+            {
+                steps.muted = true;
+                Music.Set("ch4_box", 0f, 2f); Music.Set("ch4_march", 0f, 2f); Music.Set("ch4_breath", 0f, 2f); Music.Set("ch5_strings", 0f, 1f);
+                Music.Set("heart", 1f, 2f);
+            }
+            Body.grey = Mathf.Lerp(0.6f, 1f, n / 95f);
+            Body.peel = Mathf.Clamp01(n / 90f);
+            // fireflies pushed further and fainter
+            Swarm.cloudBrightness = Mathf.Clamp01(1f - n / 70f);
+            foreach (var c in Swarm.columns) if (c.river) c.fade = Mathf.Clamp01(1f - n / 85f);
+            var first = Swarm.First;
+            if (first != null && !stair.stalled) first.target = stair.StepPos(Mathf.Min(stair.steps, n + 3)) + Vector3.up * 1f;
+            // the dog slows, its eyes dim, it stops (≈ step 40)
+            if (Dog != null)
+            {
+                Dog.speedScale = Mathf.Lerp(1f, 0.3f, Mathf.Clamp01(n / (float)dogStopStep));
+                Dog.eyes = Mathf.Clamp01(1f - n / (float)dogStopStep);
+                if (n >= dogStopStep) { Dog.mode = DogMode.Stopped; Dog.eyes = 0f; }
+            }
+            if (ripples != null) ripples.speed = Mathf.Lerp(14f, 26f, n / 90f);
+        }
+
+        Transform BuildHer(Vector3 at, out Transform hand, out List<Material> eyes, out Transform dog)
+        {
+            // about 10 years old, old clothes, made of the fireflies' light; dim, blurred (B07)
+            var warm = new Material(Mats.AdditiveBase) { mainTexture = Mats.Glow, color = new Color(1f, 0.55f, 0.22f, 0.7f) };
+            var root = new GameObject("Her").transform;
+            root.position = at;
+            root.rotation = Quaternion.LookRotation(Flat(Lulu.transform.position - at));
+            Part(PrimitiveType.Capsule, root, new Vector3(0, 0.6f, 0), new Vector3(0.38f, 0.5f, 0.3f), warm);
+            var head = Part(PrimitiveType.Sphere, root, new Vector3(0, 1.22f, 0), Vector3.one * 0.3f, warm);
+            eyes = new List<Material>();
+            for (int i = 0; i < 2; i++)
+            {
+                var em = new Material(Mats.AdditiveBase) { mainTexture = Mats.Glow, color = new Color(1f, 0.8f, 0.5f, 0.3f) };
+                Part(PrimitiveType.Sphere, head, new Vector3(i == 0 ? -0.18f : 0.18f, 0.05f, 0.45f), new Vector3(0.18f, 0.08f, 0.1f), em);
+                eyes.Add(em);
+            }
+            hand = Part(PrimitiveType.Sphere, root, new Vector3(0.2f, 0.75f, 0.25f), Vector3.one * 0.08f, warm);
+            hand.SetParent(null, true);
+            dog = Part(PrimitiveType.Capsule, root, new Vector3(-0.4f, 0.15f, 0.1f), new Vector3(0.14f, 0.12f, 0.14f), warm);
+            dog.localRotation = Quaternion.Euler(90, 0, 0);
+            root.gameObject.AddComponent<TailWag>().tail = dog;
+            return root;
+        }
+
+        Transform Part(PrimitiveType t, Transform parent, Vector3 pos, Vector3 scale, Material m)
+        {
+            var go = GameObject.CreatePrimitive(t);
+            Destroy(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos; go.transform.localScale = scale;
+            go.GetComponent<Renderer>().sharedMaterial = m;
+            return go.transform;
+        }
+
+        IEnumerator TapAir(Transform hand)
+        {
+            Vector3 p = hand.position;
+            for (int i = 0; i < 2; i++)
+            {
+                yield return Tween(0.18f, u => hand.position = p - Vector3.up * Mathf.Sin(u * Mathf.PI) * 0.06f);
+                LuluAudio.Play(Synth.Da, hand.position, 0.35f, Bus.Sfx);
+                yield return Wait(i == 0 ? 2.2f : 0.5f);       // tap, a long pause, tap
+            }
+        }
+
+        IEnumerator Rise(Transform her, Transform herHand)
+        {
+            // an echo from the foot of the tower breaks the silence; every sound comes back, low to high
+            LuluAudio.Play(Synth.Thump, null, 1f, Bus.Sfx);
+            Cam.ClearOverride(2f);
+            PostFX.I.memory = 0f;
+            Music.boxLow = false;
+            Music.Set("heart", 0f, 3f);
+            Music.Set("ch5_climax", 1f, 4f);
+            Music.Set("ch4_breath", 0.6f, 2f);
+            steps.muted = false; steps.creak = false; steps.heavy = false;
+            ripples.BreakAll();
+            for (int i = 0; i < 4; i++) StartCoroutine(PulseLater(1f + i * 1.3f));
+
+            // a light from the hall, then ten, a hundred, thousands, from every direction of the world
+            Swarm.cloudBrightness = 1.4f;
+            Swarm.cloudFollow = 1.6f;
+            var rnd = new System.Random(9);
+            Swarm.cloudSpawn = i =>
+            {
+                float pick = (float)rnd.NextDouble();
+                if (pick < 0.35f) return hallCenter + Random.insideUnitSphere * 30f;                       // the hall
+                float z = Mathf.Lerp(0f, 1700f, (float)rnd.NextDouble());                                  // river, library, wasteland
+                return new Vector3(Random.Range(-60f, 60f), Random.Range(2f, 40f), z);
+            };
+            int before = Swarm.cloudCount;
+            Swarm.SetCloudCount(5000);
+            Swarm.RespawnCloud(0, 5000);
+            Swarm.cloudTarget = (i, t) =>
+            {
+                // the star river runs up the spiral stair to him
+                int k = (int)Mathf.Repeat(i * 0.37f + t * 18f, stair.step + 1);
+                return stair.StepPos(k) + Vector3.up * (0.6f + (i % 7) * 0.3f) + new Vector3(Mathf.Sin(i), 0, Mathf.Cos(i)) * (0.8f + (i % 5) * 0.4f);
+            };
+            // the columns the hall took come back: the slipped track lets go (appendix B 7)
+            if (tracks != null) StartCoroutine(Tween(4f, u => { tracks.bend = 0f; tracks.intensity = 1f - u * 0.7f; }));
+            StartCoroutine(RestoreColumns());
+            if (Dog != null) { Dog.eyes = 1f; }                  // the river passes the dog and lights it again (appendix B 4)
+            Body.glow = 1f;
+            yield return Tween(3f, u => { PostFX.I.desaturate = Mathf.Lerp(-0.55f, 0f, u); Body.grey = Mathf.Lerp(1f, 0f, u); Body.peel = 1f - u; });
+            Destroy(her.gameObject);
+            Destroy(herHand.gameObject);
+
+            // ---- lifted: around the tower and out through the clouds, ~20 s, no cut (L08) ----
+            stair.End();
+            var lift = new GameObject("Lift").transform;
+            lift.SetPositionAndRotation(Lulu.transform.position, Lulu.transform.rotation);
+            Lulu.Attach(lift, MoveMode.Locked);
+            Body.crouch = 0f; Body.sitting = false; Body.pose = HandPose.Down;
+            Swarm.cloudTarget = (i, t) => Lulu.transform.position + Quaternion.Euler(i * 7f, t * 90f + i * 13f, 0) * Vector3.forward * (0.6f + (i % 9) * 0.25f);
+            if (Dog != null) { Dog.mode = DogMode.Ride; }
+            Vector3 start = lift.position;
+            float a0 = Mathf.Atan2(start.z - 1930f, start.x) * Mathf.Rad2Deg;
+            var summit = G.towerSummit != null ? G.towerSummit.position : new Vector3(0, 320.5f, 1926f);
+            Cam.SetOverride(() => CamPose.LookAt(Lulu.transform.position + Flat(Lulu.transform.position - new Vector3(0, 0, 1930f)).normalized * 2.6f + Vector3.up * 0.9f, Lulu.transform.position + Vector3.up * 0.6f, 60f), 2f);
+            yield return Tween(20f, u =>
+            {
+                float e = u * u * (3f - 2f * u);
+                float ang = (a0 + e * 540f) * Mathf.Deg2Rad;
+                float rad = Mathf.Lerp(Mathf.Lerp(17f, 20f, Mathf.Clamp01(e * 8f)), 6f, Mathf.Clamp01((e - 0.85f) / 0.15f));
+                Vector3 p = new Vector3(Mathf.Cos(ang) * rad, Mathf.Lerp(start.y, summit.y, e), 1930f + Mathf.Sin(ang) * rad);
+                if (e > 0.93f) p = Vector3.Lerp(p, summit, (e - 0.93f) / 0.07f);
+                lift.position = p;
+                Vector3 tangent = new Vector3(-Mathf.Sin(ang), 0, Mathf.Cos(ang));
+                lift.rotation = Quaternion.LookRotation(tangent);
+                if (Dog != null) Dog.transform.SetPositionAndRotation(p + tangent * -0.8f + Vector3.right * 0.3f, lift.rotation);
+            });
+            Lulu.Detach(MoveMode.Walk);
+            Lulu.Teleport(summit, Quaternion.LookRotation(Flat(new Vector3(0, 0, 1930f) - summit)).eulerAngles.y);
+            Destroy(lift.gameObject);
+            Cam.ClearOverride(2f);
+            Cam.SetProfile(CamProfile.Default, 2f);
+            Cam.SnapBehind();
+        }
+
+        IEnumerator PulseLater(float t) { yield return Wait(t); PostFX.I.Pulse(0.5f); LuluAudio.Play(Synth.Thump, null, 0.4f, Bus.Sfx); }
+
+        IEnumerator RestoreColumns()
+        {
+            foreach (var c in Swarm.columns)
+            {
+                if (!c.absorbed || c.river) continue;
+                Swarm.Restore(c, hallCenter + Vector3.up * 5f);
+                c.fade = 1f;
+                yield return Wait(0.35f);
+            }
+            foreach (var c in Swarm.columns) if (c.river) c.fade = 1f;
+        }
+
+        IEnumerator Summit()
+        {
+            // above everything: stars, the old antenna, a breathing sea of orange (L08)
+            if (Dog != null) { Dog.transform.position = Lulu.transform.position + Vector3.right * 0.8f; Dog.mode = DogMode.Follow; }
+            Music.Set("ch5_climax", 0f, 5f);
+            Music.Set("ch4_breath", 0f, 3f);
+            Music.Set("summit", 1f, 4f);
+            Music.bpm = 60f;
+            Vector3 ant = antennaTip != null ? new Vector3(antennaTip.position.x, Lulu.transform.position.y, antennaTip.position.z) : new Vector3(0, 320.5f, 1930f);
+            Swarm.cloudBrightness = 1f;
+            Swarm.cloudTarget = (i, t) => ant + Quaternion.Euler(0, t * (8f + (i % 5)) + i * 3.7f, 0) * Vector3.forward * (3f + (i % 13) * 0.6f) + Vector3.up * (0.5f + (i % 17) * 1.4f + Mathf.Sin(t * 0.5f + i) * 0.4f);
+            Lulu.speedScale = 0.5f;                            // only a few steps
+            summitSource.transform.position = ant + Vector3.up * 0.6f;
+            summitSource.available = true; summitSource.special = CalSpecial.Summit; summitSource.radius = 2.8f;
+            Cal.allowSessions = true;
+            Cal.SessionStarted += OnSummitStart;
+
+            // he holds every sound until "Lulu.", then lets go (L09, L10)
+            while (true)
+            {
+                if (Cal.Active == summitSource && !LuluInput.RmbHeld)
+                {
+                    if (voiceHeard) { Cal.ForceEnd(CalResult.Done); break; }
+                    // let go too early: the light fades, the sounds stay; holding again starts over
+                    if (sequence != null) StopCoroutine(sequence);
+                    voiceHeard = false;
+                    Cal.ForceEnd(CalResult.Cancel);
+                }
+                // keep him on the summit
+                Vector3 p = Lulu.transform.position, c = new Vector3(0, p.y, 1930f);
+                if (Vector3.Distance(p, c) > summitRadius) Lulu.Teleport(c + (p - c).normalized * summitRadius, Lulu.transform.eulerAngles.y);
+                yield return null;
+            }
+            Cal.SessionStarted -= OnSummitStart;
+            Cal.allowSessions = false;
+            summitSource.available = false;
+            LuluInput.Blocked = true;                          // from this moment the camera is no longer the player's
+            Cam.orbitEnabled = false;
+        }
+
+        void OnSummitStart(SoundSource s)
+        {
+            if (s != summitSource) return;
+            voiceHeard = false;
+            if (sequence != null) StopCoroutine(sequence);
+            sequence = StartCoroutine(SummitSequence());
+        }
+
+        IEnumerator SummitSequence()
+        {
+            // every sound he collected, in the order he collected them, about a second each (C11)
+            var list = new List<FireflyColumn>(Swarm.columns);
+            foreach (var c in list)
+            {
+                var clip = c.river ? Synth.JoinPhrase(3) : Synth.Tuned(c.kind);
+                LuluAudio.Play(clip, null, 0.6f, Bus.Sfx);
+                yield return Wait(1f);
+            }
+            // then all of them as one, about 3 s
+            foreach (var c in list) LuluAudio.Play(c.river ? Synth.JoinPhrase(5) : Synth.Tuned(c.kind), null, 0.25f, Bus.Sfx);
+            LuluAudio.Play(Synth.DingDong, null, 0.3f, Bus.Sfx);
+            yield return Wait(3f);
+            // the only voice in the game; no subtitle
+            LuluAudio.Play(Synth.LuluVoice, null, 1f, Bus.Voice);
+            voiceHeard = true; voiceAt = Time.time;
+        }
+
+        static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0, v.z);
+    }
+
+    /// <summary>Wags a part (the memory dogs).</summary>
+    public class TailWag : MonoBehaviour
+    {
+        public Transform tail;
+        void Update() { if (tail != null) tail.localRotation = Quaternion.Euler(90, Mathf.Sin(Time.time * 8f) * 15f, 0); }
+    }
+}

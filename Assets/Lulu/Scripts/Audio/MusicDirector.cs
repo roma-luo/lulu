@@ -1,0 +1,180 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Lulu
+{
+    /// <summary>
+    /// Dynamic music (plan 02, "Systems"): named layers that fade in as sounds are collected,
+    /// fall away in the concert hall and are stripped one by one on the stair.
+    /// Runs on an eighth-note grid in dspTime. The layers are placeholders for the AI stems;
+    /// a stem with the same name in Resources/Music/ can replace a synth layer later.
+    /// </summary>
+    public class MusicDirector : MonoBehaviour
+    {
+        public SynthEngine engine;
+        public float bpm = 72f;
+        public bool running = true;
+
+        class Layer
+        {
+            public string name; public float level, target, fade = 2f;
+            public Action<long, double, float> play;
+            public AudioSource stem;     // a real stem replaces the synth layer
+        }
+
+        readonly Dictionary<string, Layer> layers = new Dictionary<string, Layer>();
+        double nextStep = -1;
+        long step;
+        readonly Queue<(double t, long beat)> beatQueue = new Queue<(double, long)>();
+        readonly System.Random rng = new System.Random(7);
+
+        /// <summary>Fires on the main thread on every beat (quarter note). Used by the climb.</summary>
+        public event Action<long> Beat;
+        public double LastBeatDsp { get; private set; }
+        public double BeatLen => 60.0 / bpm;
+        public double StepLen => 30.0 / bpm;
+
+        /// <summary>Chapter 4: once the music box has slipped, every bar carries one late breath.</summary>
+        public bool slipped;
+        /// <summary>Chapter 5, step 50: the music box loses its highs.</summary>
+        public bool boxLow;
+
+        static readonly int[][] chords = { new[] { 50, 54, 57 }, new[] { 47, 50, 54 }, new[] { 43, 47, 50 }, new[] { 45, 49, 52 } };
+
+        int[] Chord(long s) => chords[(int)((s / 8) % 4)];
+
+        void Awake()
+        {
+            if (engine == null) engine = GetComponent<SynthEngine>();
+            Define();
+            LoadStems();
+        }
+
+        /// <summary>
+        /// AI stems: an AudioClip at Resources/Music/&lt;layer name&gt; (e.g. Music/ch3_marimba) replaces that synth layer.
+        /// All stems start on the same dsp tick and loop, so stems of equal length stay in sync; the layer level
+        /// becomes the stem's volume.
+        /// </summary>
+        void LoadStems()
+        {
+            double start = AudioSettings.dspTime + 0.5;
+            int n = 0;
+            foreach (var l in layers.Values)
+            {
+                var clip = Resources.Load<AudioClip>("Music/" + l.name);
+                if (clip == null) continue;
+                var go = new GameObject("stem_" + l.name);
+                go.transform.SetParent(transform, false);
+                var src = go.AddComponent<AudioSource>();
+                src.clip = clip; src.loop = true; src.spatialBlend = 0f; src.playOnAwake = false; src.ignoreListenerPause = true;
+                LuluAudio.I.Register(src, Bus.Music, 0f);
+                src.PlayScheduled(start);
+                l.stem = src; n++;
+            }
+            if (n > 0) Debug.Log($"[Lulu] {n} music stems loaded");
+        }
+
+        void Define()
+        {
+            // chapter 1 has no sequenced music: the piano single notes are played by footsteps.
+            Add("ch2_harp", (s, t, l) => { var c = Chord(s); engine.Schedule(t, Inst.Harp, c[(int)(s % 3)] + 24, 0.35f * l); });
+            Add("ch2_flute", (s, t, l) => { if (s % 4 == 0) engine.Schedule(t, Inst.Flute, Theme.Note((int)(s / 4)) + 12, 0.25f * l, (float)BeatLen * 1.8f); });
+            Add("ch2_pages", (s, t, l) => { if (s % 2 == 0) engine.Schedule(t, Inst.Shaker, 60, 0.5f * l); });               // quarter notes
+            Add("ch2_steps", (s, t, l) => engine.Schedule(t, Inst.Woodblock, 84, 0.4f * l));                                   // eighth notes
+            Add("ch2_talk", (s, t, l) => { if (s % 8 == 0) { var c = Chord(s); engine.Schedule(t, Inst.Cello, c[0] - 12, 0.5f * l, (float)BeatLen * 3.8f); engine.Schedule(t, Inst.Clarinet, c[1] + 12, 0.25f * l, (float)BeatLen * 3.5f); } });
+            // Xiaohe's motif: xylophone and piano, each note late by a different amount (F02)
+            Add("theme", (s, t, l) =>
+            {
+                if (s % 2 != 0) return;
+                double late = rng.NextDouble() * 0.35 * BeatLen;
+                int n = Theme.Note((int)(s / 2));
+                engine.Schedule(t + late, Inst.Xylo, n + 12, 0.45f * l);
+                if (s % 4 == 0) engine.Schedule(t + late * 1.4, Inst.Piano, n, 0.35f * l);
+            });
+            // chapter 3
+            Add("ch3_strings", (s, t, l) => { if (s % 8 == 0) foreach (var n in Chord(s)) engine.Schedule(t, Inst.Strings, n, 0.25f * l, (float)BeatLen * 4f); });
+            Add("ch3_guitar", (s, t, l) => { var c = Chord(s); engine.Schedule(t, Inst.Guitar, c[(int)((s * 2) % 3)] + 12, 0.3f * l); });
+            Add("ch3_marimba", (s, t, l) => { if (s % 3 != 1) { var c = Chord(s); engine.Schedule(t, Inst.Marimba, c[(int)(s % 3)] + 24, 0.35f * l); } });
+            Add("ch3_harp", (s, t, l) => { if (s % 16 == 0) { var c = Chord(s); for (int i = 0; i < 8; i++) engine.Schedule(t + i * 0.06, Inst.Harp, c[i % 3] + 12 * (1 + i / 3), 0.3f * l); } });
+            Add("ch3_flute", (s, t, l) => { if (s % 3 == 0) engine.Schedule(t + (s % 2 == 0 ? 0 : StepLen * 0.5), Inst.Flute, Theme.Note((int)s) + 24, 0.25f * l, (float)StepLen * 1.5f); });
+            Add("ch3_perc", (s, t, l) => { if (s % 2 == 1) engine.Schedule(t, Inst.Shaker, 60, 0.45f * l); if (s % 8 == 3) engine.Schedule(t + StepLen * 0.3, Inst.Woodblock, 79, 0.4f * l); });
+            Add("ch3_climax", (s, t, l) => { if (s % 8 == 0) { var c = Chord(s); engine.Schedule(t, Inst.Horn, c[0], 0.4f * l, (float)BeatLen * 3.8f); engine.Schedule(t, Inst.Strings, c[2] + 12, 0.3f * l, (float)BeatLen * 3.8f); engine.Schedule(t, Inst.Cello, c[0] - 12, 0.4f * l, (float)BeatLen * 3.8f); } });
+            // chapter 4: the cold music box, 0 and 1, perfect
+            Add("ch4_box", (s, t, l) => { int n = (s % 2 == 0) ? 81 : 76; if (boxLow) n -= 24; engine.Schedule(t, Inst.MusicBox, n, 0.45f * l); });
+            Add("ch4_march", (s, t, l) => { if (s % 2 == 0) engine.Schedule(t, Inst.Heart, 40, 0.5f * l); });
+            Add("ch4_breath", (s, t, l) => { if (slipped && s % 8 == 2) engine.Schedule(t + StepLen * (0.4 + rng.NextDouble() * 0.6), Inst.Harp, 69, 0.4f * l); });
+            // chapter 5
+            Add("ch5_strings", (s, t, l) => { if (s % 8 == 0) engine.Schedule(t, Inst.Strings, Chord(s)[0] - 12, 0.3f * l, (float)BeatLen * 4f); });
+            Add("heart", (s, t, l) => { if (s % 2 == 0) engine.Schedule(t, Inst.Heart, 36, 0.7f * l); });
+            Add("ch5_climax", (s, t, l) =>
+            {
+                var c = Chord(s);
+                if (s % 8 == 0) { engine.Schedule(t, Inst.Horn, c[0] + 12, 0.4f * l, (float)BeatLen * 3.8f); engine.Schedule(t, Inst.Cello, c[0] - 12, 0.5f * l, (float)BeatLen * 3.8f); foreach (var n in c) engine.Schedule(t, Inst.Strings, n + 12, 0.25f * l, (float)BeatLen * 3.9f); }
+                engine.Schedule(t, Inst.Harp, c[(int)(s % 3)] + 24, 0.3f * l);
+                if (s % 2 == 0) engine.Schedule(t + rng.NextDouble() * 0.2 * BeatLen, Inst.Xylo, Theme.Note((int)(s / 2)) + 12, 0.35f * l);
+            });
+            Add("summit", (s, t, l) =>
+            {
+                if (s % 4 == 0) engine.Schedule(t + rng.NextDouble() * 0.3 * BeatLen, Inst.Clarinet, Theme.Note((int)(s / 4)) + 12, 0.3f * l, (float)BeatLen * 1.6f);
+                if (s % 8 == 0) foreach (var n in Chord(s)) engine.Schedule(t, Inst.Piano, n, 0.2f * l);
+            });
+            // epilogue: solo piano, the journey backwards
+            Add("epilogue", (s, t, l) => { if (s % 3 == 0) engine.Schedule(t + rng.NextDouble() * 0.2 * BeatLen, Inst.Piano, Theme.Note(1000 - (int)(s / 3)) + 12, 0.35f * l); });
+        }
+
+        void Add(string name, Action<long, double, float> play) { layers[name] = new Layer { name = name, play = play }; }
+
+        /// <summary>Fade a layer towards a level (0..1) over `fade` seconds.</summary>
+        public void Set(string name, float level, float fade = 2f)
+        {
+            if (layers.TryGetValue(name, out var l)) { l.target = level; l.fade = Mathf.Max(0.01f, fade); }
+            else Debug.LogWarning("[Lulu] unknown music layer " + name);
+        }
+
+        public float Level(string name) => layers.TryGetValue(name, out var l) ? l.level : 0f;
+
+        public void SilenceAll(float fade = 0.01f)
+        {
+            foreach (var l in layers.Values) { l.target = 0f; l.fade = fade; if (fade <= 0.02f) l.level = 0f; }
+            if (fade <= 0.02f) engine.StopAll();
+        }
+
+        /// <summary>The dspTime of the next beat at or after `from`.</summary>
+        public double NextBeatAfter(double from)
+        {
+            if (LastBeatDsp <= 0) return from;
+            double n = LastBeatDsp;
+            while (n < from) n += BeatLen;
+            return n;
+        }
+
+        void Update()
+        {
+            if (engine == null) return;
+            float dt = Time.unscaledDeltaTime;
+            foreach (var l in layers.Values)
+            {
+                l.level = Mathf.MoveTowards(l.level, l.target, dt / l.fade);
+                if (l.stem != null) LuluAudio.SetVolume(l.stem, l.level);
+            }
+
+            double now = AudioSettings.dspTime;
+            if (nextStep < 0 || nextStep < now - 1.0) nextStep = now + 0.1;
+            while (running && nextStep < now + 0.2)
+            {
+                foreach (var l in layers.Values)
+                    if (l.level > 0.01f && l.stem == null) l.play(step, nextStep, l.level);
+                if (step % 2 == 0) beatQueue.Enqueue((nextStep, step / 2));
+                step++;
+                nextStep += StepLen;
+            }
+            while (beatQueue.Count > 0 && beatQueue.Peek().t <= now)
+            {
+                var b = beatQueue.Dequeue();
+                LastBeatDsp = b.t;
+                Beat?.Invoke(b.beat);
+            }
+        }
+    }
+}

@@ -1,0 +1,79 @@
+using System.Collections;
+using UnityEngine;
+
+namespace Lulu
+{
+    /// <summary>
+    /// 00_Boot: loads the wasteland and shows the title screen, which is the wasteland itself with LULU in the
+    /// sky (M06). Any key: black and wind, and chapter 1's opening begins. No saving, no chapter select.
+    /// For greybox testing only, start straight into a chapter with  -chapter 3  (or Game.startChapter).
+    /// </summary>
+    public class GameFlow : MonoBehaviour
+    {
+        Game G => Game.I;
+
+        IEnumerator Start()
+        {
+            StartCoroutine(Synth.Warmup());
+            string audition = Arg("-audition");
+            if (!string.IsNullOrEmpty(audition)) { gameObject.AddComponent<AuditionDirector>().folder = audition; yield break; }
+            var start = G.startChapter;
+            string arg = Arg("-chapter");
+            if (!string.IsNullOrEmpty(arg) && int.TryParse(arg, out int n)) start = (Chapter)n;
+
+            if (start == Chapter.Title || start == Chapter.Wasteland)
+            {
+                yield return G.streamer.WaitLoaded(SpaceStreamer.Wasteland);
+                var ch1 = FindAnyObjectByType<Chapter1Wasteland>();
+                ch1.SetupStart();
+                if (start == Chapter.Title) yield return Title(ch1);
+                ch1.Begin();
+                yield break;
+            }
+
+            // jump-in (testing): load the chapter's space, set the state, place Lulu, begin
+            string scene = start == Chapter.Library ? SpaceStreamer.Library : start == Chapter.River ? SpaceStreamer.River : SpaceStreamer.HallTower;
+            yield return G.streamer.WaitLoaded(scene);
+            if (start == Chapter.River) yield return G.streamer.WaitLoaded(SpaceStreamer.Library);
+            ChapterScript ch = start switch
+            {
+                Chapter.Library => FindAnyObjectByType<Chapter2Library>(),
+                Chapter.River => FindAnyObjectByType<Chapter3River>(),
+                Chapter.ConcertHall => FindAnyObjectByType<Chapter4Hall>(),
+                _ => FindAnyObjectByType<Chapter5Tower>(),
+            };
+            ch.PrepareJumpIn();
+            G.lulu.Teleport(ch.JumpInPosition, ch.JumpInYaw);
+            G.cam.SnapBehind();
+            G.lulu.mode = MoveMode.Walk;
+            if (start == Chapter.Epilogue) { FindAnyObjectByType<EpilogueScript>().Begin(); yield break; }
+            ch.Begin();
+        }
+
+        IEnumerator Title(Chapter1Wasteland ch1)
+        {
+            // the title is the wasteland at dawn, Lulu standing far off, LULU in the sky
+            LuluInput.Blocked = true;
+            G.soundBookAllowed = false;
+            var l = G.lulu.transform;
+            G.cam.SetOverride(() => CamPose.LookAt(l.position + new Vector3(6f, 1.2f, -9f), l.position + new Vector3(0, 6f, 40f), 50f), 0f);
+            var wind = LuluAudio.Loop(Synth.WindLoop(false), null, 0.5f, Bus.World, false);
+            GameUI.I.ShowTitle("LULU", 2f, -1f, 0f);
+            yield return new WaitForSeconds(1f);
+            while (!(LuluInput.AnyKeyDown)) yield return null;
+            GameUI.I.HideTitle();
+            PostFX.I.FadeToBlack(1f);
+            yield return new WaitForSeconds(1.2f);
+            if (wind != null) Destroy(wind.gameObject);
+            G.cam.ClearOverride(0f);
+            LuluInput.Blocked = false;
+        }
+
+        static string Arg(string name)
+        {
+            var a = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < a.Length - 1; i++) if (a[i] == name) return a[i + 1];
+            return null;
+        }
+    }
+}

@@ -1,0 +1,475 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Lulu
+{
+    public enum OrangeMode { Trail, Guide, Orbit, Perch, FlyTo, Hand, Free }
+
+    public class FireflyColumn
+    {
+        public string name;
+        public SoundKind kind;
+        public Color color;
+        public int voice;            // QueueHarmony voice
+        public bool river;           // chapter 3 column: wavy, white core, orange edge, cannot be absorbed
+        public readonly List<Vector3> pos = new List<Vector3>();
+        public readonly List<Vector3> vel = new List<Vector3>();
+        public int Count => pos.Count;
+        public int collected;        // for the sound book (stays after absorption)
+        public bool absorbing, absorbed;
+        public Vector3 absorbTarget;
+        public float absorbTime;
+        public float shake;          // river column trembling in the hall
+        public float slot;           // lateral slot -1..1
+        public float fade = 1f;      // 0..1 visibility (ch5: pushed away)
+    }
+
+    public class OrangeFly
+    {
+        public Vector3 pos, vel, target;
+        public OrangeMode mode;
+        public float lag = 0.3f, lagGoal = 0.3f;
+        public float seed;
+        public float brightness = 1f;   // multiplier, 0 = out
+        public float size = 1f;
+        public bool isFirst;
+        public bool alive = true;
+        public float orbitAngle, orbitRadius = 1f, orbitHeight = 1f, orbitSpeed = 1f;
+        public float talk;              // >0 while talking to a neighbour
+        public float speed = 3f;
+        public Color color = new Color(1f, 0.55f, 0.15f);
+        public bool syncBlink;          // white strays blink with the queue
+        public bool Arrived => (pos - target).sqrMagnitude < 0.04f;
+    }
+
+    /// <summary>
+    /// Every firefly in the game (narrative 0.5). White columns trail behind Lulu like kite tails over the
+    /// camera; orange ones keep their own late rhythm and never join a column; the cloud is the thousands.
+    /// Simulated here, drawn through two particle systems used only as billboard renderers.
+    /// </summary>
+    public class FireflySwarm : MonoBehaviour
+    {
+        public static FireflySwarm I { get; private set; }
+
+        public Transform lulu;
+        [Header("Queue layout (tunable in the lab)")]
+        public float startBack = 0.8f;
+        public float startUp = 1.6f;
+        public float spread = 1.2f;
+        public float stepBack = 0.38f;
+        public float stepUp = 0.16f;
+        public float blinkHz = 1f;
+        public float whiteSize = 0.05f, orangeSize = 0.065f, cloudSize = 0.05f;
+        [Range(0, 2)] public float whiteBrightness = 1f;
+        [Range(0, 2)] public float orangeBrightness = 1f;
+        [Range(0, 2)] public float cloudBrightness = 1f;
+
+        public readonly List<FireflyColumn> columns = new List<FireflyColumn>();
+        public readonly List<OrangeFly> oranges = new List<OrangeFly>();
+        public OrangeFly First;
+
+        // cloud
+        struct CloudP { public Vector3 pos, vel; public float seed, bright; }
+        CloudP[] cloud = new CloudP[0];
+        public int cloudCount;
+        /// <summary>Where cloud particle i wants to be at time t.</summary>
+        public Func<int, float, Vector3> cloudTarget;
+        /// <summary>Where newly woken cloud particles appear.</summary>
+        public Func<int, Vector3> cloudSpawn;
+        public float cloudFollow = 2.5f;
+        public float cloudJitter = 0.6f;
+        public Color cloudColor = new Color(1f, 0.55f, 0.18f);
+
+        ParticleSystem psEntities, psCloud;
+        ParticleSystem.Particle[] bufE, bufC;
+        const int MaxEntities = 900, MaxCloud = 6000;
+        float yawSmoothed;
+        Vector3 luluPrev;
+        float t;
+        int caughtCol = -1, caughtIdx = -1; float caughtTimer; Vector3 caughtPalm;
+
+        public event Action<FireflyColumn> ColumnAdded;
+        public QueueHarmony harmony;
+
+        public static readonly Color White = new Color(0.82f, 0.9f, 1f);
+
+        void Awake()
+        {
+            I = this;
+            psEntities = MakePS("FirefliesEntities", MaxEntities);
+            psCloud = MakePS("FirefliesCloud", MaxCloud);
+            bufE = new ParticleSystem.Particle[MaxEntities];
+            bufC = new ParticleSystem.Particle[MaxCloud];
+        }
+
+        ParticleSystem MakePS(string name, int max)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.maxParticles = max; main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = 1000f; main.startSpeed = 0f; main.playOnAwake = false; main.loop = true;
+            main.simulationSpeed = 0.0001f;
+            var em = ps.emission; em.enabled = false;
+            var sh = ps.shape; sh.enabled = false;
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            var m = new Material(Mats.AdditiveBase) { mainTexture = Mats.Glow, name = name };
+            r.sharedMaterial = m;
+            r.renderMode = ParticleSystemRenderMode.Billboard;
+            r.sortingFudge = 0; r.minParticleSize = 0.0005f; r.maxParticleSize = 0.5f;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
+            ps.Play();
+            return ps;
+        }
+
+        // ------------------------------------------------------------------ API
+
+        public FireflyColumn AddColumn(string name, SoundKind kind, Color color, int count, Vector3? from = null, bool river = false)
+        {
+            var c = new FireflyColumn { name = name, kind = kind, color = color, river = river, voice = columns.Count };
+            Vector3 p0 = from ?? (lulu != null ? lulu.position + Vector3.up * 1.6f : Vector3.zero);
+            for (int k = 0; k < count; k++)
+            {
+                c.pos.Add(from.HasValue ? p0 : SlotTarget(columns.Count, Mathf.Max(1, columns.Count + 1), k, false));
+                c.vel.Add(Vector3.zero);
+            }
+            c.collected = count;
+            columns.Add(c);
+            Relayout();
+            if (harmony != null && !river) harmony.SetVoice(c.voice, true);
+            ColumnAdded?.Invoke(c);
+            return c;
+        }
+
+        public void AddToColumn(FireflyColumn c, Vector3 from)
+        {
+            c.pos.Add(from); c.vel.Add(Vector3.zero); c.collected++;
+        }
+
+        public FireflyColumn Find(SoundKind k) => columns.Find(c => c.kind == k);
+        public int WhiteColumnCount => columns.FindAll(c => !c.river && !c.absorbed).Count;
+
+        void Relayout()
+        {
+            var live = columns.FindAll(c => !c.river);
+            int n = live.Count;
+            // old columns in the middle, new ones out to the sides, alternating
+            for (int i = 0; i < n; i++)
+            {
+                float u = n == 1 ? 0f : (i / (float)(n - 1)) * 2f - 1f;
+                live[i].slot = u;
+            }
+        }
+
+        public OrangeFly AddOrange(Vector3 pos, OrangeMode mode, bool first = false)
+        {
+            var o = new OrangeFly
+            {
+                pos = pos, target = pos, mode = mode, isFirst = first,
+                seed = UnityEngine.Random.value * 100f,
+                lag = UnityEngine.Random.Range(0.1f, 0.6f),
+                orbitAngle = UnityEngine.Random.value * 360f,
+                orbitRadius = UnityEngine.Random.Range(0.6f, 1.4f),
+                orbitHeight = UnityEngine.Random.Range(0.5f, 1.5f),
+                orbitSpeed = UnityEngine.Random.Range(25f, 70f) * (UnityEngine.Random.value < 0.5f ? -1 : 1)
+            };
+            o.lagGoal = o.lag;
+            oranges.Add(o);
+            if (first) First = o;
+            return o;
+        }
+
+        public void SetOrangeMode(OrangeMode m, bool includeFirst)
+        {
+            foreach (var o in oranges) if (includeFirst || !o.isFirst) o.mode = m;
+        }
+
+        /// <summary>Chapter 4: pull a column out of the queue into the music box.</summary>
+        public void Absorb(FireflyColumn c, Vector3 target)
+        {
+            if (c.river) { c.shake = 1f; return; }
+            c.absorbing = true; c.absorbTarget = target; c.absorbTime = 0f;
+        }
+
+        /// <summary>Chapter 5: a column comes back out of the hall into the star river.</summary>
+        public void Restore(FireflyColumn c, Vector3 from)
+        {
+            c.absorbed = false; c.absorbing = false;
+            c.pos.Clear(); c.vel.Clear();
+            for (int k = 0; k < c.collected; k++) { c.pos.Add(from + UnityEngine.Random.insideUnitSphere * 2f); c.vel.Add(Vector3.zero); }
+            if (harmony != null) harmony.SetVoice(c.voice, true);
+            Relayout();
+        }
+
+        /// <summary>Chapter 4: try to catch a firefly that is being taken. Returns true if one is now in the palm.</summary>
+        public bool Catch(Vector3 palm)
+        {
+            if (caughtCol >= 0) return true;
+            for (int ci = 0; ci < columns.Count; ci++)
+            {
+                var c = columns[ci];
+                if (!c.absorbing || c.Count == 0) continue;
+                caughtCol = ci; caughtIdx = 0; caughtTimer = UnityEngine.Random.Range(2f, 3f); caughtPalm = palm;
+                return true;
+            }
+            return false;
+        }
+
+        public bool Caught => caughtCol >= 0;
+        public void UpdatePalm(Vector3 palm) { caughtPalm = palm; }
+        public void ReleaseCatch() { caughtTimer = Mathf.Min(caughtTimer, 0.01f); }
+
+        public void SetCloudCount(int n) { cloudCount = Mathf.Clamp(n, 0, MaxCloud); EnsureCloud(); }
+
+        void EnsureCloud()
+        {
+            if (cloud.Length >= cloudCount) return;
+            int old = cloud.Length;
+            Array.Resize(ref cloud, Mathf.Min(MaxCloud, Mathf.Max(cloudCount, old * 2)));
+            for (int i = old; i < cloud.Length; i++)
+            {
+                Vector3 p = cloudSpawn != null ? cloudSpawn(i) : (lulu != null ? lulu.position + UnityEngine.Random.insideUnitSphere * 3f + Vector3.up : Vector3.zero);
+                cloud[i] = new CloudP { pos = p, seed = UnityEngine.Random.value * 1000f, bright = 0f };
+            }
+        }
+
+        /// <summary>Re-seed cloud particles from the spawn function (e.g. a burst out of the flowers).</summary>
+        public void RespawnCloud(int from, int to)
+        {
+            EnsureCloud();
+            for (int i = from; i < Mathf.Min(to, cloud.Length); i++)
+            {
+                cloud[i].pos = cloudSpawn != null ? cloudSpawn(i) : cloud[i].pos;
+                cloud[i].bright = 0f;
+            }
+        }
+
+        // ---------------------------------------------------------------- layout
+
+        Vector3 SlotTarget(int ci, int n, int k, bool river)
+        {
+            if (lulu == null) return Vector3.zero;
+            Quaternion rot = Quaternion.Euler(0, yawSmoothed, 0);
+            float spreadNow = spread + 0.07f * Mathf.Max(0, n - 6);
+            float x = (ci >= 0 && ci < columns.Count ? columns[ci].slot : 0f) * spreadNow;
+            float sway = Mathf.Sin(t * 0.7f + k * 0.45f + ci * 1.3f) * 0.07f * Mathf.Sqrt(k + 1);
+            Vector3 local = new Vector3(x * (1f + k * 0.025f) + sway, startUp + k * stepUp + Mathf.Sin(t * 0.5f + ci) * 0.03f, -(startBack + k * stepBack));
+            return lulu.position + rot * local;
+        }
+
+        Vector3 RiverTarget(int ci, int k)
+        {
+            Quaternion rot = Quaternion.Euler(0, yawSmoothed, 0);
+            float wave = Mathf.Sin(t * 1.4f - k * 0.55f);
+            Vector3 local = new Vector3(Mathf.Sin(t * 0.6f + k * 0.35f) * 0.45f, 1.05f + wave * 0.28f + k * 0.04f, -(0.5f + k * 0.34f));
+            return lulu.position + rot * local;
+        }
+
+        /// <summary>The end of the queue, where the first orange firefly trails (chapter 1).</summary>
+        public Vector3 QueueTail
+        {
+            get
+            {
+                int longest = 1;
+                foreach (var c in columns) if (!c.river && !c.absorbed) longest = Mathf.Max(longest, c.Count);
+                return SlotTarget(-1, 1, longest + 1, false);
+            }
+        }
+
+        // ---------------------------------------------------------------- simulate
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            if (dt <= 0f || lulu == null) return;
+            t += dt;
+            float luluYaw = lulu.eulerAngles.y;
+            yawSmoothed = Mathf.LerpAngle(yawSmoothed, luluYaw, 1f - Mathf.Exp(-dt * 1.6f));
+
+            int liveWhite = 0;
+            foreach (var c in columns) if (!c.river && !c.absorbed) liveWhite++;
+            int ci = 0;
+            foreach (var c in columns)
+            {
+                if (c.absorbed) { ci++; continue; }
+                c.shake = Mathf.MoveTowards(c.shake, 0f, dt * 0.15f);
+                if (c.absorbing)
+                {
+                    c.absorbTime += dt;
+                    for (int k = c.Count - 1; k >= 0; k--)
+                    {
+                        if (ci == caughtCol && k == caughtIdx) continue;
+                        float start = k * 0.12f;
+                        if (c.absorbTime < start) { Follow(c, ci, liveWhite, k, dt); continue; }
+                        Vector3 d = c.absorbTarget - c.pos[k];
+                        c.vel[k] = Vector3.Lerp(c.vel[k], d.normalized * 9f + Noise3(k + ci * 31) * 2f, dt * 3f);
+                        c.pos[k] += c.vel[k] * dt;
+                        if (d.sqrMagnitude < 1f) { c.pos.RemoveAt(k); c.vel.RemoveAt(k); if (ci == caughtCol && k < caughtIdx) caughtIdx--; }
+                    }
+                    if (c.Count == 0 && caughtCol != ci)
+                    {
+                        c.absorbing = false; c.absorbed = true;
+                        if (harmony != null) harmony.SetVoice(c.voice, false);
+                        Relayout();
+                    }
+                }
+                else
+                {
+                    for (int k = 0; k < c.Count; k++) Follow(c, ci, liveWhite, k, dt);
+                }
+                ci++;
+            }
+
+            // a caught firefly struggles in the palm, then goes anyway (K02)
+            if (caughtCol >= 0)
+            {
+                var c = columns[caughtCol];
+                if (caughtIdx >= c.Count) { caughtCol = -1; }
+                else
+                {
+                    caughtTimer -= dt;
+                    Vector3 jitter = Noise3(Mathf.RoundToInt(t * 30f)) * 0.06f;
+                    c.pos[caughtIdx] = Vector3.Lerp(c.pos[caughtIdx], caughtPalm + jitter + (c.absorbTarget - caughtPalm).normalized * 0.05f * Mathf.Sin(t * 25f), dt * 12f);
+                    if (caughtTimer <= 0f) { caughtCol = -1; }
+                }
+            }
+
+            UpdateOranges(dt);
+            UpdateCloud(dt);
+        }
+
+        void Follow(FireflyColumn c, int ci, int n, int k, float dt)
+        {
+            Vector3 target = c.river ? RiverTarget(ci, k) : SlotTarget(ci, n, k, false);
+            if (c.shake > 0f) target += Noise3(k * 7 + ci + Mathf.RoundToInt(t * 20)) * c.shake * 0.25f;
+            float rate = 6f / (1f + k * 0.12f);
+            c.pos[k] = Vector3.Lerp(c.pos[k], target, 1f - Mathf.Exp(-dt * rate));
+        }
+
+        void UpdateOranges(float dt)
+        {
+            for (int i = 0; i < oranges.Count; i++)
+            {
+                var o = oranges[i];
+                if (!o.alive) continue;
+                // the lateness wanders: sometimes a little late, sometimes very late (F02)
+                if (UnityEngine.Random.value < dt * 0.5f) o.lagGoal = UnityEngine.Random.Range(0.08f, 0.7f);
+                o.lag = Mathf.MoveTowards(o.lag, o.lagGoal, dt * 0.3f);
+                Vector3 goal;
+                switch (o.mode)
+                {
+                    case OrangeMode.Trail: goal = QueueTail + Noise3(i * 13 + 1, 0.4f) * 0.5f; break;
+                    case OrangeMode.Orbit:
+                        o.orbitAngle += o.orbitSpeed * dt * (0.7f + 0.6f * Mathf.PerlinNoise(o.seed, t * 0.3f));
+                        goal = lulu.position + Quaternion.Euler(0, o.orbitAngle, 0) * new Vector3(0, 0, o.orbitRadius) + Vector3.up * (o.orbitHeight + Mathf.Sin(t * 1.3f + o.seed) * 0.2f);
+                        break;
+                    case OrangeMode.Guide: goal = o.target + Noise3(i * 5 + 3, 0.8f) * 0.25f; break;
+                    case OrangeMode.Perch: goal = o.target + Noise3(i * 3 + 2, 2f) * 0.02f; break;
+                    case OrangeMode.Hand: goal = o.target + Noise3(i * 3 + 2, 3f) * 0.06f; break;
+                    case OrangeMode.FlyTo: goal = o.target; break;
+                    default: goal = o.pos + Noise3(i * 17, 0.3f) * 2f; break;
+                }
+                // irregular path: steering with noise
+                Vector3 d = goal - o.pos;
+                float sp = o.mode == OrangeMode.FlyTo ? o.speed : Mathf.Min(o.speed, d.magnitude * 3f);
+                Vector3 want = d.sqrMagnitude > 1e-6f ? d.normalized * sp : Vector3.zero;
+                if (o.mode != OrangeMode.Perch && o.mode != OrangeMode.FlyTo) want += Noise3(i * 11, 1.7f) * 0.8f;
+                o.vel = Vector3.Lerp(o.vel, want, 1f - Mathf.Exp(-dt * (o.mode == OrangeMode.Perch ? 10f : 3.5f)));
+                o.pos += o.vel * dt;
+                if (o.mode == OrangeMode.FlyTo && d.magnitude < sp * dt) o.pos = goal;
+                o.talk = Mathf.MoveTowards(o.talk, 0f, dt);
+            }
+        }
+
+        void UpdateCloud(float dt)
+        {
+            EnsureCloud();
+            for (int i = 0; i < cloudCount; i++)
+            {
+                ref var p = ref cloud[i];
+                Vector3 goal = cloudTarget != null ? cloudTarget(i, t) : (lulu.position + Vector3.up);
+                Vector3 n = new Vector3(Mathf.PerlinNoise(p.seed, t * 0.7f) - 0.5f, Mathf.PerlinNoise(p.seed + 3f, t * 0.7f) - 0.5f, Mathf.PerlinNoise(p.seed + 7f, t * 0.7f) - 0.5f);
+                Vector3 want = (goal - p.pos) * cloudFollow + n * cloudJitter * 4f;
+                p.vel = Vector3.Lerp(p.vel, want, 1f - Mathf.Exp(-dt * 3f));
+                p.pos += p.vel * dt;
+                p.bright = Mathf.MoveTowards(p.bright, 1f, dt * 0.8f);
+            }
+        }
+
+        Vector3 Noise3(int i, float speed = 1f)
+        {
+            float s = i * 1.618f;
+            return new Vector3(Mathf.PerlinNoise(s, t * speed) - 0.5f, Mathf.PerlinNoise(s + 11.1f, t * speed) - 0.5f, Mathf.PerlinNoise(s + 23.7f, t * speed) - 0.5f) * 2f;
+        }
+
+        // ---------------------------------------------------------------- render
+
+        float Blink(float time) => 0.55f + 0.45f * (0.5f + 0.5f * Mathf.Cos(time * blinkHz * Mathf.PI * 2f));
+
+        void LateUpdate()
+        {
+            int n = 0;
+            float bw = Blink(t) * whiteBrightness;
+            foreach (var c in columns)
+            {
+                if (c.absorbed) continue;
+                for (int k = 0; k < c.Count && n < MaxEntities - 2; k++)
+                {
+                    if (c.river)
+                    {
+                        Put(bufE, ref n, c.pos[k], whiteSize * 2.2f, new Color(1f, 0.55f, 0.2f) * 0.6f * c.fade * bw);
+                        Put(bufE, ref n, c.pos[k], whiteSize * 0.9f, Color.white * c.fade * bw);
+                    }
+                    else Put(bufE, ref n, c.pos[k], whiteSize, c.color * bw * c.fade);
+                }
+            }
+            // orange: own late rhythm; neighbours talk in long-short
+            for (int i = 0; i < oranges.Count && n < MaxEntities; i++)
+            {
+                var o = oranges[i];
+                if (!o.alive || o.brightness <= 0.001f) continue;
+                float b = o.syncBlink ? Blink(t) : Blink(t - o.lag);
+                if (o.talk > 0f)
+                {
+                    float ph = Mathf.Repeat(t + (i % 2) * 0.6f, 1.2f);
+                    b = (i % 2 == 0) ? (ph < 0.7f ? 1f : 0.25f) : (ph < 0.2f ? 1f : 0.25f);
+                }
+                float sz = orangeSize * o.size * (o.isFirst ? 1.1f : 1f);
+                Put(bufE, ref n, o.pos, sz, o.color * b * o.brightness * orangeBrightness);
+            }
+            psEntities.SetParticles(bufE, n);
+
+            int m = 0;
+            for (int i = 0; i < cloudCount && m < MaxCloud; i++)
+            {
+                float b = Blink(t - (cloud[i].seed % 0.6f)) * cloud[i].bright * cloudBrightness;
+                Put(bufC, ref m, cloud[i].pos, cloudSize * (0.7f + (cloud[i].seed % 0.6f)), cloudColor * b);
+            }
+            psCloud.SetParticles(bufC, m);
+        }
+
+        static void Put(ParticleSystem.Particle[] buf, ref int n, Vector3 p, float size, Color c)
+        {
+            if (n >= buf.Length) return;
+            c.a = 1f;
+            buf[n].position = p;
+            buf[n].startSize = size;
+            buf[n].startColor = (Color32)new Color(Mathf.Clamp01(c.r), Mathf.Clamp01(c.g), Mathf.Clamp01(c.b), 1f);
+            buf[n].remainingLifetime = 1000f;
+            buf[n].startLifetime = 1000f;
+            n++;
+        }
+
+        /// <summary>Makes neighbouring oranges talk (called by chapters that want it, e.g. the library).</summary>
+        public void Talk(OrangeFly a, float seconds) { if (a != null) a.talk = seconds; }
+
+        /// <summary>Total shown, for the performance budget readout.</summary>
+        public int EntityCount
+        {
+            get { int n = 0; foreach (var c in columns) if (!c.absorbed) n += c.Count; return n + oranges.Count; }
+        }
+    }
+}
