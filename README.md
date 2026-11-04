@@ -50,3 +50,12 @@ Textures, audio, video, models and fonts go through Git LFS (`.gitattributes`). 
 ## AI music stems
 
 An AudioClip at `Assets/Lulu/Resources/Music/<layer>` (for example `ch3_marimba`, `ch4_box`, `summit`; the full list is in `MusicDirector.Define`) replaces that synth layer. All stems start on the same tick and loop, so export stems of one chapter at the same length.
+
+## Working together
+
+1. Install Git and Git LFS, then run `git lfs install` once.
+2. `git clone https://github.com/roma-luo/lulu.git` (private: the owner adds you as a collaborator first).
+3. Unity Hub → Add → this folder, opened with **6000.0.23f1** exactly.
+4. One branch per person (for example `art/eva`); `git pull` before starting, push your branch, open a pull request into `main`.
+5. Each space is its own scene; each person edits only the scenes and prefabs they own.
+6. Art goes in `Assets/Art/Incoming` (FBX, 1 unit = 1 m, `category_name_vN`); LFS handles textures, audio, video and models automatically. Raw generated material stays in `01_source` outside the repo.
