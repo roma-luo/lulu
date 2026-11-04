@@ -131,6 +131,29 @@ namespace Lulu.EditorTools
             return go;
         }
 
+        /// <summary>A wall between two ground points (x, z). Invisible ones go on Ignore Raycast so they never bump the camera.</summary>
+        public static GameObject Ridge(Transform parent, string name, Vector2 a, Vector2 b, float baseY, float height, Color c, bool visible = true, float thick = 2f)
+        {
+            Vector3 pa = new Vector3(a.x, baseY + height * 0.5f, a.y), pb = new Vector3(b.x, baseY + height * 0.5f, b.y);
+            var go = Box(parent, name, (pa + pb) * 0.5f, new Vector3(thick, height, Vector3.Distance(pa, pb)), c, Quaternion.LookRotation(pb - pa));
+            if (!visible)
+            {
+                UnityEngine.Object.DestroyImmediate(go.GetComponent<MeshRenderer>());
+                go.layer = 2;
+            }
+            return go;
+        }
+
+        /// <summary>A camera only the editor sees, so a space opened on its own shows a picture in the Game view.</summary>
+        public static void PreviewCamera(Vector3 from, Vector3 at)
+        {
+            var go = new GameObject("ScenePreviewCamera");
+            go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from));
+            var cam = go.AddComponent<Camera>();
+            cam.farClipPlane = 6000f;
+            go.AddComponent<ScenePreviewCamera>();
+        }
+
         public static Zone Zone(Transform parent, string id, Vector3 pos, Vector3 size, string load = null, string unload = null, string flag = null)
         {
             var go = new GameObject("Zone_" + id);

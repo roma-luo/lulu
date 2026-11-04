@@ -6,7 +6,8 @@ namespace Lulu
     /// <summary>
     /// 00_Boot: loads the wasteland and shows the title screen, which is the wasteland itself with LULU in the
     /// sky (M06). Any key: black and wind, and chapter 1's opening begins. No saving, no chapter select.
-    /// For greybox testing only, start straight into a chapter with  -chapter 3  (or Game.startChapter).
+    /// For greybox testing only, start straight into a chapter with  -chapter 3  (or Game.startChapter),
+    /// or walk the whole world with no story running with  -explore  (or Start Chapter = Explore).
     /// </summary>
     public class GameFlow : MonoBehaviour
     {
@@ -20,6 +21,20 @@ namespace Lulu
             var start = G.startChapter;
             string arg = Arg("-chapter");
             if (!string.IsNullOrEmpty(arg) && int.TryParse(arg, out int n)) start = (Chapter)n;
+            if (Arg("-explore") != null || HasFlag("-explore")) start = Chapter.Explore;
+#if UNITY_EDITOR
+            // pressed Play with a space scene open: start in that space (PlayFromBoot)
+            if (start == Chapter.Title)
+            {
+                switch (UnityEditor.SessionState.GetString("lulu.playFrom", ""))
+                {
+                    case SpaceStreamer.Library: start = Chapter.Library; break;
+                    case SpaceStreamer.River: start = Chapter.River; break;
+                    case SpaceStreamer.HallTower: start = Chapter.ConcertHall; break;
+                }
+            }
+#endif
+            if (start == Chapter.Explore) { gameObject.AddComponent<ExploreDirector>(); yield break; }
 
             if (start == Chapter.Title || start == Chapter.Wasteland)
             {
@@ -68,6 +83,8 @@ namespace Lulu
             G.cam.ClearOverride(0f);
             LuluInput.Blocked = false;
         }
+
+        static bool HasFlag(string name) => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), name) >= 0;
 
         static string Arg(string name)
         {

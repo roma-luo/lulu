@@ -146,8 +146,26 @@ namespace Lulu
             attachedTo = null; cc.enabled = true; mode = m; vy = 0f;
         }
 
+        // safety net: nobody falls out of the world, whatever gap a level has
+        Vector3 lastGround; float groundTimer; bool hasGround;
+
+        void CheckFall(float dt)
+        {
+            if (cc.enabled && cc.isGrounded)
+            {
+                groundTimer += dt;
+                if (groundTimer > 1f) { groundTimer = 0f; lastGround = transform.position; hasGround = true; }
+            }
+            if (hasGround && mode == MoveMode.Walk && transform.position.y < lastGround.y - 25f)
+            {
+                Debug.Log($"[Lulu] fell out of the world near {lastGround}; put back");
+                Teleport(lastGround + Vector3.up * 0.5f, transform.eulerAngles.y);
+            }
+        }
+
         void LateUpdate()
         {
+            CheckFall(Time.deltaTime);
             if (attachedTo != null) transform.SetPositionAndRotation(attachedTo.position, attachedTo.rotation);
         }
 

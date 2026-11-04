@@ -109,6 +109,16 @@ namespace Lulu.EditorTools
             var trail = trailGo.AddComponent<GreenTrail>();
             trail.grassMaterial = GrassMaterial();
             ch.trail = trail;
+
+            // the edge of the walkable world: low ridges, so nobody walks off into nothing
+            var ridge = new Color(0.42f, 0.4f, 0.37f);
+            var edge = GB.Group("WorldEdge", root);
+            GB.Ridge(edge, "edgeS", new Vector2(-168, -68), new Vector2(168, -68), -4, 26, ridge);
+            GB.Ridge(edge, "edgeW", new Vector2(-168, -68), new Vector2(-168, 358), -4, 34, ridge);
+            GB.Ridge(edge, "edgeE", new Vector2(168, -68), new Vector2(168, 358), -4, 34, ridge);
+            GB.Ridge(edge, "edgeNW", new Vector2(-168, 358), new Vector2(-70, 358), 0, 26, ridge);
+            GB.Ridge(edge, "edgeNE", new Vector2(70, 358), new Vector2(168, 358), 0, 26, ridge);
+            GB.PreviewCamera(at(0, -12) + Vector3.up * 6f, at(0, 60) + Vector3.up * 10f);
             GB.Save(scene, "10_Wasteland");
         }
 
@@ -136,7 +146,9 @@ namespace Lulu.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var root = GB.Group("Library");
             var white = GB.White; var shelf = GB.Shelf;
-            GB.Box(root, "Grounds", new Vector3(0, LibY - 0.51f, 412f), new Vector3(140, 1f, 115), new Color(0.5f, 0.6f, 0.45f));
+            GB.Box(root, "Grounds", new Vector3(0, LibY - 0.51f, 407.75f), new Vector3(140, 1f, 106.5f), new Color(0.5f, 0.6f, 0.45f));
+            // behind the library the ground falls away to the river bank, under the steps
+            GB.Ground(root, "library_slope", (x, z) => Mathf.Lerp(LibY - 0.01f, 6f, Mathf.InverseLerp(461f, 470f, z)), -70, 70, 461, 470, 1.5f, new Color(0.5f, 0.6f, 0.45f));
             GB.Prim(PrimitiveType.Cylinder, root, "HallFloor", LibC + Vector3.down * 0.24f, new Vector3(30f, 0.25f, 30f), new Color(0.9f, 0.88f, 0.84f));
 
             // round hall, 30 m across, openings for the door and the three corridors
@@ -234,6 +246,16 @@ namespace Lulu.EditorTools
             for (int i = 0; i < 7; i++) GB.Box(root, "step", new Vector3(0, LibY - 0.15f - i * 0.3f, 461.8f + i * 0.7f), new Vector3(3f, 0.3f, 0.7f), new Color(0.8f, 0.78f, 0.74f));
             GB.Box(root, "Dock", new Vector3(0, 5.75f, 471f), new Vector3(4f, 0.5f, 5f), GB.Wood);
             ch.backDoor = GB.Zone(root, "back_door", new Vector3(0, LibY + 1.5f, 461.4f), new Vector3(4, 4, 1.5f));
+            // shut until the dog has woken: the story opens it
+            ch.backDoorGate = GB.Box(root, "StoryGate_BackDoor", new Vector3(0, LibY + 2.5f, 460.6f), new Vector3(3.9f, 5f, 0.3f), GB.Wood);
+
+            // the only way past the library is through it: hedges from the front door out to the world's edge
+            var hedges = GB.Group("Hedges", root);
+            GB.Ridge(hedges, "hedgeW", new Vector2(-2.45f, 405), new Vector2(-70, 405), LibY - 1, 7, GB.Vine, true, 1.2f);
+            GB.Ridge(hedges, "hedgeE", new Vector2(2.45f, 405), new Vector2(70, 405), LibY - 1, 7, GB.Vine, true, 1.2f);
+            GB.Ridge(hedges, "edgeW", new Vector2(-70, 354), new Vector2(-70, 476), 4, 14, GB.Vine, true, 1.2f);
+            GB.Ridge(hedges, "edgeE", new Vector2(70, 354), new Vector2(70, 476), 4, 14, GB.Vine, true, 1.2f);
+            GB.PreviewCamera(new Vector3(0, LibY + 16f, 385f), LibC + Vector3.up * 6f);
             GB.Save(scene, "20_Library");
         }
 
@@ -277,8 +299,12 @@ namespace Lulu.EditorTools
             var root = GB.Group("River");
             float z0 = 468f, z1 = 1672f, len = z1 - z0, zc = (z0 + z1) * 0.5f;
             var waterMat = GB.M(new Color(0.3f, 0.5f, 0.6f, 0.75f), 0.9f, null, true);
-            GB.Prim(PrimitiveType.Cube, root, "Water", new Vector3(0, 4.95f, zc), new Vector3(25f, 0.1f, len), GB.Water, null, false, waterMat);
+            // the water is walkable at its surface: only reachable from the dock (the gates below) or in explore mode
+            GB.Prim(PrimitiveType.Cube, root, "Water", new Vector3(0, 4.95f, zc), new Vector3(25f, 0.1f, len), GB.Water, null, true, waterMat);
             GB.Box(root, "Bed", new Vector3(0, 3f, zc), new Vector3(25f, 1f, len), new Color(0.35f, 0.32f, 0.28f), null, false);
+            // a shore on each side, so the bank is reachable from the water on foot
+            GB.Ground(root, "river_shore_w", (x, z) => Mathf.Lerp(6.02f, 4.98f, Mathf.InverseLerp(-13f, -11f, x)), -13, -11, z0, z1, 2f, new Color(0.45f, 0.6f, 0.4f));
+            GB.Ground(root, "river_shore_e", (x, z) => Mathf.Lerp(4.98f, 6.02f, Mathf.InverseLerp(11f, 13f, x)), 11, 13, z0, z1, 2f, new Color(0.45f, 0.6f, 0.4f));
             GB.Box(root, "BankL", new Vector3(-46.25f, 5.5f, zc), new Vector3(67.5f, 1f, len), new Color(0.45f, 0.6f, 0.4f));
             GB.Box(root, "BankR", new Vector3(46.25f, 5.5f, zc), new Vector3(67.5f, 1f, len), new Color(0.45f, 0.6f, 0.4f));
 
@@ -324,6 +350,18 @@ namespace Lulu.EditorTools
             var lifeGo = new GameObject("RiverLife");
             lifeGo.transform.SetParent(root, false);
             ch.life = lifeGo.AddComponent<RiverLife>();
+
+            // story gates: from the dock the only way on is the boat (J01: he never leaves it)
+            GB.Ridge(root, "StoryGate_BankW", new Vector2(-12.5f, 474), new Vector2(-80, 474), 5, 6, GB.Vine, true, 1.2f);
+            GB.Ridge(root, "StoryGate_BankE", new Vector2(12.5f, 474), new Vector2(80, 474), 5, 6, GB.Vine, true, 1.2f);
+            GB.Ridge(root, "StoryGate_Water", new Vector2(-12.5f, 482), new Vector2(12.5f, 482), 4, 30, GB.Water, false, 1f);
+            // the valley's walls
+            var bank = new Color(0.36f, 0.48f, 0.34f);
+            GB.Ridge(root, "edgeW", new Vector2(-80, 468), new Vector2(-80, 1672), 4, 16, bank);
+            GB.Ridge(root, "edgeE", new Vector2(80, 468), new Vector2(80, 1672), 4, 16, bank);
+            GB.Ridge(root, "edgeSW", new Vector2(-80, 468), new Vector2(-70, 468), 4, 14, bank);
+            GB.Ridge(root, "edgeSE", new Vector2(70, 468), new Vector2(80, 468), 4, 14, bank);
+            GB.PreviewCamera(new Vector3(0, 12f, 490f), new Vector3(0, 8f, 700f));
             GB.Save(scene, "30_River");
         }
 
@@ -411,6 +449,15 @@ namespace Lulu.EditorTools
                 float a = i / 14f * Mathf.PI * 2f; float r = 40f + (float)rnd.NextDouble() * 120f;
                 GB.Prim(PrimitiveType.Cylinder, root, "cloud", new Vector3(Mathf.Cos(a) * r, 200f + (float)rnd.NextDouble() * 15f, TowerZ + Mathf.Sin(a) * r), new Vector3(60f + (float)rnd.NextDouble() * 40f, 2f, 40f + (float)rnd.NextDouble() * 30f), Color.white, null, false, cloudMat);
             }
+            // the edge of the disc
+            var discEdge = GB.Group("WorldEdge", root);
+            var white = new Color(0.9f, 0.9f, 0.89f);
+            GB.Ridge(discEdge, "edgeW", new Vector2(-179, 1670), new Vector2(-179, 2159), 4, 16, white);
+            GB.Ridge(discEdge, "edgeE", new Vector2(179, 1670), new Vector2(179, 2159), 4, 16, white);
+            GB.Ridge(discEdge, "edgeN", new Vector2(-179, 2159), new Vector2(179, 2159), 4, 16, white);
+            GB.Ridge(discEdge, "edgeSW", new Vector2(-179, 1671), new Vector2(-80, 1671), 4, 16, white);
+            GB.Ridge(discEdge, "edgeSE", new Vector2(80, 1671), new Vector2(179, 1671), 4, 16, white);
+            GB.PreviewCamera(new Vector3(0, 30f, 1700f), HallC + Vector3.up * 8f);
             GB.Save(scene, "40_HallTower");
         }
     }

@@ -2,6 +2,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace Lulu
 {
@@ -11,6 +13,8 @@ namespace Lulu
     /// It drives LuluInput directly (after the real poll), treats normal calibrations as solved
     /// (CalibrationManager.AutoSolve), screenshots each chapter start and every 40 s, logs per-chapter
     /// minutes and anything that got stuck, and quits after the epilogue.
+    /// Add -autopilot-human to test the real thing: no calibration is auto-solved, and the mouse, RMB/LMB and Tab
+    /// go in as device events through the same path a person's hand uses, with a human's lag and noise on top.
     /// </summary>
     [DefaultExecutionOrder(-990)]
     public class Autopilot : MonoBehaviour
@@ -52,7 +56,9 @@ namespace Lulu
             Directory.CreateDirectory(folder);
             log = new StreamWriter(Path.Combine(folder, "autopilot.log"), false) { AutoFlush = true };
             Log($"autopilot start, speed {speed}");
-            CalibrationManager.AutoSolve = true;
+            human = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-autopilot-human") >= 0;
+            CalibrationManager.AutoSolve = !human;
+            Log(human ? "human input mode: real device events, nothing auto-solved" : "calibrations auto-solved");
             Application.logMessageReceived += (c, st, t) => { if (t == LogType.Exception || t == LogType.Error) Log("ERROR " + c + " | " + st.Split('\n')[0]); else if (c.StartsWith("[Lulu]")) Log(c); };
             started = Time.realtimeSinceStartup;
         }
@@ -60,6 +66,40 @@ namespace Lulu
         void Log(string s) { log?.WriteLine($"{Time.realtimeSinceStartup - started,7:F1}s  {s}"); }
 
         Chapter lastChapter = (Chapter)(-1);
+        bool human;
+        Vector2 humanCmd, humanMouse;
+        SoundSource shotSource;
+        int bookStage; float bookTimer;
+
+        /// <summary>Everything a hand would do, sent as device events, so LuluInput.Poll reads it like the real thing.</summary>
+        void SendDevices(bool tab)
+        {
+            var mouse = Mouse.current; var kb = Keyboard.current;
+            if (mouse != null)
+            {
+                // RawMouseDelta = pixels × 0.1 × sensitivity
+                var st = new MouseState { delta = humanMouse / (0.1f * Mathf.Max(0.01f, LuluInput.Sensitivity)) };
+                st = st.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Right, wantRmb).WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left, wantLmb);
+                InputSystem.QueueStateEvent(mouse, st);
+            }
+            if (kb != null) InputSystem.QueueStateEvent(kb, tab ? new KeyboardState(Key.Tab) : new KeyboardState());
+        }
+
+        /// <summary>Once the first sound is collected: open the sound book with Tab, screenshot it, close it.</summary>
+        bool BookTest()
+        {
+            if (bookStage >= 4 || G.swarm.Find(SoundKind.Hum) == null) return false;
+            bookTimer += Time.unscaledDeltaTime;
+            bool tab = false;
+            switch (bookStage)
+            {
+                case 0: tab = true; bookStage = 1; bookTimer = 0f; Log("pressing Tab"); break;
+                case 1: if (bookTimer > 1.5f) { Log($"book open: {GameUI.I.Open}, paused: {Game.Paused}"); StartCoroutine(Shot("book")); bookStage = 2; bookTimer = 0f; } break;
+                case 2: if (bookTimer > 1f) { tab = true; bookStage = 3; bookTimer = 0f; Log("pressing Tab again"); } break;
+                case 3: if (bookTimer > 1f) { Log($"book open: {GameUI.I.Open}, paused: {Game.Paused}"); bookStage = 4; } break;
+            }
+            return tab;
+        }
         int frames; float ftSum, ftMax;
 
         void Update()
@@ -107,6 +147,16 @@ namespace Lulu
                 if (a.special == CalSpecial.Summit && Has("voice")) wantRmb = false;
                 if (a.moving) { target = a.transform.position; wantJog = a.FlatDistance(l) > 1.6f; if (a.FlatDistance(l) < 1.2f) target = null; }
                 if (CalibrationManager.Method == CalMethod.C_Trace) wantLmb = true;
+                if (human)
+                {
+                    float dt = Time.unscaledDeltaTime;
+                    var aim = cal.Current.BotAim(cal.Ctx, dt, out bool lmb);
+                    wantLmb = lmb;
+                    humanCmd = Vector2.Lerp(humanCmd, aim * 0.55f, 1f - Mathf.Exp(-dt / 0.3f));
+                    humanMouse = Vector2.ClampMagnitude(humanCmd + Random.insideUnitCircle * 0.6f, 4f);
+                    if (cal.Ctx.time > 1.5f && a != shotSource) { shotSource = a; StartCoroutine(Shot("cal_" + a.kind)); }
+                    return;
+                }
                 phase = "calibrating " + a.displayName;
                 return;
             }
@@ -119,6 +169,7 @@ namespace Lulu
                 case Chapter.ConcertHall: Hall(l); break;
                 case Chapter.Tower: Tower(l); break;
                 case Chapter.Epilogue: wantW = Time.frameCount % 90 == 0; break;
+                case Chapter.Explore: ExploreWalk(l); break;
             }
         }
 
@@ -210,6 +261,33 @@ namespace Lulu
 
         Vector2? moveOverride;
 
+        // explore: end to end on foot, to prove the world is one continuous walk
+        static readonly Vector3[] walkRoute =
+        {
+            new Vector3(0, 0, 200), new Vector3(0, 8, 403), new Vector3(0, 8, 433), new Vector3(0, 8, 462), new Vector3(0, 6, 472),
+            new Vector3(14, 6, 480), new Vector3(14, 6, 1000), new Vector3(14, 6, 1668), new Vector3(0, 5, 1700), new Vector3(0, -10, 1830),
+            new Vector3(0, 5, 1905), new Vector3(30, 5, 1990), new Vector3(0, 5, 2120), new Vector3(-150, 5, 2000), new Vector3(-30, 5, 1860), new Vector3(0, 5, 1906)
+        };
+        int walkIndex;
+
+        void ExploreWalk(Vector3 l)
+        {
+            // after the ground route, up the spiral stair on foot
+            int stairStep = (walkIndex - walkRoute.Length) * 2;
+            if (stairStep > 100)
+            {
+                Log($"explore walk complete at {l}");
+                Application.Quit();
+                return;
+            }
+            var stair = FindAnyObjectByType<StairClimb>();
+            Vector3 w = walkIndex < walkRoute.Length ? walkRoute[walkIndex] : stair.StepPos(stairStep);
+            target = w; targetName = "route " + walkIndex;
+            phase = "explore leg " + walkIndex;
+            float reach = walkIndex < walkRoute.Length ? 2f : 0.8f;
+            if (Vector3.Distance(Flat(l), Flat(w)) < reach) { Log($"reached {w} y={l.y:F1}"); walkIndex++; }
+        }
+
         void Hall(Vector3 l)
         {
             var c4 = FindAnyObjectByType<Chapter4Hall>();
@@ -280,6 +358,17 @@ namespace Lulu
             }
             if (holdW) { move.y = 1f; holdW = false; }
             if (wantW) LuluInput.AnyKeyDown = true;          // the title and the end wait for any key, even while blocked
+            if (human)
+            {
+                if (!G.calibration.Busy) { humanCmd = Vector2.zero; humanMouse = Vector2.zero; }
+                SendDevices(!G.calibration.Busy && BookTest());
+                if (Game.Paused || LuluInput.Blocked) return;
+                LuluInput.Move = move;
+                LuluInput.Jog = wantJog;
+                LuluInput.ForwardHeld = LuluInput.ForwardHeld || move.y > 0.5f;
+                if (wantW) LuluInput.ForwardDown = true;
+                return;
+            }
             // the real mouse on this machine must not steer anything during a run
             LuluInput.Look = Vector2.zero; LuluInput.RawMouseDelta = Vector2.zero;
             if (cam.FocusWeight <= 0f && cam.OverrideWeight <= 0f) cam.pitch = Mathf.Lerp(cam.pitch, cam.profile.pitch, Time.unscaledDeltaTime * 2f);

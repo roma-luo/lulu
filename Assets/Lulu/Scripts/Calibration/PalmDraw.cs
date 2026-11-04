@@ -10,7 +10,7 @@ namespace Lulu
     /// </summary>
     public class PalmDraw : MonoBehaviour
     {
-        public float unit = 0.12f;          // metres per palm unit
+        public float unit = 0.16f;          // metres per palm unit
         public Vector3 center;               // world centre of the plane
         public Vector3 right = Vector3.right, up = Vector3.up;
         public float alpha = 1f;

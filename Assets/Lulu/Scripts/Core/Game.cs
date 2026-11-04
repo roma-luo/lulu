@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Lulu
 {
-    public enum Chapter { Title = 0, Wasteland = 1, Library = 2, River = 3, ConcertHall = 4, Tower = 5, Epilogue = 6, Lab = 99 }
+    public enum Chapter { Title = 0, Wasteland = 1, Library = 2, River = 3, ConcertHall = 4, Tower = 5, Epilogue = 6, Explore = 98, Lab = 99 }
 
     /// <summary>
     /// Lives in 00_Boot (or the lab scene). Holds the persistent systems so chapter scripts in the
@@ -80,7 +80,7 @@ namespace Lulu
         public static void Mark(Chapter c)
         {
             float now = Time.unscaledTime;
-            if (last != Chapter.Title && last != Chapter.Lab)
+            if (last != Chapter.Title && last != Chapter.Lab && last != Chapter.Explore)
             {
                 Minutes[last] = (now - lastTime) / 60f;
                 PrototypeLog.LogChapter(last, Minutes[last]);

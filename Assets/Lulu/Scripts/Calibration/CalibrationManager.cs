@@ -20,6 +20,13 @@ namespace Lulu
 
         public static CalMethod Method = CalMethod.A_Pulse;
         public static bool HintShown;
+        /// <summary>
+        /// Greybox only, until the method is chosen: one line on what to do while holding, and where the book is.
+        /// The narrative allows only "Hold RMB · Listen" on screen, so this goes off for good when the method is
+        /// locked. The lab starts with it off, because "does it read without text" is what the lab tests.
+        /// </summary>
+        public static bool GreyboxHints = true;
+        float bookHintUntil;
         /// <summary>Only for the automated run-through.</summary>
         public static bool AutoSolve;
 
@@ -119,8 +126,9 @@ namespace Lulu
             var b = lulu.body;
             Vector3 palm = b.PalmPoint;
             Transform t = lulu.transform;
-            Vector3 from = palm - t.forward * 0.62f + Vector3.up * 0.42f + t.right * 0.3f;
-            return CamPose.LookAt(from, palm + Vector3.up * 0.08f, 44f);
+            // over the right shoulder, looking down into the palms, clear of his head
+            Vector3 from = palm - t.forward * 0.3f + Vector3.up * 0.58f + t.right * 0.6f;
+            return CamPose.LookAt(from, palm + Vector3.up * 0.1f, 46f);
         }
 
         void UpdateSession(float dt)
@@ -144,6 +152,8 @@ namespace Lulu
             }
             else Current.Tick(Ctx, 0f);
             draw.End();
+            // the first sound is where you learn: it never breaks in your hands
+            if (r == CalResult.Fail && s.kind == SoundKind.Hum) r = CalResult.Running;
             // automated run-through (Autopilot): treat normal sounds as calibrated once held long enough
             if (AutoSolve && r == CalResult.Running && Ctx.time > Mathf.Min(Ctx.holdSeconds, 2.5f))
             {
@@ -191,6 +201,7 @@ namespace Lulu
                             }
                         }
                         s.MarkCalibrated();
+                        if (GreyboxHints && !bookHintShown) { bookHintShown = true; bookHintUntil = Time.time + 6f; }
                         break;
                     case CalResult.Fail:
                         LuluAudio.Play(Synth.StringBreak, palm, 0.8f, Bus.Sfx);
@@ -226,9 +237,24 @@ namespace Lulu
 
         void PlayLaugh() { LuluAudio.Play(Synth.Laugh, null, 0.9f, Bus.Voice); }
 
+        static bool bookHintShown;
+
+        void GreyboxHint(string text)
+        {
+            float S = UiStyle.Scale, w = 1240 * S, h = 44 * S;
+            var r = new Rect((Screen.width - w) * 0.5f, Screen.height - 96 * S, w, h);
+            var c = GUI.color;
+            GUI.color = new Color(0, 0, 0, 0.55f);
+            GUI.DrawTexture(r, Texture2D.whiteTexture);
+            GUI.color = c;
+            GUI.Label(r, text, UiStyle.PageSmall);
+        }
+
         void OnGUI()
         {
             if (Game.Paused) return;
+            if (GreyboxHints && Active != null && Current != null && Ctx != null && Ctx.special != CalSpecial.Summit) GreyboxHint(Current.Hint);
+            else if (GreyboxHints && Time.time < bookHintUntil) GreyboxHint("Tab · Sound Book");
             if (hintVisible && cam != null && lulu != null)
             {
                 Vector3 p = cam.Cam.WorldToScreenPoint(lulu.transform.position + Vector3.up * 1.0f + cam.transform.right * 0.45f);

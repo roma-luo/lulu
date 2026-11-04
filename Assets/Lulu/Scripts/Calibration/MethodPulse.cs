@@ -11,7 +11,7 @@ namespace Lulu
     public class MethodPulse : CalibrationMethod
     {
         public override string Name => "A · Pulse";
-        public override string Hint => "Mouse left/right: match the ring's pulse to the steady dot. Hold it there.";
+        public override string Hint => "Move the mouse left/right until the ring turns thin and bright. Keep it there until the light fills it.";
 
         const float Std = 1f;      // the standard, pulses per second
         const float Tol = 0.07f;   // relative error counted as aligned
@@ -145,7 +145,7 @@ namespace Lulu
                 bool isActive = i == active;
                 float e = Mathf.Abs(r.rate - Std) / Std;
                 if (r.done) e = 0f;
-                float rad = 0.45f + 0.12f * Pulse(r.phase);
+                float rad = 0.42f + 0.2f * Pulse(r.phase);
                 float width = 0.035f + Mathf.Clamp01(e * 2f) * 0.12f;
                 float fuzz = Mathf.Clamp01(e * 2.5f) * 0.35f;
                 Color col = Color.Lerp(Cold * 0.55f, Cold * 1.3f, 1f - Mathf.Clamp01(e * 3f));
@@ -153,8 +153,9 @@ namespace Lulu
                 if (c.special == CalSpecial.Impossible) col = Color.Lerp(col, Warm, 0.6f);
                 d.Ring(r.pos, rad, width, col, fuzz, c.time * 3f + i);
                 if (fuzz > 0.05f) d.Ring(r.pos, rad * 1.04f, width * 0.6f, col * 0.35f, fuzz * 1.4f, c.time * 4f + 2f);
+                // while it is on the beat a light fills the ring from the middle: keep holding until it is full
                 if (isActive && r.hold > 0f && c.special == CalSpecial.Normal)
-                    d.Ring(r.pos, rad * 0.25f * Mathf.Clamp01(r.hold / c.holdSeconds), 0.02f, Cold * 0.6f);
+                    d.Ring(r.pos, Mathf.Max(0.02f, rad * Mathf.Clamp01(r.hold / c.holdSeconds)), 0.05f, Warm);
             }
             // the standard
             if (c.special != CalSpecial.Join)
@@ -171,7 +172,7 @@ namespace Lulu
                         d.Dot(p, 0.05f, Warm * Mathf.Clamp01(1f - u * 0.5f));
                     }
                 }
-                else d.Dot(dotPos, 0.06f + 0.05f * b, Cold * (0.4f + 0.8f * b));
+                else d.Dot(dotPos, 0.09f + 0.07f * b, Cold * (0.5f + 0.9f * b));
             }
             else
             {
