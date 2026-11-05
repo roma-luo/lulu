@@ -54,6 +54,7 @@ namespace Lulu
             // aboard: he sits, the dog hops onto the bow
             Lulu.Attach(boat.seat, MoveMode.Boat);
             Body.sitting = true;
+            Body.seatHeight = 0.25f;                  // the bench, above the seat point
             if (Dog != null) { Dog.mode = DogMode.Ride; }
             Cam.SetProfile(new CamProfile { distance = 3.4f, shoulder = 0.3f, pivotHeight = 1.4f, pitch = 12f, fov = 58f, minPitch = -20f, maxPitch = 70f }, 1.5f);
             boat.state = Boat.State.Rowing;

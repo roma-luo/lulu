@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 59d8f871ea9a84f439c451b1e23d5cd5, type: 3}
   m_Name: ArtSlots
   m_EditorClassIdentifier: 
-  lulu: {fileID: 0}
-  dog: {fileID: 0}
+  lulu: {fileID: 919132149155446097, guid: 9be53af21250fef4ebbd0fb820d48e2d, type: 3}
+  dog: {fileID: 919132149155446097, guid: e2c5928564beea74cb90b4cf49979d6e, type: 3}
   robot: {fileID: 0}
   xiaohe: {fileID: 0}
   luluAnimator: {fileID: 9100000, guid: 67b2504bedba0f44d86ca2499ad1c282, type: 2}
