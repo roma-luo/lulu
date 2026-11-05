@@ -1,0 +1,3 @@
+# Mood-reference kit, not game assets: keep images as plain git blobs (no LFS) so every machine can read them.
+*.png !filter !diff !merge binary
+*.jpg !filter !diff !merge binary
