@@ -62,7 +62,9 @@ def generate(model, prompt_path, refs, out, size, ratio):
         for part in cand.get("content", {}).get("parts", []):
             blob = part.get("inline_data") or part.get("inlineData")
             if blob:
-                path = out if n == 0 else out.replace(".png", f"_{n}.png")
+                ext = ".jpg" if "jpeg" in blob.get("mime_type", blob.get("mimeType", "")) else ".png"
+                stem = os.path.splitext(out)[0] + ("" if n == 0 else f"_{n}")
+                path = stem + ext
                 open(path, "wb").write(base64.b64decode(blob["data"]))
                 print("saved", path)
                 n += 1
