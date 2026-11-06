@@ -1,0 +1,17 @@
+Paint a new 16:9 concept painting in exactly the style of Image 1: digital gouache, broad flat brush shapes with loose dry-brush edges, soft colour bleeding between shapes, a few confident strokes instead of detail.
+
+The first rule: there are no outlines anywhere. No contour lines, no ink, no line art, no dark edges around any shape, including the boy, the boat, the leaves and the flowers. Every form is separated from its neighbour only by a change of colour and value, as in Image 1. Not anime, not cartoon, not cel-shaded, not a 3D render.
+
+The second rule: the plants close the world completely. The whole top of the picture is a solid roof of huge overlapping lotus leaves, layer upon layer, with no gaps between them. There is no sky, no blue area, no clouds, no horizon, no tower, no building and no distant view anywhere in the picture. The light comes from the sun glowing through the leaves, so the roof itself shines yellow-green and lime from within. At most two or three pinpoints of cyan light, each smaller than a fingertip in the picture, show between leaves. Unlike Image 1, the upper edge of this picture is all leaf.
+
+How to use the three images, in order:
+- Image 1 is the main reference for painting style, brushwork and colour: luminous lime and yellow-green, deep emerald shadows, cream and pale peach lotus flowers, huge dark leaves in the foreground framing the shot. Ignore its open cyan sky.
+- Image 2 is for the colour of the water only: pale, luminous turquoise, transparent.
+- Image 3 is for green light only: green ambience with soft shafts of light coming down from above.
+Use the images for style and colour only. Do not copy their subjects: no people in hats, no diver, no turtle, no rocks, no ocean, and do not copy the composition of Image 1.
+
+Scene: a hidden pocket of still water inside a world of giant lotus plants, a secret place you would never guess was here. Enormous round leaves on tall thin stems, with big lotus flowers among them, rise directly out of the water on both sides and arch overhead. The waterway is short and curved: it enters at the bottom of the picture, bends in a clear S-curve, and after about twenty metres disappears behind a wall of deep green leaves. Past the bend there is only more leaves and shadow, no opening and no light at the end. It has no straight banks and no vanishing point. The water is calm, with small flat ripples, and reflects the greens and flowers in broken patches of colour, with flat bright patches where sunlight lands. A few small orange fish shapes show under the surface.
+
+A small boy sits low on the bench of a small warm orange-brown wooden rowing boat, seen from behind and slightly to one side, in the lower third of the picture and off-centre, small against the giant plants. The oars rest in the water. He is painted as simply as the figures in Image 1, with no facial detail: messy curly reddish-brown hair, a camel coat, baggy olive trousers, brown shoes, a small brown satchel. A small beige robot puppy with simple visible joints stands at the bow, head tilted, looking at the water. A dozen small warm orange glowing specks drift loosely around the boat.
+
+Mood: bright, warm, calm and alive; a held breath, the first time this empty world feels gentle. No other people. No text, no UI, no watermark.
