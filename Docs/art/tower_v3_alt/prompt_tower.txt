@@ -1,0 +1,17 @@
+Create a painting of a scene from a story-driven game, ASPECT.
+
+How to use the three images:
+- Image 1 is our approved composition from the previous round. Keep it as the base: the same camera standing low in the lotus marsh, the same ring of white columns around a large round sunken basin with soft concentric steps, the water and moss spilling over the white floor, the same painting style, palette and clouds. Change it only as described below.
+- Image 2 sets the look of the tower: pure white, smooth, stacked blocky masses, narrow dark-blue slit windows, a ring-shaped balcony and a pointed tip, plus its sky and clouds.
+- Image 3 is an earlier approved painting from the same game: match its no-outline gouache brushwork and its lotus greens so all images belong to one series.
+Absolutely no outlines, ink lines or dark contours anywhere; forms are separated only by colour and value.
+
+WHAT CHANGES FROM IMAGE 1:
+1. The columns and the tower are ONE building. The ring of columns does not stand in front of a separate distant tower: the columns are the legs of the tower itself. They rise from the rim of the sunken basin and carry, directly on their tops, the huge flat white underside of the tower's base, which spans the whole circle like a colossal ceiling. The space inside the ring is therefore an enclosed, roofed, cathedral-like hall: walled by the columns, roofed by the underside of the tower, floored by the sunken basin. Seen from inside it feels like standing in an impossibly tall open atrium under a skyscraper.
+2. Much bigger scale. The columns are far taller and more slender than in Image 1, so tall that they disappear upwards into the haze and their tops are cut off by the top of the frame or lost in cloud. Between the columns, around the sides, we see layers of soft white cloud and blue sky, so the building clearly stands above the clouds. Thin wisps of cloud drift inside the hall between the columns.
+3. The tower above is mostly out of view. At most, at the very top of the frame, we glimpse the underside of the ceiling and the first blocky white masses of the tower beginning to rise out of the cloud; the ring balcony and the tip may be completely invisible. It must read as something too big to see all at once.
+4. The people are even smaller: at the edge where the lotus marsh meets the white floor stand a tiny boy seen from behind (curly reddish-brown hair, camel coat, small satchel) and a tiny beige robot puppy, smaller than in Image 1, just a few strokes.
+
+Keep the foreground of Image 1: lotus leaves, pale lotus flowers, reeds and cattails, shallow green-cyan water and moss creeping onto the white floor, nature melting gradually into the architecture.
+
+Palette: white, pale cyan, sky blue and deep blue, cool blue-violet shadows on the inner faces of the columns and on the ceiling, fresh lotus greens in the foreground, one tiny warm accent in the boy. Light: bright, high, hazy daylight; strong atmospheric perspective, far columns fading into pale haze. Mood: dreamlike, silent, awe, exaggerated scale. No text, no UI, no logo, no watermark.
