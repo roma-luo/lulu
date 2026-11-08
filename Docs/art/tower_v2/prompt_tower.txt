@@ -1,0 +1,17 @@
+Create a painting of a scene from a story-driven game, ASPECT.
+
+How to use the three images:
+- Image 1 sets the scale and the way nature meets architecture: an immense, pale, misty white structure that dwarfs a single tiny figure, and natural ground that runs right up to and onto the smooth white architecture. Copy that sense of scale, that haze, and that loose, painterly, no-outline brushwork. Ignore its logos and text, its waterfalls, its orange marsh and its specific buildings.
+- Image 2 sets the top of the tower and the sky: a tall, tapering, pure white blocky spire with a wide ring-shaped balcony near the top and a pointed tip with a thin antenna, rising through huge soft white clouds into a saturated cyan-to-deep-blue sky.
+- Image 3 is our own approved painting of the lotus stream that leads here. The nature in the new image is this place: giant lotus leaves, lotus flowers, clover heads, reeds, turquoise water, in the same flat, no-outline gouache. Match its brushwork so both images belong to one series.
+Absolutely no outlines, ink lines or dark contours anywhere; forms are separated only by colour and value.
+
+SCENE: the place where the hidden lotus stream ends and the white world begins, at the foot of the tower. LAYOUT
+
+THE DISC: an enormous, perfectly smooth, pure white plate, so wide its far edge dissolves into haze. Near its centre the plate sinks down into a large round hollow, a shallow circular well with soft concentric steps going down, in cool pale-blue shadow. Around the rim of this sunken circle stands a ring of colossal, slender white pillars, hundreds of metres tall, spaced far apart. They hold the tower up from the outside, like the perimeter columns of a skyscraper raised on stilts: under the tower there is nothing, only an empty, airy, cathedral-like void full of soft light and haze between the pillars, open to the sunken circle below. High above, the pillars meet the flat white underside of the tower's massive base, and from there the tower rises on and on, thinner and thinner, through layers of cloud, until the ring balcony and the antenna tip of Image 2 appear far above against deep blue sky.
+
+THE TRANSITION: nature does not stop at a line. The giant lotus leaves, reeds and flowers thin out as they reach the white plate; a few leaves, mossy patches and small flowers creep over its edge, and the turquoise water spreads in shallow, mirror-like sheets across the first stretch of white before it dries away. Then only smooth white, reaching towards the pillars.
+
+CHARACTERS: very small, standing where the green ends and the white begins, a boy seen from behind looking up (curly reddish-brown hair, camel coat, small brown satchel) and a small beige robot puppy beside him, tiny against the pillars.
+
+Palette: white and pale mint-white architecture, cool blue-violet shadows, lotus greens and turquoise water in the foreground, sky blue to deep blue above, a few warm cream and peach flowers. Light: bright, high, hazy midday light; strong atmospheric perspective, distant forms fading into pale haze. Mood: dreamlike, silent, awe, exaggerated scale, too big to understand. No text, no UI, no watermark.
