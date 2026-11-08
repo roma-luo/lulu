@@ -1,0 +1,15 @@
+Create a widescreen 16:9 painting of a scene from a story-driven game.
+
+How to use the three images:
+- Image 1 is our approved painting of this exact place. Keep its painting style, palette, light and overall layout: the lotus stream and water in the foreground, the white plate, the round sunken circle with steps, the vast ring of white pillars around it, the clouds and blue sky, the tiny boy and puppy. Change only what is described below.
+- Image 2 sets the scale: an immense, pale, misty white structure that dwarfs one tiny figure. Ignore its logos, text, waterfalls, orange marsh and buildings.
+- Image 3 is our approved lotus stream painting; keep the same flat, no-outline gouache so all images belong to one series.
+Absolutely no outlines, ink lines or dark contours anywhere.
+
+WHAT CHANGES FROM IMAGE 1:
+1. Much bigger scale. The pillars are far taller, many hundreds of metres, so tall that they run out of the top of the frame; the ring of pillars is wider and further away; the boy and the puppy are even tinier, barely a few strokes, standing where the green ends and the white begins.
+2. The tower is not a separate building in the distance. Remove the distant tower. The ring of pillars IS the base of the tower: the tower sits directly on top of the pillars. High above, the pillars carry one continuous, flat, white ceiling, the underside of the tower, which closes over the whole ring. The space inside the pillars is therefore an enormous enclosed hall, like the atrium under a skyscraper on stilts, roofed by the tower itself, open only at the sides between the pillars. Inside, soft cool shadow and haze, with light falling in sideways between the pillars onto the sunken circle.
+3. Outside and between the pillars, the clouds and blue sky are still visible, as in Image 1; the clouds drift around and between the pillars at mid-height, showing how high they are.
+
+VIEW
+Palette, light and mood as in Image 1: white and pale mint-white, cool blue-violet shadows, lotus greens and turquoise water, sky blue; bright hazy midday; dreamlike, silent, exaggerated scale, too big to understand. No text, no UI, no watermark.
