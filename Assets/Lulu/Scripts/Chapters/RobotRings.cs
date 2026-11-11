@@ -84,6 +84,7 @@ namespace Lulu
         {
             float dt = Time.deltaTime;
             if (lulu == null && Game.I != null && Game.I.lulu != null) lulu = Game.I.lulu.transform;
+            Transform camT = Game.I != null && Game.I.cam != null ? Game.I.cam.transform : null;
             if (running)
                 for (int r = 0; r < rings; r++) ringAngle[r] += turnSpeed * dt * (r % 2 == 0 ? 1f : -1f) * (1f - r * 0.06f);
             for (int i = 0; i < bots.Count; i++)
@@ -99,10 +100,17 @@ namespace Lulu
                     float d = off.magnitude;
                     if (d < 1.3f && d > 0.001f) p += off / d * (1.3f - d);
                 }
+                // and none of them stands in the lens: one that would fill the frame sinks out of sight for a moment
+                float hide = 1f;
+                if (camT != null)
+                {
+                    Vector3 offC = new Vector3(p.x - camT.position.x, 0, p.z - camT.position.z);
+                    hide = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.1f, 2.2f, offC.magnitude));
+                }
                 Vector3 toC = new Vector3(center.x - p.x, 0, center.z - p.z);
                 Quaternion face = toC.sqrMagnitude > 0.01f ? Quaternion.LookRotation(toC) : Quaternion.identity;
                 float tilt = Mathf.Sin(Time.time * 3f + i) * 8f * b.sway + Mathf.Sin(Time.time * 0.8f + i * 0.3f) * 5f * breathSway;
-                mats[i] = Matrix4x4.TRS(p, face * Quaternion.Euler(tilt, 0, 0), bodyScale);
+                mats[i] = Matrix4x4.TRS(p, face * Quaternion.Euler(tilt, 0, 0), bodyScale * hide);
             }
             var rp = new RenderParams(material) { shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On, receiveShadows = true, worldBounds = new Bounds(center, Vector3.one * 200f) };
             for (int start = 0; start < mats.Length; start += 1023)

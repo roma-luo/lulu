@@ -153,7 +153,10 @@ namespace Lulu
                 q.transform.localScale = new Vector3(0.22f, 0.3f, 1f);
                 q.GetComponent<Renderer>().sharedMaterial = mat;
                 float ang = (float)rnd.NextDouble() * 360f;
-                Vector3 from = l.position + Quaternion.Euler(0, ang, 0) * Vector3.forward * (4f + (float)rnd.NextDouble() * 5f) + Vector3.up * (0.4f + (float)rnd.NextDouble() * 5f);
+                // out of the shelves on both sides of this corridor (their faces are 2 m from its middle line), from
+                // floor to top, for some metres either way (2-17)
+                float shelfX = talk != null ? talk.transform.position.x : l.position.x;
+                Vector3 from = new Vector3(shelfX + (i % 2 == 0 ? -2f : 2f), l.position.y + 0.4f + (float)rnd.NextDouble() * 5.2f, l.position.z + ((float)rnd.NextDouble() * 2f - 1f) * 7f);
                 Vector3 to = l.position + Quaternion.Euler(0, ang + 20f, 0) * Vector3.forward * (1.4f + (float)rnd.NextDouble() * 3.5f) + Vector3.up * (0.6f + (float)rnd.NextDouble() * 3f);
                 Quaternion fr = Quaternion.Euler((float)rnd.NextDouble() * 360f, ang, 0), tr = Quaternion.LookRotation(to - (l.position + Vector3.up)) * Quaternion.Euler(0, 0, (float)rnd.NextDouble() * 40f - 20f);
                 q.transform.SetPositionAndRotation(from, fr);
@@ -200,7 +203,8 @@ namespace Lulu
             mem.position = l.position + l.forward * 0.45f + Vector3.up * 0.55f;
             mem.rotation = l.rotation;
             var warm = new Material(Mats.AdditiveBase) { mainTexture = Texture2D.whiteTexture, color = new Color(1f, 0.55f, 0.2f, 0.5f) };
-            var page = Part(PrimitiveType.Cube, mem, new Vector3(0, 0, 0), new Vector3(0.5f, 0.005f, 0.34f), warm);
+            var pageGlow = new Material(Mats.AdditiveBase) { mainTexture = Texture2D.whiteTexture, color = new Color(1f, 0.6f, 0.25f, 0.12f) };   // a wash, not a white-out
+            var page = Part(PrimitiveType.Cube, mem, new Vector3(0, 0, 0), new Vector3(0.5f, 0.005f, 0.34f), pageGlow);
             var words = new List<Vector3>();
             for (int row = 0; row < 3; row++) for (int c = 0; c < 4; c++) words.Add(new Vector3(-0.18f + c * 0.12f, 0.02f, 0.1f - row * 0.09f));
             var hand = Part(PrimitiveType.Sphere, mem, words[0] + new Vector3(0, 0.04f, -0.06f), new Vector3(0.07f, 0.04f, 0.08f), warm);
@@ -211,7 +215,8 @@ namespace Lulu
             var mtail = Part(PrimitiveType.Cylinder, mem, new Vector3(0.38f, -0.42f, 0.0f), new Vector3(0.015f, 0.05f, 0.015f), warm);
 
             PostFX.I.memory = 1f;
-            Cam.SetOverride(() => CamPose.LookAt(mem.position - l.forward * 0.55f + Vector3.up * 0.42f + l.right * 0.22f, mem.position, 42f), 1.5f);
+            // from his right side, a little above the page: his hand and hers in the middle of the frame, his head out of it
+            Cam.SetOverride(() => CamPose.LookAt(mem.position + l.right * 0.85f - l.forward * 0.1f + Vector3.up * 0.42f, mem.position + Vector3.up * 0.03f, 40f), 1.5f);
             Body.pose = HandPose.Reach;
 
             float t = 0f, sinceTap = 0f, waitStart = 0f;
@@ -259,6 +264,7 @@ namespace Lulu
         }
 
         Vector3 memoryDogPos;
+        readonly HashSet<SoundSource> pointedAt = new HashSet<SoundSource>();
 
         Transform Part(PrimitiveType type, Transform parent, Vector3 pos, Vector3 scale, Material m)
         {
@@ -304,7 +310,12 @@ namespace Lulu
                 var s = NearestUncollected(dog.transform.position, 8f);
                 dog.listening = s != null && s.optional;
                 if (s != null) dog.listenTarget = s.transform.position;
+                // finding sounds is its job: the first time it passes one it stops and points (A08, 2-22)
+                if (s != null && s.optional && pointedAt.Add(s)) dog.Point(s.transform.position, 2.5f);
             }
+            // the return slot's little bell only rings when he brushes against it (2-23)
+            if (bell != null && !bell.collected)
+                bell.SetRawVolume(bell.FlatDistance(Lulu.transform.position) < 1.6f || Cal.Active == bell ? bell.rawVolume : 0f);
         }
     }
 }

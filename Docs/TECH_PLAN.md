@@ -47,9 +47,11 @@ All five spaces sit in one world coordinate frame along +Z, towards the tower. N
 | --- | --- | --- |
 | Wasteland `10_Wasteland` | 0 – 360 | 300 m slope to the crest, gully on the left of the start |
 | Library `20_Library` | 360 – 470 | hall centre at z 420, three corridors, back door at z 462 |
-| River `30_River` | 470 – 1680 | 1.2 km, 25 m wide, slow first 500 m |
-| Concert hall + tower `40_HallTower` | 1680 – 2100 | white disc, hall centre z 1830 (80 m wide, 15 m deep), tower axis z 1930 |
-| Distant tower (in Boot) | z 1930 | 320 m tall, always in view outside the tower |
+| River `30_River` | 470 – 1680 | 1.2 km. First 500 m: a narrow stream (about 9 m) winding ±13 m under a roof of lotus leaves, the tower hidden. Then it straightens and opens to 25 m. The course is `RiverCourse.cs` (DECISIONS 2026-11-11, DECISIONS_LOG 1) |
+| Concert hall + tower `40_HallTower` | 1680 – 2100 | white disc of shallow water, hall centre z 1830 (80 m wide, 15 m deep). **Tower axis z 1830**: the tower's base is a dome over the hall, carried by a ring of 16 tall columns (DECISIONS 2026-11-11, DECISIONS_LOG 3 and 13). The spiral stair runs up the inside of the colonnade |
+| Distant tower (in Boot) | z 1830 | 320 m tall, always in view outside the tower and outside the river's rowing stretch. One constant: `World.TowerAxis` |
+
+Changed 2026-11-11 (CLI): the river's course and the tower axis (was z 1930, a hundred metres behind the hall). Reason: DECISIONS replaced the four pillars with a dome over the hall on a ring of columns, which cannot be built with the tower standing behind the hall. The Z ranges of the spaces are unchanged.
 
 | # | Transition | Preload when | Switch when | Unload |
 | --- | --- | --- | --- | --- |

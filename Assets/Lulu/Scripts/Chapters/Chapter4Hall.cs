@@ -43,8 +43,10 @@ namespace Lulu
 
         protected override IEnumerator Run()
         {
+            // he arrives under a blue sky and white cloud (LULU-tower.jpg, STYLE §4); the dusk comes with the loss,
+            // column by column, in the absorption below
             G.timeOfDay.easeSpeed = 0.04f;
-            G.timeOfDay.goal = 0.7f;                       // dusk
+            G.timeOfDay.goal = 0.5f;
             G.soundBookAllowed = true;
             Cal.allowSessions = false;                     // nothing can be held here; RMB only tries to catch
             room = LuluAudio.Loop(Synth.ReverbRoom, null, 0.5f, Bus.World, false);
@@ -61,12 +63,14 @@ namespace Lulu
             yield return WaitUntilOr(() => Lulu.ScriptedArrived, 3f);
             Lulu.mode = MoveMode.Walk;
             Lulu.canJog = false;
-            if (wall != null) StartCoroutine(RaiseWall());
             Swarm.cloudTarget = (i, t) => Lulu.transform.position + Quaternion.Euler(0, t * 25f + i * 11f, 0) * new Vector3(0, 0.8f + (i % 9) * 0.2f, 1.2f + (i % 7) * 0.5f);
 
             // down into the hall
             // walking round the rim instead of down into the hall still starts it, once he is past the middle
             yield return new WaitUntil(() => hallZone.Inside || Lulu.transform.position.z > hallCenter.z + 25f);
+            // the first sight of the disc is open: water, columns, sky (LULU-tower.jpg). Only now, with him down in
+            // the hall, does the wall rise behind and shut the river valley out (DECISIONS_LOG 4).
+            if (wall != null) StartCoroutine(RaiseWall());
             G.streamer.Unload(SpaceStreamer.River);
             Music.Set("ch4_box", 1f, 3f);                  // clear, for the first time, almost painful
             yield return Tween(4f, u => tracks.intensity = u);
@@ -92,6 +96,8 @@ namespace Lulu
                 yield return Tween(gap, u =>
                 {
                     float f = Mathf.Lerp((float)i / order.Count, frac, u);
+                    tracks.fill = f;                         // the straight lines take over more and more of the frame
+                    G.timeOfDay.goal = Mathf.Lerp(0.5f, 0.7f, f);   // noon drains to dusk as the fireflies are taken
                     // K04: the three ways he darkens, each with its own switch in the tuning asset
                     if (tune.darkenShell) Body.grey = f * tune.hallGrey;
                     if (tune.darkenSaturation) PostFX.I.desaturate = f * tune.hallDesaturate;

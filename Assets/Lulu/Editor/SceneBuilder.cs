@@ -14,9 +14,9 @@ namespace Lulu.EditorTools
     /// </summary>
     public static partial class SceneBuilder
     {
-        public const float TowerZ = 1930f;
-        public const float TowerHeight = 320f;
-        public const float TowerRadius = 14f;
+        // where the tower stands and how big it is: World.cs (shared with the game's scripts)
+        public static float TowerZ => World.TowerAxis.z;
+        public const float TowerHeight = World.TowerHeight;
 
         [MenuItem("Lulu/Build/All Scenes")]
         public static void BuildAll()
@@ -135,37 +135,50 @@ namespace Lulu.EditorTools
         /// <summary>The one white tower, visible from every space (shared distant model, plan 02).</summary>
         public static Transform BuildTower(Game game)
         {
+            // DECISIONS 2026-11-11 (LULU-tower.jpg): a ring of 16 tall, slender columns carries a white dome over the
+            // concert hall; the tower rises from the dome. All the numbers are in World.cs.
             var root = GB.Group("WhiteTower");
-            root.position = new Vector3(0, 0, TowerZ);
+            Vector3 axis = World.TowerAxis;
+            root.position = axis;
             var white = GB.M(new Color(0.96f, 0.96f, 0.95f), 0.4f);
-            // body: stacked, slightly tapering cylinders, starting above the four pillars
+            // the colonnade
+            float colH = World.ColumnTop - World.DiscY;
+            for (int i = 0; i < World.ColumnCount; i++)
+            {
+                Vector3 p = World.OnRing(World.ColumnRing, World.ColumnAngle(i), World.DiscY + colH * 0.5f);
+                GB.Prim(PrimitiveType.Cylinder, root, "Column" + i, p, new Vector3(World.ColumnRadius * 2f, colH * 0.5f, World.ColumnRadius * 2f), GB.White, null, true, white);
+                // a plain capital and base, so the columns read as columns from far away
+                GB.Prim(PrimitiveType.Cylinder, root, "Capital" + i, new Vector3(p.x, World.ColumnTop - 1f, p.z), new Vector3(World.ColumnRadius * 3f, 1f, World.ColumnRadius * 3f), GB.White, null, false, white);
+                GB.Prim(PrimitiveType.Cylinder, root, "Base" + i, new Vector3(p.x, World.DiscY + 0.4f, p.z), new Vector3(World.ColumnRadius * 3f, 0.4f, World.ColumnRadius * 3f), GB.White, null, false, white);
+            }
+            // the dome: flat underneath (the hall's ceiling), swelling above into the foot of the tower
+            float domeY = World.ColumnTop + World.DomeThickness * 0.5f;
+            GB.Prim(PrimitiveType.Cylinder, root, "DomeSlab", new Vector3(axis.x, domeY, axis.z), new Vector3(World.DomeRadius * 2f, World.DomeThickness * 0.5f, World.DomeRadius * 2f), GB.White, null, false, white);
+            // (a stack of narrowing discs stands in for the curve until the Blender model; nothing may hang below the slab)
+            const int rings = 5;
+            for (int i = 1; i <= rings; i++)
+            {
+                float rr = Mathf.Lerp(World.DomeRadius, World.TowerRadius * 1.3f, Mathf.Sin(i / (float)rings * Mathf.PI * 0.5f));
+                GB.Prim(PrimitiveType.Cylinder, root, "DomeRing" + i, new Vector3(axis.x, World.ColumnTop + World.DomeThickness + (i - 0.5f) * 4f, axis.z), new Vector3(rr * 2f, 2f, rr * 2f), GB.White, null, false, white);
+            }
+            // the shaft: stacked, slightly tapering cylinders from the dome to the summit
             int seg = 8;
-            float baseY = 35f;
+            float baseY = World.ColumnTop + World.DomeThickness + rings * 4f;
             for (int i = 0; i < seg; i++)
             {
-                float y0 = baseY + (TowerHeight - baseY) * i / seg;
-                float h = (TowerHeight - baseY) / seg;
-                float r = Mathf.Lerp(TowerRadius, TowerRadius * 0.55f, i / (float)seg);
-                var c = GB.Prim(PrimitiveType.Cylinder, root, "Body" + i, new Vector3(0, y0 + h * 0.5f, TowerZ), new Vector3(r * 2, h * 0.5f, r * 2), GB.White, null, true, white);
-            }
-            // core running down to the ground the stair winds around
-            GB.Prim(PrimitiveType.Cylinder, root, "Core", new Vector3(0, baseY * 0.5f, TowerZ), new Vector3(TowerRadius * 1.1f, baseY * 0.5f, TowerRadius * 1.1f), GB.White, null, true, white);
-            // four great pillars
-            for (int i = 0; i < 4; i++)
-            {
-                float a = (45f + i * 90f) * Mathf.Deg2Rad;
-                var p = new Vector3(Mathf.Cos(a) * 26f, 0, TowerZ + Mathf.Sin(a) * 26f);
-                GB.Prim(PrimitiveType.Cylinder, root, "Pillar" + i, p + Vector3.up * baseY * 0.5f, new Vector3(5f, baseY * 0.5f, 5f), GB.White, null, true, white);
-                GB.Box(root, "Arm" + i, Vector3.Lerp(p, new Vector3(0, 0, TowerZ), 0.5f) + Vector3.up * (baseY - 2f), new Vector3(4f, 4f, 26f), GB.White, Quaternion.LookRotation(new Vector3(0, 0, TowerZ) - p));
+                float y0 = baseY + (World.TowerHeight - baseY) * i / seg;
+                float h = (World.TowerHeight - baseY) / seg;
+                float r = Mathf.Lerp(World.TowerRadius, World.TowerRadius * 0.55f, i / (float)seg);
+                GB.Prim(PrimitiveType.Cylinder, root, "Body" + i, new Vector3(axis.x, y0 + h * 0.5f, axis.z), new Vector3(r * 2, h * 0.5f, r * 2), GB.White, null, i == seg - 1, white);
             }
             // summit platform and the oldest antenna
-            float top = TowerHeight;
-            GB.Prim(PrimitiveType.Cylinder, root, "Summit", new Vector3(0, top + 0.25f, TowerZ), new Vector3(TowerRadius * 1.3f, 0.25f, TowerRadius * 1.3f), GB.White, null, true, white);
-            GB.Prim(PrimitiveType.Cylinder, root, "Antenna", new Vector3(0, top + 20f, TowerZ), new Vector3(0.5f, 20f, 0.5f), GB.Dark, null, true);
-            GB.Ball(root, "AntennaTip", new Vector3(0, top + 40.5f, TowerZ), 0.6f, new Color(1f, 0.9f, 0.7f));
+            float top = World.TowerHeight;
+            GB.Prim(PrimitiveType.Cylinder, root, "Summit", new Vector3(axis.x, top + 0.25f, axis.z), new Vector3(World.TowerRadius * 1.3f, 0.25f, World.TowerRadius * 1.3f), GB.White, null, true, white);
+            GB.Prim(PrimitiveType.Cylinder, root, "Antenna", new Vector3(axis.x, top + World.AntennaHeight * 0.5f, axis.z), new Vector3(0.5f, World.AntennaHeight * 0.5f, 0.5f), GB.Dark, null, true);
+            GB.Ball(root, "AntennaTip", World.AntennaTip, 0.6f, new Color(1f, 0.9f, 0.7f));
             var summit = new GameObject("SummitPoint").transform;
             summit.SetParent(root, false);
-            summit.position = new Vector3(0, top + 0.5f, TowerZ - 4f);
+            summit.position = World.Summit;
             if (game != null) { game.tower = root; game.towerSummit = summit; }
             return root;
         }

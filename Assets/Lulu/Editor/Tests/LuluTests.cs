@@ -117,6 +117,50 @@ namespace Lulu.Tests
             Assert.IsFalse(CalibrationManager.GreyboxHints, "only `Hold RMB · Listen` may ever be on screen (0.9)");
         }
 
+        // ------------------------------------------------------------------ the world's shape (DECISIONS 2026-11-11)
+
+        [Test]
+        public void River_KeepsItsZRange_WindsThenOpens()
+        {
+            Assert.AreEqual(468f, RiverCourse.StartZ); Assert.AreEqual(1672f, RiverCourse.EndZ);          // TECH_PLAN §3: unchanged
+            float widest = 0f, steepest = 0f, swing = 0f;
+            for (float z = RiverCourse.StartZ; z <= RiverCourse.EndZ; z += 1f)
+            {
+                float hw = RiverCourse.HalfWidth(z);
+                Assert.Greater(hw, 3.5f, $"the boat (1.3 m wide) needs room at z={z}");
+                widest = Mathf.Max(widest, hw);
+                steepest = Mathf.Max(steepest, Mathf.Abs(RiverCourse.Yaw(z)));
+                if (z < RiverCourse.RowEndZ - 80f) swing = Mathf.Max(swing, Mathf.Abs(RiverCourse.CenterX(z)));
+                Assert.Less(Mathf.Abs(RiverCourse.CenterX(z)) + hw, 60f, "the stream stays inside the valley walls (x = ±80)");
+            }
+            Assert.Greater(swing, 8f, "the rowing stretch winds (the bends are what hide the tower)");
+            Assert.LessOrEqual(steepest, 36f, "never turned further off the tower than the boat can follow");
+            Assert.AreEqual(12.5f, widest, 0.01f, "the ride is the narrative's 25 m river");
+            Assert.AreEqual(0f, RiverCourse.CenterX(1330f), 0.01f, "straight where the wind comes");
+            Assert.AreEqual(0f, RiverCourse.CenterX(1670f), 0.01f, "and straight into the white disc");
+            Assert.AreEqual(1f, RiverCourse.Canopy(600f), 0.01f, "the lotus roof covers the rowing stretch");
+            Assert.AreEqual(0f, RiverCourse.Canopy(1300f), 0.01f, "open sky for the ride: the tower is in view again");
+        }
+
+        [Test]
+        public void Tower_StandsOverTheHall_OnSixteenColumns()
+        {
+            Assert.AreEqual(16, World.ColumnCount);
+            Assert.AreEqual(World.HallCenter.x, World.TowerAxis.x); Assert.AreEqual(World.HallCenter.z, World.TowerAxis.z);
+            Assert.Greater(World.ColumnRing - World.ColumnRadius, World.HallRadius, "the colonnade stands outside the hall's rim");
+            Assert.Less(World.StairRadius + 0.9f, World.ColumnRing - World.ColumnRadius, "the stair runs inside the colonnade");
+            Assert.Greater(World.StairRadius - 0.9f, World.HallRadius, "and outside the hall, on the disc");
+            Assert.Greater(World.DomeRadius, World.ColumnRing, "the dome rests on the columns");
+            // the river side and the foot of the stair are gaps between columns, not columns
+            for (int k = 0; k < World.ColumnCount; k++)
+            {
+                Assert.Greater(Mathf.Abs(Mathf.DeltaAngle(World.ColumnAngle(k), -90f)), 8f, "a column stands in the river's mouth");
+                Assert.Greater(Mathf.Abs(Mathf.DeltaAngle(World.ColumnAngle(k), World.StairStartAngle)), 8f, "a column stands on the stair's first step");
+            }
+            Assert.Less(World.TowerAxis.z + World.DomeRadius, 2100f, "inside the space's Z range (TECH_PLAN §3)");
+            Assert.Greater(World.TowerAxis.z - World.DomeRadius, 1680f);
+        }
+
         // ------------------------------------------------------------------ F + A: the five story cases (appendix A)
 
         const float Dt = 1f / 60f;

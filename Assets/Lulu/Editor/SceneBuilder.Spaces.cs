@@ -64,6 +64,10 @@ namespace Lulu.EditorTools
             shot.position = at(0.3f, -15.3f);
             for (int i = 0; i < 5; i++) GB.Box(shot, "stalk", shot.position + new Vector3(i * 0.06f - 0.12f, 0.15f, (i % 2) * 0.05f), new Vector3(0.012f, 0.3f + i * 0.04f, 0.012f), new Color(0.55f, 0.5f, 0.38f), Quaternion.Euler(i * 4f - 8f, 0, 0), false);
 
+            // still until the first wind of the game, then they lean and tremble with it (1-15)
+            plants.gameObject.AddComponent<WindSway>();
+            shot.gameObject.AddComponent<WindSway>();
+
             var ch = new GameObject("Chapter1").AddComponent<Chapter1Wasteland>();
             ch.start = at(0, 0);
             ch.grassShot = shot;
@@ -373,7 +377,7 @@ namespace Lulu.EditorTools
 
         // ------------------------------------------------------------------ 40 Concert hall + tower
 
-        static readonly Vector3 HallC = new Vector3(0, -10f, 1830f);
+        static Vector3 HallC => World.HallCenter;
 
         public static float DiscHeight(float x, float z)
         {
@@ -396,7 +400,24 @@ namespace Lulu.EditorTools
                 var ring = GB.Prim(PrimitiveType.Cylinder, root, "ringLine", new Vector3(HallC.x, DiscHeight(rr, HallC.z) + 0.02f, HallC.z), new Vector3(rr * 2f, 0.01f, rr * 2f), new Color(0.85f, 0.85f, 0.85f), null, false);
                 ring.GetComponent<Renderer>().sharedMaterial = GB.M(new Color(0.88f, 0.88f, 0.87f), 0.3f);
             }
-            // the high wall that cuts off the river valley: hidden below, raised by chapter 4 once he is off the boat
+            // the disc is a sheet of shallow water (DECISIONS, LULU-tower.jpg): four panes round the hall's square,
+            // a hand's breadth deep, nothing to walk into. The real surface is a shader in M3.
+            var shallow = GB.M(new Color(0.78f, 0.9f, 0.95f, 0.35f), 0.95f, null, true);
+            float hx = World.HallRadius + 1f, wy = World.DiscY + 0.04f, az = World.TowerAxis.z;
+            GB.Prim(PrimitiveType.Cube, root, "ShallowS", new Vector3(0, wy, (1670f + az - hx) * 0.5f), new Vector3(360f, 0.03f, az - hx - 1670f), Color.white, null, false, shallow);
+            GB.Prim(PrimitiveType.Cube, root, "ShallowN", new Vector3(0, wy, (2160f + az + hx) * 0.5f), new Vector3(360f, 0.03f, 2160f - az - hx), Color.white, null, false, shallow);
+            GB.Prim(PrimitiveType.Cube, root, "ShallowW", new Vector3(-(180f + hx) * 0.5f, wy, az), new Vector3(180f - hx, 0.03f, hx * 2f), Color.white, null, false, shallow);
+            GB.Prim(PrimitiveType.Cube, root, "ShallowE", new Vector3((180f + hx) * 0.5f, wy, az), new Vector3(180f - hx, 0.03f, hx * 2f), Color.white, null, false, shallow);
+            // where the river spills onto the disc: the last lotus pads and a little green
+            var padMat = GB.M(new Color(0.5f, 0.7f, 0.34f), 0.2f);
+            var mouth = new System.Random(6);
+            for (int i = 0; i < 26; i++)
+            {
+                float px = ((float)mouth.NextDouble() * 2f - 1f) * 34f, pz = 1672f + (float)mouth.NextDouble() * (float)mouth.NextDouble() * 34f;
+                float pr = 0.5f + (float)mouth.NextDouble() * 1.1f;
+                GB.Prim(PrimitiveType.Cylinder, root, "lotusPad", new Vector3(px, wy + 0.03f, pz), new Vector3(pr * 2f, 0.01f, pr * 2f), Color.white, null, false, padMat);
+            }
+            // the high wall that cuts off the river valley: hidden below, raised by chapter 4 once he is down in the hall
             var wall = GB.Box(root, "WallBehind", new Vector3(0, -26f, 1667f), new Vector3(240f, 50f, 2f), GB.White);
 
             var c4 = new GameObject("Chapter4").AddComponent<Chapter4Hall>();
@@ -416,11 +437,14 @@ namespace Lulu.EditorTools
             tracks.center = HallC + Vector3.up * 1f;
             c4.tracks = tracks;
 
-            // the spiral stair round the tower, ~100 steps of 0.3 m
+            // the spiral stair, ~100 steps of 0.3 m, up the inside of the colonnade from the far side of the hall:
+            // the hall's light is below him the whole way (narrative, chapter 5 space)
             var stairGo = new GameObject("Stair");
             stairGo.transform.SetParent(root, false);
             var stair = stairGo.AddComponent<StairClimb>();
-            stair.axis = new Vector3(0, 0, TowerZ); stair.baseY = 5f; stair.radius = 17f; stair.rise = 0.3f; stair.degPerStep = 2.2f; stair.startAngle = -90f; stair.steps = 100;
+            stair.axis = World.TowerAxis; stair.baseY = World.DiscY; stair.radius = World.StairRadius; stair.rise = 0.3f;
+            stair.degPerStep = 0.75f / World.StairRadius * Mathf.Rad2Deg;      // each tread 0.75 m deep
+            stair.startAngle = World.StairStartAngle; stair.steps = 100;
             for (int i = 0; i <= 100; i++)
             {
                 Vector3 p = stair.StepPos(i);
@@ -436,9 +460,9 @@ namespace Lulu.EditorTools
             c5.stair = stair; c5.tracks = tracks; c5.robots = robots; c5.hallCenter = HallC;
             var rip = new GameObject("SilenceRipples").AddComponent<SilenceRipples>();
             rip.transform.SetParent(root, false);
-            rip.topY = 120f; rip.radius = 22f;
+            rip.topY = World.ColumnTop - 1f; rip.radius = World.ColumnRing + 4f;     // rings as wide as the colonnade, pressing down from the dome
             c5.ripples = rip;
-            c5.summitSource = GB.Source(root, "Summit", new Vector3(0, TowerHeight + 1f, TowerZ - 3f), SoundKind.None, Color.white, 2f, 0f, 0.5f, 220f);
+            c5.summitSource = GB.Source(root, "Summit", World.Summit + new Vector3(0, 0.5f, 1f), SoundKind.None, Color.white, 2f, 0f, 0.5f, 220f);
             c5.summitSource.available = false; c5.summitSource.special = CalSpecial.Summit;
 
             var ep = new GameObject("Epilogue").AddComponent<EpilogueScript>();

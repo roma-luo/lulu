@@ -132,6 +132,10 @@ namespace Lulu
         public void Bark() { if (barkCool <= 0f) { LuluAudio.Play(Synth.Bark, transform.position + Vector3.up * 0.3f, 0.6f, Bus.World); barkCool = 0.6f; } }
         public void SpinEars(float seconds) { earSpin = seconds; }
 
+        float pointLeft; Vector3 pointAt;
+        /// <summary>Stop where it is and face a sound for a moment, ears forward (its job is finding sounds, A08).</summary>
+        public void Point(Vector3 at, float seconds) { pointAt = at; pointLeft = seconds; }
+
         void Update()
         {
             float dt = Time.deltaTime;
@@ -172,6 +176,11 @@ namespace Lulu
                     break;
             }
 
+            if (pointLeft > 0f)
+            {
+                pointLeft -= dt; speed = 0f;
+                LookAt(pointAt, dt * 5f);
+            }
             if (speed > 0f)
             {
                 Vector3 d = Flat(goal - transform.position);

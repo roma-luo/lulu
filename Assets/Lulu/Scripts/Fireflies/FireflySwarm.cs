@@ -446,6 +446,7 @@ namespace Lulu
         {
             int n = 0;
             float bw = Blink(t) * whiteBrightness;
+            var caughtColumn = caughtCol >= 0 && caughtCol < columns.Count ? columns[caughtCol] : null;
             foreach (var c in columns)
             {
                 if (c.absorbed) continue;
@@ -455,6 +456,13 @@ namespace Lulu
                     {
                         Put(bufE, ref n, c.pos[k], whiteSize * 2.2f, new Color(1f, 0.55f, 0.2f) * 0.6f * c.fade * bw);
                         Put(bufE, ref n, c.pos[k], whiteSize * 0.9f, Color.white * c.fade * bw);
+                    }
+                    else if (c == caughtColumn && k == caughtIdx)
+                    {
+                        // the one he has caught: its light is drawn out towards where it is being pulled (K02)
+                        Vector3 pull = (c.absorbTarget - c.pos[k]).normalized;
+                        for (int s = 0; s < 6 && n < MaxEntities - 2; s++)
+                            Put(bufE, ref n, c.pos[k] + pull * (s * 0.035f * (1f + 0.5f * Mathf.Sin(t * 25f))), whiteSize * (1.4f - s * 0.18f), c.color * (1f - s * 0.15f));
                     }
                     else if (c.talk > 0f && k == c.Count - 1) Put(bufE, ref n, c.pos[k], whiteSize * 1.3f, c.color * TalkBlink(false) * whiteBrightness * c.fade);
                     else Put(bufE, ref n, c.pos[k], whiteSize, c.color * bw * c.fade);

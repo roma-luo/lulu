@@ -34,6 +34,7 @@ namespace Lulu
         public void SetupStart()
         {
             if (Swarm.columns.Count == 0) Story.StartingQueue(Swarm);
+            Wind.Strength = 0f;                                     // nothing moves: there is no wind yet
             Lulu.Teleport(start, 0f);
             Cam.SnapBehind();
             G.timeOfDay.SetGoal(0f, true);
@@ -110,6 +111,7 @@ namespace Lulu
             windDir = LuluAudio.Loop(Synth.WindLoop(true), null, 0.55f, Bus.World, false);
             if (windDust == null) windDust = MakeWindDust();
             windDust.Play();
+            StartCoroutine(Tween(3f, u => Wind.Strength = u));      // the dry stalks move for the first time
             yield return SendTumbleweed();
             float lostTimer = 0f;
             while (!tumbleweed.collected)
@@ -139,6 +141,7 @@ namespace Lulu
             yield return new WaitUntil(() => door.Entered);
             guiding = false;
             trail.active = false;
+            Persist.Keep(trail.gameObject);       // the green road outlives this scene: the meteor comes back to it (M04)
             if (windDust != null) windDust.Stop();
             Lulu.Footstep -= PianoStep;
             if (windDir != null) LuluAudio.SetVolume(windDir, 0.2f);
@@ -215,11 +218,11 @@ namespace Lulu
         {
             var go = new GameObject("WindDust");
             go.transform.SetParent(Lulu.transform, false);
-            go.transform.localPosition = new Vector3(-6f, 0.6f, 4f);
+            go.transform.localPosition = new Vector3(-6f, 0.6f, 7f);      // ahead of him, out of the camera's face
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
-            main.startLifetime = 3f; main.startSpeed = 0f; main.startSize = new ParticleSystem.MinMaxCurve(0.02f, 0.07f);
+            main.startLifetime = 3f; main.startSpeed = 0f; main.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.025f);   // motes, not flakes
             main.simulationSpace = ParticleSystemSimulationSpace.World; main.maxParticles = 1500;
             main.startColor = new Color(0.75f, 0.68f, 0.55f, 0.6f);
             var em = ps.emission; em.rateOverTime = 180f;

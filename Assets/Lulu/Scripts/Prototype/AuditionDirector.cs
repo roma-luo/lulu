@@ -159,9 +159,9 @@ namespace Lulu
             moment = "Summit at night";
             yield return G.streamer.WaitLoaded(SpaceStreamer.HallTower);
             G.timeOfDay.SetGoal(0.9f, true);
-            var s = G.towerSummit != null ? G.towerSummit.position : new Vector3(0, 320.5f, 1926f);
+            var s = G.towerSummit != null ? G.towerSummit.position : World.Summit;
             G.lulu.Teleport(s, 0f);
-            Vector3 ant = new Vector3(0, s.y, 1930f);
+            Vector3 ant = new Vector3(World.TowerAxis.x, s.y, World.TowerAxis.z);
             G.swarm.cloudSpawn = i => ant + Random.insideUnitSphere * 8f;
             G.swarm.SetCloudCount(3000);
             G.swarm.RespawnCloud(0, 3000);

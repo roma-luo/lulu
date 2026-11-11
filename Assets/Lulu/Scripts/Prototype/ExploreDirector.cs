@@ -92,7 +92,7 @@ namespace Lulu
             logTimer -= Time.deltaTime;
             if (logTimer <= 0f) { logTimer = 2f; log?.WriteLine($"{Time.time - startTime:F0},{p.x:F1},{p.y:F1},{p.z:F1},{SpaceAt(p.z)}"); }
             // the sky moves along the walk, morning at the start to night at the tower
-            G.timeOfDay.goal = Mathf.Lerp(0.05f, 0.9f, Mathf.InverseLerp(0f, 1930f, p.z));
+            G.timeOfDay.goal = Mathf.Lerp(0.05f, 0.9f, Mathf.InverseLerp(0f, World.TowerAxis.z, p.z));
             G.timeOfDay.easeSpeed = 0.2f;
         }
 

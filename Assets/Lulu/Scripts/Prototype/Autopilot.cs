@@ -59,7 +59,14 @@ namespace Lulu
             log = new StreamWriter(Path.Combine(folder, "autopilot.log"), false) { AutoFlush = true };
             Log($"autopilot start, speed {speed}, output {folder}");
             MusicDirector.TempoScale = speed;     // the stair steps on the music's beat, which runs on the audio clock
-            human = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-autopilot-human") >= 0;
+            var args = System.Environment.GetCommandLineArgs();
+            human = System.Array.IndexOf(args, "-autopilot-human") >= 0;
+            // two more ways through, to prove what the narrative promises: the optional sounds can all be collected
+            // (C11), and the river can be finished without collecting anything (J03)
+            withOptional = System.Array.IndexOf(args, "-autopilot-optional") >= 0;
+            noRiverSounds = System.Array.IndexOf(args, "-autopilot-nocollect") >= 0;
+            if (withOptional) Log("collecting the optional sounds too");
+            if (noRiverSounds) Log("collecting nothing on the river");
             CalibrationManager.AutoSolve = !human;
             Log(human ? "human input mode: real device events, nothing auto-solved" : "calibrations auto-solved");
             Application.logMessageReceived += (c, st, t) => { if (t == LogType.Exception || t == LogType.Error) Log("ERROR " + c + " | " + st.Split('\n')[0]); else if (c.StartsWith("[Lulu]")) Log(c); };
@@ -69,7 +76,7 @@ namespace Lulu
         void Log(string s) { log?.WriteLine($"{Time.realtimeSinceStartup - started,7:F1}s  {s}"); }
 
         Chapter lastChapter = (Chapter)(-1);
-        bool human;
+        bool human, withOptional, noRiverSounds;
         Vector2 humanCmd, humanMouse;
         SoundSource shotSource;
         int bookStage; float bookTimer;
@@ -180,7 +187,7 @@ namespace Lulu
                 if (CalibrationManager.Method == CalMethod.C_Trace) wantLmb = true;
                 if (human)
                 {
-                    float dt = Time.unscaledDeltaTime;
+                    float dt = Time.deltaTime;         // game time: the simulated hand is as fast at 4x as at 1x
                     var aim = cal.Current.BotAim(cal.Ctx, dt, out bool lmb);
                     wantLmb = lmb;
                     humanCmd = Vector2.Lerp(humanCmd, aim * 0.55f, 1f - Mathf.Exp(-dt / 0.3f));
@@ -215,7 +222,8 @@ namespace Lulu
             SoundSource best = null; float bd = float.MaxValue;
             foreach (var s in FindObjectsByType<SoundSource>(FindObjectsSortMode.None))
             {
-                if (!s.available || s.collected || (s.optional && !includeOptional) || s.special == CalSpecial.Summit) continue;
+                if (!s.available || s.collected || (s.optional && !(includeOptional || withOptional)) || s.special == CalSpecial.Summit) continue;
+                if (noRiverSounds && s.special == CalSpecial.Join) continue;
                 if (s.gameObject.scene.name != SceneFor(G.chapter)) continue;
                 float d = Vector3.Distance(s.transform.position, l);
                 if (d < bd) { bd = d; best = s; }
@@ -305,8 +313,8 @@ namespace Lulu
         static readonly Vector3[] walkRoute =
         {
             new Vector3(0, 0, 200), new Vector3(0, 8, 403), new Vector3(0, 8, 433), new Vector3(0, 8, 462), new Vector3(0, 6, 472),
-            new Vector3(14, 6, 480), new Vector3(14, 6, 1000), new Vector3(14, 6, 1668), new Vector3(0, 5, 1700), new Vector3(0, -10, 1830),
-            new Vector3(0, 5, 1905), new Vector3(30, 5, 1990), new Vector3(0, 5, 2120), new Vector3(-150, 5, 2000), new Vector3(-30, 5, 1860), new Vector3(0, 5, 1906)
+            new Vector3(30, 6, 480), new Vector3(30, 6, 1000), new Vector3(30, 6, 1668), new Vector3(0, 5, 1700), new Vector3(0, -10, 1830),
+            new Vector3(0, 5, 1900), new Vector3(60, 5, 1990), new Vector3(0, 5, 2120), new Vector3(-150, 5, 2000), new Vector3(-70, 5, 1900), new Vector3(-3, 5, 1880)
         };
         int walkIndex;
 

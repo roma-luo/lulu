@@ -50,7 +50,7 @@ namespace Lulu
 
         protected Vector3 TowerDir(Vector3 from)
         {
-            Vector3 d = new Vector3(0, 0, 1930f) - from; d.y = 0; return d.normalized;
+            return World.TowardsTower(from);
         }
 
         protected Vector3 Ground(Vector3 p, float up = 0f)

@@ -71,7 +71,7 @@ namespace Lulu
             LuluInput.Blocked = true;
             G.soundBookAllowed = false;
             var l = G.lulu.transform;
-            G.cam.SetOverride(() => CamPose.LookAt(l.position + new Vector3(6f, 1.2f, -9f), l.position + new Vector3(0, 6f, 40f), 50f), 0f);
+            G.cam.SetOverride(() => TitlePose(l.position), 0f);
             var wind = LuluAudio.Loop(Synth.WindLoop(false), null, 0.5f, Bus.World, false);
             GameUI.I.ShowTitle("LULU", 2f, -1f, 0f);
             yield return new WaitForSeconds(1f);
@@ -83,6 +83,12 @@ namespace Lulu
             G.cam.ClearOverride(0f);
             LuluInput.Blocked = false;
         }
+
+        /// <summary>
+        /// The title's view of the wasteland, given where Lulu stands. The epilogue's last shot ends on exactly this
+        /// view, so the return to the title has no transition (M06).
+        /// </summary>
+        public static CamPose TitlePose(Vector3 lulu) => CamPose.LookAt(lulu + new Vector3(6f, 1.2f, -9f), lulu + new Vector3(0, 6f, 40f), 50f);
 
         static bool HasFlag(string name) => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), name) >= 0;
 

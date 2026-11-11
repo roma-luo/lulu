@@ -15,8 +15,10 @@ namespace Lulu
         public float length = 46f;
         [Range(0, 1)] public float intensity;
         public float pulseSpeed = 6f;
+        [Range(0, 1)] public float fill;      // how far the absorption has gone: more tracks, thicker, reaching further
         public int bent = -1;
         public float bend;
+        readonly List<float> baseWidth = new List<float>();
 
         readonly List<LineRenderer> lines = new List<LineRenderer>();
         readonly List<Vector3> dirs = new List<Vector3>();
@@ -39,6 +41,7 @@ namespace Lulu
                 float a = (i / (float)count) * Mathf.PI * 2f + (float)rnd.NextDouble() * 0.05f;
                 dirs.Add(new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)));
                 heights.Add(1f + (float)rnd.NextDouble() * 14f);
+                baseWidth.Add(lr.widthMultiplier);
                 lines.Add(lr);
             }
         }
@@ -60,11 +63,16 @@ namespace Lulu
             for (int i = 0; i < lines.Count; i++)
             {
                 var lr = lines[i];
-                lr.enabled = intensity > 0.01f;
+                // more and more of them as the queue is taken: a third at first, all of them by the end (4-05)
+                int rank = (i * 29) % count;                                   // so they fill in all round, not in a sweep
+                lr.enabled = intensity > 0.01f && rank < Mathf.Lerp(count * 0.3f, count, fill);
                 if (!lr.enabled) continue;
+                lr.widthMultiplier = baseWidth[i] * (1f + fill * 1.6f);
+                // and they press outwards over his head, past the rim, towards the eye
+                float reach = length * (1f + fill * 0.45f);
                 for (int k = 0; k < 8; k++)
                 {
-                    float s = k / 7f * length;
+                    float s = k / 7f * reach;
                     Vector3 p = PointOn(i, s);
                     if (i == bent) p += Vector3.Cross(dirs[i], Vector3.up) * Mathf.Sin(k / 7f * Mathf.PI) * bend * 1.5f;
                     lr.SetPosition(k, p);
