@@ -35,6 +35,8 @@ MonoBehaviour:
     prefab: {fileID: 4470438150308083074, guid: 6e5c1735aeff83a4d9f749cfc8602489, type: 3}
   - id: env_rock_c
     prefab: {fileID: 1122761912001740440, guid: 4c6aa4a5589716b4e86725e71389654e, type: 3}
+  - id: fx_light_shaft
+    prefab: {fileID: 2821979549656698229, guid: bf1e4c21e4fc0ec43a35e157d2d3bfc0, type: 3}
   - id: plant_cattail
     prefab: {fileID: 3288967771919012010, guid: 8838421a8a6ef8448af325fcf876c500, type: 3}
   - id: plant_cattail_b

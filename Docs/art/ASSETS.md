@@ -31,6 +31,7 @@
 | env_rock | env | `Assets/Lulu/Prefabs/env/env_rock.prefab` | `Assets/Art/Generated/env/env_rock_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 172 |
 | env_rock_b | env | `Assets/Lulu/Prefabs/env/env_rock_b.prefab` | `Assets/Art/Generated/env/env_rock_b_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 158 |
 | env_rock_c | env | `Assets/Lulu/Prefabs/env/env_rock_c.prefab` | `Assets/Art/Generated/env/env_rock_c_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 150 |
+| fx_light_shaft | fx | `Assets/Lulu/Prefabs/fx/fx_light_shaft.prefab` | `Assets/Art/Generated/fx/fx_light_shaft_v1.fbx` | v1 | `Tools/blender/common/light_shaft.py` | 60 |
 | plant_cattail | plant | `Assets/Lulu/Prefabs/plant/plant_cattail.prefab` | `Assets/Art/Generated/plant/plant_cattail_v1.fbx` | v1 | `Tools/blender/river/cattail.py` | 227 |
 | plant_cattail_b | plant | `Assets/Lulu/Prefabs/plant/plant_cattail_b.prefab` | `Assets/Art/Generated/plant/plant_cattail_b_v1.fbx` | v1 | `Tools/blender/river/cattail.py` | 266 |
 | plant_dead_shrub | plant | `Assets/Lulu/Prefabs/plant/plant_dead_shrub.prefab` | `Assets/Art/Generated/plant/plant_dead_shrub_v1.fbx` | v1 | `Tools/blender/wasteland/dead_shrub.py` | 594 |

@@ -224,14 +224,18 @@ namespace Lulu
             var main = ps.main;
             main.startLifetime = 3f; main.startSpeed = 0f; main.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.025f);   // motes, not flakes
             main.simulationSpace = ParticleSystemSimulationSpace.World; main.maxParticles = 1500;
-            main.startColor = new Color(0.75f, 0.68f, 0.55f, 0.6f);
-            var em = ps.emission; em.rateOverTime = 180f;
+            // warm and faint: grains that catch the low sun, drawn as soft streaks of added light. As opaque
+            // beige quads they were hard little rectangles hanging in the air (flow sheet c1).
+            main.startColor = new Color(1f, 0.82f, 0.56f, 0.3f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.02f, 0.05f);
+            var em = ps.emission; em.rateOverTime = 140f;
             var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(2f, 1.2f, 18f);
             var vel = ps.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
             vel.x = new ParticleSystem.MinMaxCurve(4f, 7f); vel.y = new ParticleSystem.MinMaxCurve(-0.2f, 0.6f); vel.z = new ParticleSystem.MinMaxCurve(1f, 2.5f);
             var noise = ps.noise; noise.enabled = true; noise.strength = 0.6f; noise.frequency = 0.8f;
             var r = go.GetComponent<ParticleSystemRenderer>();
-            r.sharedMaterial = Mats.ParticleBase; r.renderMode = ParticleSystemRenderMode.Stretch; r.lengthScale = 3f;
+            r.sharedMaterial = new Material(Mats.AdditiveBase) { mainTexture = Mats.Glow };
+            r.renderMode = ParticleSystemRenderMode.Stretch; r.lengthScale = 2.5f;
             return ps;
         }
 

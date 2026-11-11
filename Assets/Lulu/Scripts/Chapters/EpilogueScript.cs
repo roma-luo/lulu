@@ -132,6 +132,9 @@ namespace Lulu
                     // as balls scattered up to his hair it hid his eyes and read as green bubbles (flow sheet c6).
                     Vector3 off = new Vector3((float)rnd.NextDouble() * 0.5f - 0.25f, (float)rnd.NextDouble() * 0.5f, (float)rnd.NextDouble() * 0.4f - 0.2f);
                     if (off.z > 0.05f && off.y > 0.3f) off.z = -off.z;                  // the upper front of him is his face: put it behind
+                    // the dog is half his size and long, not tall: keep the patches on its back and flanks, not
+                    // in a ring in the air around it (flow sheet c6, second pass)
+                    if (host != body.root) off = new Vector3(off.x * 0.4f, 0.2f + off.y * 0.44f, off.z * 1.1f);
                     m.transform.localPosition = off;
                     Vector3 outward = new Vector3(off.x, 0.25f, off.z);
                     m.transform.localRotation = Quaternion.LookRotation(outward.sqrMagnitude > 0.001f ? outward.normalized : Vector3.up) * Quaternion.Euler(0f, 0f, (float)rnd.NextDouble() * 360f);

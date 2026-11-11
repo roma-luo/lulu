@@ -203,9 +203,12 @@ namespace Lulu.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var root = GB.Group("Library");
             var white = GB.White; var shelf = GB.Shelf;
-            GB.Box(root, "Grounds", new Vector3(0, LibY - 0.51f, 407.75f), new Vector3(140, 1f, 106.5f), new Color(0.5f, 0.6f, 0.45f));
+            // a pale sage, close in value to the dust he has just left: as a full mid green the valley floor was one
+            // flat dark slab that cut the dawn's warm picture in two (flow sheet c1, frame 13)
+            var sage = new Color(0.68f, 0.71f, 0.53f);
+            GB.Box(root, "Grounds", new Vector3(0, LibY - 0.51f, 407.75f), new Vector3(140, 1f, 106.5f), sage);
             // behind the library the ground falls away to the river bank, under the steps
-            GB.Ground(root, "library_slope", (x, z) => Mathf.Lerp(LibY - 0.01f, 6f, Mathf.InverseLerp(461f, 470f, z)), -70, 70, 461, 470, 1.5f, new Color(0.5f, 0.6f, 0.45f));
+            GB.Ground(root, "library_slope", (x, z) => Mathf.Lerp(LibY - 0.01f, 6f, Mathf.InverseLerp(461f, 470f, z)), -70, 70, 461, 470, 1.5f, sage);
             GB.Prim(PrimitiveType.Cylinder, root, "HallFloor", LibC + Vector3.down * 0.24f, new Vector3(30f, 0.25f, 30f), new Color(0.9f, 0.88f, 0.84f));
 
             // round hall, 30 m across, openings for the door and the three corridors
@@ -250,6 +253,16 @@ namespace Lulu.EditorTools
                     rib.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
             }
+            // Light through the dome (keyframe 2: the reference's brightest thing is the slanting light, and we had
+            // none): five shafts between the ribs, all leaning the way the morning sun stands in this chapter
+            // (TimeOfDay around 0.25: 34 degrees up, in the south-east), landing on the floor round the middle.
+            var shafts = GB.Group("DomeLight", root);
+            Vector3 toSun = -(Quaternion.Euler(34f, 152f, 0f) * Vector3.forward);
+            var shaftTint = new Color(1f, 0.93f, 0.74f, 0.16f);
+            var feet = new[] { new Vector3(-2.5f, 0, 3.5f), new Vector3(4.5f, 0, 0.5f), new Vector3(-6.5f, 0, -2f), new Vector3(1.5f, 0, -5.5f), new Vector3(7.5f, 0, 6f) };
+            for (int i = 0; i < feet.Length; i++)
+                LightShaft(shafts, LibC + feet[i] + Vector3.up * 0.02f, toSun, 20f + (i % 3) * 3f, 1f + (i % 2) * 0.5f, shaftTint);
+
             // vines climbing the round wall from the floor, in uneven clumps; none across the four doorways
             for (int i = 0; i < 30; i++)
             {
@@ -404,6 +417,38 @@ namespace Lulu.EditorTools
                 // every few bays a vine has climbed the front of the shelves, on one side or the other
                 if (i % 3 == 1) Vine(root, c + (i % 2 == 0 ? side : -side) * 1.98f, i % 2 == 0 ? -side : side, i, 1f);
             }
+        }
+
+        /// <summary>
+        /// A shaft of light (fx_light_shaft) landing at `foot`, leaning up towards the sun along `toSun`, `length`
+        /// metres long and `width` times its modelled width. Drawn with added light in the tint given: keep the
+        /// alpha low, shafts overlap. Nothing if the asset has not been generated.
+        /// </summary>
+        static GameObject LightShaft(Transform root, Vector3 foot, Vector3 toSun, float length, float width, Color tint)
+        {
+            var go = Prop(root, "fx_light_shaft", foot, 0f, 1f);
+            if (go == null) return null;
+            go.name = "lightShaft";
+            go.transform.rotation = Quaternion.FromToRotation(Vector3.up, toSun.normalized);
+            go.transform.localScale = new Vector3(width, length / 12f, width);
+            GB.Dir("Assets/Lulu/Art/Materials");
+            string path = $"Assets/Lulu/Art/Materials/fx_light_shaft_{ColorUtility.ToHtmlStringRGBA(tint)}.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find("Lulu/FireflyAdditive"));
+                mat.SetColor("_Color", tint);
+                mat.SetFloat("_Intensity", 1f);
+                mat.SetFloat("_NearFade", 2.5f);          // it thins out as he walks into it instead of whiting the screen
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            foreach (var r in go.GetComponentsInChildren<Renderer>())
+            {
+                r.sharedMaterial = mat;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+            }
+            return go;
         }
 
         static string Rock(int variant) => variant % 3 == 0 ? "env_rock" : variant % 3 == 1 ? "env_rock_b" : "env_rock_c";
