@@ -47,8 +47,14 @@ namespace Lulu.EditorTools
             float grow = Mathf.Clamp01((away - 10f) / 50f) * Mathf.Clamp01((330f - z) / 40f);
             float phase = x * 0.045f + z * 0.021f + Mathf.PerlinNoise(x * 0.01f, z * 0.01f + 3f) * 3f;
             float wave = 0.5f + 0.5f * Mathf.Sin(phase);
-            h += grow * 4.2f * Mathf.Pow(wave, 1.6f);
-            h += 12f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(118f, 168f, away)) * Mathf.Clamp01((345f - z) / 30f);
+            // (9 m, was 4.2: beside the target picture, Docs/art/reference/target_desert.png, the land was a plate
+            // with ripples on it. Dunes are tall enough to hide what is behind them.)
+            h += grow * 9f * Mathf.Pow(wave, 1.8f);
+            // and the way itself goes over the land, not along a ramp: two long swells between the opening and the
+            // crest, so he climbs, sees, goes down out of sight of the tower's foot, and climbs again
+            float along = Mathf.Clamp01((z - 55f) / 50f) * Mathf.Clamp01((285f - z) / 50f);
+            h += along * 3.2f * Mathf.Sin((z - 55f) * (Mathf.PI * 2f / 115f));
+            h += 22f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(112f, 168f, away)) * Mathf.Clamp01((345f - z) / 30f);
             h += 9f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-30f, -68f, z));
             return h;
         }
@@ -62,20 +68,22 @@ namespace Lulu.EditorTools
             // warm sand, not grey dust: the colour of the dunes beyond it, so the ground and the far layers are one land
             var sand = new Color(0.80f, 0.66f, 0.46f);
             var ground = GB.Ground(root, "wasteland_ground", WasteHeight, -170, 170, -70, 360, 3f, sand);
-            GB.Glint(ground, 0.9f, 55f, 0.1f);
-            // sand under a low sun: flatten the normal, steepen the light (Journey's diffuse contrast), deepen the shade
-            var groundMat = ground.GetComponent<Renderer>().sharedMaterial;
-            groundMat.SetFloat("_SandContrast", 1f); groundMat.SetFloat("_ShadeDeepen", 0.7f); groundMat.SetFloat("_BandSoftness", 0.2f);
-            EditorUtility.SetDirty(groundMat);
-            // the far dunes are the same sand, lit the same way: their own material, white because they carry vertex colour
+            // Sand has its own shader (Lulu/Sand; the target is Docs/art/reference/target_desert.png): pale gold,
+            // soft, glittering, never banded. The ground and the far dunes are one material, so they are one land.
             GB.Dir("Assets/Lulu/Art/Materials");
-            const string dunePath = "Assets/Lulu/Art/Materials/toon_sand.mat";
+            const string dunePath = "Assets/Lulu/Art/Materials/sand.mat";
             var duneMat = AssetDatabase.LoadAssetAtPath<Material>(dunePath);
-            if (duneMat == null) { duneMat = new Material(Shader.Find("Lulu/Toon")); AssetDatabase.CreateAsset(duneMat, dunePath); }
-            duneMat.SetColor("_BaseColor", Color.white);
-            duneMat.SetFloat("_SandContrast", 1f); duneMat.SetFloat("_ShadeDeepen", 0.7f); duneMat.SetFloat("_BandSoftness", 0.25f);
-            duneMat.SetFloat("_BrushStrength", 0.04f); duneMat.SetFloat("_Cull", 0f);
+            var sandShader = Shader.Find("Lulu/Sand");
+            if (duneMat == null) { duneMat = new Material(sandShader); AssetDatabase.CreateAsset(duneMat, dunePath); }
+            duneMat.shader = sandShader;
+            duneMat.SetColor("_BaseColor", new Color(0.99f, 0.93f, 0.78f));
+            duneMat.SetColor("_ShadeColor", new Color(0.92f, 0.82f, 0.62f));        // (0.86, 0.72, 0.50) made every slope facing him a flat mid orange (run desert1): in the target the shaded sand is still pale
+            duneMat.SetFloat("_RippleStrength", 0.2f);
+            duneMat.SetFloat("_RippleScale", 7f);
+            duneMat.SetFloat("_Cull", 0f);
+            duneMat.enableInstancing = true;
             EditorUtility.SetDirty(duneMat);
+            ground.GetComponent<Renderer>().sharedMaterial = duneMat;
 
             // The layers of land beyond the ground he can walk on: long dunes standing behind one another to the
             // west, the east and behind the start, each layer further off and bigger. Nothing is done to make
@@ -153,6 +161,22 @@ namespace Lulu.EditorTools
                 Prop(rocks, Rock(i), at(beside[i].x, beside[i].z) - Vector3.up * 0.06f * s, i * 67f, s);      // no collider: see above
                 Prop(rocks, Rock(i + 1), at(beside[i].x + 1.6f, beside[i].z + 1.1f) - Vector3.up * 0.03f, i * 31f, 0.6f);
                 Prop(rocks, "plant_dead_shrub", at(beside[i].x - 1.3f, beside[i].z + 0.6f), i * 50f, 1.1f);
+            }
+
+            // The boulders are the sand's own colour, darker: in a land of one gold a grey stone is a hole in the
+            // picture (run desert1). Their own material here; the river's stones keep the shared one.
+            var stoneShared = AssetDatabase.LoadAssetAtPath<Material>("Assets/Lulu/Art/Materials/toon_model.mat");
+            if (stoneShared != null)
+            {
+                const string stonePath = "Assets/Lulu/Art/Materials/toon_sandstone.mat";
+                var stone = AssetDatabase.LoadAssetAtPath<Material>(stonePath);
+                if (stone == null) { stone = new Material(stoneShared); AssetDatabase.CreateAsset(stone, stonePath); }
+                stone.CopyPropertiesFromMaterial(stoneShared);
+                stone.SetColor("_BaseColor", new Color(1.0f, 0.80f, 0.52f));
+                stone.SetColor("_ShadeTint", new Color(1.15f, 0.95f, 0.70f));
+                stone.SetFloat("_ShadeDeepen", 0.15f);
+                EditorUtility.SetDirty(stone);
+                foreach (var r in rocks.GetComponentsInChildren<Renderer>()) r.sharedMaterial = stone;
             }
 
             // the opening shot looks at a few still stalks first

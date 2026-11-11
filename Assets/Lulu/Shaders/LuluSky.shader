@@ -12,6 +12,7 @@ Shader "Lulu/Sky"
         _SunSize ("Sun disc size", Range(0, 0.2)) = 0.035
         _SunGlow ("Sun glow", Range(0, 2)) = 0.6
         _Clouds ("Cloud cover (0 none, 1 heaped)", Range(0, 1)) = 0.3
+        _CloudSoft ("Cloud edge softness (0.04 crisp, 0.16 haze)", Range(0.01, 0.3)) = 0.04
         _CloudColor ("Cloud, lit", Color) = (1, 1, 1, 1)
         _CloudShade ("Cloud, shaded", Color) = (0.78, 0.84, 0.94, 1)
     }
@@ -29,7 +30,7 @@ Shader "Lulu/Sky"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _Horizon, _Zenith, _SunColor, _CloudColor, _CloudShade;
-                float _Curve, _SunSize, _SunGlow, _Clouds;
+                float _Curve, _SunSize, _SunGlow, _Clouds, _CloudSoft;
             CBUFFER_END
 
             float hash21(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
@@ -74,7 +75,7 @@ Shader "Lulu/Sky"
                     float h = heap(cp);
                     // tall near the horizon, thinning out upwards; nothing below the horizon line
                     float tall = saturate(1.0 - d.y / lerp(0.16, 0.5, _Clouds));
-                    float body = smoothstep(0.52, 0.6, h * 0.65 + tall * 0.5 * (0.35 + _Clouds)) * step(0.0, d.y) * smoothstep(0.0, 0.03, d.y);
+                    float body = smoothstep(0.56 - _CloudSoft, 0.56 + _CloudSoft, h * 0.65 + tall * 0.5 * (0.35 + _Clouds)) * step(0.0, d.y) * smoothstep(0.0, 0.03, d.y);
                     float lit = smoothstep(0.42, 0.62, heap(cp + float2(0.12, 0.35)) + toSun * 0.25);
                     float3 cloud = lerp(_CloudShade.rgb, _CloudColor.rgb, lit);
                     col = lerp(col, cloud, body * saturate(_Clouds * 2.5));

@@ -26,8 +26,11 @@ namespace Lulu
         static Color C(float r, float g, float b) => new Color(r, g, b);
         static readonly Key[] keys =
         {
-            // dawn on the wasteland: pale gold to light blue, a low sun, shadows a light violet-grey
-            new Key { t = 0.00f, elev = 7f,  azim = 192f, sunI = 1.05f, fogD = 0.0030f, disc = 1f, sun = C(1.00f, 0.84f, 0.62f), shade = C(0.50f, 0.40f, 0.56f), hor = C(0.98f, 0.86f, 0.68f), zen = C(0.60f, 0.74f, 0.90f) },
+            // The wasteland (target: Docs/art/reference/target_desert.png): ONE colour, pale gold, from the sand to the
+            // top of the sky. The sky overhead is the same gold a step deeper, not blue; shadows are the same gold
+            // deeper and warmer, not violet; the air is thick, so a dune three hundred metres off is nearly sky.
+            // (It was gold below and light blue above with violet-grey shadows: three colour families in one frame.)
+            new Key { t = 0.00f, elev = 15f, azim = 192f, sunI = 1.10f, fogD = 0.0042f, disc = 1f, sun = C(1.00f, 0.95f, 0.80f), shade = C(0.66f, 0.54f, 0.38f), hor = C(0.97f, 0.92f, 0.74f), zen = C(0.93f, 0.86f, 0.64f) },
             // morning at the library: warm white walls, a light blue outside the dome, shadows a pale cyan
             new Key { t = 0.25f, elev = 34f, azim = 152f, sunI = 1.15f, fogD = 0.0022f, disc = 1f, sun = C(1.00f, 0.96f, 0.86f), shade = C(0.60f, 0.72f, 0.78f), hor = C(0.86f, 0.92f, 0.95f), zen = C(0.44f, 0.68f, 0.93f) },
             // noon on the river: yellow-green leaves, blue-green water, shadows a deep teal
@@ -41,7 +44,7 @@ namespace Lulu
             // the hour before dawn (the epilogue's flight back)
             new Key { t = 1.00f, elev = 20f, azim = 200f, sunI = 0.40f, fogD = 0.0030f, disc = 0f, sun = C(0.70f, 0.66f, 0.82f), shade = C(0.16f, 0.16f, 0.25f), hor = C(0.40f, 0.36f, 0.44f), zen = C(0.10f, 0.11f, 0.20f) },
             // dawn again: the first key
-            new Key { t = 1.10f, elev = 7f,  azim = 192f, sunI = 1.05f, fogD = 0.0030f, disc = 1f, sun = C(1.00f, 0.84f, 0.62f), shade = C(0.50f, 0.40f, 0.56f), hor = C(0.98f, 0.86f, 0.68f), zen = C(0.60f, 0.74f, 0.90f) },
+            new Key { t = 1.10f, elev = 15f, azim = 192f, sunI = 1.10f, fogD = 0.0042f, disc = 1f, sun = C(1.00f, 0.95f, 0.80f), shade = C(0.66f, 0.54f, 0.38f), hor = C(0.97f, 0.92f, 0.74f), zen = C(0.93f, 0.86f, 0.64f) },
         };
 
         static readonly int ShadeId = Shader.PropertyToID("_LuluShadeColor"), SkyId = Shader.PropertyToID("_LuluSkyColor"),
@@ -208,7 +211,12 @@ namespace Lulu
                 float clouds = Mathf.Max(0f, CloudCurve(progress));
                 sky.SetFloat("_Clouds", clouds * (1f - underCanopy));
                 sky.SetColor("_CloudColor", Color.Lerp(Color.white, sunC, 0.35f) * Mathf.Lerp(0.25f, 1f, disc));
-                sky.SetColor("_CloudShade", Color.Lerp(hor, shade, 0.45f));
+                // At dawn the clouds are haze with a shape: soft-edged, a breath lighter and a breath deeper than the
+                // sky (the target picture's cloud bank). By mid-morning they are the crisp painted heaps again.
+                float dawn = Mathf.Clamp01(1f - progress / 0.2f) + Mathf.Clamp01((progress - 1.0f) / 0.1f);
+                sky.SetColor("_CloudShade", Color.Lerp(hor, shade, Mathf.Lerp(0.45f, 0.12f, dawn)));
+                if (dawn > 0f) sky.SetColor("_CloudColor", Color.Lerp(Color.Lerp(Color.white, sunC, 0.35f) * Mathf.Lerp(0.25f, 1f, disc), Color.Lerp(hor, Color.white, 0.45f), dawn));
+                if (sky.HasProperty("_CloudSoft")) sky.SetFloat("_CloudSoft", Mathf.Lerp(0.04f, 0.16f, dawn));
             }
             var cam = Camera.main;
             if (cam != null) cam.backgroundColor = hor;

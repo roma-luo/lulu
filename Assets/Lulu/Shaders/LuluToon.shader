@@ -25,6 +25,7 @@ Shader "Lulu/Toon"
         _SandContrast ("Sand: flatten the normal and steepen the light (dunes)", Range(0, 1)) = 0
         _Translucency ("Light through the leaf, seen from its shaded side", Range(0, 2)) = 0
         _TransTint ("Colour of that light", Color) = (1.0, 0.95, 0.55, 1)
+        _AirMax ("The most the air can take of it (1 = like everything; the tower: less)", Range(0, 1)) = 1
         [HDR] _EmissionColor ("Emission", Color) = (0, 0, 0, 1)
         _Smoothness ("(unused, kept so old materials load)", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
@@ -42,7 +43,7 @@ Shader "Lulu/Toon"
             float4 _EmissionColor;
             float _Bands, _BandSoftness, _Wrap, _BrushStrength, _BrushScale, _Glint, _GlintScale, _Rim, _Smoothness, _Cull;
             float4 _TransTint;
-            float _ShadeDeepen, _Translucency, _SandContrast, _Patch;
+            float _ShadeDeepen, _Translucency, _SandContrast, _Patch, _AirMax;
         CBUFFER_END
         // set every frame by TimeOfDay for the whole world
         float4 _LuluShadeColor;      // what a shadow looks like right now: the sky, towards blue-violet
@@ -230,12 +231,16 @@ Shader "Lulu/Toon"
                 #endif
 
                 // fog: distance, plus a mist that lies low on the ground; both the colour of the horizon
+                float3 clear = col;
                 float mist = saturate((_LuluMist.x - i.positionWS.y) * _LuluMist.z) * _LuluMist.y;
                 float distW = length(_WorldSpaceCameraPos - i.positionWS);
                 mist *= saturate(distW / 80.0);
                 col = lerp(col, unity_FogColor.rgb, mist);
                 col = LuluAerial(col, i.positionWS);
                 col = MixFog(col, i.fog);
+                // the tower is the one thing the air never quite takes: two kilometres off it is still a faint
+                // shape in the haze (§10: a destination always in sight), where anything else would be gone
+                col = lerp(col, clear, 1.0 - _AirMax);
                 return half4(col, 1);
             }
             ENDHLSL

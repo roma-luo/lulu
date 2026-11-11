@@ -29,6 +29,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _AirMax: 1
     - _BandSoftness: 0.03
     - _Bands: 3
     - _BrushScale: 0.9

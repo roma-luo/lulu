@@ -187,7 +187,23 @@ namespace Lulu.EditorTools
                     if (r.name != "Antenna" && r.name != "AntennaTip") r.enabled = false;
                 var tower = (GameObject)PrefabUtility.InstantiatePrefab(model, root);
                 tower.transform.SetPositionAndRotation(new Vector3(axis.x, 0f, axis.z), Quaternion.identity);
+                // its own material: the same as every model's, but the air never takes all of it. From the
+                // wasteland, 1.8 km away through thick gold haze, it was not there at all; the target picture's
+                // mountain is a faint darker shape in the haze with a light at its top.
+                var shared = AssetDatabase.LoadAssetAtPath<Material>("Assets/Lulu/Art/Materials/toon_model.mat");
+                if (shared != null)
+                {
+                    const string towerMatPath = "Assets/Lulu/Art/Materials/toon_tower.mat";
+                    var towerMat = AssetDatabase.LoadAssetAtPath<Material>(towerMatPath);
+                    if (towerMat == null) { towerMat = new Material(shared); AssetDatabase.CreateAsset(towerMat, towerMatPath); }
+                    towerMat.CopyPropertiesFromMaterial(shared);
+                    towerMat.SetFloat("_AirMax", 0.86f);
+                    EditorUtility.SetDirty(towerMat);
+                    foreach (var r in tower.GetComponentsInChildren<Renderer>()) r.sharedMaterial = towerMat;
+                }
             }
+            // the light at its top: a thin beam straight up from the antenna, seen from everywhere
+            LightShaft(root, World.AntennaTip, Vector3.up, 420f, 5f, new Color(1f, 0.97f, 0.86f, 0.55f));
             var summit = new GameObject("SummitPoint").transform;
             summit.SetParent(root, false);
             summit.position = World.Summit;

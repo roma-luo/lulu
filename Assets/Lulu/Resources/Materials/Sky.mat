@@ -27,6 +27,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _AtmosphereThickness: 0.8
+    - _CloudSoft: 0.04
     - _Clouds: 0.3
     - _Curve: 1.2
     - _Exposure: 1.1
