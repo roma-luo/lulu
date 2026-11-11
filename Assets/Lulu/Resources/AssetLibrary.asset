@@ -19,6 +19,22 @@ MonoBehaviour:
     prefab: {fileID: 2362342786436308252, guid: 537f3e60912c8b34f8937fb961fc7459, type: 3}
   - id: env_bookshelf_b
     prefab: {fileID: 8788349837815250228, guid: 869959baf4392954996b3c4aca9f9c8f, type: 3}
+  - id: env_rock
+    prefab: {fileID: 8763961879494295291, guid: 1ea3f3c3da9f76840b56238c8de7f0ac, type: 3}
+  - id: env_rock_b
+    prefab: {fileID: 4470438150308083074, guid: 6e5c1735aeff83a4d9f749cfc8602489, type: 3}
+  - id: env_rock_c
+    prefab: {fileID: 1122761912001740440, guid: 4c6aa4a5589716b4e86725e71389654e, type: 3}
+  - id: plant_cattail
+    prefab: {fileID: 3288967771919012010, guid: 8838421a8a6ef8448af325fcf876c500, type: 3}
+  - id: plant_cattail_b
+    prefab: {fileID: 4432200018461228329, guid: b773adbea049bab4d92869a82590cb7b, type: 3}
+  - id: plant_dead_shrub
+    prefab: {fileID: 7840795377167407013, guid: 1918acfde76d0a742a3c46cb078dfaee, type: 3}
+  - id: plant_dry_grass
+    prefab: {fileID: 3754732113823440125, guid: 1229c31561cfa934aa2e6be754976eaa, type: 3}
+  - id: plant_dry_grass_b
+    prefab: {fileID: 3278856444740077883, guid: dc1e6138b94d46a498ed41ca021128e9, type: 3}
   - id: plant_lotus_bud
     prefab: {fileID: 7412639567145728875, guid: 876ed647661066d4db70d1ecbb6b0358, type: 3}
   - id: plant_lotus_flower
@@ -29,5 +45,11 @@ MonoBehaviour:
     prefab: {fileID: 836722261802032627, guid: 63ac5a4d13daa814d899297dcea1f642, type: 3}
   - id: plant_lotus_leaf_c
     prefab: {fileID: 8994293215971923373, guid: d6932b7759f1ce84bbd6e954cfb98c1e, type: 3}
+  - id: plant_vine
+    prefab: {fileID: 4994206898505312699, guid: e578ee314bbb97c49b47df0e73f98ea6, type: 3}
+  - id: plant_vine_b
+    prefab: {fileID: 5001343592364579247, guid: 714919ea24372a645aebb2245411991c, type: 3}
   - id: prop_boat
     prefab: {fileID: 6632002397418122939, guid: d23441b6f8b66ff4ca0d789353f947fb, type: 3}
+  - id: prop_tumbleweed
+    prefab: {fileID: 1188117325495325485, guid: 519fe4fc44c9e894cba61cb9d678b19d, type: 3}

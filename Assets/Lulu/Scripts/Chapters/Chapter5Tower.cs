@@ -248,6 +248,12 @@ namespace Lulu
             dog = Part(PrimitiveType.Capsule, root, new Vector3(-0.4f, 0.15f, 0.1f), new Vector3(0.14f, 0.12f, 0.14f), warm);
             dog.localRotation = Quaternion.Euler(90, 0, 0);
             root.gameObject.AddComponent<TailWag>().tail = dog;
+            // she is the only light there is: it falls on him, so he is not a black cut-out against the steps (run m3f)
+            var lamp = new GameObject("HerLight").AddComponent<Light>();
+            lamp.transform.SetParent(root, false);
+            lamp.transform.localPosition = new Vector3(0f, 0.9f, 0.5f);
+            lamp.type = LightType.Point; lamp.color = new Color(1f, 0.62f, 0.3f); lamp.range = 7f; lamp.intensity = 1.8f;
+            lamp.shadows = LightShadows.None;
             return root;
         }
 
@@ -368,13 +374,37 @@ namespace Lulu
             Lulu.Attach(lift, MoveMode.Locked);
             Body.crouch = 0f; Body.sitting = false; Body.pose = HandPose.Down;
             Swarm.cloudTarget = (i, t) => Lulu.transform.position + Quaternion.Euler(i * 7f, t * 90f + i * 13f, 0) * Vector3.forward * (0.6f + (i % 9) * 0.25f);
+            // he rises at some 30 m/s: at the stair's follow rate the lights were left twenty metres below and he
+            // went up alone, a black shape in a black sky (run m3g). They keep up now, a short tail behind him,
+            // and their light is on him.
+            Swarm.cloudFollow = 8f;
+            var carried = new GameObject("CarriedLight").AddComponent<Light>();
+            carried.transform.SetParent(lift, false);
+            carried.transform.localPosition = new Vector3(0f, 1.2f, -0.8f);
+            // pale and weak: at 2, and still at 1.1 in the lights' own orange, he was one flat orange shape (runs m3h, m3j)
+            carried.type = LightType.Point; carried.color = new Color(1f, 0.84f, 0.66f); carried.range = 6f; carried.intensity = 0.5f;
+            carried.shadows = LightShadows.None;
             if (Dog != null) { Dog.mode = DogMode.Ride; }
             Vector3 start = lift.position;
             Vector3 axis = World.TowerAxis;
             float a0 = Mathf.Atan2(start.z - axis.z, start.x - axis.x) * Mathf.Rad2Deg;
             float r0 = Flat(start - axis).magnitude;
             var summit = G.towerSummit != null ? G.towerSummit.position : World.Summit;
-            Cam.SetOverride(() => CamPose.LookAt(Lulu.transform.position + Flat(Lulu.transform.position - axis).normalized * 2.6f + Vector3.up * 0.9f, Lulu.transform.position + Vector3.up * 0.6f, 60f), 2f);
+            // The camera trails him along his path. While he is still inside the colonnade it keeps to the inner side
+            // of him, so a column never stands between them (seen in run m3f); once he is clear of the columns it
+            // swings to the outside and falls back, and he is small against the tower.
+            Cam.SetOverride(() =>
+            {
+                Vector3 lp = Lulu.transform.position;
+                Vector3 radial = Flat(lp - axis);
+                float r = radial.magnitude;
+                radial = r > 0.01f ? radial / r : Vector3.forward;
+                float outside = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(World.ColumnRing + World.ColumnRadius + 1f, World.ColumnRing + 5f, r));
+                float sideways = Mathf.Lerp(-1.2f, 2.5f, outside);
+                float back = Mathf.Lerp(3.2f, 6.5f, outside);
+                Vector3 from = lp - Lulu.transform.forward * back + radial * sideways + Vector3.up * Mathf.Lerp(1.3f, 2.2f, outside);
+                return CamPose.LookAt(from, lp + Vector3.up * 0.6f, 60f);
+            }, 2f);
             yield return Tween(Tuning.I.liftSeconds, u =>
             {
                 float e = u * u * (3f - 2f * u);

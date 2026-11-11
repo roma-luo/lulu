@@ -155,7 +155,11 @@ namespace Lulu
             var em = dust.emission;
             em.rateOverTime = grey * 6f + peel * 40f;
             var main = dust.main;
-            main.startColor = Color.Lerp(new Color(1f, 0.8f, 0.5f, 0.8f), new Color(0.7f, 0.65f, 0.55f, 0.9f), peel);
+            // the peeled grains are unlit sand, not light: they take the colour of the hour, or at night they shine
+            // like sparks and are the brightest thing in the frame (keyframe 5 notes, run m3f)
+            Color amb = RenderSettings.ambientLight;
+            Color sandC = new Color(Mathf.Min(0.7f, amb.r * 1.5f), Mathf.Min(0.65f, amb.g * 1.5f), Mathf.Min(0.55f, amb.b * 1.5f), 0.9f);
+            main.startColor = Color.Lerp(new Color(1f, 0.8f, 0.5f, 0.8f), sandC, peel);
             main.gravityModifier = Mathf.Lerp(0.05f, 0.9f, peel);
         }
 

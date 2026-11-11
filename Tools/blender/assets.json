@@ -9,6 +9,17 @@
     { "id": "prop_boat", "script": "river/boat.py", "args": [], "version": 1 },
     { "id": "char_robot", "script": "hall/robot.py", "args": [], "version": 1 },
     { "id": "env_bookshelf", "script": "library/bookshelf.py", "args": ["--seed", "1"], "version": 1 },
-    { "id": "env_bookshelf_b", "script": "library/bookshelf.py", "args": ["--seed", "7"], "version": 1 }
+    { "id": "env_bookshelf_b", "script": "library/bookshelf.py", "args": ["--seed", "7"], "version": 1 },
+    { "id": "plant_vine", "script": "library/vine.py", "args": ["--seed", "1"], "version": 1 },
+    { "id": "plant_vine_b", "script": "library/vine.py", "args": ["--seed", "5"], "version": 1 },
+    { "id": "plant_cattail", "script": "river/cattail.py", "args": ["--seed", "1"], "version": 1 },
+    { "id": "plant_cattail_b", "script": "river/cattail.py", "args": ["--seed", "4"], "version": 1 },
+    { "id": "env_rock", "script": "common/rock.py", "args": ["--seed", "1"], "version": 1 },
+    { "id": "env_rock_b", "script": "common/rock.py", "args": ["--seed", "3"], "version": 1 },
+    { "id": "env_rock_c", "script": "common/rock.py", "args": ["--seed", "8"], "version": 1 },
+    { "id": "plant_dry_grass", "script": "wasteland/dry_grass.py", "args": ["--seed", "1"], "version": 1 },
+    { "id": "plant_dry_grass_b", "script": "wasteland/dry_grass.py", "args": ["--seed", "6"], "version": 1 },
+    { "id": "plant_dead_shrub", "script": "wasteland/dead_shrub.py", "args": ["--seed", "2"], "version": 1 },
+    { "id": "prop_tumbleweed", "script": "wasteland/dead_shrub.py", "args": ["--ball", "--seed", "3"], "version": 1 }
   ]
 }

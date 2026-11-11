@@ -121,13 +121,26 @@ namespace Lulu
             Color sunC = Color.Lerp(a.sun, b.sun, u), shade = Color.Lerp(a.shade, b.shade, u);
             Color hor = Color.Lerp(a.hor, b.hor, u), zen = Color.Lerp(a.zen, b.zen, u);
             float disc = Mathf.Lerp(a.disc, b.disc, u);
+            // Down in the sunken hall, under the dome, the daylight does not reach: the sun is cut to a third and the
+            // shadows deepen, so the white robots stand out of a dusk instead of dissolving in a pale haze, and the
+            // lights down there are the brightest things (run m3f: the hall read as "empty", the narrative wants
+            // it heavy). It follows how deep he is, so it comes on as he walks down the steps and lifts as he climbs.
+            float deep = 0f;
+            if (Game.I != null && Game.I.lulu != null)
+            {
+                Vector3 lp = Game.I.lulu.transform.position;
+                Vector3 off = lp - World.TowerAxis; off.y = 0f;
+                if (off.magnitude < World.HallRadius + 6f) deep = Mathf.InverseLerp(World.DiscY - 1f, World.DiscY - 9f, lp.y);
+            }
+            indoors = Application.isPlaying ? Mathf.MoveTowards(indoors, deep, Time.deltaTime * 0.25f) : 0f;
+            shade *= Mathf.Lerp(1f, hallShade, indoors);
             Horizon = hor; Zenith = zen; Shade = shade;
             Quaternion light = Quaternion.Euler(Mathf.Max(elev, 2f), azim, 0);
             if (sun != null)
             {
                 sun.transform.rotation = light;
                 sun.color = sunC;
-                sun.intensity = Mathf.Lerp(a.sunI, b.sunI, u);
+                sun.intensity = Mathf.Lerp(a.sunI, b.sunI, u) * Mathf.Lerp(1f, hallSun, indoors);
             }
             // the old PBR models (Eva's characters) are lit by the ambient; give them the same shadow colour
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
@@ -142,7 +155,7 @@ namespace Lulu
             Shader.SetGlobalColor(ShadeId, shade);
             Shader.SetGlobalColor(SkyId, zen);
             float feet = Game.I != null && Game.I.lulu != null ? Game.I.lulu.transform.position.y : 0f;
-            Shader.SetGlobalVector(MistId, new Vector4(feet + 0.6f, mistStrength, 1f / 7f, 0f));
+            Shader.SetGlobalVector(MistId, new Vector4(feet + 0.6f, mistStrength * (1f - 0.8f * indoors), 1f / 7f, 0f));
             Vector3 toSun = -(light * Vector3.forward);
             Shader.SetGlobalVector(SunDirId, new Vector4(toSun.x, toSun.y, toSun.z, disc));
 
@@ -180,5 +193,11 @@ namespace Lulu
 
         [Tooltip("How thick the mist lying on the ground is (0 = none).")]
         [Range(0, 1)] public float mistStrength = 0.28f;
+        [Tooltip("How far down in the hall he is: 0 in the open, 1 on the hall floor. Set by itself.")]
+        [Range(0, 1)] public float indoors;
+        [Tooltip("On the hall floor the sun is multiplied by this.")]
+        [Range(0, 1)] public float hallSun = 0.2f;
+        [Tooltip("On the hall floor the shadow colour is multiplied by this.")]
+        [Range(0, 1)] public float hallShade = 0.42f;
     }
 }

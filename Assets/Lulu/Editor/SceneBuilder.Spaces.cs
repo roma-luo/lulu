@@ -58,8 +58,47 @@ namespace Lulu.EditorTools
                 float x = (float)rnd.NextDouble() * 200f - 100f, z = (float)rnd.NextDouble() * 360f - 40f;
                 if (Mathf.Abs(x) < 1.5f) continue;
                 float h = 0.2f + (float)rnd.NextDouble() * 0.5f;
-                GB.Box(plants, "stalk", at(x, z) + Vector3.up * h * 0.5f, new Vector3(0.03f, h, 0.03f), new Color(0.5f, 0.45f, 0.35f), Quaternion.Euler((float)rnd.NextDouble() * 30f - 15f, (float)rnd.NextDouble() * 360f, 0), false);
+                float tilt = (float)rnd.NextDouble() * 30f - 15f, turn = (float)rnd.NextDouble() * 360f;
+                // a tuft of dead grass (plant_dry_grass, two variants); the greybox stalk until the asset exists
+                if (Prop(plants, i % 2 == 0 ? "plant_dry_grass" : "plant_dry_grass_b", at(x, z) - Vector3.up * 0.02f, turn, 0.7f + h * 1.6f) == null)
+                    GB.Box(plants, "stalk", at(x, z) + Vector3.up * h * 0.5f, new Vector3(0.03f, h, 0.03f), new Color(0.5f, 0.45f, 0.35f), Quaternion.Euler(tilt, turn, 0), false);
             }
+            // boulders, alone and in twos and threes, off the line he walks: something for the low sun to catch and
+            // for the eye to measure the distance by. The big ones are solid; the small ones are stepped over.
+            var rocks = GB.Group("Rocks", root);
+            var rrnd = new System.Random(11);
+            System.Func<float, float, float> RR = (a, b) => a + (float)rrnd.NextDouble() * (b - a);
+            for (int i = 0; i < 46; i++)
+            {
+                float x = RR(-110f, 110f), z = RR(-45f, 330f);
+                if (Mathf.Abs(x) < (z < 70f ? 14f : 6f)) continue;         // the opening's sources and the way to the crest stay clear
+                if (x < -12f && x > -40f && z < 20f) continue;             // and the optional gully
+                int group = rrnd.Next(1, 4);
+                for (int g = 0; g < group; g++)
+                {
+                    float gx = x + (g == 0 ? 0f : RR(-2.2f, 2.2f)), gz = z + (g == 0 ? 0f : RR(-2.2f, 2.2f));
+                    float s = g == 0 ? RR(0.9f, 2.6f) : RR(0.35f, 0.9f);
+                    var rock = Prop(rocks, Rock(rrnd.Next(3)), at(gx, gz) - Vector3.up * 0.06f * s, RR(0f, 360f), s);
+                    if (rock != null && s > 1.2f)
+                    {
+                        var col = rock.AddComponent<SphereCollider>();
+                        col.center = new Vector3(0f, 0.1f, 0f); col.radius = 0.55f;
+                    }
+                }
+            }
+
+            // and a few placed by hand beside the way up, close enough to pass (run m3i: scattered at random they
+            // were specks on the horizon and the walk had nothing in it to walk past)
+            var beside = new[] { new Vector3(-7f, 0, 78f), new Vector3(8.5f, 0, 118f), new Vector3(-9f, 0, 165f), new Vector3(7f, 0, 214f), new Vector3(-6.5f, 0, 262f), new Vector3(9f, 0, 300f) };
+            for (int i = 0; i < beside.Length; i++)
+            {
+                float s = 1.4f + (i % 3) * 0.55f;
+                var big = Prop(rocks, Rock(i), at(beside[i].x, beside[i].z) - Vector3.up * 0.06f * s, i * 67f, s);
+                if (big != null) { var col = big.AddComponent<SphereCollider>(); col.center = new Vector3(0f, 0.1f, 0f); col.radius = 0.55f; }
+                Prop(rocks, Rock(i + 1), at(beside[i].x + 1.6f, beside[i].z + 1.1f) - Vector3.up * 0.03f, i * 31f, 0.6f);
+                Prop(rocks, "plant_dead_shrub", at(beside[i].x - 1.3f, beside[i].z + 0.6f), i * 50f, 1.1f);
+            }
+
             // the opening shot looks at a few still stalks first
             var shot = GB.Group("GrassShot", root);
             shot.position = at(0.3f, -15.3f);
@@ -88,7 +127,10 @@ namespace Lulu.EditorTools
             var tw = new GameObject("Tumbleweed");
             tw.transform.SetParent(root, false);
             tw.transform.position = at(-10, 45) + Vector3.up * 0.35f;
-            var ball = GB.Ball(tw.transform, "Ball", tw.transform.position, 0.35f, new Color(0.6f, 0.5f, 0.35f));
+            // the asset prop_tumbleweed (a ball of twigs, pivot at its centre) if generated; the greybox ball until then
+            var ball = Prop(tw.transform, "prop_tumbleweed", tw.transform.position, 0f, 1f)
+                       ?? GB.Ball(tw.transform, "Ball", tw.transform.position, 0.35f, new Color(0.6f, 0.5f, 0.35f));
+            ball.name = "Ball";
             var tsrc = tw.AddComponent<SoundSource>();
             tsrc.displayName = "Tumbleweed"; tsrc.kind = SoundKind.Tumbleweed; tsrc.moving = true; tsrc.holdSeconds = 2f; tsrc.roughness = 0.35f; tsrc.waveLength = 0.45f; tsrc.toneHz = 147f; tsrc.startRadius = 2f; tsrc.slipRadius = 3f; tsrc.available = false;
             var mover = tw.AddComponent<PathMover>();
@@ -97,7 +139,17 @@ namespace Lulu.EditorTools
 
             // the optional gully: a seed pod on a dead shrub, a sun-warmed cracking stone
             var shrub = GB.Group("Shrub", root); shrub.position = at(-30, 9);
-            for (int i = 0; i < 8; i++) GB.Box(shrub, "branch", shrub.position + Vector3.up * 0.4f, new Vector3(0.04f, 0.9f, 0.04f), new Color(0.45f, 0.38f, 0.28f), Quaternion.Euler(i * 9f - 30f, i * 45f, 0), false);
+            if (Prop(shrub, "plant_dead_shrub", shrub.position, 30f, 1.1f) == null)
+                for (int i = 0; i < 8; i++) GB.Box(shrub, "branch", shrub.position + Vector3.up * 0.4f, new Vector3(0.04f, 0.9f, 0.04f), new Color(0.45f, 0.38f, 0.28f), Quaternion.Euler(i * 9f - 30f, i * 45f, 0), false);
+            // more of them over the wasteland, thinly, beside some of the boulders
+            var shrubs = GB.Group("DeadShrubs", root);
+            for (int i = 0; i < 34; i++)
+            {
+                float x = RR(-100f, 100f), z = RR(-40f, 320f);
+                if (Mathf.Abs(x) < 4f) continue;
+                Prop(shrubs, "plant_dead_shrub", at(x, z) - Vector3.up * 0.03f, RR(0f, 360f), RR(0.7f, 1.5f));
+            }
+            shrubs.gameObject.AddComponent<WindSway>().lean = 5f;
             ch.seedPod = GB.Source(shrub, "Seed Pods", shrub.position + Vector3.up * 0.8f, SoundKind.SeedPod, FireflySwarm.White, 2f, 0.3f, 0.4f, 330f);
             ch.seedPod.optional = true;
             GB.Prim(PrimitiveType.Sphere, root, "CrackedStone", at(-20, 0) + Vector3.up * 0.3f, new Vector3(1.2f, 0.6f, 0.9f), new Color(0.5f, 0.48f, 0.45f));
@@ -177,13 +229,25 @@ namespace Lulu.EditorTools
                 {
                     float t0 = s / 8f, t1 = (s + 1) / 8f;
                     Vector3 p0 = DomePt(a, t0), p1 = DomePt(a, t1);
-                    GB.Box(dome, "rib", (p0 + p1) * 0.5f, new Vector3(0.25f, 0.25f, Vector3.Distance(p0, p1)), white, Quaternion.LookRotation(p1 - p0), false);
+                    var rib = GB.Box(dome, "rib", (p0 + p1) * 0.5f, new Vector3(0.25f, 0.25f, Vector3.Distance(p0, p1)), white, Quaternion.LookRotation(p1 - p0), false);
+                    // no shadows from the ribs: in the low dawn light they drew thin arcs right across the valley,
+                    // which read as lines drawn by mistake (keyframe 1 notes)
+                    rib.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
             }
-            for (int i = 0; i < 40; i++)
+            // vines climbing the round wall from the floor, in uneven clumps; none across the four doorways
+            for (int i = 0; i < 30; i++)
             {
-                float a = i * 9f * Mathf.Deg2Rad;
-                GB.Box(root, "vine", LibC + new Vector3(Mathf.Cos(a) * 14.6f, 2f + (i % 5) * 1.5f, Mathf.Sin(a) * 14.6f), new Vector3(0.2f, 1.6f, 0.6f), GB.Vine, null, false);
+                float deg = i * 12f + (i % 3) * 2.5f;
+                if (Mathf.Abs(Mathf.DeltaAngle(deg, Mathf.Round(deg / 90f) * 90f)) < 14f) continue;
+                if (i % 5 == 3) continue;                                  // gaps: bare wall between the clumps
+                float a = deg * Mathf.Deg2Rad;
+                Vector3 radial = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                Vine(root, LibC + radial * 14.7f, -radial, i, 0.9f + (i % 4) * 0.18f);
+                // a shorter one beside it: clumps, not a row of poles (seen in run m3h)
+                float a2 = (deg + 3.5f) * Mathf.Deg2Rad;
+                Vector3 radial2 = new Vector3(Mathf.Cos(a2), 0f, Mathf.Sin(a2));
+                Vine(root, LibC + radial2 * 14.7f, -radial2, i + 1, 0.55f + (i % 3) * 0.15f);
             }
 
             var ch = new GameObject("Chapter2").AddComponent<Chapter2Library>();
@@ -322,8 +386,43 @@ namespace Lulu.EditorTools
                 Vector3 c = a + d * (1.25f + i * 2.5f);
                 Shelf(root, c + side * 2.3f, -side, i);
                 Shelf(root, c - side * 2.3f, side, i + 1);
-                if (i % 2 == 0) GB.Box(root, "vine", c + side * 1.95f + Vector3.up * 5.4f, new Vector3(0.15f, 1.2f, 1.5f), GB.Vine, q, false);
+                // every few bays a vine has climbed the front of the shelves, on one side or the other
+                if (i % 3 == 1) Vine(root, c + (i % 2 == 0 ? side : -side) * 1.98f, i % 2 == 0 ? -side : side, i, 1f);
             }
+        }
+
+        static string Rock(int variant) => variant % 3 == 0 ? "env_rock" : variant % 3 == 1 ? "env_rock_b" : "env_rock_c";
+
+        /// <summary>
+        /// An instance of a generated asset's prefab, its foot at `foot`, turned by `yaw` degrees, scaled evenly.
+        /// Plants go under a group that carries a WindSway (it moves its children). Returns null, and places nothing,
+        /// if the asset has not been generated.
+        /// </summary>
+        static GameObject Prop(Transform root, string id, Vector3 foot, float yaw, float scale)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetTool.PrefabPath(id));
+            if (prefab == null) return null;
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root);
+            go.transform.SetPositionAndRotation(foot, Quaternion.Euler(0f, yaw, 0f));
+            go.transform.localScale = new Vector3(scale, scale, scale);
+            return go;
+        }
+
+        /// <summary>
+        /// A climbing vine (plant_vine, two variants), its foot at `foot` on the floor against a wall, facing `front`
+        /// (into the room). Only to look at: no collider. Nothing if the asset has not been generated.
+        /// </summary>
+        static void Vine(Transform root, Vector3 foot, Vector3 front, int variant, float scale)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetTool.PrefabPath(variant % 2 == 0 ? "plant_vine" : "plant_vine_b"));
+            if (prefab == null) return;
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root);
+            go.name = "vine";
+            go.transform.SetPositionAndRotation(foot, Quaternion.LookRotation(front));
+            go.transform.localScale = new Vector3(scale, scale, scale);
+            // it holds on to the wall: the draught only stirs it (STYLE §5: everything moves a little)
+            var sway = go.AddComponent<WindSway>();
+            sway.lean = 1.2f; sway.tremble = 1f;
         }
 
         /// <summary>
@@ -419,6 +518,37 @@ namespace Lulu.EditorTools
             var lifeGo = new GameObject("RiverLife");
             lifeGo.transform.SetParent(root, false);
             ch.life = lifeGo.AddComponent<RiverLife>();
+
+            // the banks (keyframe 3 notes: the bare grass slope was too empty, and nothing framed the picture):
+            // cattails in clumps at the water's edge, taller than him, and boulders set back among the leaves
+            var banks = GB.Group("BankCattails", root);
+            var bankRocks = GB.Group("BankRocks", root);
+            var reedSway = banks.gameObject.AddComponent<WindSway>();
+            reedSway.lean = 6f; reedSway.tremble = 4f;
+            var brnd = new System.Random(3);
+            System.Func<float, float, float> BR = (a, b) => a + (float)brnd.NextDouble() * (b - a);
+            for (float z = 486f; z < 1662f; z += BR(4f, 9f))
+            {
+                // thick under the lotus roof, thinning out on the open river, thick again at the river mouth
+                float density = Mathf.Max(RiverCourse.Canopy(z), Mathf.InverseLerp(1560f, 1640f, z));
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    if (BR(0f, 1f) > 0.35f + 0.6f * density) continue;
+                    int clump = brnd.Next(1, 4);
+                    for (int c = 0; c < clump; c++)
+                    {
+                        Vector3 p = RiverCourse.Edge(z + BR(-1.2f, 1.2f), side, BR(-1.1f, 0.25f));
+                        p.y = Mathf.Max(RiverCourse.GroundHeight(p.x, p.z), RiverCourse.WaterY - 0.3f) - 0.05f;
+                        Prop(banks, brnd.Next(2) == 0 ? "plant_cattail" : "plant_cattail_b", p, BR(0f, 360f), BR(0.8f, 1.35f));
+                    }
+                    if (BR(0f, 1f) < 0.3f)
+                    {
+                        Vector3 p = RiverCourse.Edge(z + BR(-2f, 2f), side, BR(-5f, -1.2f));
+                        p.y = RiverCourse.GroundHeight(p.x, p.z) - 0.08f;
+                        Prop(bankRocks, Rock(brnd.Next(3)), p, BR(0f, 360f), BR(0.5f, 1.8f));
+                    }
+                }
+            }
 
             // story gates: from the dock the only way on is the boat (J01: he never leaves it)
             float gateHalf = RiverCourse.HalfWidth(474f) + 1.6f;

@@ -23,12 +23,23 @@
 | char_robot | char | `Assets/Lulu/Prefabs/char/char_robot.prefab` | `Assets/Art/Generated/char/char_robot_v1.fbx` | v1 | `Tools/blender/hall/robot.py` | 508 |
 | env_bookshelf | env | `Assets/Lulu/Prefabs/env/env_bookshelf.prefab` | `Assets/Art/Generated/env/env_bookshelf_v1.fbx` | v1 | `Tools/blender/library/bookshelf.py` | 3624 |
 | env_bookshelf_b | env | `Assets/Lulu/Prefabs/env/env_bookshelf_b.prefab` | `Assets/Art/Generated/env/env_bookshelf_b_v1.fbx` | v1 | `Tools/blender/library/bookshelf.py` | 3144 |
+| env_rock | env | `Assets/Lulu/Prefabs/env/env_rock.prefab` | `Assets/Art/Generated/env/env_rock_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 172 |
+| env_rock_b | env | `Assets/Lulu/Prefabs/env/env_rock_b.prefab` | `Assets/Art/Generated/env/env_rock_b_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 158 |
+| env_rock_c | env | `Assets/Lulu/Prefabs/env/env_rock_c.prefab` | `Assets/Art/Generated/env/env_rock_c_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 150 |
+| plant_cattail | plant | `Assets/Lulu/Prefabs/plant/plant_cattail.prefab` | `Assets/Art/Generated/plant/plant_cattail_v1.fbx` | v1 | `Tools/blender/river/cattail.py` | 227 |
+| plant_cattail_b | plant | `Assets/Lulu/Prefabs/plant/plant_cattail_b.prefab` | `Assets/Art/Generated/plant/plant_cattail_b_v1.fbx` | v1 | `Tools/blender/river/cattail.py` | 266 |
+| plant_dead_shrub | plant | `Assets/Lulu/Prefabs/plant/plant_dead_shrub.prefab` | `Assets/Art/Generated/plant/plant_dead_shrub_v1.fbx` | v1 | `Tools/blender/wasteland/dead_shrub.py` | 594 |
+| plant_dry_grass | plant | `Assets/Lulu/Prefabs/plant/plant_dry_grass.prefab` | `Assets/Art/Generated/plant/plant_dry_grass_v1.fbx` | v1 | `Tools/blender/wasteland/dry_grass.py` | 102 |
+| plant_dry_grass_b | plant | `Assets/Lulu/Prefabs/plant/plant_dry_grass_b.prefab` | `Assets/Art/Generated/plant/plant_dry_grass_b_v1.fbx` | v1 | `Tools/blender/wasteland/dry_grass.py` | 123 |
 | plant_lotus_bud | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_bud.prefab` | `Assets/Art/Generated/plant/plant_lotus_bud_v1.fbx` | v1 | `Tools/blender/river/lotus_flower.py` | 216 |
 | plant_lotus_flower | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_flower.prefab` | `Assets/Art/Generated/plant/plant_lotus_flower_v1.fbx` | v1 | `Tools/blender/river/lotus_flower.py` | 504 |
 | plant_lotus_leaf | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_leaf.prefab` | `Assets/Art/Generated/plant/plant_lotus_leaf_v2.fbx` | v2 | `Tools/blender/river/lotus_leaf.py` | 560 |
 | plant_lotus_leaf_b | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_leaf_b.prefab` | `Assets/Art/Generated/plant/plant_lotus_leaf_b_v1.fbx` | v1 | `Tools/blender/river/lotus_leaf.py` | 560 |
 | plant_lotus_leaf_c | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_leaf_c.prefab` | `Assets/Art/Generated/plant/plant_lotus_leaf_c_v1.fbx` | v1 | `Tools/blender/river/lotus_leaf.py` | 560 |
+| plant_vine | plant | `Assets/Lulu/Prefabs/plant/plant_vine.prefab` | `Assets/Art/Generated/plant/plant_vine_v1.fbx` | v1 | `Tools/blender/library/vine.py` | 668 |
+| plant_vine_b | plant | `Assets/Lulu/Prefabs/plant/plant_vine_b.prefab` | `Assets/Art/Generated/plant/plant_vine_b_v1.fbx` | v1 | `Tools/blender/library/vine.py` | 954 |
 | prop_boat | prop | `Assets/Lulu/Prefabs/prop/prop_boat.prefab` | `Assets/Art/Generated/prop/prop_boat_v1.fbx` | v1 | `Tools/blender/river/boat.py` | 876 |
+| prop_tumbleweed | prop | `Assets/Lulu/Prefabs/prop/prop_tumbleweed.prefab` | `Assets/Art/Generated/prop/prop_tumbleweed_v1.fbx` | v1 | `Tools/blender/wasteland/dead_shrub.py` | 1404 |
 
 <!-- generated: end -->
 

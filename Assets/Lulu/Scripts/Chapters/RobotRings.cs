@@ -95,6 +95,14 @@ namespace Lulu
         {
             float dt = Time.deltaTime;
             if (lulu == null && Game.I != null && Game.I.lulu != null) lulu = Game.I.lulu.transform;
+            // down in the hall the daylight is cut (TimeOfDay.indoors) and the white figures keep a pale light of
+            // their own: rings of them stand out of the dusk instead of dissolving into it (run m3i)
+            if (fromAsset && Game.I != null && Game.I.timeOfDay != null && material.HasProperty("_EmissionColor"))
+            {
+                float glow = Game.I.timeOfDay.indoors;
+                if (glow > 0.001f) material.EnableKeyword("_EMISSION"); else material.DisableKeyword("_EMISSION");
+                material.SetColor("_EmissionColor", new Color(0.20f, 0.22f, 0.30f) * glow);
+            }
             Transform camT = Game.I != null && Game.I.cam != null ? Game.I.cam.transform : null;
             if (running)
                 for (int r = 0; r < rings; r++) ringAngle[r] += turnSpeed * dt * (r % 2 == 0 ? 1f : -1f) * (1f - r * 0.06f);
