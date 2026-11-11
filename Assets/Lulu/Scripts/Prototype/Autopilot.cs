@@ -65,6 +65,14 @@ namespace Lulu
             // (C11), and the river can be finished without collecting anything (J03)
             withOptional = System.Array.IndexOf(args, "-autopilot-optional") >= 0;
             noRiverSounds = System.Array.IndexOf(args, "-autopilot-nocollect") >= 0;
+            // for measuring (M4-2): without vertical sync the per-chapter fps lines show the real headroom, not the
+            // display's refresh rate
+            if (System.Array.IndexOf(args, "-autopilot-novsync") >= 0)
+            {
+                QualitySettings.vSyncCount = 0;
+                Application.targetFrameRate = -1;
+                Log("vertical sync off: fps lines are uncapped");
+            }
             if (withOptional) Log("collecting the optional sounds too");
             if (noRiverSounds) Log("collecting nothing on the river");
             CalibrationManager.AutoSolve = !human;
