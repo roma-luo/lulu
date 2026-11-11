@@ -31,6 +31,11 @@ namespace Lulu.EditorTools
                 rd = ScriptableObject.CreateInstance<UniversalRendererData>();
                 AssetDatabase.CreateAsset(rd, rendererPath);
             }
+            // The depth texture must be ready BEFORE the transparent things are drawn: the water reads it to see what
+            // lies under it. Unity 6 makes new renderers copy depth after the transparents; with that the water read
+            // nothing and stayed opaque through three tries (runs river1 to river3) while I adjusted colours.
+            rd.copyDepthMode = CopyDepthMode.AfterOpaques;
+            EditorUtility.SetDirty(rd);
             var urpPath = Settings + "/LuluURP.asset";
             var urp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(urpPath);
             if (urp == null)
@@ -46,6 +51,9 @@ namespace Lulu.EditorTools
             urp.mainLightShadowmapResolution = 4096;
             urp.supportsHDR = true;
             urp.msaaSampleCount = 4;
+            // clear water looks through itself: it needs the scene's depth and a copy of what is already drawn (Lulu/Water)
+            urp.supportsCameraDepthTexture = true;
+            urp.supportsCameraOpaqueTexture = true;
             EditorUtility.SetDirty(urp);
             GraphicsSettings.defaultRenderPipeline = urp;
             for (int i = 0; i < QualitySettings.names.Length; i++)

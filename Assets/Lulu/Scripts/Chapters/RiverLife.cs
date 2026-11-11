@@ -66,6 +66,10 @@ namespace Lulu
         readonly List<Matrix4x4>[] leafLists = { new List<Matrix4x4>(2048), new List<Matrix4x4>(2048), new List<Matrix4x4>(2048) };
         Mesh flowerMesh, budMesh; Material flowerMat, budMat; Matrix4x4 flowerRoot, budRoot; bool hasFlower, hasBud;
 
+        readonly Mesh[] stoneMesh = new Mesh[2];
+        readonly Matrix4x4[] stoneRoot = new Matrix4x4[2];
+        Material stoneMat; bool hasStone;
+        readonly List<Matrix4x4>[] stoneLists = { new List<Matrix4x4>(2048), new List<Matrix4x4>(2048) };
         readonly Mesh[] mossMesh = new Mesh[2], grassMesh = new Mesh[2];
         readonly Matrix4x4[] mossRoot = new Matrix4x4[2], grassRoot = new Matrix4x4[2];
         Material mossMat, grassMat; bool hasMoss, hasGrass;
@@ -128,7 +132,8 @@ namespace Lulu
                     // crossed a quarter of the frame close to the camera (flow sheet c3)
                     float footAc = side * Mathf.Max(Mathf.Abs(ac), 2.8f) + R(-0.3f, 0.3f);
                     Vector3 foot = RiverCourse.Center(zl) + right * footAc + new Vector3(0f, 0f, R(-0.4f, 0.4f));
-                    foot.y = Mathf.Abs(footAc) < hw ? RiverCourse.WaterY - 0.25f : RiverCourse.BankY - 0.1f;
+                    // down to the bed: the water is clear now, a stem that stopped just under the surface would show
+                    foot.y = RiverCourse.GroundHeight(foot.x, foot.z) - 0.1f;
                     // 6 to 9 m across, as in the reference scene (they were 4 to 6): big enough to overlap their
                     // neighbours and close the sky, tipped more so that some show their lit tops and some their
                     // glowing undersides
@@ -185,7 +190,7 @@ namespace Lulu
                 {
                     bool atEdge = rnd.NextDouble() < 0.35;
                     Vector3 p = RiverCourse.Edge(z + R(0f, 2.4f), side, atEdge ? R(-0.3f, 0.5f) : -R(0.6f, 6f));
-                    p.y = atEdge ? RiverCourse.WaterY - 0.2f : RiverCourse.BankY;
+                    p.y = RiverCourse.GroundHeight(p.x, p.z) - 0.05f;
                     flowerBase.Add(p);
                     flowerH.Add(atEdge ? R(2.6f, 4.4f) : R(2.2f, 5.2f));
                 }
@@ -216,6 +221,40 @@ namespace Lulu
                         float s = R(0.9f, 2.2f);
                         int v = rnd.Next(2);
                         grassLists[v].Add(Matrix4x4.TRS(p, Quaternion.Euler(R(-8f, 8f), R(0f, 360f), 0f), Vector3.one * s) * grassRoot[v]);
+                    }
+                }
+            }
+
+            // ---- stones on the bed ----
+            // The water is clear (Roma, 2026-11-11): what lies under it is half the picture. Pebbles scattered over
+            // the pale sand, thicker towards the banks, with here and there a few bigger stones together. They are
+            // the things the eye measures the water's depth by.
+            hasStone = AssetLibrary.Mesh("env_rock", out stoneMesh[0], out var stoneShared, out stoneRoot[0]) & AssetLibrary.Mesh("env_rock_b", out stoneMesh[1], out _, out stoneRoot[1]);
+            if (hasStone)
+            {
+                // their own copy of the material: under the roof's shade they stay readable, a step darker than the sand
+                stoneMat = new Material(stoneShared) { enableInstancing = true };
+                stoneMat.SetColor("_BaseColor", new Color(0.62f, 0.70f, 0.58f));
+                if (stoneMat.HasProperty("_ShadeTint")) stoneMat.SetColor("_ShadeTint", new Color(1.5f, 1.5f, 1.35f));
+                if (stoneMat.HasProperty("_ShadeDeepen")) stoneMat.SetFloat("_ShadeDeepen", 0.1f);
+                if (stoneMat.HasProperty("_AirMax")) stoneMat.SetFloat("_AirMax", 0.5f);
+                for (float z = z0; z < z1; z += 0.55f)
+                {
+                    float hw = RiverCourse.HalfWidth(z);
+                    Vector3 t = RiverCourse.Tangent(z), right = new Vector3(t.z, 0f, -t.x);
+                    float u = R(-1f, 1f);
+                    u = Mathf.Sign(u) * Mathf.Pow(Mathf.Abs(u), 0.6f);                 // more of them towards the banks
+                    Vector3 p = RiverCourse.Center(z + R(0f, 0.55f)) + right * (u * hw);
+                    bool cluster = rnd.NextDouble() < 0.07;
+                    int count = cluster ? rnd.Next(3, 6) : 1;
+                    for (int k = 0; k < count; k++)
+                    {
+                        Vector3 q = p + (k == 0 ? Vector3.zero : new Vector3(R(-1.1f, 1.1f), 0f, R(-1.1f, 1.1f)));
+                        float s = cluster && k < 2 ? R(0.5f, 1.1f) : R(0.10f, 0.34f);
+                        q.y = RiverCourse.GroundHeight(q.x, q.z) - 0.05f * s;
+                        if (q.y > RiverCourse.WaterY - 0.1f) continue;                  // only under water
+                        int v = rnd.Next(2);
+                        stoneLists[v].Add(Matrix4x4.TRS(q, Quaternion.Euler(R(-12f, 12f), R(0f, 360f), R(-12f, 12f)), new Vector3(s, s * R(0.5f, 0.9f), s)) * stoneRoot[v]);
                     }
                 }
             }
@@ -275,6 +314,7 @@ namespace Lulu
             {
                 if (hasMoss) DrawNear(mossMesh[v], mossMat, mossLists[v], cz, 170f);
                 if (hasGrass) DrawNear(grassMesh[v], grassMat, grassLists[v], cz, 110f);
+                if (hasStone) DrawNear(stoneMesh[v], stoneMat, stoneLists[v], cz, 80f);
             }
 
             // tell the sky how much roof is overhead: the air under it is close and green-gold (TimeOfDay)

@@ -754,11 +754,42 @@ namespace Lulu.EditorTools
             var waterMat = Shader.Find("Lulu/Water") != null
                 // a clear bright turquoise in the light, as in the reference scene; the shade and the dapples come
                 // from the shadows that fall on it
-                ? WaterMat("river", new Color(0.50f, 0.84f, 0.74f, 0.86f), new Color(0.30f, 0.70f, 0.62f, 0.90f), 0.35f, 0.45f, 0.5f, 0.45f)
+                // Clear water (Roma, 2026-11-11; Docs/art/reference/target_river_4_clear_water.png): the first colour
+                // tints what is seen through the shallows (hardly at all), the second is what the water becomes
+                // with depth: a deep clear green, the cool end of the chapter's one green family.
+                ? WaterMat("river", new Color(0.86f, 0.99f, 0.92f, 1f), new Color(0.06f, 0.42f, 0.36f, 1f), 0.55f, 0.5f, 0.6f, 0.5f)
                 : GB.M(new Color(0.36f, 0.66f, 0.6f, 0.78f), 0.9f, null, true);
+            if (waterMat.HasProperty("_Clarity")) { waterMat.SetFloat("_Clarity", 3.2f); waterMat.SetFloat("_Caustics", 1.1f); waterMat.SetFloat("_RippleAmount", 0.3f); EditorUtility.SetDirty(waterMat); }
             // one valley floor: the bed where the stream runs, banks everywhere else, a shore that can be walked up
             // moss: a purer, deeper green than the grey-green it was, so its shade goes dark and its lit patches glow
             GB.Ground(root, "river_valley", RiverCourse.GroundHeight, -80, 80, z0, z1, 1.5f, new Color(0.36f, 0.58f, 0.20f));
+            // The bed under the water is pale sand, not the banks' moss: seen through clear water it is the light
+            // ground everything else shows against (fish, stones, weed, the shadows of the leaves). A skin laid a
+            // few centimetres over the valley floor where the water is; under the banks it drops out of sight.
+            var bed = GB.Ground(root, "river_bed", (x, z) =>
+            {
+                float d = Mathf.Abs(x - RiverCourse.CenterX(z)) * RiverCourse.Tangent(z).z;
+                return d < RiverCourse.HalfWidth(z) + 0.5f ? RiverCourse.GroundHeight(x, z) + 0.04f : RiverCourse.GroundHeight(x, z) - 3f;
+            }, -80, 80, z0, z1, 1.5f, new Color(0.90f, 0.88f, 0.66f));
+            var bedMat = bed.GetComponent<Renderer>().sharedMaterial;
+            if (bedMat.HasProperty("_Patch"))
+            {
+                bedMat.SetFloat("_Patch", 0.25f); bedMat.SetFloat("_BandSoftness", 0.3f);
+                // under the roof's shade the bed must stay a light ground (it went a dull dark green-grey, run
+                // river1): its shade is lifted and keeps its own sandy hue; the sun's dapples are lighter still
+                // (2.3 was not nearly enough: run river2's water WAS clear, the pale patches in it are sunlit sand, but
+                // everywhere else the bed under the roof was as dark and as green as the water over it and nothing
+                // showed. A clear stream reads as clear because its bed is light.)
+                // Wrong diagnosis: the water was opaque because the depth texture was not ready (ProjectSetup,
+                // copyDepthMode), not because the bed was dark. With the water really clear, 5.4 burned the bed out
+                // to white (run river4). A modest lift is all it needs.
+                bedMat.SetColor("_ShadeTint", new Color(1.7f, 1.7f, 1.45f));
+                bedMat.SetFloat("_ShadeDeepen", 0.1f);
+                bedMat.SetFloat("_AirMax", 0.5f);            // and the air does not grey it out: clear water stays clear into the distance
+                EditorUtility.SetDirty(bedMat);
+            }
+            var bedCol = bed.GetComponent<Collider>();
+            if (bedCol != null) Object.DestroyImmediate(bedCol);
             // the water is one sheet under the whole valley; it only shows where the bed is lower than it.
             // Walkable at its surface: only reachable from the dock (the gates below) or in explore mode
             var waterGo = GB.Prim(PrimitiveType.Cube, root, "Water", new Vector3(0, RiverCourse.WaterY, zc), new Vector3(160f, 0.1f, len), GB.Water, null, true, waterMat);
@@ -818,7 +849,7 @@ namespace Lulu.EditorTools
                 // of the stream were points in the air with nothing there. Petals: a lotus in flower. The rising
                 // sphere has the violet spheres RiverLife already sends up. The fish leaps. Lapping water: a stone
                 // the water laps at. Reeds: cattails. The opening flower: a bud.
-                Vector3 inWater = new Vector3(at.x, RiverCourse.WaterY - 0.2f, at.z);
+                Vector3 inWater = new Vector3(at.x, Mathf.Min(RiverCourse.WaterY - 0.2f, RiverCourse.GroundHeight(at.x, at.z)), at.z);     // standing on the bed: the water is clear
                 switch (i % 6)
                 {
                     case 0: Prop(root, "plant_lotus_flower", inWater, i * 47f, 0.75f); break;

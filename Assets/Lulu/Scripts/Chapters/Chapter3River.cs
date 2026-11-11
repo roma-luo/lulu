@@ -63,7 +63,9 @@ namespace Lulu
             // so the leaves and flowers on the banks cross the frame at every depth instead of lying under it; and
             // narrow, so those depths stack up. It was 3.4 m back, looking down 12 degrees through 58: a wide
             // view of flat water.
-            Cam.SetProfile(new CamProfile { distance = 5.2f, shoulder = 0.25f, pivotHeight = 1.25f, pitch = 5f, fov = 42f, minPitch = -20f, maxPitch = 70f }, 1.5f);
+            // (pitch 12, was 5: the water is clear now and is half of what there is to look at; from 5 degrees the
+            // surface was seen edge-on and nothing under it showed. The roof still fills the top of the frame.)
+            Cam.SetProfile(new CamProfile { distance = 5.4f, shoulder = 0.25f, pivotHeight = 1.35f, pitch = 12f, fov = 44f, minPitch = -20f, maxPitch = 70f }, 1.5f);
             boat.state = Boat.State.Rowing;
             Swarm.cloudTarget = (i, t) => boat.transform.position + Quaternion.Euler(0, t * 30f + i * 13f, 0) * new Vector3(0, 1f + (i % 9) * 0.25f, 1.5f + (i % 7) * 0.6f);
             bool libraryUnloaded = false;

@@ -25,7 +25,10 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _Caustics: 0.8
+    - _Clarity: 2.2
     - _Crest: 0.3
+    - _Refraction: 0.025
     - _RippleAmount: 0.4
     - _RippleScale: 0.1
     - _RippleSpeed: 0.25

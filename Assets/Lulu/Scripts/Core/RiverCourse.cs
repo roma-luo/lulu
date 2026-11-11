@@ -73,7 +73,15 @@ namespace Lulu
             float d = Mathf.Abs(x - CenterX(z)) * Tangent(z).z;          // distance from the middle, across the stream
             float hw = HalfWidth(z);
             // the bank rises over about 1.5 m of shore, so it can be climbed on foot (explore mode)
-            return Mathf.Lerp(BedY, BankY, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(hw - 0.4f, hw + 1.6f, d)));
+            // The bed is not a flat floor (it was, 1.35 m down everywhere): the water is clear now and its depth is
+            // what colours it. Shallow by the banks, a channel up to 2.8 m deep down the middle, humps and hollows
+            // all along, so the stream goes from glass over pale sand to deep green and back.
+            float mid = 1f - Mathf.Clamp01(d / Mathf.Max(hw, 0.01f));
+            float bed = BedY - 1.2f * Mathf.SmoothStep(0f, 1f, mid)
+                        + (Mathf.PerlinNoise(x * 0.11f + 31f, z * 0.07f) - 0.5f) * 0.9f
+                        + (Mathf.PerlinNoise(x * 0.37f, z * 0.31f + 17f) - 0.5f) * 0.3f;
+            bed = Mathf.Min(bed, WaterY - 0.35f);
+            return Mathf.Lerp(bed, BankY, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(hw - 0.4f, hw + 1.6f, d)));
         }
     }
 }
