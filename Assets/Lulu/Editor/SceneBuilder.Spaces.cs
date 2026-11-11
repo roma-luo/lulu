@@ -293,8 +293,12 @@ namespace Lulu.EditorTools
             GB.Box(root, "EndWallRight", new Vector3(40.5f, LibY + 4f, 420f), new Vector3(0.5f, 8f, 5f), white);
 
             // pages: an open book on a wooden table by the window
-            GB.Box(root, "Table", new Vector3(-38f, LibY + 0.4f, 420f), new Vector3(0.9f, 0.8f, 1.4f), GB.Wood);
-            GB.Box(root, "Book", new Vector3(-38f, LibY + 0.83f, 420f), new Vector3(0.35f, 0.06f, 0.5f), new Color(0.95f, 0.93f, 0.85f), null, false);
+            // the assets prop_table and prop_book_open if generated; the block stays as the table's collider
+            var tableBlock = GB.Box(root, "Table", new Vector3(-38f, LibY + 0.4f, 420f), new Vector3(0.9f, 0.8f, 1.4f), GB.Wood);
+            if (Prop(root, "prop_table", new Vector3(-38f, LibY, 420f), 0f, 1f) != null) tableBlock.GetComponent<Renderer>().enabled = false;
+            // the book lies across the table, open towards him as he comes down the corridor from the hall (+x)
+            if (Prop(root, "prop_book_open", new Vector3(-38f, LibY + 0.8f, 420f), 90f, 1f) == null)
+                GB.Box(root, "Book", new Vector3(-38f, LibY + 0.83f, 420f), new Vector3(0.35f, 0.06f, 0.5f), new Color(0.95f, 0.93f, 0.85f), null, false);
             ch.pages = GB.Source(root, "Pages", new Vector3(-38f, LibY + 0.95f, 420f), SoundKind.Pages, Story.PagesColor, 3f, 0.45f, 0.6f, 330f);
 
             // the librarian robot, ≈1 m/s, stops 2 s at each shelf, loops forever

@@ -63,5 +63,9 @@ MonoBehaviour:
     prefab: {fileID: 5001343592364579247, guid: 714919ea24372a645aebb2245411991c, type: 3}
   - id: prop_boat
     prefab: {fileID: 6632002397418122939, guid: d23441b6f8b66ff4ca0d789353f947fb, type: 3}
+  - id: prop_book_open
+    prefab: {fileID: 5262732461646203054, guid: f718fb603fa7fd84eb058b6c112d9f1d, type: 3}
+  - id: prop_table
+    prefab: {fileID: 9204686212551291647, guid: 0c0cd7af80ea27e4b9d3fac377d4a435, type: 3}
   - id: prop_tumbleweed
     prefab: {fileID: 1188117325495325485, guid: 519fe4fc44c9e894cba61cb9d678b19d, type: 3}

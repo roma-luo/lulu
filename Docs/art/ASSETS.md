@@ -45,6 +45,8 @@
 | plant_vine | plant | `Assets/Lulu/Prefabs/plant/plant_vine.prefab` | `Assets/Art/Generated/plant/plant_vine_v1.fbx` | v1 | `Tools/blender/library/vine.py` | 668 |
 | plant_vine_b | plant | `Assets/Lulu/Prefabs/plant/plant_vine_b.prefab` | `Assets/Art/Generated/plant/plant_vine_b_v1.fbx` | v1 | `Tools/blender/library/vine.py` | 954 |
 | prop_boat | prop | `Assets/Lulu/Prefabs/prop/prop_boat.prefab` | `Assets/Art/Generated/prop/prop_boat_v1.fbx` | v1 | `Tools/blender/river/boat.py` | 876 |
+| prop_book_open | prop | `Assets/Lulu/Prefabs/prop/prop_book_open.prefab` | `Assets/Art/Generated/prop/prop_book_open_v1.fbx` | v1 | `Tools/blender/library/table.py` | 32 |
+| prop_table | prop | `Assets/Lulu/Prefabs/prop/prop_table.prefab` | `Assets/Art/Generated/prop/prop_table_v1.fbx` | v1 | `Tools/blender/library/table.py` | 96 |
 | prop_tumbleweed | prop | `Assets/Lulu/Prefabs/prop/prop_tumbleweed.prefab` | `Assets/Art/Generated/prop/prop_tumbleweed_v1.fbx` | v1 | `Tools/blender/wasteland/dead_shrub.py` | 1404 |
 
 <!-- generated: end -->

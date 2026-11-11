@@ -26,6 +26,8 @@
     { "id": "char_xiaohe", "script": "tower/xiaohe.py", "args": [], "version": 1 },
     { "id": "env_puddle", "script": "hall/puddle.py", "args": ["--seed", "1"], "version": 1 },
     { "id": "env_puddle_b", "script": "hall/puddle.py", "args": ["--seed", "4"], "version": 1 },
-    { "id": "fx_light_shaft", "script": "common/light_shaft.py", "args": [], "version": 1 }
+    { "id": "fx_light_shaft", "script": "common/light_shaft.py", "args": [], "version": 1 },
+    { "id": "prop_table", "script": "library/table.py", "args": [], "version": 1 },
+    { "id": "prop_book_open", "script": "library/table.py", "args": ["--book"], "version": 1 }
   ]
 }
