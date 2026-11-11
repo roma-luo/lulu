@@ -107,7 +107,7 @@ namespace Lulu
             G.swarm.columns.Clear(); G.swarm.oranges.Clear(); G.swarm.SetCloudCount(0);
             PostFX.I.memory = 0f; PostFX.I.black = 0f;
             G.lulu.Detach(MoveMode.Locked);
-            G.lulu.body.sitting = false; G.lulu.body.pose = HandPose.Down;
+            G.lulu.body.sitting = false; G.lulu.body.seatHeight = 0f; G.lulu.body.pose = HandPose.Down;
             G.cam.ClearOverride(0f);
         }
 
@@ -138,6 +138,7 @@ namespace Lulu
             boat.state = Boat.State.Riding; boat.targetRide = 7f;
             G.lulu.Attach(boat.seat, MoveMode.Boat);
             G.lulu.body.sitting = true;
+            G.lulu.body.seatHeight = 0.25f;
             G.cam.SetProfile(new CamProfile { distance = 3.6f, shoulder = 0.2f, pivotHeight = 1.5f, pitch = 6f, fov = 60f, minPitch = -20f, maxPitch = 60f }, 0f);
             G.cam.yaw = 0f;
             G.swarm.cloudSpawn = i => boat.transform.position + Random.insideUnitSphere * 4f;

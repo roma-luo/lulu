@@ -222,8 +222,8 @@ namespace Lulu.EditorTools
             ch.talk.overlap = true; ch.talk.available = false;
 
             // the dusty dog under a small table at the end of the shelves
-            GB.Box(root, "SmallTable", new Vector3(1.3f, LibY + 0.35f, 456f), new Vector3(0.9f, 0.05f, 0.7f), GB.Wood, null, false);
-            for (int i = 0; i < 4; i++) GB.Box(root, "leg", new Vector3(1.3f + (i < 2 ? -0.4f : 0.4f), LibY + 0.17f, 456f + (i % 2 == 0 ? -0.3f : 0.3f)), new Vector3(0.05f, 0.35f, 0.05f), GB.Wood, null, false);
+            GB.Box(root, "SmallTable", new Vector3(1.3f, LibY + 0.65f, 456f), new Vector3(1f, 0.05f, 0.8f), GB.Wood, null, false);
+            for (int i = 0; i < 4; i++) GB.Box(root, "leg", new Vector3(1.3f + (i < 2 ? -0.45f : 0.45f), LibY + 0.32f, 456f + (i % 2 == 0 ? -0.35f : 0.35f)), new Vector3(0.05f, 0.65f, 0.05f), GB.Wood, null, false);
             var dogGo = new GameObject("MechDog");
             dogGo.transform.SetParent(root, false);
             dogGo.transform.position = new Vector3(1.3f, LibY, 456f);

@@ -22,6 +22,7 @@ namespace Lulu
         [Range(0, 1)] public float glow = 0.2f;
         public float handTremble;        // hands shake (catching in ch4)
         public bool sitting;
+        public float seatHeight;         // how far above his origin the surface he sits on is (the boat's bench)
 
         Material bodyMat, clothMat, headMat;
         CharacterModel model;
@@ -67,6 +68,8 @@ namespace Lulu
             if (slots != null && slots.lulu != null)
             {
                 model = CharacterModel.Attach(slots.lulu, root, slots.luluAnimator);
+                model.Fit(Height);                 // 1.1 m, feet on the ground (B01)
+                model.PinFeet(transform);
                 model.ikLeft = handL; model.ikRight = handR;
                 foreach (var rend in root.GetComponentsInChildren<Renderer>())
                     if (!rend.transform.IsChildOf(model.transform)) rend.enabled = false;
@@ -105,7 +108,7 @@ namespace Lulu
             if (root == null) return;
             float dt = Time.deltaTime;
             crouchNow = Mathf.MoveTowards(crouchNow, sitting ? 1f : crouch, dt * 3f);
-            float sink = crouchNow * (sitting ? 0.35f : 0.25f);
+            float sink = crouchNow * (sitting ? Mathf.Max(0f, 0.35f - seatHeight) : 0.25f);
             root.localPosition = new Vector3(0, -sink, 0);
             torso.localRotation = Quaternion.Euler(crouchNow * 18f, 0, 0);
 
@@ -143,6 +146,9 @@ namespace Lulu
             {
                 if (controller == null) controller = GetComponent<LuluController>();
                 model.SetSurface(Color.Lerp(Color.white, new Color(0.7f, 0.7f, 0.7f), grey), e);
+                // the hand targets sink with the root; the model's own pose does its crouching
+                model.SetLift(sink + (sitting ? seatHeight * crouchNow : 0f));
+                model.footWeight = sitting ? 0f : crouchNow;
                 model.handWeight = Mathf.MoveTowards(model.handWeight, pose == HandPose.Down ? 0f : 1f, dt * 4f);
                 model.SetAnim(controller != null ? controller.Velocity.magnitude : 0f, crouchNow, sitting);
             }

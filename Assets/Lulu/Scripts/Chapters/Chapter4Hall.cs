@@ -53,6 +53,7 @@ namespace Lulu
             // he steps off the boat (≈2 s), then it is yours again
             Lulu.Detach(MoveMode.Scripted);
             Body.sitting = false;
+            Body.seatHeight = 0f;
             Lulu.Teleport(boat != null ? boat.seat.position : landing, 0f);
             Lulu.WalkTo(landing + Vector3.forward * 2.5f, 1.4f);
             Cam.SetProfile(CamProfile.Default, 1.5f);
