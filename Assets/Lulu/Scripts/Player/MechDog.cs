@@ -53,26 +53,67 @@ namespace Lulu
             {
                 model = CharacterModel.Attach(slots.dog, transform, null);
                 foreach (var r in GetComponentsInChildren<Renderer>()) if (!r.transform.IsChildOf(model.transform)) r.enabled = false;
-                mEarL = model.Find("Ear_L"); mEarR = model.Find("Ear_R"); mTail = model.Find("Tail");
+                model.Fit(0.5f);                   // small beside a 1.1 m Lulu (B08)
+                // Eva's names first (Ear_L…), then the auto-rig's names in char_dog_v01
+                mEarL = model.Find("Ear_L") ?? model.Find("Head_2");
+                mEarR = model.Find("Ear_R") ?? model.Find("bone_22");
+                mTail = model.Find("Tail");
                 if (mEarL != null) restEarL = mEarL.localRotation;
                 if (mEarR != null) restEarR = mEarR.localRotation;
                 if (mTail != null) restTail = mTail.localRotation;
+                foreach (var leg in new[] { "1_Left_Limb_1", "bone_6", "0_Left_Limb_0", "bone_23" })
+                {
+                    var t = model.Find(leg);
+                    if (t != null) { mLegs.Add(t); restLegs.Add(t.localRotation); }
+                }
                 foreach (var r in model.GetComponentsInChildren<Renderer>()) if (r.name.ToLowerInvariant().Contains("eye")) modelEyes.Add(r);
+                // the auto-rigged dog is one mesh: two small lights stand in for its eyes until they have their own material
+                var headBone = model.Find("Head_1");
+                if (modelEyes.Count == 0 && headBone != null)
+                {
+                    float k = 1f / Mathf.Max(0.0001f, headBone.lossyScale.y);
+                    foreach (float side in new[] { -1f, 1f })
+                    {
+                        var eye = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                        Destroy(eye.GetComponent<Collider>());
+                        eye.transform.SetParent(headBone, false);
+                        eye.transform.position = transform.TransformPoint(new Vector3(side * 0.027f, 0.43f, 0.168f));
+                        eye.transform.localScale = Vector3.one * 0.024f * k;
+                        eye.GetComponent<Renderer>().sharedMaterial = eyeMat;
+                    }
+                }
             }
         }
 
         CharacterModel model;
         Transform mEarL, mEarR, mTail;
         Quaternion restEarL, restEarR, restTail;
+        readonly List<Transform> mLegs = new List<Transform>();
+        readonly List<Quaternion> restLegs = new List<Quaternion>();
+        Vector3 lastPos; float legPhase;
         readonly List<Renderer> modelEyes = new List<Renderer>();
         MaterialPropertyBlock eyeBlock;
 
         void LateUpdate()
         {
             if (model == null) return;
-            if (mEarL != null) mEarL.localRotation = restEarL * earL.localRotation;
-            if (mEarR != null) mEarR.localRotation = restEarR * earR.localRotation;
-            if (mTail != null) mTail.localRotation = restTail * Quaternion.Euler(0, tail.localEulerAngles.y, 0);
+            // the rig's bone axes are unknown, so everything turns about the dog's own axes
+            float earY = Mathf.DeltaAngle(0f, earL.localEulerAngles.y);
+            float droop = mode == DogMode.Cower ? 35f : 0f;
+            if (mEarL != null) { mEarL.localRotation = restEarL; mEarL.rotation = Quaternion.AngleAxis(earY, transform.up) * Quaternion.AngleAxis(droop, transform.forward) * mEarL.rotation; }
+            if (mEarR != null) { mEarR.localRotation = restEarR; mEarR.rotation = Quaternion.AngleAxis(earY, transform.up) * Quaternion.AngleAxis(-droop, transform.forward) * mEarR.rotation; }
+            if (mTail != null) { mTail.localRotation = restTail; mTail.rotation = Quaternion.AngleAxis(Mathf.DeltaAngle(0f, tail.localEulerAngles.y), transform.up) * mTail.rotation; }
+            // legs trot while it moves
+            float moved = Time.deltaTime > 0f ? (transform.position - lastPos).magnitude / Time.deltaTime : 0f;
+            lastPos = transform.position;
+            legPhase += Mathf.Min(moved, 8f) * Time.deltaTime * 9f;
+            float swing = Mathf.Clamp01(moved) * 32f;
+            for (int i = 0; i < mLegs.Count; i++)
+            {
+                mLegs[i].localRotation = restLegs[i];
+                float a = Mathf.Sin(legPhase + (i == 1 || i == 2 ? Mathf.PI : 0f)) * swing;
+                mLegs[i].rotation = Quaternion.AngleAxis(a, transform.right) * mLegs[i].rotation;
+            }
             if (eyeBlock == null) eyeBlock = new MaterialPropertyBlock();
             foreach (var r in modelEyes) { r.GetPropertyBlock(eyeBlock); eyeBlock.SetColor("_EmissionColor", new Color(1f, 0.55f, 0.15f) * eyes * 3f); r.SetPropertyBlock(eyeBlock); }
             model.SetSurface(Color.Lerp(Color.white, new Color(0.8f, 0.78f, 0.75f), dust), Color.black);

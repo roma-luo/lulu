@@ -51,10 +51,74 @@ namespace Lulu
             foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
             var m = go.AddComponent<CharacterModel>();
             m.animator = go.GetComponentInChildren<Animator>();
+            if (m.animator != null) m.animator.applyRootMotion = false;   // the controllers move the characters
             if (m.animator != null && controller != null && m.animator.runtimeAnimatorController == null) m.animator.runtimeAnimatorController = controller;
             m.renderers = go.GetComponentsInChildren<Renderer>();
             m.block = new MaterialPropertyBlock();
             return m;
+        }
+
+        /// <summary>
+        /// Scale to a height and stand the feet on the parent's origin, whatever the file's size and pivot.
+        /// Measures the mesh itself: a skinned renderer's bounds are padded for animation.
+        /// </summary>
+        public void Fit(float height)
+        {
+            if (renderers == null || renderers.Length == 0) return;
+            var parent = transform.parent;
+            float lo = float.MaxValue, hi = float.MinValue;
+            foreach (var r in renderers) MeasureY(r, parent, ref lo, ref hi);
+            float h = hi - lo;
+            if (h <= 0.0001f) return;
+            float k = height / h;
+            transform.localScale *= k;
+            var p = transform.localPosition;
+            p.y -= lo * k;
+            transform.localPosition = p;
+            restY = p.y;
+        }
+
+        static void MeasureY(Renderer r, Transform space, ref float lo, ref float hi)
+        {
+            Mesh mesh = null, baked = null;
+            if (r is SkinnedMeshRenderer sk && sk.sharedMesh != null && sk.sharedMesh.isReadable) { baked = new Mesh(); sk.BakeMesh(baked, true); mesh = baked; }
+            else if (r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh != null && mf.sharedMesh.isReadable) mesh = mf.sharedMesh;
+            if (mesh != null)
+            {
+                foreach (var v in mesh.vertices) Include(r.transform.TransformPoint(v), space, ref lo, ref hi);
+                if (baked != null) Destroy(baked);
+                return;
+            }
+            // no readable mesh: the renderer's bounds, padded for animation but the right size
+            Include(r.bounds.min, space, ref lo, ref hi);
+            Include(r.bounds.max, space, ref lo, ref hi);
+        }
+
+        static void Include(Vector3 world, Transform space, ref float lo, ref float hi)
+        {
+            float y = space != null ? space.InverseTransformPoint(world).y : world.y;
+            lo = Mathf.Min(lo, y); hi = Mathf.Max(hi, y);
+        }
+
+        float restY;
+        /// <summary>Raise the model inside its parent, over the height Fit gave it.</summary>
+        public void SetLift(float lift)
+        {
+            var p = transform.localPosition;
+            p.y = restY + lift;
+            transform.localPosition = p;
+        }
+
+        Transform feetSpace;
+        Vector3 footL, footR;
+        [Range(0, 1)] public float footWeight;
+        /// <summary>Remember where the feet stand, so a crouch can bend the knees and leave them there.</summary>
+        public void PinFeet(Transform space)
+        {
+            if (animator == null || !animator.isHuman) return;
+            feetSpace = space;
+            footL = space.InverseTransformPoint(animator.GetBoneTransform(HumanBodyBones.LeftFoot).position);
+            footR = space.InverseTransformPoint(animator.GetBoneTransform(HumanBodyBones.RightFoot).position);
         }
 
         public Transform Find(string part)
@@ -82,6 +146,7 @@ namespace Lulu
         {
             if (animator == null || animator.runtimeAnimatorController == null) return;
             animator.SetFloat("Speed", speed);
+            animator.SetFloat("WalkRate", Mathf.Clamp(speed / 1.2f, 0.5f, 2.5f));
             animator.SetFloat("Crouch", crouch);
             animator.SetBool("Sit", sit);
         }
@@ -93,6 +158,11 @@ namespace Lulu
             animator.SetIKPositionWeight(AvatarIKGoal.RightHand, handWeight);
             if (ikLeft != null) animator.SetIKPosition(AvatarIKGoal.LeftHand, ikLeft.position);
             if (ikRight != null) animator.SetIKPosition(AvatarIKGoal.RightHand, ikRight.position);
+            if (feetSpace == null) return;
+            animator.SetIKPositionWeight(AvatarIKGoal.LeftFoot, footWeight);
+            animator.SetIKPositionWeight(AvatarIKGoal.RightFoot, footWeight);
+            animator.SetIKPosition(AvatarIKGoal.LeftFoot, feetSpace.TransformPoint(footL));
+            animator.SetIKPosition(AvatarIKGoal.RightFoot, feetSpace.TransformPoint(footR));
         }
     }
 }

@@ -126,9 +126,9 @@ namespace Lulu
             var b = lulu.body;
             Vector3 palm = b.PalmPoint;
             Transform t = lulu.transform;
-            // over the right shoulder, looking down into the palms, clear of his head
-            Vector3 from = palm - t.forward * 0.3f + Vector3.up * 0.58f + t.right * 0.6f;
-            return CamPose.LookAt(from, palm + Vector3.up * 0.1f, 46f);
+            // from his right side, level with the palms: his big head stays out of the way and his face stays in frame
+            Vector3 from = palm - t.forward * 0.25f + Vector3.up * 0.3f + t.right * 1.15f;
+            return CamPose.LookAt(from, palm + Vector3.up * 0.08f + t.forward * 0.12f, 42f);
         }
 
         void UpdateSession(float dt)
