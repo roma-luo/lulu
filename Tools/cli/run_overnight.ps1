@@ -1,6 +1,7 @@
 # Lulu overnight run.
 # Starts Claude Code again and again (a fresh session each round) until Docs/PROGRESS.md begins with ROUND_DONE.
-# Permissions come from .claude/settings.json: only the commands listed there run; anything else is refused, never asked.
+# Permissions come from .claude/settings.json, passed with --settings so they apply even before the folder is trusted.
+# Only the commands listed there run; anything else is refused, never asked.
 # Usage: double-click Tools\cli\run_overnight.bat. Close the window to stop at any time.
 param([int]$MaxRounds = 30)
 
@@ -36,7 +37,7 @@ for ($i = 1; $i -le $MaxRounds; $i++) {
     }
     $promptFile = if (Test-Path "Docs\PROGRESS.md") { "Tools\cli\resume.md" } else { "Tools\cli\kickoff.md" }
     Say "round $i with $promptFile"
-    Get-Content $promptFile -Raw -Encoding UTF8 | claude -p --permission-mode acceptEdits --output-format text *>> $log
+    Get-Content $promptFile -Raw -Encoding UTF8 | claude -p --permission-mode acceptEdits --settings .claude/settings.json --output-format text *>> $log
     Say "round $i ended (exit $LASTEXITCODE)"
     Start-Sleep -Seconds 20
 }

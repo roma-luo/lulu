@@ -27,7 +27,7 @@ Lulu 是一个第三人称、键鼠操作、一镜到底、约 38 分钟的叙�
 - Blender：`D:\Blender 5.2\blender.exe`（5.2.1 LTS）。**整夜运行只用命令行**，统一用 `bash Tools/cli/blender.sh --python <脚本> -- <参数>`，不依赖 Blender 的图形界面和 MCP。这个会话里如果碰巧有 blender 的 MCP 工具，可以用来看和截图，但没有也不影响任何任务。
 - 机器：RTX 4080 Laptop GPU，C 盘和 D 盘空间都充足。
 - 不要新增 Unity package 或第三方插件，除非 `DECISIONS.md` 里允许。
-- 权限：`.claude/settings.json` 列出了这一轮允许的命令（Unity 和 Blender 的包装脚本、出好的 exe、`python Tools/...`、常用的 git 和文件命令）。不在单子上的命令会被直接拒绝，不会有人来批准。被拒绝了就换一个单子上有的办法，不要反复试。需要的工具写成 `Tools/` 下的 Python 脚本，用 `python Tools/...` 跑。
+- 权限：`.claude/settings.json` 列出了这一轮允许的命令（Unity 和 Blender 的包装脚本、出好的 exe、`python Tools/...`、常用的 git 和文件命令）。不在单子上的命令会被直接拒绝，不会有人来批准。被拒绝了就换一个单子上有的办法，不要反复试。**每条 Bash 命令单独跑**：不要用 `;`、`&&`、`|`、`$(...)` 把几条命令连起来，也不要在后面加 `; echo $?`，连起来的命令只要有一段不在单子上就会整条被拒。需要的工具写成 `Tools/` 下的 Python 脚本，用 `python Tools/...` 跑。
 
 ## 3. 你自己验证的方法（每一步都要跑）
 
