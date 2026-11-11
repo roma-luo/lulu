@@ -55,7 +55,54 @@ namespace Lulu
             if (m.animator != null && controller != null && m.animator.runtimeAnimatorController == null) m.animator.runtimeAnimatorController = controller;
             m.renderers = go.GetComponentsInChildren<Renderer>();
             m.block = new MaterialPropertyBlock();
+            if (ToonCharacters) Repaint(m.renderers);
             return m;
+        }
+
+        /// <summary>
+        /// The incoming character models come with physically-based materials; everything round them is painted
+        /// with Lulu/Toon (STYLE §2). Off, they are drawn as delivered.
+        /// </summary>
+        public static bool ToonCharacters = true;
+        static readonly System.Collections.Generic.Dictionary<Material, Material> painted = new System.Collections.Generic.Dictionary<Material, Material>();
+
+        /// <summary>
+        /// Gives each opaque material of an instantiated model a Lulu/Toon twin with the same colour map and colour,
+        /// so the character sits in the same light, shadow colour, mist and fog as the world. Only the instance in
+        /// the scene is touched, at run time: the model's own files and materials are left exactly as delivered.
+        /// </summary>
+        static void Repaint(Renderer[] renderers)
+        {
+            var toon = Shader.Find("Lulu/Toon");
+            if (toon == null) return;
+            foreach (var r in renderers)
+            {
+                if (r == null || r is ParticleSystemRenderer) continue;
+                var mats = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    var src = mats[i];
+                    if (src == null || src.shader == toon || src.renderQueue >= 2450) continue;      // leave cut-out and transparent parts alone
+                    if (!painted.TryGetValue(src, out var twin) || twin == null)
+                    {
+                        twin = new Material(toon) { name = src.name + " (toon)" };
+                        Texture map = src.HasProperty("_BaseMap") ? src.GetTexture("_BaseMap") : src.HasProperty("_MainTex") ? src.GetTexture("_MainTex") : null;
+                        if (map != null) twin.SetTexture("_BaseMap", map);
+                        Color c = src.HasProperty("_BaseColor") ? src.GetColor("_BaseColor") : src.HasProperty("_Color") ? src.GetColor("_Color") : Color.white;
+                        twin.SetColor("_BaseColor", c);
+                        twin.SetFloat("_BrushStrength", 0.02f);       // a face is not a wall: almost no brush noise
+                        twin.SetFloat("_Rim", 0.3f);                  // the sky on their edges keeps them off the background
+                        twin.SetFloat("_Cull", src.HasProperty("_Cull") ? src.GetFloat("_Cull") : 2f);
+                        twin.EnableKeyword("_EMISSION");              // LuluBody and MechDog glow through the property block
+                        twin.SetColor("_EmissionColor", Color.black);
+                        painted[src] = twin;
+                    }
+                    mats[i] = twin;
+                    changed = true;
+                }
+                if (changed) r.sharedMaterials = mats;
+            }
         }
 
         /// <summary>

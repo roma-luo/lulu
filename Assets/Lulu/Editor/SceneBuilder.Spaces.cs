@@ -79,7 +79,9 @@ namespace Lulu.EditorTools
                     float gx = x + (g == 0 ? 0f : RR(-2.2f, 2.2f)), gz = z + (g == 0 ? 0f : RR(-2.2f, 2.2f));
                     float s = g == 0 ? RR(0.9f, 2.6f) : RR(0.35f, 0.9f);
                     var rock = Prop(rocks, Rock(rrnd.Next(3)), at(gx, gz) - Vector3.up * 0.06f * s, RR(0f, 360f), s);
-                    if (rock != null && s > 1.2f)
+                    // solid only well away from the way up: run m3x's autopilot walked straight into a solid boulder
+                    // beside the path and lost a minute to it. Near the path they are passed through.
+                    if (rock != null && s > 1.2f && Mathf.Abs(gx) > 18f)
                     {
                         var col = rock.AddComponent<SphereCollider>();
                         col.center = new Vector3(0f, 0.1f, 0f); col.radius = 0.55f;
@@ -93,8 +95,7 @@ namespace Lulu.EditorTools
             for (int i = 0; i < beside.Length; i++)
             {
                 float s = 1.4f + (i % 3) * 0.55f;
-                var big = Prop(rocks, Rock(i), at(beside[i].x, beside[i].z) - Vector3.up * 0.06f * s, i * 67f, s);
-                if (big != null) { var col = big.AddComponent<SphereCollider>(); col.center = new Vector3(0f, 0.1f, 0f); col.radius = 0.55f; }
+                Prop(rocks, Rock(i), at(beside[i].x, beside[i].z) - Vector3.up * 0.06f * s, i * 67f, s);      // no collider: see above
                 Prop(rocks, Rock(i + 1), at(beside[i].x + 1.6f, beside[i].z + 1.1f) - Vector3.up * 0.03f, i * 31f, 0.6f);
                 Prop(rocks, "plant_dead_shrub", at(beside[i].x - 1.3f, beside[i].z + 0.6f), i * 50f, 1.1f);
             }
