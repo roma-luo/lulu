@@ -6,6 +6,13 @@ IN_PROGRESS · M1、M2 做完（tag m1、m2），M3 画面做了五批（着色�
 
 ## 接力段（下一次会话从这里读）
 
+**2026-11-11 · 第 1 次会话 · M3 第八批：水面着色器（没有 tag）**
+
+- 做完了什么：`Assets/Lulu/Shaders/LuluWater.shader`；`SceneBuilder.WaterMat` 生成 `Assets/Lulu/Art/Materials/water_river.mat` 和 `water_disc.mat`（每次重建场景都按代码里的数重写）。河的水面和盘面的四块浅水换成了它。试玩包又重新出了一次。
+- 怎么验证的：编译干净，着色器没有报错；出包 `0 errors`；`Logs/run_20261111_m3z_c3`（从第三章到回标题）`route complete`，没有 `STUCK`、`ERROR`、`Exception`、`-> Fail`。看了两张定调画面，评语在 NOTES「第 6 遍」。
+- 没验证的：这一版没有从头跑整条（第一、二章没有水，也没有改动；上一次整条是 `m3y`）。水在夜里（第五章从台阶上往下看盘面）、黄昏、尾声里的样子没有看。测试没重跑（没有动逻辑）。试玩包出了以后没有再跑。
+- 下一步：FLOW_NOTES 的清单；M3-5 剩下的模型（塔脚的柱子和穹顶、桌子和书、河上声源的六种东西）；Lulu 的三种外壳；每章的 LUT。
+
 **2026-11-11 · 第 1 次会话 · M3 第七批：角色换成三渲二的材质；路边的石头不再挡路（没有 tag）**
 
 - 做完了什么
@@ -359,7 +366,7 @@ IN_PROGRESS · M1、M2 做完（tag m1、m2），M3 画面做了五批（着色�
 ### M3 · 画面（目标 11/22）
 
 - [x] M3-1 Blender 流水线：`Tools/blender/lulu_bl.py`、`render_preview.py`、`assets.json`、`python Tools/build_assets.py`；`AssetLibrary` + `AssetTool`（`Lulu/Art/Sync Generated Assets`、`Lulu/Art/Replace Asset…`）；`Docs/art/ASSETS.md`。验证：9 个资产生成、同步、进游戏；`ReplaceFromArgs` 命令行跑过一次（`Logs/replace_plant_lotus_bud.log`）。**还差**：场景里其余的灰盒几何体（墙、地形、柱子、台阶）还是代码拼的，没有变成 Prefab；它们换成资产是 M3-5 的事
-- [ ] M3-2 着色：`Lulu/Toon` 第一遍做完，全部不透明材质都在用。Eva 的 Lulu 和小狗在运行时换成了三渲二的替身材质（LOG 28）。**还差**：水（现在是 URP Lit 的半透明方块，要一个带笔触波纹和高光点的水面着色器）；萤火虫的光没动
+- [ ] M3-2 着色：`Lulu/Toon` 第一遍做完，全部不透明材质都在用。Eva 的 Lulu 和小狗在运行时换成了三渲二的替身材质（LOG 28）。水有了自己的着色器 `Lulu/Water`（两色的软边涟漪慢慢漂、浅色的波峰、远处映天色），河和盘面的浅水都在用。**还差**：水没有倒影；萤火虫的光没动
 - [ ] M3-3 天空和时间：渐变天空、太阳圆盘、8 个关键帧的色表、地面薄雾、星空第一遍做完。**还差**：云（塔脚要大团白云，STYLE §4）；每章一张 LUT；光束（黎明的低角度光、穹顶漏下的光、荷叶缝里漏下的光）
 - [ ] M3-4 五张定调画面：autopilot 在固定时刻存 `key1_crest` … `key5_climb`，`python Tools/keyframes.py <run 文件夹>` 把它们和参考图并排拼进 `Docs/shots/keyframes/`。**第 1 遍拼过了，评语在 `Docs/shots/keyframes/NOTES.md`**：色调对上的是河（3）、塔脚（4）、攀登（5）；坡顶（1）主色不对（已改，待看）；图书馆圆厅（2）差得最远，要等模型。五张都还差「只剩模型精度」很远，每张的下一步写在 NOTES 里
 - [ ] M3-5 模型。已有（草模，已接进游戏）：荷叶 ×3、荷花、花苞、小木船、白色机器人、书架 ×2、藤蔓 ×2、香蒲 ×2、石头 ×3、干草丛 ×2、枯灌木、风滚草。**还差**（按定调画面的先后）：图书馆圆厅和穹顶、桌子和书、书页；塔脚的柱子和穹顶、音乐厅的同心圆台阶；河上声源的 6 种东西；Lulu（三种外壳 + 苔藓）、小狗、小禾的投影（G-37、G-38、G-39、2-18、3-04、3-12、4-03、5-07、5-13、E-07）

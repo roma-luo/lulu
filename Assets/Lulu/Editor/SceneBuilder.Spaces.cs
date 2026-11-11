@@ -452,6 +452,30 @@ namespace Lulu.EditorTools
             return go;
         }
 
+        /// <summary>
+        /// A Lulu/Water material saved as Assets/Lulu/Art/Materials/water_&lt;name&gt;.mat (rewritten on every build, so
+        /// the numbers here are the source). `ripplesPerMetre` sets the size of the painted ripples, `amount` how
+        /// much of the surface they cover, `crest` how bright their peaks are, `sky` how much the far surface
+        /// takes the sky's colour.
+        /// </summary>
+        static Material WaterMat(string name, Color body, Color inRipples, float ripplesPerMetre, float amount, float crest, float sky)
+        {
+            GB.Dir("Assets/Lulu/Art/Materials");
+            string path = $"Assets/Lulu/Art/Materials/water_{name}.mat";
+            var shader = Shader.Find("Lulu/Water");
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null) { mat = new Material(shader); AssetDatabase.CreateAsset(mat, path); }
+            mat.shader = shader;
+            mat.SetColor("_BaseColor", body);
+            mat.SetColor("_DeepColor", inRipples);
+            mat.SetFloat("_RippleScale", ripplesPerMetre);
+            mat.SetFloat("_RippleAmount", amount);
+            mat.SetFloat("_Crest", crest);
+            mat.SetFloat("_SkyAtGrazing", sky);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
         static string Rock(int variant) => variant % 3 == 0 ? "env_rock" : variant % 3 == 1 ? "env_rock_b" : "env_rock_c";
 
         /// <summary>
@@ -515,7 +539,11 @@ namespace Lulu.EditorTools
             // The course is RiverCourse (DECISIONS 2026-11-11, LULU-river.jpg): a narrow stream winding under lotus
             // leaves for the rowing stretch, opening into the wide straight river for the ride. Same Z range as before.
             float z0 = RiverCourse.StartZ, z1 = RiverCourse.EndZ, len = z1 - z0, zc = (z0 + z1) * 0.5f;
-            var waterMat = GB.M(new Color(0.36f, 0.66f, 0.6f, 0.78f), 0.9f, null, true);       // blue-green water (STYLE §4)
+            // blue-green water (STYLE §4), painted in slow drifting ripples with thin bright crests (Lulu/Water).
+            // If the shader is missing, the old flat translucent sheet.
+            var waterMat = Shader.Find("Lulu/Water") != null
+                ? WaterMat("river", new Color(0.36f, 0.66f, 0.60f, 0.80f), new Color(0.27f, 0.57f, 0.57f, 0.88f), 0.35f, 0.45f, 0.5f, 0.55f)
+                : GB.M(new Color(0.36f, 0.66f, 0.6f, 0.78f), 0.9f, null, true);
             // one valley floor: the bed where the stream runs, banks everywhere else, a shore that can be walked up
             GB.Ground(root, "river_valley", RiverCourse.GroundHeight, -80, 80, z0, z1, 1.5f, new Color(0.42f, 0.6f, 0.36f));
             // the water is one sheet under the whole valley; it only shows where the bed is lower than it.
@@ -659,7 +687,11 @@ namespace Lulu.EditorTools
             }
             // the disc is a sheet of shallow water (DECISIONS, LULU-tower.jpg): four panes round the hall's square,
             // a hand's breadth deep, nothing to walk into. The real surface is a shader in M3.
-            var shallow = GB.M(new Color(0.78f, 0.9f, 0.95f, 0.35f), 0.95f, null, true);
+            // a film of water over white stone: almost clear underfoot, the sky's blue further off, broad slow
+            // patches of ripple so the disc is not one flat white (keyframe 4 notes)
+            var shallow = Shader.Find("Lulu/Water") != null
+                ? WaterMat("disc", new Color(0.82f, 0.91f, 0.96f, 0.28f), new Color(0.66f, 0.82f, 0.94f, 0.46f), 0.10f, 0.4f, 0.3f, 0.5f)
+                : GB.M(new Color(0.78f, 0.9f, 0.95f, 0.35f), 0.95f, null, true);
             float hx = World.HallRadius + 1f, wy = World.DiscY + 0.04f, az = World.TowerAxis.z;
             GB.Prim(PrimitiveType.Cube, root, "ShallowS", new Vector3(0, wy, (1670f + az - hx) * 0.5f), new Vector3(360f, 0.03f, az - hx - 1670f), Color.white, null, false, shallow);
             GB.Prim(PrimitiveType.Cube, root, "ShallowN", new Vector3(0, wy, (2160f + az + hx) * 0.5f), new Vector3(360f, 0.03f, 2160f - az - hx), Color.white, null, false, shallow);
