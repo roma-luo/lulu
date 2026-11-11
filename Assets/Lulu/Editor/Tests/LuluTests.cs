@@ -1,0 +1,248 @@
+using System.IO;
+using System.Text.RegularExpressions;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Lulu.Tests
+{
+    /// <summary>
+    /// EditMode tests (CLAUDE.md §3): bash Tools/cli/unity.sh -runTests -testPlatform EditMode -testResults Logs/tests.xml
+    /// Each test names the narrative rule it guards.
+    /// </summary>
+    public class LuluTests
+    {
+        // ------------------------------------------------------------------ chapter 5: absolute silence (L04, CLAUDE.md §6)
+
+        [Test]
+        public void AbsoluteSilence_ZeroesEveryBusAndEverySource()
+        {
+            var go = new GameObject("audio-test");
+            try
+            {
+                var audio = go.AddComponent<LuluAudio>();
+                var sources = new AudioSource[4];
+                var buses = new[] { Bus.Music, Bus.Sfx, Bus.Voice, Bus.World };
+                for (int i = 0; i < 4; i++)
+                {
+                    sources[i] = new GameObject("src" + i).AddComponent<AudioSource>();
+                    sources[i].transform.SetParent(go.transform);
+                    audio.Register(sources[i], buses[i], 0.8f);
+                }
+                LuluAudio.AbsoluteSilence(false);
+                foreach (var s in sources) Assert.Greater(s.volume, 0f, "before the fall there is sound");
+
+                LuluAudio.AbsoluteSilence(true);
+                foreach (var b in buses) Assert.AreEqual(0f, LuluAudio.BusVolume(b), "bus " + b + " (the synth, the queue harmony and the palm voice read these)");
+                foreach (var s in sources) Assert.AreEqual(0f, s.volume, "a registered source still makes sound");
+                Assert.AreEqual(0f, AudioListener.volume, "the listener is the net for anything not registered");
+
+                // a sound started during the silence (a UI click, a late footstep) is silent too
+                var late = new GameObject("late").AddComponent<AudioSource>();
+                late.transform.SetParent(go.transform);
+                audio.Register(late, Bus.Sfx, 1f);
+                Assert.AreEqual(0f, late.volume, "a sound started in the silence is heard");
+
+                LuluAudio.AbsoluteSilence(false);     // the player's first tap
+                foreach (var s in sources) Assert.Greater(s.volume, 0f, "sound comes back with the tap");
+                Assert.AreEqual(1f, AudioListener.volume);
+            }
+            finally
+            {
+                LuluAudio.AbsoluteSilence(false);
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void AbsoluteSilence_IsWhatTheFallCalls()
+        {
+            string src = File.ReadAllText("Assets/Lulu/Scripts/Chapters/Chapter5Tower.cs");
+            int on = src.IndexOf("LuluAudio.AbsoluteSilence(true)");
+            int black = src.IndexOf("PostFX.I.FadeToBlack(0f)");
+            int tap = src.IndexOf("LuluInput.LmbDown");
+            int off = src.IndexOf("LuluAudio.AbsoluteSilence(false)");
+            Assert.Greater(on, 0, "the fall must silence everything");
+            Assert.Less(on, black, "silence starts at the fall, before the black");
+            Assert.Greater(off, tap, "sound only returns after the player's left click");
+        }
+
+        /// <summary>Everything audible has to pass through LuluAudio's buses, or the silence would leak.</summary>
+        [Test]
+        public void NoScriptPlaysSoundAroundLuluAudio()
+        {
+            var allowed = new[] { "LuluAudio.cs", "SynthEngine.cs", "ToneVoice.cs", "QueueHarmony.cs", "MusicDirector.cs", "AuditionDirector.cs" };
+            var rx = new Regex(@"AddComponent<AudioSource>|PlayClipAtPoint|\.PlayOneShot\(");
+            foreach (var path in Directory.GetFiles("Assets/Lulu/Scripts", "*.cs", SearchOption.AllDirectories))
+            {
+                if (System.Array.IndexOf(allowed, Path.GetFileName(path)) >= 0) continue;
+                Assert.IsFalse(rx.IsMatch(File.ReadAllText(path)), path + " makes its own AudioSource; use LuluAudio.Play / Loop");
+            }
+            // the ones that own a source must take their gain from a bus
+            foreach (var f in new[] { "SynthEngine.cs", "ToneVoice.cs", "QueueHarmony.cs" })
+                StringAssert.Contains("LuluAudio.BusVolume", File.ReadAllText("Assets/Lulu/Scripts/Audio/" + f), f);
+        }
+
+        // ------------------------------------------------------------------ the numbers the narrative writes
+
+        [Test]
+        public void TuningDefaults_AreTheNarrativesNumbers()
+        {
+            var t = ScriptableObject.CreateInstance<Tuning>();
+            Assert.AreEqual(2.4f, t.camDistance); Assert.AreEqual(0.4f, t.camShoulder); Assert.AreEqual(55f, t.camFov);     // 0.3
+            Assert.AreEqual(0.3f, t.worldDuck, 1e-4f);                                                                       // pressed down by 70%
+            Assert.LessOrEqual(t.focusBlendOut, 0.5f);                                                                       // back within 0.5 s
+            Assert.AreEqual(4f, t.orangeGuideAhead); Assert.AreEqual(6f, t.dogGuideAhead);                                   // C09
+            Assert.AreEqual(3f, t.glowRadius); Assert.AreEqual(3f, t.slipRadius); Assert.AreEqual(8f, t.impossibleSeconds);  // 0.4
+            Assert.AreEqual(10f, t.windAutoRelease);                                                                         // J05
+            Assert.AreEqual(4, t.startColumns); Assert.AreEqual(0.8f, t.queueStartBack); Assert.AreEqual(1.6f, t.queueStartUp);
+            Assert.AreEqual(1.2f, t.queueSpread); Assert.AreEqual(0.6f, t.nearFade); Assert.AreEqual(500, t.maxEntities);    // 0.5
+            Assert.AreEqual(0.6f, t.hallSlowTo); Assert.AreEqual(120f, t.absorbSeconds);                                     // K03, K04
+            Assert.IsTrue(t.darkenShell && t.darkenSaturation && t.darkenSteps);                                             // DECISIONS: all three on
+            Assert.IsFalse(t.errorSilent);                                                                                   // DECISIONS: system beep
+            Assert.AreEqual(50f, t.stairBpm); Assert.AreEqual(90, t.stairFailFrom); Assert.AreEqual(40, t.dogStopsAtStep);   // L01, L04
+            Assert.AreEqual(25, t.stringsGoAtStep); Assert.AreEqual(50, t.boxHighsGoAtStep);
+            Assert.AreEqual(70, t.creakGoesAtStep); Assert.AreEqual(85, t.stepsGoAtStep);                                    // L03
+            Assert.AreEqual(6f, t.darkIgnoreSeconds); Assert.AreEqual(40f, t.darkHintSeconds); Assert.AreEqual(20f, t.liftSeconds);
+            Assert.AreEqual(5f, t.For(SoundKind.Hum).targetSeconds); Assert.AreEqual(8f, t.For(SoundKind.Tumbleweed).targetSeconds);
+            Assert.AreEqual(15f, t.For(SoundKind.Pages).targetSeconds); Assert.AreEqual(15f, t.For(SoundKind.Footsteps).targetSeconds);
+            Assert.AreEqual(30f, t.For(SoundKind.Conversation).targetSeconds);                                              // 0.4 table
+            Object.DestroyImmediate(t);
+        }
+
+        [Test]
+        public void TheGamesMethod_IsFPlusA()
+        {
+            Assert.AreEqual(CalMethod.FA_CloseTune, CalibrationManager.DefaultMethod);                 // DECISIONS 2026-11-11
+            Assert.IsInstanceOf<MethodCloseTune>(CalibrationMethod.Create(CalibrationManager.DefaultMethod));
+            Assert.IsFalse(CalibrationManager.GreyboxHints, "only `Hold RMB · Listen` may ever be on screen (0.9)");
+        }
+
+        // ------------------------------------------------------------------ F + A: the five story cases (appendix A)
+
+        const float Dt = 1f / 60f;
+
+        static CalContext Ctx(CalSpecial sp, GameObject host, bool overlap = false)
+        {
+            var d = Tuning.I.For(sp == CalSpecial.Wind ? SoundKind.Wind : SoundKind.Pages);
+            return new CalContext
+            {
+                source = host.GetComponent<SoundSource>(), special = sp, overlap = overlap,
+                holdSeconds = d.holdSeconds, roughness = d.roughness, waveLength = d.waveLength, closeSeconds = d.closeSeconds,
+                draw = host.GetComponentInChildren<PalmDraw>(), rng = new System.Random(3)
+            };
+        }
+
+        static GameObject Host()
+        {
+            var go = new GameObject("cal-test");
+            go.AddComponent<SoundSource>();
+            new GameObject("draw").AddComponent<PalmDraw>().transform.SetParent(go.transform);
+            return go;
+        }
+
+        /// <summary>Plays the method with a steady hand (or the given mouse) until it ends or time runs out.</summary>
+        static CalResult Play(CalibrationMethod m, CalContext c, float seconds, System.Func<Vector2> mouse = null)
+        {
+            m.Begin(c);
+            for (float t = 0; t < seconds; t += Dt)
+            {
+                c.time += Dt;
+                c.mouse = mouse != null ? mouse() : Vector2.ClampMagnitude(m.BotAim(c, Dt, out _) * 0.8f, 6f);
+                c.draw.Begin();
+                var r = m.Tick(c, Dt);
+                c.draw.End();
+                if (r != CalResult.Running) return r;
+            }
+            return CalResult.Running;
+        }
+
+        [Test]
+        public void FA_Normal_ASteadyHandCalibrates()
+        {
+            var host = Host();
+            try { Assert.AreEqual(CalResult.Success, Play(new MethodCloseTune(), Ctx(CalSpecial.Normal, host), 60f)); }
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [Test]
+        public void FA_Overlap_BothSoundsAreCalibratedInTurn()
+        {
+            var host = Host();
+            try { Assert.AreEqual(CalResult.Success, Play(new MethodCloseTune(), Ctx(CalSpecial.Normal, host, true), 90f)); }
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [Test]
+        public void FA_ClosingTooFast_SqueezesItOut()
+        {
+            var host = Host();
+            try { Assert.AreEqual(CalResult.Fail, Play(new MethodCloseTune(), Ctx(CalSpecial.Normal, host), 10f, () => new Vector2(0, 3f))); }   // 1800 px/s
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [Test]
+        public void FA_TheFirstSoundNeverBreaks()
+        {
+            var host = Host();
+            try
+            {
+                var c = Ctx(CalSpecial.Normal, host); c.cannotFail = true;
+                Assert.AreNotEqual(CalResult.Fail, Play(new MethodCloseTune(), c, 10f, () => new Vector2(0, 3f)));
+            }
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [Test]
+        public void FA_Impossible_NeverSucceedsNeverFails_EndsByItself()
+        {
+            var host = Host();
+            try
+            {
+                var c = Ctx(CalSpecial.Impossible, host);
+                Assert.AreEqual(CalResult.Done, Play(new MethodCloseTune(), c, 30f));
+                Assert.AreEqual(Tuning.I.impossibleSeconds, c.time, 0.1f);
+                Assert.AreEqual(CalResult.Done, Play(new MethodCloseTune(), Ctx(CalSpecial.Impossible, host), 30f, () => new Vector2(0, 3f)), "even forced shut it only slips out");
+            }
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [Test]
+        public void FA_Join_HasNoStandardAndNoFailure()
+        {
+            var host = Host();
+            try
+            {
+                Assert.AreEqual(CalResult.Success, Play(new MethodCloseTune(), Ctx(CalSpecial.Join, host), 30f, () => Vector2.zero), "doing nothing joins it");
+                Assert.AreEqual(CalResult.Success, Play(new MethodCloseTune(), Ctx(CalSpecial.Join, host), 30f, () => new Vector2(3f, 3f)), "nothing the hand does can break it");
+            }
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [Test]
+        public void FA_Wind_HerLaughScattersIt_ThenOnlyLettingGoEndsIt()
+        {
+            var host = Host();
+            try
+            {
+                var c = Ctx(CalSpecial.Wind, host);
+                bool laughed = false; c.Laugh = () => laughed = true;
+                var m = new MethodCloseTune();
+                Assert.AreEqual(CalResult.Done, Play(m, c, 30f), "he lets go by himself in the end");
+                Assert.IsTrue(laughed && c.laughed, "the laugh must come before it can align");
+                Assert.AreEqual(Tuning.I.windAutoRelease, c.time, 0.1f);
+                Assert.AreEqual(CalResult.Done, m.Release(c), "letting go after the laugh completes it");
+                var early = Ctx(CalSpecial.Wind, host);
+                Assert.AreEqual(CalResult.Cancel, new MethodCloseTune().Release(early), "letting go before the laugh is just letting go");
+            }
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [Test]
+        public void FA_Summit_NothingToAlign_NeverEndsOnItsOwn()
+        {
+            var host = Host();
+            try { Assert.AreEqual(CalResult.Running, Play(new MethodCloseTune(), Ctx(CalSpecial.Summit, host), 30f, () => new Vector2(3f, 3f))); }
+            finally { Object.DestroyImmediate(host); }
+        }
+    }
+}

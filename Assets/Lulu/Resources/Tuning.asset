@@ -1,0 +1,131 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 368c55a417320244f8178cb4e1c50095, type: 3}
+  m_Name: Tuning
+  m_EditorClassIdentifier: 
+  camDistance: 2.4
+  camPivotHeight: 1.15
+  camShoulder: 0.4
+  camPitch: 8
+  camFov: 55
+  focusBlendIn: 0.45
+  focusBlendOut: 0.5
+  worldDuck: 0.3
+  walkSpeed: 1.6
+  jogSpeed: 3.8
+  orangeGuideAhead: 4
+  dogGuideAhead: 6
+  glowRadius: 3
+  slipRadius: 3
+  impossibleSeconds: 8
+  joinSeconds: 4.5
+  windAutoRelease: 10
+  alignTolerance: 0.08
+  squeezeSpeedFactor: 1.8
+  squeezeSeconds: 0.45
+  swellGap: 0.75
+  tuneGain: 0.006
+  safeCloseSpeed: 20
+  windScatterGap: 0.22
+  pulseFailOff: 6
+  traceFailOff: 1.5
+  difficulty:
+  - kind: 1
+    holdSeconds: 1.5
+    closeSeconds: 0.9
+    roughness: 0.15
+    waveLength: 0.4
+    targetSeconds: 5
+  - kind: 2
+    holdSeconds: 2
+    closeSeconds: 1.6
+    roughness: 0.35
+    waveLength: 0.45
+    targetSeconds: 8
+  - kind: 5
+    holdSeconds: 3
+    closeSeconds: 3.6
+    roughness: 0.45
+    waveLength: 0.6
+    targetSeconds: 15
+  - kind: 6
+    holdSeconds: 3
+    closeSeconds: 3.6
+    roughness: 0.4
+    waveLength: 0.6
+    targetSeconds: 15
+  - kind: 7
+    holdSeconds: 3
+    closeSeconds: 3.2
+    roughness: 0.5
+    waveLength: 0.7
+    targetSeconds: 30
+  - kind: 17
+    holdSeconds: 1.5
+    closeSeconds: 2
+    roughness: 0.1
+    waveLength: 0.4
+    targetSeconds: 10
+  optionalDifficulty:
+    kind: 0
+    holdSeconds: 2
+    closeSeconds: 1.4
+    roughness: 0.3
+    waveLength: 0.4
+    targetSeconds: 7.5
+  startColumns: 4
+  queueStartBack: 0.8
+  queueStartUp: 1.6
+  queueSpread: 1.2
+  queueStepBack: 0.38
+  queueStepUp: 0.16
+  blinkHz: 1
+  nearFade: 0.6
+  maxEntities: 500
+  orangeTalkDistance: 0.5
+  errorSilent: 0
+  darkenShell: 1
+  darkenSaturation: 1
+  darkenSteps: 1
+  hallSlowTo: 0.6
+  hallGrey: 0.6
+  hallDesaturate: -0.55
+  orangeAppearsAfter: 2
+  orangeComesAfter: 6
+  tumbleweedSpeed: 3
+  greenRadius: 2
+  pianoEverySteps: 5
+  librarianSpeed: 1
+  librarianPause: 2
+  reachAfter: 5
+  libraryMemorySeconds: 45
+  rowSpeed: 2.4
+  rowBonusPerSound: 0.3
+  rideSpeed: 5.5
+  rushSpeed: 9
+  soundsForRibbon: 6
+  lookDownSeconds: 1.5
+  reflectionReachAfter: 8
+  absorbSeconds: 120
+  catchSeconds: {x: 2, y: 3}
+  stairBpm: 50
+  stairSteps: 100
+  stairFailFrom: 90
+  dogStopsAtStep: 40
+  stringsGoAtStep: 25
+  boxHighsGoAtStep: 50
+  creakGoesAtStep: 70
+  stepsGoAtStep: 85
+  rippleInterval: {x: 8, y: 2.5}
+  darkIgnoreSeconds: 6
+  darkHintSeconds: 40
+  liftSeconds: 20

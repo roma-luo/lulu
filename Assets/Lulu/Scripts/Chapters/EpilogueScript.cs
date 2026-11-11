@@ -97,9 +97,13 @@ namespace Lulu
             // ---- years pass at the summit, ≈40 s (M02) ----
             G.music.Set("epilogue", 0.5f, 3f);
             Vector3 lp = lulu.transform.position;
-            G.cam.SetOverride(() => CamPose.LookAt(lp + lulu.transform.forward * 2.6f + Vector3.up * 1.1f + lulu.transform.right * 0.6f, lp + Vector3.up * 0.5f, 40f), 0f);
+            // no cut (N01): the same camera lifts off the grass and sweeps the whole way back up to the summit
+            const float back = 7f;
+            G.cam.SetOverride(() => CamPose.LookAt(lp + lulu.transform.forward * 2.6f + Vector3.up * 1.1f + lulu.transform.right * 0.6f, lp + Vector3.up * 0.5f, 40f), back);
+            G.timeOfDay.easeSpeed = 0.12f;
+            G.timeOfDay.goal = 0.25f;                    // the night turns to morning on the way; then time runs
+            yield return new WaitForSeconds(back);
             G.timeOfDay.easeSpeed = 1f;
-            G.timeOfDay.SetGoal(0.25f, true);            // morning light on the summit; time runs
             var rain = MakeRain(lp);
             var moss = new List<Transform>();
             var mossMat = Mats.Lit(new Color(0.3f, 0.5f, 0.25f));
@@ -175,7 +179,8 @@ namespace Lulu
             while (!LuluInput.AnyKeyDown) yield return null;
             // any key: the title screen, which is this same wasteland
             Game.SetPaused(false);
-            LuluAudio.Master = 1f;
+            LuluAudio.AbsoluteSilence(false);
+            ChapterTimer.Mark(Chapter.Title);            // so the epilogue's own minutes are on record
             UnityEngine.SceneManagement.SceneManager.LoadScene(0);
         }
 

@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Lulu
+{
+    /// <summary>
+    /// Every number the narrative marks "待测" (to test), in one place (CLAUDE.md §1). The defaults here are the
+    /// numbers the narrative writes; the asset at Resources/Tuning.asset overrides them, so Roma can change a
+    /// value in the Inspector without touching code. Missing asset = these defaults.
+    /// Narrative section and question ID are in each header.
+    /// </summary>
+    [CreateAssetMenu(menuName = "Lulu/Tuning")]
+    public class Tuning : ScriptableObject
+    {
+        static Tuning cached;
+        public static Tuning I
+        {
+            get
+            {
+                if (cached == null) cached = Resources.Load<Tuning>("Tuning");
+                if (cached == null) cached = CreateInstance<Tuning>();
+                return cached;
+            }
+        }
+
+        /// <summary>For tests: use this instance instead of the asset. Null goes back to the asset.</summary>
+        public static void Override(Tuning t) { cached = t; }
+
+        // ------------------------------------------------------------------ 0.3
+        [Header("0.3 Camera (C01, to test)")]
+        [Tooltip("Metres behind Lulu.")] public float camDistance = 2.4f;
+        [Tooltip("Height of the point the camera orbits, above his feet. With the pitch below the camera ends up about 1.5 m high.")] public float camPivotHeight = 1.15f;
+        [Tooltip("Metres to the right (over the shoulder).")] public float camShoulder = 0.4f;
+        [Tooltip("Degrees looking down.")] public float camPitch = 8f;
+        public float camFov = 55f;
+        [Tooltip("Seconds to push in on the hands when calibrating.")] public float focusBlendIn = 0.45f;
+        [Tooltip("Seconds to return after letting go (narrative: within 0.5 s).")] public float focusBlendOut = 0.5f;
+        [Tooltip("World sound while calibrating: 0.3 = pressed down by 70% (C06).")] [Range(0, 1)] public float worldDuck = 0.3f;
+
+        [Header("0.3 Movement (C03)")]
+        public float walkSpeed = 1.6f;
+        public float jogSpeed = 3.8f;
+
+        [Header("0.3 Guidance (C09)")]
+        [Tooltip("The orange firefly waits this far ahead (chapter 1).")] public float orangeGuideAhead = 4f;
+        [Tooltip("The dog runs this far ahead, then looks back.")] public float dogGuideAhead = 6f;
+
+        // ------------------------------------------------------------------ 0.4
+        [Header("0.4 Calibration: shared (C07, C08)")]
+        [Tooltip("A sound glows and can be held within this distance.")] public float glowRadius = 3f;
+        [Tooltip("A moving sound slips away when Lulu falls this far behind.")] public float slipRadius = 3f;
+        [Tooltip("The orange that cannot be calibrated ends by itself after this long.")] public float impossibleSeconds = 8f;
+        [Tooltip("Joining (chapter 3) completes after this long of following.")] public float joinSeconds = 4.5f;
+        [Tooltip("The wind: he lets go by himself after this long.")] public float windAutoRelease = 10f;
+
+        [Header("0.4 Calibration: F + A, the chosen method (DECISIONS 2026-11-11)")]
+        [Tooltip("The sound's rhythm counts as on the beat within this relative error.")] public float alignTolerance = 0.08f;
+        [Tooltip("Closing faster than this many times the safe speed squeezes the sound.")] public float squeezeSpeedFactor = 1.8f;
+        [Tooltip("Seconds of squeezing (too fast, or forcing the hands shut while off the beat) before it slips out through the fingers.")] public float squeezeSeconds = 0.45f;
+        [Tooltip("How far an off-beat sound keeps the hands apart (gap 0..1 at full error).")] public float swellGap = 0.75f;
+        [Tooltip("Mouse left/right: change in rhythm per unit of mouse.")] public float tuneGain = 0.006f;
+        [Tooltip("The fastest safe hand speed, in mouse units per second (1 unit = 10 px at sensitivity 1). A sound's closeSeconds is how long closing takes at this speed.")] public float safeCloseSpeed = 20f;
+        [Tooltip("The wind scatters when the hands are this far closed.")] public float windScatterGap = 0.22f;
+
+        [Header("0.4 Calibration: the lab's other methods (C07)")]
+        [Tooltip("A and H: seconds off the standard in total before the ring breaks.")] public float pulseFailOff = 6f;
+        [Tooltip("C: seconds off the line before it snaps.")] public float traceFailOff = 1.5f;
+
+        [Serializable]
+        public class Difficulty
+        {
+            public SoundKind kind;
+            [Tooltip("Seconds to stay on the beat with the hands closed.")] public float holdSeconds = 2f;
+            [Tooltip("F + A: the fastest safe closing takes this long.")] public float closeSeconds = 3f;
+            [Tooltip("How much the sound wanders on its own (0..1).")] [Range(0, 1)] public float roughness = 0.3f;
+            [Tooltip("C only: length of the waveform.")] [Range(0.2f, 1f)] public float waveLength = 0.5f;
+            [Tooltip("What the 0.4 table says this should take, for the bench.")] public float targetSeconds = 5f;
+        }
+
+        [Header("0.4 Difficulty table (C05, to test)")]
+        public List<Difficulty> difficulty = new List<Difficulty>
+        {
+            new Difficulty { kind = SoundKind.Hum,          holdSeconds = 1.5f, closeSeconds = 0.9f, roughness = 0.15f, waveLength = 0.4f,  targetSeconds = 5f },
+            new Difficulty { kind = SoundKind.Tumbleweed,   holdSeconds = 2f,   closeSeconds = 1.6f, roughness = 0.35f, waveLength = 0.45f, targetSeconds = 8f },
+            new Difficulty { kind = SoundKind.Pages,        holdSeconds = 3f,   closeSeconds = 3.6f, roughness = 0.45f, waveLength = 0.6f,  targetSeconds = 15f },
+            new Difficulty { kind = SoundKind.Footsteps,    holdSeconds = 3f,   closeSeconds = 3.6f, roughness = 0.4f,  waveLength = 0.6f,  targetSeconds = 15f },
+            new Difficulty { kind = SoundKind.Conversation, holdSeconds = 3f,   closeSeconds = 3.2f, roughness = 0.5f,  waveLength = 0.7f,  targetSeconds = 30f },
+            new Difficulty { kind = SoundKind.Wind,         holdSeconds = 1.5f, closeSeconds = 2f,   roughness = 0.1f,  waveLength = 0.4f,  targetSeconds = 10f },
+        };
+        [Tooltip("Optional sounds and anything not in the table: about 5–10 s.")]
+        public Difficulty optionalDifficulty = new Difficulty { kind = SoundKind.None, holdSeconds = 2f, closeSeconds = 1.4f, roughness = 0.3f, waveLength = 0.4f, targetSeconds = 7.5f };
+
+        public Difficulty For(SoundKind k)
+        {
+            foreach (var d in difficulty) if (d.kind == k) return d;
+            return optionalDifficulty;
+        }
+
+        // ------------------------------------------------------------------ 0.5
+        [Header("0.5 Firefly queue (D01, D03, D06, to test)")]
+        [Tooltip("Columns at the very start: 4, 6 or 8.")] public int startColumns = 4;
+        public float queueStartBack = 0.8f;
+        public float queueStartUp = 1.6f;
+        public float queueSpread = 1.2f;
+        public float queueStepBack = 0.38f;
+        public float queueStepUp = 0.16f;
+        public float blinkHz = 1f;
+        [Tooltip("Fireflies closer to the camera than this fade out.")] public float nearFade = 0.6f;
+        [Tooltip("At most this many individual fireflies on screen; the rest is the cloud.")] public int maxEntities = 500;
+        [Tooltip("Two orange fireflies closer than this blink long-short to each other.")] public float orangeTalkDistance = 0.5f;
+
+        // ------------------------------------------------------------------ switches still open
+        [Header("G01 · the \"error\" (provisional in DECISIONS)")]
+        [Tooltip("Off = a harsh system beep. On = nothing at all.")] public bool errorSilent;
+
+        [Header("K04 · Lulu darkening (DECISIONS: all three on until Roma has seen them)")]
+        public bool darkenShell = true;
+        public bool darkenSaturation = true;
+        public bool darkenSteps = true;
+        [Tooltip("Walking speed at the end of chapter 4.")] [Range(0.3f, 1f)] public float hallSlowTo = 0.6f;
+        [Tooltip("How grey the shell is at the end of chapter 4 (1 = fully grey, reached on the stair).")] [Range(0, 1)] public float hallGrey = 0.6f;
+        [Tooltip("Saturation at the end of chapter 4 (0 = unchanged, -1 = grey).")] [Range(-1, 0)] public float hallDesaturate = -0.55f;
+
+        // ------------------------------------------------------------------ chapters
+        [Header("Chapter 1")]
+        [Tooltip("Seconds after the first calibration before the orange appears.")] public float orangeAppearsAfter = 2f;
+        [Tooltip("If he does not hold it, it comes to him after this long.")] public float orangeComesAfter = 6f;
+        public float tumbleweedSpeed = 3f;
+        [Tooltip("Ground turns green within this radius of his feet (H05).")] public float greenRadius = 2f;
+        [Tooltip("One piano note every this many steps.")] public int pianoEverySteps = 5;
+
+        [Header("Chapter 2")]
+        public float librarianSpeed = 1f;
+        public float librarianPause = 2f;
+        [Tooltip("He reaches by himself after this long (I04).")] public float reachAfter = 5f;
+        public float libraryMemorySeconds = 45f;
+
+        [Header("Chapter 3")]
+        public float rowSpeed = 2.4f;
+        public float rowBonusPerSound = 0.3f;
+        public float rideSpeed = 5.5f;
+        public float rushSpeed = 9f;
+        [Tooltip("Sounds joined before the ribbon forms (or the 500 m mark, whichever first).")] public int soundsForRibbon = 6;
+        [Tooltip("Looking down at the water this long starts the reflection memory (J04).")] public float lookDownSeconds = 1.5f;
+        [Tooltip("He reaches for the reflection by himself after this long.")] public float reflectionReachAfter = 8f;
+
+        [Header("Chapter 4")]
+        [Tooltip("Seconds over which every white column is taken (K03).")] public float absorbSeconds = 120f;
+        [Tooltip("A caught firefly struggles this long (min, max).")] public Vector2 catchSeconds = new Vector2(2f, 3f);
+
+        [Header("Chapter 5")]
+        [Tooltip("Beats per minute on the stair: 50 = about 1.2 s a step (L01).")] public float stairBpm = 50f;
+        public int stairSteps = 100;
+        [Tooltip("From this step W stops working by degrees (L04).")] public int stairFailFrom = 90;
+        public int dogStopsAtStep = 40;
+        public int stringsGoAtStep = 25, boxHighsGoAtStep = 50, creakGoesAtStep = 70, stepsGoAtStep = 85;
+        [Tooltip("Seconds between silencing ripples at the bottom and near the top (L03).")] public Vector2 rippleInterval = new Vector2(8f, 2.5f);
+        [Tooltip("In the dark, nothing responds for this long (L05).")] public float darkIgnoreSeconds = 6f;
+        [Tooltip("After this long in the dark his fingertip glows faintly.")] public float darkHintSeconds = 40f;
+        [Tooltip("The lift to the summit takes this long (L08).")] public float liftSeconds = 20f;
+    }
+}

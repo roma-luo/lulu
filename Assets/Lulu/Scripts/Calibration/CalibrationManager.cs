@@ -18,14 +18,15 @@ namespace Lulu
         public static void Register(SoundSource s) { if (!sources.Contains(s)) sources.Add(s); }
         public static void Unregister(SoundSource s) { sources.Remove(s); }
 
-        public static CalMethod Method = CalMethod.A_Pulse;
+        /// <summary>F + A, chosen in DECISIONS (2026-11-11). The other four stay in the lab (keys 1–5 there).</summary>
+        public const CalMethod DefaultMethod = CalMethod.FA_CloseTune;
+        public static CalMethod Method = DefaultMethod;
         public static bool HintShown;
         /// <summary>
-        /// Greybox only, until the method is chosen: one line on what to do while holding, and where the book is.
-        /// The narrative allows only "Hold RMB · Listen" on screen, so this goes off for good when the method is
-        /// locked. The lab starts with it off, because "does it read without text" is what the lab tests.
+        /// Lab only: one line on what to do while holding, and where the book is. The narrative allows only
+        /// "Hold RMB · Listen" on screen (0.9), so the game never turns this on.
         /// </summary>
-        public static bool GreyboxHints = true;
+        public static bool GreyboxHints = false;
         float bookHintUntil;
         /// <summary>Only for the automated run-through.</summary>
         public static bool AutoSolve;
@@ -58,10 +59,12 @@ namespace Lulu
         void Awake()
         {
             I = this;
-            Method = (CalMethod)PlayerPrefs.GetInt("lulu.method", 0);
+            Method = DefaultMethod;      // the game always starts with the chosen method, whatever the lab last used
+            HintShown = false;           // a new game shows the one prompt again
         }
 
-        public static void SetMethod(CalMethod m) { Method = m; PlayerPrefs.SetInt("lulu.method", (int)m); }
+        /// <summary>The lab switches methods; nothing is remembered between runs.</summary>
+        public static void SetMethod(CalMethod m) { Method = m; }
 
         void Update()
         {
@@ -86,7 +89,7 @@ namespace Lulu
                 lulu.body.pose = Near != null ? HandPose.Raised : (lulu.body.pose == HandPose.Raised ? HandPose.Down : lulu.body.pose);
             hintVisible = Near != null && !HintShown;
 
-            if (Near != null && LuluInput.Live && LuluInput.RmbDown && Near.CanStart(lulu.transform.position)
+            if (Near != null && !resolving && LuluInput.Live && LuluInput.RmbDown && Near.CanStart(lulu.transform.position)
                 && (lulu.mode == MoveMode.Walk || lulu.mode == MoveMode.Boat))
                 Begin(Near);
         }
@@ -99,10 +102,13 @@ namespace Lulu
             Active = s;
             Debug.Log($"[Lulu] hold {s.displayName} ({forceSpecial ?? s.special}) with {Method}");
             Current = CalibrationMethod.Create(Method);
+            // difficulty comes from the one table in Tuning (0.4), by kind; the source only says what it is
+            var d = Tuning.I.For(s.kind);
             Ctx = new CalContext
             {
                 source = s, special = forceSpecial ?? s.special, overlap = s.overlap, moving = s.moving,
-                holdSeconds = s.holdSeconds, roughness = s.roughness, pulseRate = s.pulseRate, waveLength = s.waveLength,
+                holdSeconds = d.holdSeconds, roughness = d.roughness, pulseRate = s.pulseRate, waveLength = d.waveLength,
+                closeSeconds = d.closeSeconds, cannotFail = s.kind == SoundKind.Hum,
                 draw = draw, voice = voice, rng = rng, Laugh = PlayLaugh,
                 allSounds = swarm != null ? swarm.columns : null
             };
@@ -113,9 +119,9 @@ namespace Lulu
             if (!s.moving) { lulu.holdStill = true; lulu.FaceTowards(s.transform.position); }
             lulu.body.crouch = (!s.moving && ground) ? 1f : 0f;
             lulu.body.pose = HandPose.Closed;
-            if (cam != null) cam.SetFocus(FocusPose, 0.45f);
+            if (cam != null) cam.SetFocus(FocusPose, Tuning.I.focusBlendIn);
             if (PostFX.I != null) PostFX.I.focus = 1f;
-            LuluAudio.WorldDuckTarget = 0.3f;
+            LuluAudio.WorldDuckTarget = Tuning.I.worldDuck;
             s.SetRawVolume(s.rawVolume * 0.5f);
             if (voice != null) { voice.level = 1f; voice.hz = s.toneHz; voice.error = 1f; voice.humLevel = 0f; voice.hoarse = 0f; }
             SessionStarted?.Invoke(s);
@@ -177,13 +183,14 @@ namespace Lulu
             Vector3 palm = lulu.body.PalmPoint;
             Active = null;
             draw.Clear();
-            lulu.holdStill = false;
-            lulu.body.crouch = 0f;
-            lulu.body.pose = HandPose.Down;
-            if (cam != null) cam.ClearFocus(0.5f);
-            if (PostFX.I != null) PostFX.I.focus = 0f;
             LuluAudio.WorldDuckTarget = 1f;
             if (voice != null) { voice.level = 0f; voice.humLevel = 0f; }
+            // success: the shape shrinks into one firefly in his palms before the camera lets go (0.4 step 5).
+            // the orange: the close-up stays a moment, so it is seen slipping out between his fingers.
+            bool orangeSlip = r == CalResult.Done && Ctx != null && Ctx.special == CalSpecial.Impossible;
+            float linger = r == CalResult.Success ? 0.55f : orangeSlip ? 0.9f : 0f;
+            if (linger > 0f && isActiveAndEnabled) StartCoroutine(Resolve(linger, r == CalResult.Success ? (s != null ? s.fireflyColor : Color.white) : (Color?)null));
+            else LetGo();
 
             if (s != null)
             {
@@ -193,12 +200,7 @@ namespace Lulu
                         if (overrideSuccess == null || !overrideSuccess(s))
                         {
                             LuluAudio.Play(Synth.DingDong, null, 0.8f, Bus.Sfx);
-                            if (swarm != null)
-                            {
-                                var col = swarm.Find(s.kind);
-                                if (col != null && !col.absorbed) swarm.AddToColumn(col, palm);
-                                else swarm.AddColumn(s.displayName, s.kind, s.fireflyColor, 1, palm);
-                            }
+                            if (swarm != null) StartCoroutine(IntoQueue(s, linger));
                         }
                         s.MarkCalibrated();
                         if (GreyboxHints && !bookHintShown) { bookHintShown = true; bookHintUntil = Time.time + 6f; }
@@ -216,6 +218,49 @@ namespace Lulu
                     PrototypeLog.Record(Method, s, r, held, Ctx);
             }
             SessionEnded?.Invoke(s, r, held);
+        }
+
+        bool resolving;
+
+        void LetGo()
+        {
+            resolving = false;
+            draw.Clear();
+            lulu.holdStill = false;
+            lulu.body.crouch = 0f;
+            if (lulu.body.pose == HandPose.Closed) lulu.body.pose = HandPose.Down;
+            if (cam != null) cam.ClearFocus(Tuning.I.focusBlendOut);
+            if (PostFX.I != null) PostFX.I.focus = 0f;
+        }
+
+        /// <summary>The moment after a hold ends well: the shape draws in to a single point of light, then the camera lets go.</summary>
+        IEnumerator Resolve(float seconds, Color? shrink)
+        {
+            resolving = true;
+            for (float t = 0f; t < seconds && Active == null; t += Time.deltaTime)
+            {
+                if (shrink.HasValue && cam != null)
+                {
+                    float u = Mathf.Clamp01(t / (seconds * 0.8f));
+                    draw.Place(lulu.body.PalmPoint + Vector3.up * 0.13f, cam.Cam);
+                    draw.Begin();
+                    draw.Ring(Vector2.zero, Mathf.Lerp(0.4f, 0.02f, u * u), Mathf.Lerp(0.04f, 0.09f, u), shrink.Value * (0.8f + 0.8f * u));
+                    draw.End();
+                }
+                yield return null;
+            }
+            if (Active == null) LetGo();
+            resolving = false;
+        }
+
+        /// <summary>The new firefly leaves his palms for the queue once the shape has drawn in.</summary>
+        IEnumerator IntoQueue(SoundSource s, float delay)
+        {
+            if (delay > 0f) yield return new WaitForSeconds(delay * 0.8f);
+            Vector3 palm = lulu.body.PalmPoint;
+            var col = swarm.Find(s.kind);
+            if (col != null && !col.absorbed) swarm.AddToColumn(col, palm);
+            else swarm.AddColumn(s.displayName, s.kind, s.fireflyColor, 1, palm);
         }
 
         IEnumerator FlyHome(Vector3 from, Vector3 to, Color c)

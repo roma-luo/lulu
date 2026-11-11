@@ -30,7 +30,7 @@ namespace Lulu
         CharacterController cc;
         float vy;
 
-        void Awake() { Build(); }
+        void Awake() { guideAhead = Tuning.I.dogGuideAhead; Build(); }
 
         void Build()
         {

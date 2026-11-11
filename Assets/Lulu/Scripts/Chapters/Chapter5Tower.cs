@@ -59,7 +59,10 @@ namespace Lulu
             Lulu.canJog = false;
             steps = Lulu.GetComponent<LuluFootsteps>();
             steps.heavy = true; steps.creak = true;
-            Music.bpm = 50f;                                   // ~1.2 s a step
+            var tune = Tuning.I;
+            Music.bpm = tune.stairBpm;                         // 50 bpm = about 1.2 s a step
+            dogStopStep = tune.dogStopsAtStep;
+            stair.failFrom = tune.stairFailFrom;
             Music.Set("ch5_strings", 0.8f, 3f);
             Music.Set("heart", 0.35f, 3f);
             G.timeOfDay.easeSpeed = 0.03f;
@@ -83,7 +86,7 @@ namespace Lulu
 
             while (!stair.stalled)
             {
-                ripples.interval = Mathf.Lerp(8f, 2.5f, stair.step / 90f);
+                ripples.interval = Mathf.Lerp(tune.rippleInterval.x, tune.rippleInterval.y, stair.step / (float)Mathf.Max(1, tune.stairFailFrom));
                 // the camera turns with the spiral, unless the player looks around
                 if (LuluInput.Look.sqrMagnitude < 0.01f) Cam.yaw = Mathf.LerpAngle(Cam.yaw, Quaternion.LookRotation(stair.Tangent(stair.step)).eulerAngles.y, Time.deltaTime * 1.2f);
                 yield return null;
@@ -96,7 +99,7 @@ namespace Lulu
             yield return Wait(0.15f);
             Cam.shake = 0f;
             // from this moment every sound is zero, including the UI
-            LuluAudio.Master = 0f;
+            LuluAudio.AbsoluteSilence(true);
             Music.SilenceAll(0f);
             ripples.running = false;
             Body.crouch = 1f;
@@ -124,7 +127,7 @@ namespace Lulu
             LuluInput.Blocked = true;
             // the far spaces come back quietly now, for the epilogue; the black hides it
             G.streamer.Load(SpaceStreamer.Wasteland); G.streamer.Load(SpaceStreamer.Library); G.streamer.Load(SpaceStreamer.River);
-            yield return Wait(6f);                             // the first 6 s ignore every input
+            yield return Wait(tune.darkIgnoreSeconds);         // the first 6 s ignore every input
             LuluInput.Blocked = false;
             float dark = 0f;
             Vector3 fingertip = Body.Fingertip;
@@ -134,14 +137,14 @@ namespace Lulu
                 dark += Time.deltaTime;
                 // 40 s and nothing: a faint, trembling point at his fingertip
                 PostFX.I.overBlack.Remove(tipLight);
-                if (dark > 40f) { tipLight.Item3.a = 0.15f + 0.1f * Mathf.PerlinNoise(Time.time * 6f, 0); PostFX.I.overBlack.Add(tipLight); }
+                if (dark > tune.darkHintSeconds - tune.darkIgnoreSeconds) { tipLight.Item3.a = 0.15f + 0.1f * Mathf.PerlinNoise(Time.time * 6f, 0); PostFX.I.overBlack.Add(tipLight); }
                 yield return null;
             }
             PostFX.I.overBlack.Remove(tipLight);
 
             // ---- the first tap (L06): left hand… half a beat late, "da" ----
             yield return Wait(Random.Range(0.3f, 0.6f));
-            LuluAudio.Master = 1f;
+            LuluAudio.AbsoluteSilence(false);
             LuluAudio.Play(Synth.Da, null, 1f, Bus.Sfx);
             var glow = (first != null ? first.pos : fingertip, 22f, new Color(1f, 0.6f, 0.25f, 0.6f));
             PostFX.I.overBlack.Add(glow);
@@ -190,10 +193,11 @@ namespace Lulu
         void OnStep(int n)
         {
             // the silencing field strips the sound by step count (L03)
-            if (n == 25) Music.Set("ch5_strings", 0f, 2f);
-            if (n == 50) Music.boxLow = true;
-            if (n == 70) steps.creak = false;
-            if (n == 85)
+            var tune = Tuning.I;
+            if (n == tune.stringsGoAtStep) Music.Set("ch5_strings", 0f, 2f);
+            if (n == tune.boxHighsGoAtStep) Music.boxLow = true;
+            if (n == tune.creakGoesAtStep) steps.creak = false;
+            if (n == tune.stepsGoAtStep)
             {
                 steps.muted = true;
                 Music.Set("ch4_box", 0f, 2f); Music.Set("ch4_march", 0f, 2f); Music.Set("ch4_breath", 0f, 2f); Music.Set("ch5_strings", 0f, 1f);
@@ -203,7 +207,7 @@ namespace Lulu
             Body.peel = Mathf.Clamp01(n / 90f);
             // fireflies pushed further and fainter
             Swarm.cloudBrightness = Mathf.Clamp01(1f - n / 70f);
-            foreach (var c in Swarm.columns) if (c.river) c.fade = Mathf.Clamp01(1f - n / 85f);
+            foreach (var c in Swarm.columns) if (c.river) c.fade = Mathf.Clamp01(1f - n / (float)tune.stepsGoAtStep);
             var first = Swarm.First;
             if (first != null && !stair.stalled) first.target = stair.StepPos(Mathf.Min(stair.steps, n + 3)) + Vector3.up * 1f;
             // the dog slows, its eyes dim, it stops (≈ step 40)
@@ -316,7 +320,7 @@ namespace Lulu
             float a0 = Mathf.Atan2(start.z - 1930f, start.x) * Mathf.Rad2Deg;
             var summit = G.towerSummit != null ? G.towerSummit.position : new Vector3(0, 320.5f, 1926f);
             Cam.SetOverride(() => CamPose.LookAt(Lulu.transform.position + Flat(Lulu.transform.position - new Vector3(0, 0, 1930f)).normalized * 2.6f + Vector3.up * 0.9f, Lulu.transform.position + Vector3.up * 0.6f, 60f), 2f);
-            yield return Tween(20f, u =>
+            yield return Tween(Tuning.I.liftSeconds, u =>
             {
                 float e = u * u * (3f - 2f * u);
                 float ang = (a0 + e * 540f) * Mathf.Deg2Rad;

@@ -48,6 +48,7 @@ namespace Lulu
             talk.SetRawVolume(0f);
             SetOldRobots(false);
             if (dog != null) { dog.mode = DogMode.Asleep; dog.eyes = 0f; dog.dust = 1f; }
+            if (robot != null) { robot.speed = Tuning.I.librarianSpeed; robot.pauseAtPoints = Tuning.I.librarianPause; }
 
             // pages and footsteps, either order
             bool pagesDone = false, stepsDone = false;
@@ -78,7 +79,8 @@ namespace Lulu
             // the orange slips out and blinks long-short with the new conversation firefly
             var talkCol = Swarm.Find(SoundKind.Conversation);
             Vector3 pairPos = talkCol != null && talkCol.Count > 0 ? talkCol.pos[0] : Lulu.transform.position + Vector3.up * 1.5f;
-            if (first != null) { first.mode = OrangeMode.Perch; first.talk = 99f; }
+            if (first != null) { first.mode = OrangeMode.Perch; first.talk = 99f; first.talkLong = true; }
+            if (talkCol != null) talkCol.talk = 99f;             // the conversation firefly answers it, short to its long (2-14)
             Lulu.mode = MoveMode.Scripted; Lulu.WalkTo(Lulu.transform.position, 0f);
             Cam.SetOverride(() =>
             {
@@ -90,13 +92,14 @@ namespace Lulu
 
             // he reaches (RMB), or reaches by himself after 5 s (I04)
             float wait = 0f;
-            while (!LuluInput.RmbHeld && wait < 5f) { wait += Time.deltaTime; yield return null; }
+            while (!LuluInput.RmbHeld && wait < Tuning.I.reachAfter) { wait += Time.deltaTime; yield return null; }
             Body.pose = HandPose.Reach;
             float reach = 0f;
             while (reach < 1.2f) { reach += Time.deltaTime; Body.reachTarget = first != null ? first.pos : pairPos; yield return null; }
 
             // this time it shines for a long time
             if (first != null) { first.talk = 0f; first.size = 4f; first.brightness = 1f; }
+            if (talkCol != null) talkCol.talk = 0f;
             Music.Set("theme", 1f, 1.5f);                          // her motif, whole, for the first time
             Music.Set("ch2_pages", 0.4f, 2f); Music.Set("ch2_steps", 0.4f, 2f);
             yield return Wait(1.2f);
@@ -216,7 +219,7 @@ namespace Lulu
             bool started = false, laughed = false;
             Vector2 pull = Vector2.zero;
             Vector3 handPos = hand.localPosition;
-            while (t < 45f)
+            while (t < Tuning.I.libraryMemorySeconds)
             {
                 float dt = Time.deltaTime;
                 t += dt;

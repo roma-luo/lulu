@@ -17,7 +17,15 @@ namespace Lulu
     public struct CamProfile
     {
         public float distance, shoulder, pivotHeight, pitch, fov, minPitch, maxPitch;
-        public static CamProfile Default => new CamProfile { distance = 2.4f, shoulder = 0.4f, pivotHeight = 1.15f, pitch = 8f, fov = 55f, minPitch = -35f, maxPitch = 70f };
+        /// <summary>The default third-person view (0.3). The numbers are in the tuning asset.</summary>
+        public static CamProfile Default
+        {
+            get
+            {
+                var t = Tuning.I;
+                return new CamProfile { distance = t.camDistance, shoulder = t.camShoulder, pivotHeight = t.camPivotHeight, pitch = t.camPitch, fov = t.camFov, minPitch = -35f, maxPitch = 70f };
+            }
+        }
         public static CamProfile Lerp(CamProfile a, CamProfile b, float t) => new CamProfile
         {
             distance = Mathf.Lerp(a.distance, b.distance, t), shoulder = Mathf.Lerp(a.shoulder, b.shoulder, t),
@@ -35,8 +43,8 @@ namespace Lulu
     public class LuluCamera : MonoBehaviour
     {
         public Transform target;
-        public CamProfile profile = CamProfile.Default;
-        CamProfile goalProfile = CamProfile.Default;
+        public CamProfile profile;
+        CamProfile goalProfile;
         float profileBlendSpeed = 1f;
 
         public float yaw, pitch = 8f;
@@ -72,6 +80,9 @@ namespace Lulu
         {
             cam = GetComponent<Camera>();
             if (cam == null) cam = gameObject.AddComponent<Camera>();
+            // always the tuning asset's view at the start, whatever was saved into the scene
+            profile = goalProfile = CamProfile.Default;
+            pitch = profile.pitch;
         }
 
         public void SnapBehind()

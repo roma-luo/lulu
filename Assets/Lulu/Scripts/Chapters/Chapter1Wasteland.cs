@@ -73,10 +73,11 @@ namespace Lulu
             LuluInput.Blocked = false;
             Cal.allowSessions = true;
             G.soundBookAllowed = true;
+            Music.farBox = true;                                    // 0 and 1, from here to the tower (F04)
 
             // ---- the first calibration (tutorial). The orange waits for it. ----
             yield return new WaitUntil(() => hum.collected);
-            yield return Wait(2f);
+            yield return Wait(Tuning.I.orangeAppearsAfter);
 
             // ---- a needle on glass: the orange firefly ----
             LuluAudio.Play(Synth.GlassScratch, orangeSpot.position, 0.9f, Bus.World);
@@ -90,7 +91,7 @@ namespace Lulu
             {
                 orangeSource.transform.position = first.pos;
                 if (!Cal.Busy) idle += Time.deltaTime;
-                if (!came && idle > 6f)
+                if (!came && idle > Tuning.I.orangeComesAfter)
                 {
                     // not held: it comes to him and keeps blinking beside him (H03)
                     came = true; first.mode = OrangeMode.Orbit; first.orbitRadius = 0.7f; first.orbitHeight = 0.9f;
@@ -126,8 +127,9 @@ namespace Lulu
             // ---- the orange starts guiding, always towards the tower ----
             first.mode = OrangeMode.Guide;
             guiding = true;
-            guidePoint = Lulu.transform.position + TowerDir(Lulu.transform.position) * 4f + Vector3.up * 1.1f;
+            guidePoint = Lulu.transform.position + TowerDir(Lulu.transform.position) * Tuning.I.orangeGuideAhead + Vector3.up * 1.1f;
             first.target = guidePoint;
+            trail.radius = Tuning.I.greenRadius;
             trail.active = true;
             Lulu.Footstep += PianoStep;
 
@@ -192,7 +194,7 @@ namespace Lulu
             foreach (var o in new[] { new Vector2(-12, 9), new Vector2(6, 15), new Vector2(15, 26), new Vector2(2, 36), new Vector2(-14, 30), new Vector2(-6, 16) })
                 tumbleMover.points.Add(l.position + r * o.x + f * o.y);
             tumbleMover.loop = true;
-            tumbleMover.speed = 3f;                                  // ≈3 m/s: walking can't keep up, jog can
+            tumbleMover.speed = Tuning.I.tumbleweedSpeed;            // ≈3 m/s: walking can't keep up, jog can
             tumbleMover.Restart(Ground(a, 0.35f));
             tumbleweed.available = true;
             yield return null;
@@ -232,7 +234,7 @@ namespace Lulu
 
         void PianoStep(int n)
         {
-            if (n % 5 != 0) return;
+            if (n % Mathf.Max(1, Tuning.I.pianoEverySteps) != 0) return;
             Music.engine.PlayNow(Inst.Piano, Theme.Note(pianoIndex++), 0.32f, 1f, Random.Range(-0.2f, 0.2f));
         }
 
@@ -258,7 +260,7 @@ namespace Lulu
                 bool inGully = gully != null && gully.Inside;
                 if (!inGully && Vector3.Distance(Flat(Lulu.transform.position), Flat(guidePoint)) < 2.5f)
                 {
-                    guidePoint = Ground(Lulu.transform.position + TowerDir(Lulu.transform.position) * 4f, 1.1f);
+                    guidePoint = Ground(Lulu.transform.position + TowerDir(Lulu.transform.position) * Tuning.I.orangeGuideAhead, 1.1f);
                     first.target = guidePoint;
                 }
             }

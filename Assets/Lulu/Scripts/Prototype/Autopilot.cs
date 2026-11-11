@@ -53,9 +53,12 @@ namespace Lulu
 
         void Start()
         {
+            // a relative folder means "from where the game was started": ScreenCapture would otherwise put it under Lulu_Data
+            folder = Path.GetFullPath(folder);
             Directory.CreateDirectory(folder);
             log = new StreamWriter(Path.Combine(folder, "autopilot.log"), false) { AutoFlush = true };
-            Log($"autopilot start, speed {speed}");
+            Log($"autopilot start, speed {speed}, output {folder}");
+            MusicDirector.TempoScale = speed;     // the stair steps on the music's beat, which runs on the audio clock
             human = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-autopilot-human") >= 0;
             CalibrationManager.AutoSolve = !human;
             Log(human ? "human input mode: real device events, nothing auto-solved" : "calibrations auto-solved");
@@ -118,13 +121,41 @@ namespace Lulu
                 Log($"chapter {G.chapter}");
                 StartCoroutine(Shot("ch" + (int)G.chapter));
             }
-            if (Time.realtimeSinceStartup - started > nextShot) { nextShot += 40f; StartCoroutine(Shot("t" + (int)(Time.realtimeSinceStartup - started))); }
+            // one every 40 s of game time, whatever the speed: enough to lay a chapter out as a contact sheet
+            if (Time.time > nextShot) { nextShot = Time.time + 40f; StartCoroutine(Shot($"c{(int)G.chapter}_t{(int)Time.time:0000}")); }
+
+            // the only screens the game has, once each: pause and settings early on, the sound book once the hall has emptied a page
+            if (!menusShot && !human && G.chapter == Chapter.Wasteland && G.swarm.Find(SoundKind.Hum) != null && !G.calibration.Busy && !LuluInput.Blocked)
+            { menusShot = true; StartCoroutine(ShootScreens(false)); }
+            if (!bookShot && G.chapter == Chapter.ConcertHall && GameUI.I.FirstEmptyPage() >= 0 && !Game.Paused)
+            { bookShot = true; StartCoroutine(ShootScreens(true)); }
 
             wantRmb = wantLmb = wantJog = wantW = false;
             target = null;
             Decide();
             if (phase != lastPhase) { Log($"phase: {phase}  at {G.lulu.transform.position}  mode {G.lulu.mode}"); lastPhase = phase; }
             Drive();
+        }
+
+        bool menusShot, bookShot;
+
+        IEnumerator ShootScreens(bool emptyBookPage)
+        {
+            var ui = GameUI.I;
+            var wait = new WaitForSecondsRealtime(0.4f);
+            if (emptyBookPage)
+            {
+                ui.ShowForTest(1, ui.FirstEmptyPage());
+                yield return wait; yield return Shot("book_emptied_page"); yield return wait;
+            }
+            else
+            {
+                ui.ShowForTest(2); yield return wait; yield return Shot("pause"); yield return wait;
+                ui.ShowForTest(0); ui.ShowForTest(3); yield return wait; yield return Shot("settings"); yield return wait;
+                ui.ShowForTest(0); ui.ShowForTest(1, 0); yield return wait; yield return Shot("book"); yield return wait;
+            }
+            ui.ShowForTest(0);
+            Log($"screens shot ({(emptyBookPage ? "book with an emptied page" : "pause, settings, book")}); paused: {Game.Paused}");
         }
 
         IEnumerator Shot(string name)
@@ -215,6 +246,8 @@ namespace Lulu
             var s = NextSource(l);
             if (s != null) { Engage(s, l); phase = "ch1 " + s.displayName; return; }
             target = new Vector3(0, 9f, 404f); targetName = "library door"; phase = "ch1 walk";
+            // come at the door square on, not along the hedge into a door post
+            if (l.z > 360f && l.z < 398f && Mathf.Abs(l.x) > 0.8f) { target = new Vector3(0, 9f, 398f); targetName = "in front of the door"; }
             if (!G.calibration.allowSessions) target = null;
         }
 
@@ -225,6 +258,8 @@ namespace Lulu
             var c2 = FindAnyObjectByType<Chapter2Library>();
             if (PostFX.I != null && PostFX.I.memory > 0.5f) { wantLmb = true; phase = "memory"; return; }
             if (G.lulu.mode == MoveMode.Scripted) { wantRmb = true; phase = "reach"; return; }
+            // through the door frame first (its posts are at x = ±2.2)
+            if (l.z < 407.5f) { target = new Vector3(0, 8f, 409f); targetName = "through the front door"; phase = "ch2 in"; return; }
             var s = NextSource(l);
             Vector3 goal;
             if (s != null) goal = s.transform.position;
@@ -253,8 +288,13 @@ namespace Lulu
             phase = "boat " + boat.state;
             if (PostFX.I != null && PostFX.I.memory > 0.5f) { wantRmb = true; return; }
             var s = NextSource(l);
-            float steer = 0f;
-            if (s != null && s.transform.position.z > l.z - 1f && s.transform.position.z < l.z + 40f) steer = Mathf.Clamp((s.transform.position.x - boat.transform.position.x) * 0.3f, -1f, 1f);
+            // steer at the next sound if it is close ahead, otherwise down the middle of the stream (it winds)
+            Vector3 bp = boat.transform.position;
+            Vector3 aim = RiverCourse.Center(bp.z + 7f);
+            if (s != null && s.transform.position.z > bp.z - 1f && s.transform.position.z < bp.z + 22f)
+                aim = Vector3.Lerp(RiverCourse.Center(s.transform.position.z), s.transform.position, 0.75f);
+            Vector3 to = Flat(aim - bp);
+            float steer = to.sqrMagnitude > 0.04f ? Mathf.Clamp(Vector3.SignedAngle(boat.transform.forward, to, Vector3.up) / 18f, -1f, 1f) : 0f;
             moveOverride = new Vector2(steer, boat.state == Boat.State.Rowing ? 1f : 0f);
             if (s != null && s.FlatDistance(l) < 3f) wantRmb = Time.frameCount % 30 < 24;
         }
@@ -404,7 +444,13 @@ namespace Lulu
 
         bool quitting;
 
-        void OnApplicationQuit() { Log("quit"); foreach (var kv in ChapterTimer.Minutes) Log($"minutes {kv.Key}: {kv.Value:F2} (game time x{speed})"); }
+        void OnApplicationQuit()
+        {
+            Log("quit");
+            float total = 0f;
+            foreach (var kv in ChapterTimer.Minutes) { Log($"minutes {kv.Key}: {kv.Value:F2}"); total += kv.Value; }
+            Log($"minutes total: {total:F2} (game time; the narrative's target is 38)");
+        }
 
         /// <summary>The epilogue ends by loading the title; autopilot stops there.</summary>
         void OnEnable() { UnityEngine.SceneManagement.SceneManager.sceneLoaded += Loaded; }
@@ -413,8 +459,9 @@ namespace Lulu
         void Loaded(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m)
         {
             if (s.name != "00_Boot") return;
+            // the first load of Boot happened before this object existed, so any load seen here is the return to the title
             bootLoads++;
-            if (bootLoads >= 2) { Log("back at title: route complete"); StartCoroutine(QuitSoon()); }
+            if (bootLoads >= 1 && !quitting) { Log("back at title: route complete"); StartCoroutine(QuitSoon()); }
         }
         IEnumerator QuitSoon() { quitting = true; yield return new WaitForSecondsRealtime(3f); Application.Quit(); }
     }

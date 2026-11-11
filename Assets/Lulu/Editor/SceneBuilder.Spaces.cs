@@ -297,18 +297,18 @@ namespace Lulu.EditorTools
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var root = GB.Group("River");
-            float z0 = 468f, z1 = 1672f, len = z1 - z0, zc = (z0 + z1) * 0.5f;
-            var waterMat = GB.M(new Color(0.3f, 0.5f, 0.6f, 0.75f), 0.9f, null, true);
-            // the water is walkable at its surface: only reachable from the dock (the gates below) or in explore mode
-            GB.Prim(PrimitiveType.Cube, root, "Water", new Vector3(0, 4.95f, zc), new Vector3(25f, 0.1f, len), GB.Water, null, true, waterMat);
-            GB.Box(root, "Bed", new Vector3(0, 3f, zc), new Vector3(25f, 1f, len), new Color(0.35f, 0.32f, 0.28f), null, false);
-            // a shore on each side, so the bank is reachable from the water on foot
-            GB.Ground(root, "river_shore_w", (x, z) => Mathf.Lerp(6.02f, 4.98f, Mathf.InverseLerp(-13f, -11f, x)), -13, -11, z0, z1, 2f, new Color(0.45f, 0.6f, 0.4f));
-            GB.Ground(root, "river_shore_e", (x, z) => Mathf.Lerp(4.98f, 6.02f, Mathf.InverseLerp(11f, 13f, x)), 11, 13, z0, z1, 2f, new Color(0.45f, 0.6f, 0.4f));
-            GB.Box(root, "BankL", new Vector3(-46.25f, 5.5f, zc), new Vector3(67.5f, 1f, len), new Color(0.45f, 0.6f, 0.4f));
-            GB.Box(root, "BankR", new Vector3(46.25f, 5.5f, zc), new Vector3(67.5f, 1f, len), new Color(0.45f, 0.6f, 0.4f));
+            // The course is RiverCourse (DECISIONS 2026-11-11, LULU-river.jpg): a narrow stream winding under lotus
+            // leaves for the rowing stretch, opening into the wide straight river for the ride. Same Z range as before.
+            float z0 = RiverCourse.StartZ, z1 = RiverCourse.EndZ, len = z1 - z0, zc = (z0 + z1) * 0.5f;
+            var waterMat = GB.M(new Color(0.36f, 0.66f, 0.6f, 0.78f), 0.9f, null, true);       // blue-green water (STYLE §4)
+            // one valley floor: the bed where the stream runs, banks everywhere else, a shore that can be walked up
+            GB.Ground(root, "river_valley", RiverCourse.GroundHeight, -80, 80, z0, z1, 1.5f, new Color(0.42f, 0.6f, 0.36f));
+            // the water is one sheet under the whole valley; it only shows where the bed is lower than it.
+            // Walkable at its surface: only reachable from the dock (the gates below) or in explore mode
+            var waterGo = GB.Prim(PrimitiveType.Cube, root, "Water", new Vector3(0, RiverCourse.WaterY, zc), new Vector3(160f, 0.1f, len), GB.Water, null, true, waterMat);
 
             var ch = new GameObject("Chapter3").AddComponent<Chapter3River>();
+            ch.waterSheet = waterGo.transform;
             ch.dock = new Vector3(0, 6f, 470f);
             // the little wooden boat
             var boatGo = new GameObject("Boat");
@@ -331,16 +331,19 @@ namespace Lulu.EditorTools
             for (int i = 0; i < 12; i++)
             {
                 float z = 500f + i * 38f;
-                float x = (i % 2 == 0 ? -1 : 1) * 10.3f;
-                var s = GB.Source(root, names[i % 6], new Vector3(x, 5.4f, z), kinds[i % 6], new Color(1f, 0.8f, 0.6f), 2f, 0.4f, 0.5f, Synth_Hz(64 + (i * 2) % 12));
+                // alternating banks, 1.2 m in from the water's edge, wherever the stream has wound to
+                Vector3 at = RiverCourse.Edge(z, i % 2 == 0 ? -1 : 1, 1.2f) + Vector3.up * 0.45f;
+                var s = GB.Source(root, names[i % 6], at, kinds[i % 6], new Color(1f, 0.8f, 0.6f), 2f, 0.4f, 0.5f, Synth_Hz(64 + (i * 2) % 12));
                 s.special = CalSpecial.Join;
                 ch.sources.Add(s);
             }
             for (int i = 0; i < 6; i++)
             {
                 float z = 1010f + i * 50f;
-                float x = (i % 2 == 0 ? -1 : 1) * 6f;
-                var s = GB.Source(root, names[(i + 2) % 6], new Vector3(x, 5.6f, z), kinds[(i + 2) % 6], new Color(1f, 0.8f, 0.6f), 2f, 0.4f, 0.5f, Synth_Hz(69 + i));
+                // on the ride: out in the water, close enough to the boat's line to be caught in passing
+                float off = Mathf.Min(6f, RiverCourse.HalfWidth(z) - 1.5f);
+                Vector3 at = RiverCourse.Center(z) + new Vector3((i % 2 == 0 ? -1 : 1) * off, 0.65f, 0f);
+                var s = GB.Source(root, names[(i + 2) % 6], at, kinds[(i + 2) % 6], new Color(1f, 0.8f, 0.6f), 2f, 0.4f, 0.5f, Synth_Hz(69 + i));
                 s.special = CalSpecial.Join;
                 ch.sources.Add(s);
             }
@@ -352,9 +355,10 @@ namespace Lulu.EditorTools
             ch.life = lifeGo.AddComponent<RiverLife>();
 
             // story gates: from the dock the only way on is the boat (J01: he never leaves it)
-            GB.Ridge(root, "StoryGate_BankW", new Vector2(-12.5f, 474), new Vector2(-80, 474), 5, 6, GB.Vine, true, 1.2f);
-            GB.Ridge(root, "StoryGate_BankE", new Vector2(12.5f, 474), new Vector2(80, 474), 5, 6, GB.Vine, true, 1.2f);
-            GB.Ridge(root, "StoryGate_Water", new Vector2(-12.5f, 482), new Vector2(12.5f, 482), 4, 30, GB.Water, false, 1f);
+            float gateHalf = RiverCourse.HalfWidth(474f) + 1.6f;
+            GB.Ridge(root, "StoryGate_BankW", new Vector2(-gateHalf, 474), new Vector2(-80, 474), 5, 6, GB.Vine, true, 1.2f);
+            GB.Ridge(root, "StoryGate_BankE", new Vector2(gateHalf, 474), new Vector2(80, 474), 5, 6, GB.Vine, true, 1.2f);
+            GB.Ridge(root, "StoryGate_Water", new Vector2(-gateHalf, 482), new Vector2(gateHalf, 482), 4, 30, GB.Water, false, 1f);
             // the valley's walls
             var bank = new Color(0.36f, 0.48f, 0.34f);
             GB.Ridge(root, "edgeW", new Vector2(-80, 468), new Vector2(-80, 1672), 4, 16, bank);

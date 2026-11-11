@@ -67,6 +67,11 @@ namespace Lulu.EditorTools
             });
             RenderSettings.skybox = sky;
 
+            // the one place for every "to test" number (CLAUDE.md §1). Made once; after that it is Roma's to edit.
+            const string tuningPath = Root + "/Resources/Tuning.asset";
+            if (AssetDatabase.LoadAssetAtPath<Tuning>(tuningPath) == null)
+                AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<Tuning>(), tuningPath);
+
             // placeholder theme file so Roma knows where the real notes go
             var themePath = Root + "/Resources/Theme/theme_notes_EXAMPLE.txt";
             if (!File.Exists(themePath))

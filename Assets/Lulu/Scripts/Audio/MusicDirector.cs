@@ -32,9 +32,13 @@ namespace Lulu
         /// <summary>Fires on the main thread on every beat (quarter note). Used by the climb.</summary>
         public event Action<long> Beat;
         public double LastBeatDsp { get; private set; }
-        public double BeatLen => 60.0 / bpm;
-        public double StepLen => 30.0 / bpm;
+        /// <summary>Testing only: the automated run-through plays at several times speed, and the beat has to keep up.</summary>
+        public static float TempoScale = 1f;
+        public double BeatLen => 60.0 / (bpm * Mathf.Max(0.01f, TempoScale));
+        public double StepLen => 30.0 / (bpm * Mathf.Max(0.01f, TempoScale));
 
+        /// <summary>The distant 0 and 1 is audible (off during the opening's black, which has its own single far note).</summary>
+        public bool farBox;
         /// <summary>Chapter 4: once the music box has slipped, every bar carries one late breath.</summary>
         public bool slipped;
         /// <summary>Chapter 5, step 50: the music box loses its highs.</summary>
@@ -106,6 +110,8 @@ namespace Lulu
             Add("bed_d", (s, t, l) => { });
             Add("bed_e", (s, t, l) => { });
             Add("bed_f", (s, t, l) => { });
+            // 0 and 1, very far away, from the wasteland on; clearer the nearer the tower (0.8, F04). One note a beat.
+            Add("far_box", (s, t, l) => { if (s % 2 == 0) engine.Schedule(t, Inst.MusicBox, (s / 2) % 2 == 0 ? 81 : 76, 0.3f * l); });
             // chapter 1 has no sequenced music: the piano single notes are played by footsteps.
             Add("ch2_harp", (s, t, l) => { var c = Chord(s); engine.Schedule(t, Inst.Harp, c[(int)(s % 3)] + 24, 0.35f * l); });
             Add("ch2_flute", (s, t, l) => { if (s % 4 == 0) engine.Schedule(t, Inst.Flute, Theme.Note((int)(s / 4)) + 12, 0.25f * l, (float)BeatLen * 1.8f); });
@@ -189,6 +195,14 @@ namespace Lulu
         {
             if (engine == null) return;
             float dt = Time.unscaledDeltaTime;
+            // the far music box follows how close Lulu is to the tower, chapters 1 to 3; the hall has the real one
+            var g = Game.I;
+            bool far = farBox && g != null && g.lulu != null && (g.chapter == Chapter.Wasteland || g.chapter == Chapter.Library || g.chapter == Chapter.River);
+            if (layers.TryGetValue("far_box", out var fb))
+            {
+                fb.target = far ? Mathf.Lerp(0.12f, 0.6f, Mathf.InverseLerp(0f, 1680f, g.lulu.transform.position.z)) : 0f;
+                fb.fade = 3f;
+            }
             foreach (var l in layers.Values)
             {
                 l.level = Mathf.MoveTowards(l.level, l.target, dt / l.fade);

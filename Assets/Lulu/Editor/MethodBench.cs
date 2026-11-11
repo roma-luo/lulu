@@ -17,17 +17,23 @@ namespace Lulu.EditorTools
     /// </summary>
     public static class MethodBench
     {
-        struct Sound { public string name; public float hold, rough, len, hz; public bool moving, overlap; public float targetSec; }
+        struct Sound { public string name; public SoundKind kind; public float hz; public bool moving, overlap; }
         struct Player { public string name; public float gain, lag, noise, maxDelta; }
 
+        // the five test sounds; how hard each one is comes from the one table in Tuning (narrative 0.4)
         static readonly Sound[] sounds =
         {
-            new Sound { name = "Hum", hold = 1.5f, rough = 0.15f, len = 0.4f, hz = 98f, targetSec = 5 },
-            new Sound { name = "Tumbleweed (moving)", hold = 2f, rough = 0.35f, len = 0.45f, hz = 147f, moving = true, targetSec = 8 },
-            new Sound { name = "Pages", hold = 3f, rough = 0.45f, len = 0.6f, hz = 330f, targetSec = 15 },
-            new Sound { name = "Footsteps (moving)", hold = 3f, rough = 0.4f, len = 0.6f, hz = 262f, moving = true, targetSec = 15 },
-            new Sound { name = "Conversation (overlap)", hold = 3f, rough = 0.5f, len = 0.7f, hz = 175f, overlap = true, targetSec = 30 },
+            new Sound { name = "Hum", kind = SoundKind.Hum, hz = 98f },
+            new Sound { name = "Tumbleweed (moving)", kind = SoundKind.Tumbleweed, hz = 147f, moving = true },
+            new Sound { name = "Pages", kind = SoundKind.Pages, hz = 330f },
+            new Sound { name = "Footsteps (moving)", kind = SoundKind.Footsteps, hz = 262f, moving = true },
+            new Sound { name = "Conversation (overlap)", kind = SoundKind.Conversation, hz = 175f, overlap = true },
         };
+
+        /// <summary>M1's check: with the chosen method the average player lands within this share of the 0.4 target…</summary>
+        const float InRange = 0.4f;
+        /// <summary>…and fails less than once per sound on average (appendix B, C07).</summary>
+        const float MaxFails = 1f;
 
         static readonly Player[] players =
         {
@@ -53,9 +59,15 @@ namespace Lulu.EditorTools
             sb.AppendLine($"Generated {System.DateTime.Now:yyyy-MM-dd HH:mm} by `Lulu/Calibration Bench`. {Trials} attempts per cell. Time = seconds until calibrated, counting failed holds and ~{WalkBack:0} s to walk back after each failure; median, with the 90th percentile in brackets. Fails = average failures before success. Target = the 0.4 table. Simulated players are not people: this checks whether the numbers are in the right range, not whether the method feels right.");
             sb.AppendLine();
 
-            foreach (CalMethod m in System.Enum.GetValues(typeof(CalMethod)))
+            // the chosen method first, then the lab's others
+            var order = new List<CalMethod> { CalibrationManager.DefaultMethod };
+            foreach (CalMethod m in System.Enum.GetValues(typeof(CalMethod))) if (m != CalibrationManager.DefaultMethod) order.Add(m);
+            var verdict = new StringBuilder();
+            bool allIn = true;
+            foreach (CalMethod m in order)
             {
-                sb.AppendLine($"## {CalibrationMethod.Create(m).Name}");
+                bool chosen = m == CalibrationManager.DefaultMethod;
+                sb.AppendLine($"## {CalibrationMethod.Create(m).Name}{(chosen ? " (the game's method)" : " (lab only)")}");
                 sb.AppendLine();
                 sb.Append("| Sound | Target |");
                 foreach (var p in players) sb.Append($" {p.name}: time | fails |");
@@ -65,7 +77,8 @@ namespace Lulu.EditorTools
                 sb.AppendLine();
                 foreach (var s in sounds)
                 {
-                    sb.Append($"| {s.name} | ~{s.targetSec:0} s |");
+                    float target = Tuning.I.For(s.kind).targetSeconds;
+                    sb.Append($"| {s.name} | ~{target:0} s |");
                     foreach (var p in players)
                     {
                         var times = new List<float>(); float fails = 0; int gaveUp = 0;
@@ -79,6 +92,13 @@ namespace Lulu.EditorTools
                         string tStr = times.Count == 0 ? "never" : $"{Pct(times, 0.5f):0.0} ({Pct(times, 0.9f):0})";
                         if (gaveUp > 0) tStr += $", {gaveUp}/{Trials} gave up";
                         sb.Append($" {tStr} | {fails / Trials:0.0} |");
+                        if (chosen && p.name == "average")
+                        {
+                            float med = times.Count == 0 ? float.PositiveInfinity : Pct(times, 0.5f);
+                            bool ok = gaveUp == 0 && Mathf.Abs(med - target) <= target * InRange && fails / Trials <= MaxFails;
+                            allIn &= ok;
+                            verdict.AppendLine($"- {s.name}: {med:0.0} s against ~{target:0} s, {fails / Trials:0.0} fails: {(ok ? "in range" : "OUT OF RANGE")}");
+                        }
                     }
                     sb.AppendLine();
                 }
@@ -89,9 +109,16 @@ namespace Lulu.EditorTools
             }
             Object.DestroyImmediate(draw.gameObject);
             Object.DestroyImmediate(go);
+            sb.AppendLine("## Verdict for the game's method");
+            sb.AppendLine();
+            sb.AppendLine($"The average player, against the 0.4 table: within ±{InRange * 100:0}% of the target time and at most {MaxFails:0} failure per sound.");
+            sb.AppendLine();
+            sb.Append(verdict);
+            sb.AppendLine();
+            sb.AppendLine(allIn ? "BENCH_RESULT: IN_RANGE" : "BENCH_RESULT: OUT_OF_RANGE");
             Directory.CreateDirectory("Docs");
             File.WriteAllText("Docs/calibration_bench.md", sb.ToString());
-            Debug.Log("[Lulu] bench written to Docs/calibration_bench.md");
+            Debug.Log("[Lulu] bench written to Docs/calibration_bench.md: " + (allIn ? "IN_RANGE" : "OUT_OF_RANGE"));
         }
 
         static float Pct(List<float> sorted, float q) => sorted[Mathf.Clamp(Mathf.RoundToInt(q * (sorted.Count - 1)), 0, sorted.Count - 1)];
@@ -100,11 +127,12 @@ namespace Lulu.EditorTools
         {
             var rng = new System.Random(seed);
             src.toneHz = s.hz; src.kind = SoundKind.None;
+            var d = Tuning.I.For(s.kind);
             float total = 0f; int fails = 0;
             while (total < GiveUp)
             {
                 var method = CalibrationMethod.Create(m);
-                var c = new CalContext { source = src, special = CalSpecial.Normal, overlap = s.overlap, moving = s.moving, holdSeconds = s.hold, roughness = s.rough, pulseRate = 1.3f, waveLength = s.len, draw = draw, rng = rng };
+                var c = new CalContext { source = src, special = CalSpecial.Normal, overlap = s.overlap, moving = s.moving, holdSeconds = d.holdSeconds, roughness = d.roughness, pulseRate = 1.3f, waveLength = d.waveLength, closeSeconds = d.closeSeconds, cannotFail = s.kind == SoundKind.Hum, draw = draw, rng = rng };
                 method.Begin(c);
                 Vector2 cmd = Vector2.zero;
                 float wobble = (float)rng.NextDouble() * 10f;
@@ -133,7 +161,8 @@ namespace Lulu.EditorTools
         {
             var rng = new System.Random(5);
             var method = CalibrationMethod.Create(m);
-            var c = new CalContext { source = src, special = sp, holdSeconds = 2f, roughness = 0.3f, waveLength = 0.5f, draw = draw, rng = rng };
+            var d = Tuning.I.For(sp == CalSpecial.Wind ? SoundKind.Wind : SoundKind.None);
+            var c = new CalContext { source = src, special = sp, holdSeconds = d.holdSeconds, roughness = d.roughness, waveLength = d.waveLength, closeSeconds = d.closeSeconds, draw = draw, rng = rng };
             method.Begin(c);
             for (float t = 0; t < 30f; t += Dt)
             {

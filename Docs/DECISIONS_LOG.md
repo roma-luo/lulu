@@ -14,4 +14,6 @@
 | 8 | 2026-11-11 | Plan v4 的分工（Eva 做全部美术）和里程碑（11/22 音乐和人声进游戏）与 DECISIONS 不一致 | 按 DECISIONS：模型全部由 CLI 在 Blender 里做；这一轮不做音乐。Plan 的日期照旧用 | DECISIONS 优先 | — |
 | 9 | 2026-11-11 | 片尾名单现在写「Eva — art, worlds, characters / Roma — engine, sound, systems」，和现在的实际分工不一样 | 不改，留给 Roma | 署名是人的事，不是 CLI 该定的 | `EpilogueScript.credits` |
 | 10 | 2026-11-11 | CLAUDE §3 要跑 EditMode 测试，但工程里没有任何测试，也没有程序集定义 | 测试放在 `Assets/Lulu/Editor/Tests/`，用 Unity 自带的 Test Framework（manifest 里已有，不算新增 package）。不为此把游戏代码拆成 asmdef | 拆 asmdef 要改所有脚本的编译方式，风险大、收益小 | 删掉这个文件夹 |
+| 12 | 2026-11-11 | F + A 的「合太快」怎么量 | 定一个「安全手速」（`Tuning.safeCloseSpeed`，每秒约 200 像素的鼠标移动），所有声音共用；难的声音不是要求更慢，而是要推更远（`closeSeconds`）。合上以后手会「扣住」，轻微抖动不会再张开。没对上节拍时声音胀大把手顶开（`swellGap`） | 「慢慢合」的慢应该是同一个慢，玩家学一次就会；难度只体现在时间长短上，和叙事 0.4 的表一致。扣住是为了不惩罚手抖（§10） | `Tuning` 里这几个值；`MethodCloseTune` |
+| 13 | 2026-11-11 | 按 DECISIONS，塔底是盖在音乐厅上面的穹顶，由一圈柱子托着。但 TECH_PLAN §3 里塔轴在 z 1930，音乐厅中心在 z 1830，差 100 米 | 把塔轴挪到音乐厅中心（z 1830）。先改 TECH_PLAN §3，再改代码。Z 范围（1680–2100）不变。螺旋阶梯改成贴着柱廊内侧往上绕（约 100 阶、升 30 米），入口在音乐厅对面，往下正好看得到音乐厅 | 不挪的话「穹顶盖在音乐厅上面」做不出来；挪了以后叙事「往下能看到音乐厅的光一圈圈变小」反而更对 | `World.TowerAxis` 一个常量；`SceneBuilder.BuildTower/BuildHallTower` |
 | 11 | 2026-11-11 | CLAUDE §4「实体萤火虫同屏不超过约 500」，代码的缓冲区上限是 900 | 上限改成 500。现在实际最多一百多只，不影响画面 | 让不变量由代码保证，而不是靠运气 | `FireflySwarm.MaxEntities` |

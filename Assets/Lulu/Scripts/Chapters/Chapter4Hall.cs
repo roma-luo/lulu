@@ -77,6 +77,8 @@ namespace Lulu
             var order = new List<FireflyColumn>();
             for (int i = Swarm.columns.Count - 1; i >= 0; i--) if (!Swarm.columns[i].river) order.Add(Swarm.columns[i]);
             var riverCol = Swarm.columns.Find(c => c.river);
+            var tune = Tuning.I;
+            absorbSeconds = tune.absorbSeconds;
             float gap = absorbSeconds / Mathf.Max(1, order.Count);
             var steps = Lulu.GetComponent<LuluFootsteps>();
             for (int i = 0; i < order.Count; i++)
@@ -90,10 +92,10 @@ namespace Lulu
                 yield return Tween(gap, u =>
                 {
                     float f = Mathf.Lerp((float)i / order.Count, frac, u);
-                    Body.grey = f * 0.6f;
-                    PostFX.I.desaturate = -f * 0.55f;
-                    Lulu.speedScale = Mathf.Lerp(1f, 0.6f, f);
-                    if (steps != null) steps.heavy = f > 0.3f;
+                    // K04: the three ways he darkens, each with its own switch in the tuning asset
+                    if (tune.darkenShell) Body.grey = f * tune.hallGrey;
+                    if (tune.darkenSaturation) PostFX.I.desaturate = f * tune.hallDesaturate;
+                    if (tune.darkenSteps) { Lulu.speedScale = Mathf.Lerp(1f, tune.hallSlowTo, f); if (steps != null) steps.heavy = f > 0.3f; }
                 });
             }
             yield return new WaitUntil(() => Swarm.WhiteColumnCount == 0);

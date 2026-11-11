@@ -8,7 +8,9 @@
 - 「画面」两个字单独出现，表示逻辑已做、现在是灰盒几何体，正式画面归 M3。
 - 怎么验证：`AP` = autopilot 日志里的行；`截图` = autopilot 截图；`Bench` = `Docs/calibration_bench.md`；`测试` = EditMode 测试。
 
-统计（2026-11-11 首次审计，`python Tools/coverage_stats.py` 重新数）：▸ 共 121 条：已做 82，部分 30，没做 0，不符 3，音乐轮 6。G 条目 40 条：已做 25，部分 6，没做 5，不符 3，另 1 条（G-34 时长）看 PROGRESS。
+统计（`python Tools/coverage_stats.py` 重新数）：
+- 2026-11-11 首次审计：▸ 121 条：已做 82，部分 30，没做 0，不符 3，音乐轮 6。G 40 条：已做 25，部分 6，没做 5，不符 3。
+- 2026-11-11 M1 + M2-1 之后：▸ 已做 94，部分 20，没做 0，不符 1（4-02 塔脚），音乐轮 6。G：已做 36，部分 3（G-29、G-38、G-39，都是画面），另 1 条（G-34 时长）看 PROGRESS。
 
 「没做」是 0 不等于做完了：这一版灰盒每条 ▸ 都能触发，缺的是 G 条目（调音方式 F + A、配置资产、多余的提示文字、远处的八音盒、静音测试）、按 DECISIONS 重建的河和塔脚、以及全部正式画面。
 
@@ -21,43 +23,43 @@
 | G-01 | 0.3 | 默认镜头：身后 2.4 m、高约 1.5 m、右偏 0.4 m、FOV 55° | C01 | 已做 | `LuluCamera.cs` `CamProfile.Default` | 截图 ch1 |
 | G-02 | 0.3 | 鼠标绕 Lulu 转一整圈，转到正面看得到整支队列 | C10 | 已做 | `LuluCamera.LateUpdate` | 真人测（PLAYTEST_ASKS） |
 | G-03 | 0.3 | 调音时镜头推近双手、背景虚化、边缘压暗、世界声音压低 70%；松手 0.5 秒内回位 | C06 | 已做 | `CalibrationManager.Begin/EndSession`，`PostFX.focus`，`LuluAudio.WorldDuckTarget` | 截图 `cal_*`（human 模式） |
-| G-04 | 0.3 | 全片不切镜头，所有演出都是同一台镜头推拉摇移 | N01 | 部分：尾声「流星→塔顶」用了 0 秒混入，是一次硬切 | `EpilogueScript.Run` 第 100 行 `SetOverride(…, 0f)` | 看尾声截图序列 |
+| G-04 | 0.3 | 全片不切镜头，所有演出都是同一台镜头推拉摇移 | N01 | 已做：尾声从荒原回塔顶改成同一台镜头 7 秒飞回去，不再硬切 | `EpilogueScript.Run` 第 100 行 `SetOverride(…, 0f)` | 尾声联系表 |
 | G-05 | 0.3 | 按键表：WASD、Shift、鼠标、RMB、LMB、Tab、Esc | C02 | 已做 | `LuluInput.cs` | AP human 模式 |
 | G-06 | 0.3 | 第四、五章不能小跑 | C03 | 已做 | `Chapter4Hall.Run` `canJog=false`，`Chapter5Tower.Run` | 读代码 |
 | G-07 | 0.3 | 引路：橘色前方约 4 m 停下等；第二章结尾起小狗前方约 6 m 回头等 | C09 | 已做 | `Chapter1Wasteland.Update`，`MechDog` `DogMode.Guide` | 截图 ch1/ch2 |
 | G-08 | 0.3 | 不存档，没有章节选择 | N05 C12 | 已做（`-chapter` 只是测试入口，菜单上没有） | `GameFlow.cs` | 读代码 |
-| G-09 | 0.3 | 设置：音乐 / 音效 / 人声音量，鼠标灵敏度，Y 轴反转；没有字幕选项 | C12 | 已做 | `GameUI.DrawSettings`，`Settings.cs` | 截图（待补一张菜单截图） |
+| G-09 | 0.3 | 设置：音乐 / 音效 / 人声音量，鼠标灵敏度，Y 轴反转；没有字幕选项 | C12 | 已做 | `GameUI.DrawSettings`，`Settings.cs` | 截图 `settings` |
 | G-10 | 0.4 | 通用流程 1–5：3 m 内发微光、双手抬起、合拢、形状、叮咚成萤火虫 | C08 | 已做 | `CalibrationManager.UpdateIdle/Begin/EndSession`，`SoundSource.Highlight` | AP `hold … -> Success` |
-| G-11 | 0.4 / 0.9 | `Hold RMB · Listen` 全片只出现一次，此外没有任何提示文字 | G02 G03 | **不符**：灰盒阶段还有两行多余文字（调音时的操作说明、`Tab · Sound Book`） | `CalibrationManager.GreyboxHints`、`OnGUI` | 截图里不能有这两行 |
-| G-12 | 0.4 + DECISIONS | 调音方式默认 F + A（上下合拢，左右调快慢，对上节拍光点后保持；合太快 = 失败） | C04 | **没做**：只有 A、C、F、H 四个单独的方式，默认是 A，而且读的是每台机器的 PlayerPrefs | `CalibrationMethod.Create`，`CalibrationManager.Awake` | Bench + AP human |
-| G-13 | 0.4 | 难度表：5 / 8 / 15 / 15 / 30 秒，可选 5–10 秒 | C05 | 部分：四个旧方式的 Bench 都比目标短（交谈约 10 秒，目标 30） | `SoundSource` 的 hold / rough 数值，`SceneBuilder.Spaces.cs` | Bench 对 0.4 表 |
-| G-14 | 0.4 | 失败规则：断弦、声音飞回声源、走回去能重来；移动声源离开约 3 m 滑走；没有别的惩罚 | C07 | 已做（A/C/F/H）；F + A 的规则还没有 | `CalibrationManager.EndSession` `Fail`，`UpdateSession` slip | Bench「fails」列 |
+| G-11 | 0.4 / 0.9 | `Hold RMB · Listen` 全片只出现一次，此外没有任何提示文字 | G02 G03 | 已做：游戏里永远不开，只有实验室面板能打开 | `CalibrationManager.GreyboxHints`、`OnGUI` | 测试 `TheGamesMethod_IsFPlusA`；截图里没有多余文字 |
+| G-12 | 0.4 + DECISIONS | 调音方式默认 F + A（上下合拢，左右调快慢，对上节拍光点后保持；合太快 = 失败） | C04 | 已做：`MethodCloseTune`，`CalibrationManager.DefaultMethod`，不再读 PlayerPrefs | `CalibrationMethod.Create`，`CalibrationManager.Awake` | 测试 `TheGamesMethod_IsFPlusA`；AP `hold … with FA_CloseTune` |
+| G-13 | 0.4 | 难度表：5 / 8 / 15 / 15 / 30 秒，可选 5–10 秒 | C05 | 已做：数值在 `Tuning.difficulty`；模拟的普通玩家 3.9 / 6.7 / 12.3 / 12.1 / 24.5 秒，对 5 / 8 / 15 / 15 / 30 | `SoundSource` 的 hold / rough 数值，`SceneBuilder.Spaces.cs` | Bench `BENCH_RESULT: IN_RANGE` |
+| G-14 | 0.4 | 失败规则：断弦、声音飞回声源、走回去能重来；移动声源离开约 3 m 滑走；没有别的惩罚 | C07 | 已做：F + A 只有一种失败（合太快，或没对上时硬合）；移动声源约 3 m 滑走照旧 | `CalibrationManager.EndSession` `Fail`，`UpdateSession` slip | 测试 `FA_ClosingTooFast_SqueezesItOut`；Bench fails 0.0 |
 | G-15 | 0.4 | 四次不会失败：橘色、顺着接、风、塔顶；另外教学（低鸣）不会断 | C07 | 已做 | `CalibrationMethod.Release`，各 `Method*.Tick`，`UpdateSession` 第 156 行 | Bench「Story cases」行 |
-| G-16 | 0.4 附录 A | F + A 的五种特殊情况：调不准、交谈重叠、顺着接、风散开、塔顶不用调 | C04 | **没做**（F 和 A 各自都有，组合没有） | — | Bench + 实验室 |
+| G-16 | 0.4 附录 A | F + A 的五种特殊情况：调不准、交谈重叠、顺着接、风散开、塔顶不用调 | C04 | 已做 | — | 测试 `FA_Impossible…`、`FA_Overlap…`、`FA_Join…`、`FA_Wind…`、`FA_Summit…` |
 | G-17 | 0.5 | 开场队列约 4 列、每列十几只 | D01 | 已做 | `Story.StartingQueue` | 截图 ch1 |
 | G-18 | 0.5 | 每种新声音开一个新列，从 1 只开始 | D02 | 已做 | `CalibrationManager.EndSession`，`FireflySwarm.AddColumn` | AP + 截图 |
 | G-19 | 0.5 | 队列形状：身后 0.8 m、高 1.6 m 起，斜向后上，横向 ±1.2 m；离镜头 0.6 m 内淡出 | D03 | 已做 | `FireflySwarm.SlotTarget`，`FireflyAdditive.shader` `_NearFade` | 截图 |
 | G-20 | 0.5 | 冷白是一个色族，每列略有色差；整支队列约每秒同步闪一次 | D03 | 已做 | `FireflySwarm.Blink`，`Story.PagesColor/TalkColor` | 截图 |
 | G-21 | 0.5 | 队列和声，收得越多越厚；音乐厅里一层层消失 | D04 | 已做（合成音占位） | `QueueHarmony.cs` | 听（PLAYTEST_ASKS） |
-| G-22 | 0.5 | 橘色：闪得晚、晚多少不固定、轨迹不规则；两只靠近时一长一短「说话」；不进任何列 | D05 F02 | 部分：「说话」只在图书馆那一场由脚本打开，平时两只靠近不会自己对闪 | `FireflySwarm.UpdateOranges/LateUpdate` `talk` | 截图 ch2 |
+| G-22 | 0.5 | 橘色：闪得晚、晚多少不固定、轨迹不规则；两只靠近时一长一短「说话」；不进任何列 | D05 F02 | 已做：两只橘色靠近到 0.5 m 就自己一长一短对闪 | `FireflySwarm.UpdateOranges/LateUpdate` `talk` | 截图 ch2 之后 |
 | G-23 | 0.5 | 「河」列：不排直、中心白边缘橘、沿波浪走、音乐厅收不走 | D07 | 已做 | `FireflySwarm.RiverTarget/Absorb` | 截图 ch3/ch4 |
-| G-24 | 0.5 | 同屏实体萤火虫不超过约 500，其余粒子 | D06 | 已做（实体实际不到 200，云另算，上限 6000） | `FireflySwarm.EntityCount`，`MaxCloud` | AP `fps … fireflies N + cloud M` |
-| G-25 | 0.6 | 平时画面上没有任何 UI | G03 N04 | **不符**：同 G-11 | 同 G-11 | 同 G-11 |
+| G-24 | 0.5 | 同屏实体萤火虫不超过约 500，其余粒子 | D06 | 已做：上限 500，来自 `Tuning.maxEntities` | `FireflySwarm.EntityCount`，`MaxCloud` | 测试 `TuningDefaults…`；AP `fps … fireflies N` |
+| G-25 | 0.6 | 平时画面上没有任何 UI | G03 N04 | 已做：同 G-11 | 同 G-11 | 同 G-11 |
 | G-26 | 0.6 | Tab 打开声音册：暂停、压暗、镜头不动、一页一列、英文名和只数、选中时播放；橘色一页只写「—」 | G03 | 已做 | `GameUI.DrawBook/Pages/PlayPage` | AP human `book open: True` + 截图 `book` |
-| G-27 | 0.6 | 第四章被吸走的列在声音册里变空：名字还在，声音没了 | G03 | 已做 | `GameUI.Pages` `empty`，`PlayPage` | 第四章里开一次声音册截图（待补） |
+| G-27 | 0.6 | 第四章被吸走的列在声音册里变空：名字还在，声音没了 | G03 | 已做 | `GameUI.Pages` `empty`，`PlayPage` | 截图 `book_emptied_page` |
 | G-28 | 0.6 | Tab 或 Esc 关闭；第五章起不能打开 | — | 已做 | `GameUI.Update`，`Game.soundBookAllowed` | 读代码 |
 | G-29 | 0.7 | 三段回忆统一：暖橘色、轻微失焦、动作慢半拍；各用一种载体（书页 / 涟漪 / 萤火虫的光） | E03 | 部分：三段的色调和失焦有了（`PostFX.memory`），载体都还是橘色几何体 | `PostFX.memory`，三个章节脚本 | 截图 |
 | G-30 | 0.8 | 叮咚全片同一对五度音，每次一样；第三章顺着接时不响 | F03 | 已做 | `Synth.DingDong`，`Chapter3River.OnJoined` | 读代码 |
-| G-31 | 0.8 | 0 和 1 的八音盒从荒原起就在极远处响，越靠近塔越清楚 | F04 | **没做**：只在开场响一个音，第一到三章没有 | `Chapter1Wasteland.Run` 第 57 行 | 听；代码里要有一个随 Z 变响的层 |
+| G-31 | 0.8 | 0 和 1 的八音盒从荒原起就在极远处响，越靠近塔越清楚 | F04 | 已做：`far_box` 层，音量随 Lulu 的 Z 从很轻到清楚，第一到三章都在，第四章由 `ch4_box` 接上（合成音占位） | `Chapter1Wasteland.Run` 第 57 行 | 听（PLAYTEST_ASKS） |
 | G-32 | 0.8 | 没调过的声音是写实录音，调准以后变成乐器 | F07 | 已做（合成音占位，名字和 `Synth.cs` 对齐） | `Synth.Raw/Tuned` | 音乐轮换文件 |
-| G-33 | 0.9 | 画面文字只有：提示一次、坡顶 `LULU`、片尾名单、暂停菜单、声音册 | G02 M05 | **不符**：同 G-11 | 同 G-11 | 同 G-11 |
+| G-33 | 0.9 | 画面文字只有：提示一次、坡顶 `LULU`、片尾名单、暂停菜单、声音册 | G02 M05 | 已做：同 G-11 | 同 G-11 | 同 G-11 |
 | G-34 | 0.10 | 时长 6 / 7 / 8 / 6 / 8 / 3，共 38 分钟 | N02 K01 | 见 PROGRESS 的时长表 | `ChapterTimer` | AP `minutes …` |
-| G-35 | CLAUDE §1 | 所有「待测」数值集中在一个可调的配置资产里 | — | **没做**：数值散在各脚本的字段和常量里 | — | 有一个 `Tuning` 资产，脚本里不再有魔法数 |
-| G-36 | 0.3 | Esc 暂停：继续、设置、退出 | C12 | 已做 | `GameUI.DrawPause` | 截图（待补） |
+| G-35 | CLAUDE §1 | 所有「待测」数值集中在一个可调的配置资产里 | — | 已做：`Assets/Lulu/Resources/Tuning.asset`（`Tuning.cs`），镜头、队列、调音、引路、K04、G01、各章数值 | — | 测试 `TuningDefaults_AreTheNarrativesNumbers` |
+| G-36 | 0.3 | Esc 暂停：继续、设置、退出 | C12 | 已做 | `GameUI.DrawPause` | 截图 `pause` |
 | G-37 | 0.2 | Lulu 身高 1.1 m，所有比例照这个搭 | B01 | 已做 | `LuluBody.Height`，`CharacterModel.Fit` | 截图 |
 | G-38 | 0.2 | 其他机器人统一白色、光滑、无脸的人形 | B09 | 部分：现在是白色胶囊体，没有人形 | `RobotRings`，`SceneBuilder.BuildLibrary` | 画面（M3） |
 | G-39 | 0.2 | Lulu 第四、五章外壳变灰、剥落成沙，镜头里一直看得清 | B03 | 部分：整体变灰和掉粉有了，没有「从边缘开始」和剥落 | `LuluBody.grey/peel` | 画面（M3） |
-| G-40 | CLAUDE §6 | 第五章摔倒后绝对静音，用测试保证 | L04 | **没做**：逻辑在（`LuluAudio.Master = 0`），测试没有，工程里还没有测试程序集 | `Chapter5Tower.Run` 第 99 行 | 测试 |
+| G-40 | CLAUDE §6 | 第五章摔倒后绝对静音，用测试保证 | L04 | 已做：`LuluAudio.AbsoluteSilence`（总线归零 + 监听器归零） | `Chapter5Tower.Run` 第 99 行 | 测试 `AbsoluteSilence_…` 三条 |
 
 ---
 
@@ -67,17 +69,17 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 1-01 | 195 | 开场约 25 秒一个连续镜头：黑屏风声、八音盒、贴地看干草、跟萤火虫穿过队列、落到背后、自动走 4 秒后交出控制 | H01 | 已做 | `Chapter1Wasteland.Run`、`OpeningPose` | 截图 ch1 前几张 |
 | 1-02 | 202 | 开场定为这一版 | 附录 B2 | 已做 | 同上 | 同上 |
-| 1-03 | 206 | 白塔是唯一地标，除塔内外每个场景都看得见 | — | 已做（第一章）；河前半段按 DECISIONS 是有意的例外 | `SceneBuilder.BuildTower`（Boot 常驻） | 每章截图里找塔 |
+| 1-03 | 206 | 白塔是唯一地标，除塔内外每个场景都看得见 | — | 已做：除河的划船段（DECISIONS 的有意例外）和塔内，每个空间都看得见塔 | `SceneBuilder.BuildTower`（Boot 常驻） | 联系表：02–06 格看不见，07 格起看得见 |
 | 1-04 | 210 | 队列按 0.5 排，转到正面能看到全部 | D01 | 已做 | `Story.StartingQueue` | 截图 |
 | 1-05 | 214 | 教学：石缝 3 m 内渗光，双手抬起，唯一一次提示 | C08 | 已做 | `CalibrationManager.UpdateIdle/OnGUI` | 截图 |
-| 1-06 | 216 | 按住右键蹲下合拢，最简单的一次，约 5 秒 | C05 | 部分：流程在，默认方式还不是 F + A | `CalibrationManager.Begin` | Bench Hum |
+| 1-06 | 216 | 按住右键蹲下合拢，最简单的一次，约 5 秒 | C05 | 已做 | `CalibrationManager.Begin` | Bench Hum 3.9 秒；测试 `FA_TheFirstSoundNeverBreaks` |
 | 1-07 | 218 | 不调也能走；橘色事件要等这次调完 | — | 已做 | `Run` `WaitUntil(hum.collected)` | 读代码 |
-| 1-08 | 224 | 叮咚，形状缩成一只冷白萤火虫，飞进队列成为新列第一只 | D02 | 部分：萤火虫从掌心飞进新列有了，形状「缩成一只」的收缩没有 | `CalibrationManager.EndSession` | 截图 |
+| 1-08 | 224 | 叮咚，形状缩成一只冷白萤火虫，飞进队列成为新列第一只 | D02 | 已做：调准后形状在掌心收成一点，再飞进队列 | `CalibrationManager.EndSession` | 截图（human 模式 `cal_*` 之后一帧，待真人确认看得清） |
 | 1-09 | 228 | 约 2 秒后，右侧约 5 m 草茎间碎音，一点橘光乱跳 | — | 已做 | `Run` 第 79–86 行 | AP |
 | 1-10 | 232 | 不捧它会自己飞来一直闪、跟着走；风滚草要等捧过它 | H03 | 已做 | `Run` 第 89–99 行 | 读代码 |
 | 1-11 | 234 | 第二次调音注定调不准，约 8 秒或松手结束 | C07 | 已做 | 各 `Method*` 的 `Impossible` 分支 | Bench「impossible ends after 8.0 s」 |
 | 1-12 | 241 | 「错误」不出字；默认系统提示音，备选无声 | G01 | 已做（实验室里可切换） | `Story.PlayError` | 听 |
-| 1-13 | 247 | 从指缝里漏出去（推近时看得到它钻出来），飞到队尾，不进列 | — | 部分：飞到队尾有了；结束时调音特写已经收回，看不到「从指缝钻出来」 | `Run` 第 102–104 行 | 截图 |
+| 1-13 | 247 | 从指缝里漏出去（推近时看得到它钻出来），飞到队尾，不进列 | — | 已做：结束后特写多留 0.9 秒，橘色从合拢的手里出来再飞向队尾 | `Run` 第 102–104 行 | 真人确认（PLAYTEST_ASKS） |
 | 1-14 | 249 | 它就是那只能单独交互的实体 | A07 | 已做 | `FireflySwarm.First` | 读代码 |
 | 1-15 | 253 | 全片第一次起风：尘土和干草动起来，风底噪变成有方向的风 | — | 部分：尘土粒子和风声有了，地上的干草还是不动的方块 | `MakeWindDust`，`Synth.WindLoop` | 截图 |
 | 1-16 | 255 | 风滚草从左前方滚过，约 3 m/s，要小跑才跟得上 | H04 | 已做 | `SendTumbleweed` | AP |
@@ -94,18 +96,18 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 2-01 | 310 | 进门站在圆形大厅，三条走廊都开着；翻书和脚步顺序自由；交谈最后（之前两个旧机器人关机） | I02 | 已做 | `Chapter2Library.Run`，`SetOldRobots` | AP |
 | 2-02 | 316 | 进门只有翻书声（左），脚步在右边深处很轻；橘色不引路只飞在身边 | — | 已做 | `Run` 第 44–50 行 | 听 |
-| 2-03 | 320 | 翻书：静止的声音，约 15 秒，让翻动间隔一样 | I03 | 部分：能调；时长比目标短，等 F + A 和难度表 | `SoundSource` Pages | Bench Pages |
+| 2-03 | 320 | 翻书：静止的声音，约 15 秒，让翻动间隔一样 | I03 | 已做 | `SoundSource` Pages | Bench Pages 12.3 秒 |
 | 2-04 | 326 | 新开一列偏淡黄；翻书成为四分音符层 | — | 已做（层是合成音占位 `ch2_pages`） | `Run` 第 56 行 | 截图 |
 | 2-05 | 330 | 借书机器人约 1 m/s 巡回，每个书架停 2 秒，一直循环 | — | 已做 | `PathMover`，`SceneBuilder.BuildLibrary` | 截图 |
 | 2-06 | 334 | 脚步：身后 2.5 m 内按住，边走边调；它停下时调音暂停；超过 3 m 失败 | — | 已做 | `SoundSource.paused/slipRadius`，`CalibrationManager.UpdateSession` | AP |
 | 2-07 | 338 | 新开一列；加入八分音符层 | — | 已做（`ch2_steps`） | `Run` 第 57 行 | 截图 |
 | 2-08 | 340 | 两个都收齐，深处书柜后面亮起微光：旧机器人开机 | — | 已做 | `SetOldRobots(true)` | 截图 |
 | 2-09 | 344 | 开机后开始交谈，像人话但听不清；橘色开始往那边飘 | I07 | 已做 | `Run` 第 62–65 行，`Synth.Raw(Conversation)` | 听 |
-| 2-10 | 348 | 交谈两段重叠约 30 秒：先分开，再分别调准 | — | 部分：两步都有；时长约 10 秒，等 F + A | 各 `Method*` 的 `overlap` 分支 | Bench Conversation |
+| 2-10 | 348 | 交谈两段重叠约 30 秒：先分开，再分别调准 | — | 已做：先左右拖开，再对第一个合拢保持，手张开，再对第二个 | 各 `Method*` 的 `overlap` 分支 | Bench Conversation 24.5 秒；测试 `FA_Overlap…` |
 | 2-11 | 356 | 新开一列偏暖白；和声铺底；三层都在 | — | 已做（`ch2_talk`） | `Run` 第 69 行 | 截图 |
 | 2-12 | 360 | Lulu 自动转身约半圈，不夺走控制 | — | 已做 | `TurnAround` | 读代码 |
 | 2-13 | 364 | 走出约 3 步或停 3 秒触发 | — | 已做 | `Run` 第 75–76 行 | 读代码 |
-| 2-14 | 370 | 橘色和「交谈」萤火虫一长一短对闪；镜头缓缓推近 | D05 | 部分：橘色在长短闪，「交谈」那只还是跟着队列同步闪，不是对闪 | `Run` 第 79–89 行，`FireflySwarm.LateUpdate` | 截图 |
+| 2-14 | 370 | 橘色和「交谈」萤火虫一长一短对闪；镜头缓缓推近 | D05 | 已做：橘色长闪，新的交谈萤火虫短闪回应 | `Run` 第 79–89 行，`FireflySwarm.LateUpdate` | 截图 ch2 对闪 |
 | 2-15 | 374 | 按住右键伸手，不按 5 秒后自己伸；指尖快碰到时下一段开始 | I04 | 已做 | `Run` 第 92–96 行 | AP `phase: reach` |
 | 2-16 | 378 | 节拍错开半拍，小禾主题动机第一次完整出现 | F02 | 音乐轮（触发点 `Music.Set("theme")` 在） | `Run` 第 100 行 | — |
 | 2-17 | 382 | 周围书架上的书页同时飞起停在半空；12–15 只橘色从书页间钻出来绕着转 | I05 | 部分：书页是在 Lulu 周围凭空生成的，不是从书架上飞出来；13 只橘色有了 | `PagesFly` | 截图 |
@@ -125,8 +127,8 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 3-01 | 456 | 后门外短石阶，岸边停着小木船 | — | 已做 | `SceneBuilder.BuildLibrary/BuildRiver` | 截图 |
 | 3-02 | 460 | 走到船上就上船，自动坐下，小狗跳上船头；镜头换到船上 | — | 已做 | `Chapter3River.Run` 第 52–60 行 | 截图 ch3 |
-| 3-03 | 464 | 划船段约 3.5 分钟、前 500 m：W 划、A/D 转；船速 = 基础 + 收集加速；鱼都朝塔游 | J01 | **不符**（空间）：玩法已做；河道是直的、没有荷叶顶，要按 DECISIONS 重建成弯溪 | `Boat.cs`，`RiverLife`，`SceneBuilder.BuildRiver` | 截图对 `LULU-river.jpg` |
-| 3-04 | 468 | 声源两岸各约 6 个共约 12 个，离岸 2 m 内发光；船靠近约 3 m 减速；右键捧起 | — | 部分：12 + 6 个都在，但只有一个发光小球，没有对应的花瓣、圆球、鱼、芦苇 | `BuildRiver`，`Chapter3River.Update` `slowNear` | 截图 |
+| 3-03 | 464 | 划船段约 3.5 分钟、前 500 m：W 划、A/D 转；船速 = 基础 + 收集加速；鱼都朝塔游 | J01 | 已做：河道按 DECISIONS 重建（`RiverCourse`：弯溪 → 打开 → 直河），船沿河道走、贴岸会滑开；鱼沿河道朝塔游 | `Boat.cs`，`RiverLife`，`SceneBuilder.BuildRiver` | 联系表 `Logs/run_20261111_river/sheet_c3.jpg` 02–06 格对 `LULU-river.jpg`；AP 划船段无 STUCK |
+| 3-04 | 468 | 声源两岸各约 6 个共约 12 个，离岸 2 m 内发光；船靠近约 3 m 减速；右键捧起 | — | 部分：12 + 6 个声源跟着新河岸摆好了；仍只有一个发光小球，没有对应的花瓣、圆球、鱼、芦苇（M3 模型） | `BuildRiver`，`Chapter3River.Update` `slowNear` | 截图 |
 | 3-05 | 470 | 顺着接：没有标准没有失败，接在前一个后面；不响叮咚，响一个乐句 | J02 F03 | 已做。永不砍相关 | `OnJoined`、`Join`，各 `Method*` 的 `Join` | AP `-> Success` + 无 dingdong |
 | 3-06 | 472 | 小狗在船头朝最近的声源转耳朵、叫 | A08 | 已做 | `Update` 第 264–270 行 | 截图 |
 | 3-07 | 474 | 收多少没有下限：越多越快越亮，少收也能到 | J03 | 已做 | `Boat.bonusPerSound`，`Join` | AP（不收也到终点，待跑一次） |
@@ -135,12 +137,12 @@
 | 3-10 | 484 | 飞驰段约 2.5 分钟：自动加速，A/D 左右偏，经过声源按住右键自动接 | — | 已做 | `Boat.State.Riding`，`Update` 第 275 行 | AP |
 | 3-11 | 488 | 小狗叫声和水花声成为打击乐声部 | — | 音乐轮（触发点 `ch3_perc` 在） | `Run` 第 79 行 | — |
 | 3-12 | 492 | 河面回忆约 30 秒：压低镜头看水面 1.5 秒触发，或 70% 处自动；8 岁的小禾和小狗扑鱼；真小狗冲水面叫 | J04 E02 | 部分：两种触发都在；画面是倒置的橘色胶囊体，不在涟漪里 | `ReflectionMemory` | 截图 |
-| 3-13 | 499 | 按住右键伸手去碰，不按约 8 秒后自己伸；碰到水面倒影碎成满河星光 | — | 部分：现在是 10 秒后才接受右键、18 秒自动，比叙事的约 8 秒长 | `ReflectionMemory` 第 187 行 | AP |
-| 3-14 | 503 | 风来了：两岸的花第一次同时弯腰，船减速，镜头晃；一直吹到玩家捧起它，船不会冲出这一段 | — | **不符**（空间）：逻辑已做；按 DECISIONS 两岸是荷叶和荷花，弯腰的对象要换 | `Wind`，`RiverLife.windBend` | 截图 |
-| 3-15 | 507 | 风：看起来能调而且很容易；快对齐时她的笑声响起，标准自己散开 | J05 | 已做（A/C/F/H）；F + A 待做。永不砍 | 各 `Method*` 的 `Wind` 分支 | Bench「wind laughs」 |
+| 3-13 | 499 | 按住右键伸手去碰，不按约 8 秒后自己伸；碰到水面倒影碎成满河星光 | — | 已做：画面先放约 18 秒，其间 8 秒后右键可伸手；不按的话再过约 8 秒自己伸 | `ReflectionMemory` 第 187 行 | AP |
+| 3-14 | 503 | 风来了：两岸的花第一次同时弯腰，船减速，镜头晃；一直吹到玩家捧起它，船不会冲出这一段 | — | 已做：风来时两岸的荷花一起弯腰，荷叶顶也跟着压低（按 DECISIONS，花换成了荷花） | `Wind`，`RiverLife.windBend` | 截图（风那一刻待补一张） |
+| 3-15 | 507 | 风：看起来能调而且很容易；快对齐时她的笑声响起，标准自己散开 | J05 | 已做 | 各 `Method*` 的 `Wind` 分支 | 测试 `FA_Wind_HerLaughScattersIt…` |
 | 3-16 | 513 | 松开右键就完成；一直不松约 10 秒后自己松开 | — | 已做 | `CalibrationMethod.Release`、`WindAutoRelease` | AP `Wind -> Done` |
-| 3-17 | 519 | 冲向白塔约 1 分钟：橘色大亮盖过冷白；船速最快；控制只剩镜头；塔从远景变成占满画面 | — | 部分：亮度、速度、镜头有了；A/D 还能左右偏；「塔第一次露出来」要等河重建 | `Run` 第 95–103 行 | 截图 |
-| 3-18 | 521 | 河水撞上纯白圆盘瞬间干涸，船搁浅，音乐断崖式停止，不切镜头 | J06 | 部分：搁浅和静音有了；没有水干涸的画面 | `Run` 第 105–112 行 | 截图 ch4 |
+| 3-17 | 519 | 冲向白塔约 1 分钟：橘色大亮盖过冷白；船速最快；控制只剩镜头；塔从远景变成占满画面 | — | 已做：冲刺时 A/D 不再起作用，只剩镜头；塔在划船段看不见，荷叶顶一结束就露出来（07 格），冲刺时占满画面（08 格） | `Run` 第 95–103 行 | 联系表 07、08 格 |
+| 3-18 | 521 | 河水撞上纯白圆盘瞬间干涸，船搁浅，音乐断崖式停止，不切镜头 | J06 | 已做：搁浅那一刻水面落到河床以下，音乐断掉 | `Run` 第 105–112 行 | 截图 ch4 第一张 |
 
 ## 四 · 音乐厅
 
@@ -178,8 +180,8 @@
 | 5-05 | 693 | 外壳剥落成细沙顺着台阶滑下去；「河」列被一只只推远变淡，到 85 阶全看不见 | B03 | 部分：河列淡出有了；沙只是下落的粒子，不沿台阶滑 | `OnStep`，`LuluBody.peel` | 截图 |
 | 5-06 | 697 | 那只橘色停在他上方约 3 阶：他上一阶它上一阶 | — | 已做 | `OnStep` 第 208 行 | 截图 |
 | 5-07 | 703 | 摔倒：约 90 阶起 W 越来越不灵（两下、三下、按住只抬脚、没反应）；约 5 秒后脉冲压下，画面猛地失真，膝盖碎裂摔倒 | L04 | 部分：失灵的四个阶段、脉冲、倒下都有；「膝盖碎裂」没有画面。永不砍 | `StairClimb.Update`，`Run` 第 92–110 行 | AP `phase: stalled` + 截图 |
-| 5-08 | 709 | 摔倒没有声音；从这一刻起所有声音归零，包括 UI 的声音 | — | 部分：`Master = 0` 管住了 LuluAudio、合成器、和声、掌心音；还没有测试（G-40）。永不砍 | `Run` 第 99–100 行 | 测试 |
-| 5-09 | 713 | 心跳般的低音停了 | — | 已做 | `Music.SilenceAll(0f)` | 测试 |
+| 5-08 | 709 | 摔倒没有声音；从这一刻起所有声音归零，包括 UI 的声音 | — | 已做 | `Run` 第 99–100 行 | 测试 `AbsoluteSilence_…` 三条 |
+| 5-09 | 713 | 心跳般的低音停了 | — | 已做 | `Music.SilenceAll(0f)` | 测试 `AbsoluteSilence_ZeroesEveryBusAndEverySource` |
 | 5-10 | 717 | 镜头贴到台阶高度看他伸出的手；橘色落在指尖，慢半拍地闪最后一下 | — | 已做 | `Run` 第 104–119 行 | 截图 |
 | 5-11 | 723 | 全黑全静，一直到玩家按左键；前 6 秒任何输入不响应；40 秒没按，指尖亮起极暗的一点 | L05 | 已做。永不砍 | `Run` 第 122–140 行 | AP `phase: dark` |
 | 5-12 | 733 | 第一声：左键，慢半拍后「哒」；画面只亮一点；等右键再一声「哒」；两声之间停多久都行 | L06 | 已做。永不砍 | `Run` 第 142–150 行 | AP |
@@ -192,7 +194,7 @@
 | 5-19 | 768 | 配乐：大提琴、法国号、竖琴和振翅声爆发，两个主题融成大高潮 | — | 音乐轮（触发点 `ch5_climax` 在） | `Rise` | — |
 | 5-20 | 776 | 托起：不切镜头，先被橘光淹没，然后一起升起、绕塔往上、冲出云层，约 20 秒 | L08 | 已做 | `Rise` 第 307–336 行 | 截图 |
 | 5-21 | 780 | 塔顶：星空、古老的天线、环绕的萤火虫；小狗落在身边；单簧管和钢琴；只能走几步、转镜头 | — | 部分：天线、萤火虫、小狗、限制走动都有；天空没有星星 | `Summit` | 截图 |
-| 5-22 | 784 | 最后一次调音：走到天线旁按住右键；没有标准；掌心里是全部声音按收集顺序排开；不用调 | L09 | 已做（A/C/F/H）；F + A 待做。永不砍 | `Summit`，各 `Method*` 的 `SummitTick/DrawSummit` | AP `phase: summit` |
+| 5-22 | 784 | 最后一次调音：走到天线旁按住右键；没有标准；掌心里是全部声音按收集顺序排开；不用调 | L09 | 已做 | `Summit`，各 `Method*` 的 `SummitTick/DrawSummit` | 测试 `FA_Summit…`；AP `phase: summit` |
 | 5-23 | 791 | 按住时这些声音依次响一遍，每个约 1 秒；可选声音也在里面 | C11 | 已做 | `SummitSequence` | 听 |
 | 5-24 | 795 | 全部响完后合成一个，持续约 3 秒 | — | 已做 | `SummitSequence` | 听 |
 | 5-25 | 803 | 「Lulu。」全片唯一一句人声，不出字幕 | F06 G04 | 音乐轮（触发点 `Synth.LuluVoice` 在，文件名 `lulu_voice`）。永不砍 | `SummitSequence` | — |
@@ -207,7 +209,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | E-01 | 845 | 流星回望：一个连续镜头约 60 秒；钢琴独奏倒着回放 | M01 | 已做（配乐占位 `epilogue`） | `EpilogueScript.Run` 第 62–94 行 | 截图 |
 | E-02 | 849 | 路线：音乐厅（机器人轻轻晃）、夜里的河谷花海、图书馆穹顶、落回荒原；落点是开场走过的地方，绿痕还在 | M04 | 部分：路线对；荒原场景是重新加载的，第一章走出来的绿痕已经没了 | `Run` `path`，`GreenTrail`（随场景卸载） | 截图 |
-| E-03 | 853 | 时间流逝约 40 秒：镜头回到塔顶不动；晨露、雨、苔藓长出来 | M02 | 部分：雨和苔藓（绿球）有了；镜头回塔顶是硬切（G-04）；没有晨露 | `Run` 第 97–124 行 | 截图 |
+| E-03 | 853 | 时间流逝约 40 秒：镜头回到塔顶不动；晨露、雨、苔藓长出来 | M02 | 部分：雨和苔藓（绿球）有了，镜头不再硬切；没有晨露 | `Run` 第 97–124 行 | 截图 |
 | E-04 | 857 | 镜头停在花上约 5 秒 | — | 已做 | `MakeFlower` | 截图 |
 | E-05 | 861 | 黑屏，所有乐器静默 | — | 已做 | `Run` 第 133–135 行 | 截图 |
 | E-06 | 865 | 风声里，最后一小节第一次有人声哼唱 | F01 | 音乐轮（触发点 `Synth.HumLastBar` 在）；这里还没有风声 | `Run` 第 138 行 | — |

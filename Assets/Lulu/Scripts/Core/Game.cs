@@ -43,7 +43,11 @@ namespace Lulu
             flags.Clear();
             Paused = false;
             Time.timeScale = 1f;
+            LuluAudio.AbsoluteSilence(false);
             Settings.Load();
+            // the switches DECISIONS still calls provisional start from the tuning asset; the lab can flip them live
+            Story.StartColumns = Tuning.I.startColumns;
+            Story.ErrorSilent = Tuning.I.errorSilent;
             if (GetComponent<LuluInputDriver>() == null) gameObject.AddComponent<LuluInputDriver>();
         }
 
@@ -79,7 +83,7 @@ namespace Lulu
 
         public static void Mark(Chapter c)
         {
-            float now = Time.unscaledTime;
+            float now = Time.time;      // game time: the same at any autopilot speed, and the menus do not count
             if (last != Chapter.Title && last != Chapter.Lab && last != Chapter.Explore)
             {
                 Minutes[last] = (now - lastTime) / 60f;
@@ -89,7 +93,7 @@ namespace Lulu
             last = c; lastTime = now;
         }
 
-        public static float CurrentMinutes => (Time.unscaledTime - lastTime) / 60f;
+        public static float CurrentMinutes => (Time.time - lastTime) / 60f;
         public static Chapter Current => last;
     }
 }

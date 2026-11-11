@@ -21,6 +21,7 @@ namespace Lulu
         public float heldSpeed = 1.2f;   // the wind: slowed, cannot leave the stretch
         public float endZ = 1672f;
         public float slowNear;           // 0..1, set by the chapter when a sound is within reach
+        public bool steerable = true;    // false in the last rush at the tower: only the camera is the player's (3-17)
 
         public float Speed { get; private set; }
         public float targetRide;
@@ -42,7 +43,7 @@ namespace Lulu
                     break;
                 case State.Riding:
                     want = targetRide > 0 ? targetRide : rideSpeed;
-                    lean = Mathf.Lerp(lean, m.x, dt * 4f);
+                    lean = Mathf.Lerp(lean, steerable ? m.x : 0f, dt * 4f);
                     yawVel = Mathf.Lerp(yawVel, 0f, dt * 2f);
                     break;
                 case State.Held:
@@ -52,16 +53,26 @@ namespace Lulu
             Speed = Mathf.MoveTowards(Speed, want, dt * (state == State.Riding ? 2f : 1.5f));
             if (state == State.Aground || state == State.Docked) { Speed = 0f; yawVel = 0f; }
 
-            // heading: keep pointing down-river within ±35°
+            // heading: within ±35° of the way the stream runs here (it winds: RiverCourse)
+            float z = transform.position.z;
+            float stream = RiverCourse.Yaw(z);
             float yaw = transform.eulerAngles.y; if (yaw > 180f) yaw -= 360f;
-            yaw = Mathf.Clamp(yaw + yawVel * dt, -35f, 35f);
-            if (state == State.Riding || state == State.Held) yaw = Mathf.Lerp(yaw, 0f, dt * 1.5f);
+            yaw = Mathf.Clamp(yaw + yawVel * dt, stream - 35f, stream + 35f);
+            // the current turns the bow with the bends: gently while rowing, firmly when it carries the boat
+            float follow = state == State.Riding || state == State.Held ? 1.5f : (m.sqrMagnitude > 0.01f ? 0.5f : 0f);
+            yaw = Mathf.Lerp(yaw, stream, dt * follow);
             transform.rotation = Quaternion.Euler(0, yaw, -lean * 6f);
             Vector3 p = transform.position + transform.forward * Speed * dt;
-            if (state == State.Riding) p.x += lean * 4f * dt;
-            // stay in the river
-            p.x = Mathf.Clamp(p.x, -riverHalfWidth, riverHalfWidth);
-            if (Mathf.Abs(p.x) >= riverHalfWidth - 0.01f) Speed *= 0.98f;
+            Vector3 tangent = RiverCourse.Tangent(p.z), right = new Vector3(tangent.z, 0f, -tangent.x);
+            if (state == State.Riding) p += right * lean * 4f * dt;
+            // stay in the channel: slide along the bank, losing a little way
+            float room = RiverCourse.HalfWidth(p.z) - 0.9f;
+            float across = RiverCourse.Across(p);
+            if (Mathf.Abs(across) > room)
+            {
+                p -= right * (across - Mathf.Sign(across) * room);
+                Speed *= 0.98f;
+            }
             rowPhase += dt * (1f + Speed);
             p.y = waterY + Mathf.Sin(rowPhase * 1.3f) * 0.04f;
             p.z = Mathf.Min(p.z, endZ);

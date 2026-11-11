@@ -26,6 +26,8 @@ namespace Lulu
             if (Running) return;
             Running = true;
             G.SetChapter(Id);
+            // chapter 1 turns the far music box on itself, once the opening has handed over
+            if (Id == Chapter.Library || Id == Chapter.River) Music.farBox = true;
             StartCoroutine(Run());
         }
 

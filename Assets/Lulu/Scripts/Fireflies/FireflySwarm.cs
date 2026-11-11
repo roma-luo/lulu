@@ -23,6 +23,7 @@ namespace Lulu
         public float shake;          // river column trembling in the hall
         public float slot;           // lateral slot -1..1
         public float fade = 1f;      // 0..1 visibility (ch5: pushed away)
+        public float talk;           // >0: its newest firefly answers an orange one in short blinks (library, 2-14)
     }
 
     public class OrangeFly
@@ -37,6 +38,7 @@ namespace Lulu
         public bool alive = true;
         public float orbitAngle, orbitRadius = 1f, orbitHeight = 1f, orbitSpeed = 1f;
         public float talk;              // >0 while talking to a neighbour
+        public bool talkLong = true;    // which half of the long-short exchange this one blinks
         public float speed = 3f;
         public Color color = new Color(1f, 0.55f, 0.15f);
         public bool syncBlink;          // white strays blink with the queue
@@ -83,7 +85,8 @@ namespace Lulu
 
         ParticleSystem psEntities, psCloud;
         ParticleSystem.Particle[] bufE, bufC;
-        const int MaxEntities = 900, MaxCloud = 6000;
+        int MaxEntities = 500;         // CLAUDE.md §4 and narrative D06: about 500 individual fireflies at most
+        const int MaxCloud = 6000;
         float yawSmoothed;
         Vector3 luluPrev;
         float t;
@@ -97,6 +100,10 @@ namespace Lulu
         void Awake()
         {
             I = this;
+            var tune = Tuning.I;
+            startBack = tune.queueStartBack; startUp = tune.queueStartUp; spread = tune.queueSpread;
+            stepBack = tune.queueStepBack; stepUp = tune.queueStepUp; blinkHz = tune.blinkHz;
+            MaxEntities = Mathf.Max(16, tune.maxEntities);
             psEntities = MakePS("FirefliesEntities", MaxEntities);
             psCloud = MakePS("FirefliesCloud", MaxCloud);
             bufE = new ParticleSystem.Particle[MaxEntities];
@@ -117,6 +124,7 @@ namespace Lulu
             var sh = ps.shape; sh.enabled = false;
             var r = go.GetComponent<ParticleSystemRenderer>();
             var m = new Material(Mats.AdditiveBase) { mainTexture = Mats.Glow, name = name };
+            if (m.HasProperty("_NearFade")) m.SetFloat("_NearFade", Tuning.I.nearFade);   // closer to the camera than this, they fade (0.5)
             r.sharedMaterial = m;
             r.renderMode = ParticleSystemRenderMode.Billboard;
             r.sortingFudge = 0; r.minParticleSize = 0.0005f; r.maxParticleSize = 0.5f;
@@ -212,7 +220,7 @@ namespace Lulu
             {
                 var c = columns[ci];
                 if (!c.absorbing || c.Count == 0) continue;
-                caughtCol = ci; caughtIdx = 0; caughtTimer = UnityEngine.Random.Range(2f, 3f); caughtPalm = palm;
+                caughtCol = ci; caughtIdx = 0; caughtTimer = UnityEngine.Random.Range(Tuning.I.catchSeconds.x, Tuning.I.catchSeconds.y); caughtPalm = palm;
                 return true;
             }
             return false;
@@ -382,6 +390,31 @@ namespace Lulu
                 if (o.mode == OrangeMode.FlyTo && d.magnitude < sp * dt) o.pos = goal;
                 o.talk = Mathf.MoveTowards(o.talk, 0f, dt);
             }
+            // two oranges that come close talk to each other: one long, one short (0.5, D05)
+            if (oranges.Count <= 64)
+            {
+                float near = Tuning.I.orangeTalkDistance; near *= near;
+                for (int i = 0; i < oranges.Count; i++)
+                {
+                    var a = oranges[i];
+                    if (!a.alive || a.mode == OrangeMode.FlyTo || a.syncBlink || a.talk > 1f) continue;
+                    for (int j = i + 1; j < oranges.Count; j++)
+                    {
+                        var b = oranges[j];
+                        if (!b.alive || b.mode == OrangeMode.FlyTo || b.syncBlink || b.talk > 1f) continue;
+                        if ((a.pos - b.pos).sqrMagnitude > near) continue;
+                        if (a.talk <= 0f && b.talk <= 0f) { a.talkLong = true; b.talkLong = false; }
+                        a.talk = Mathf.Max(a.talk, 0.6f); b.talk = Mathf.Max(b.talk, 0.6f);
+                    }
+                }
+            }
+        }
+
+        /// <summary>The long-short exchange: the long one speaks first, the short one answers.</summary>
+        float TalkBlink(bool isLong)
+        {
+            float ph = Mathf.Repeat(t, 1.2f);
+            return isLong ? (ph < 0.6f ? 1f : 0.2f) : (ph > 0.75f && ph < 0.95f ? 1f : 0.2f);
         }
 
         void UpdateCloud(float dt)
@@ -423,8 +456,10 @@ namespace Lulu
                         Put(bufE, ref n, c.pos[k], whiteSize * 2.2f, new Color(1f, 0.55f, 0.2f) * 0.6f * c.fade * bw);
                         Put(bufE, ref n, c.pos[k], whiteSize * 0.9f, Color.white * c.fade * bw);
                     }
+                    else if (c.talk > 0f && k == c.Count - 1) Put(bufE, ref n, c.pos[k], whiteSize * 1.3f, c.color * TalkBlink(false) * whiteBrightness * c.fade);
                     else Put(bufE, ref n, c.pos[k], whiteSize, c.color * bw * c.fade);
                 }
+                c.talk = Mathf.MoveTowards(c.talk, 0f, Time.deltaTime);
             }
             // orange: own late rhythm; neighbours talk in long-short
             for (int i = 0; i < oranges.Count && n < MaxEntities; i++)
@@ -432,11 +467,7 @@ namespace Lulu
                 var o = oranges[i];
                 if (!o.alive || o.brightness <= 0.001f) continue;
                 float b = o.syncBlink ? Blink(t) : Blink(t - o.lag);
-                if (o.talk > 0f)
-                {
-                    float ph = Mathf.Repeat(t + (i % 2) * 0.6f, 1.2f);
-                    b = (i % 2 == 0) ? (ph < 0.7f ? 1f : 0.25f) : (ph < 0.2f ? 1f : 0.25f);
-                }
+                if (o.talk > 0f) b = TalkBlink(o.talkLong);
                 float sz = orangeSize * o.size * (o.isFirst ? 1.1f : 1f);
                 Put(bufE, ref n, o.pos, sz, o.color * b * o.brightness * orangeBrightness);
             }

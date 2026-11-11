@@ -47,6 +47,7 @@ namespace Lulu
             cc.stepOffset = 0.32f; cc.slopeLimit = 50f; cc.skinWidth = 0.03f;
             if (body == null) body = GetComponent<LuluBody>();
             if (body == null) body = gameObject.AddComponent<LuluBody>();
+            walkSpeed = Tuning.I.walkSpeed; jogSpeed = Tuning.I.jogSpeed;
         }
 
         void Start() { if (Camera.main != null) cam = Camera.main.transform; }

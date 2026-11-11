@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Lulu
 {
-    public enum CalMethod { A_Pulse = 0, C_Trace = 1, F_Close = 2, H_Pitch = 3 }
+    public enum CalMethod { A_Pulse = 0, C_Trace = 1, F_Close = 2, H_Pitch = 3, FA_CloseTune = 4 }
     public enum CalResult { Running, Success, Fail, Cancel, Done }
 
     /// <summary>Everything a method needs about the held sound and the frame.</summary>
@@ -12,6 +12,8 @@ namespace Lulu
         public CalSpecial special;
         public bool overlap, moving;
         public float holdSeconds, roughness, pulseRate, waveLength;
+        public float closeSeconds = 2f;   // F + A: how long the fastest safe closing takes
+        public bool cannotFail;           // the first sound (the tutorial) never breaks in his hands
         public float time;          // seconds held (paused while the source is paused)
         public Vector2 mouse;       // raw mouse delta this frame (sensitivity applied)
         public bool lmbHeld, lmbDown;
@@ -69,7 +71,8 @@ namespace Lulu
                 case CalMethod.C_Trace: return new MethodTrace();
                 case CalMethod.F_Close: return new MethodClose();
                 case CalMethod.H_Pitch: return new MethodPitch();
-                default: return new MethodPulse();
+                case CalMethod.A_Pulse: return new MethodPulse();
+                default: return new MethodCloseTune();
             }
         }
 
@@ -79,11 +82,11 @@ namespace Lulu
         protected static readonly Color Dim = new Color(0.6f, 0.7f, 0.8f, 0.35f);
 
         /// <summary>Impossible lasts about 8 s, then ends by itself (ch1).</summary>
-        protected const float ImpossibleSeconds = 8f;
+        protected static float ImpossibleSeconds => Tuning.I.impossibleSeconds;
         /// <summary>Wind: if he never lets go, he lets go by himself after about 10 s (J05).</summary>
-        protected const float WindAutoRelease = 10f;
+        protected static float WindAutoRelease => Tuning.I.windAutoRelease;
         /// <summary>Join has no standard and no failure; it completes after a short while of following.</summary>
-        protected const float JoinSeconds = 4.5f;
+        protected static float JoinSeconds => Tuning.I.joinSeconds;
 
         protected static float Rnd(CalContext c, float a, float b) => a + (float)c.rng.NextDouble() * (b - a);
 
