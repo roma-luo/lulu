@@ -1,10 +1,17 @@
-IN_PROGRESS · M1、M2 做完（tag m1、m2），M3 画面做了十三批；第十一批起按 Roma 的反馈换了做法（先读 `Docs/art/LOOK_STUDY.md`），河、荒原、图书馆重做了光影，下一条是音乐厅（还没压暗）、塔脚和攀登；git 写坏对象的原因查了一半，仓库已设 `core.compression 0` 规避
+IN_PROGRESS · M1、M2 做完（tag m1、m2），M3 画面做了十三批；第十一批起按 Roma 的反馈换了做法（先读 `Docs/art/LOOK_STUDY.md`），河、荒原、图书馆重做了光影，Roma 看后仍不认可，画面改成「先出概念图、他认可后再建模」：12 张概念图在 `Docs/art/concepts/round1/`，**等 Roma 看**；git 写坏对象的原因查了一半，仓库已设 `core.compression 0` 规避
 
 # PROGRESS
 
 第一行是给 `Tools/cli/run_overnight.ps1` 看的：写上 `ROUND_DONE` 这一轮就结束。
 
 ## 接力段（下一次会话从这里读）
+
+**2026-11-11 · 画面的做法换了第二次：先出概念图，Roma 认可后再建模（等 Roma）**
+
+- Roma 看了第十三批：只看视觉，「总体效果很糟糕」；要一次把美术做到位；参考视频 `01_source/reference-for-claude/art-reference.mp4`；让我用 `GEMINI_API_KEY_SUB` 出每个场景的概念图给他看，再进 Blender；叙事里不符合这个美术方向的可以改。另外：他的 XTU 降频是有意的（不降会蓝屏），不要再建议恢复默认；git 那边继续靠 `core.compression 0`。
+- 做完了什么：看了视频（每 2 秒一帧，`Logs/ref_video/`）；写了 `Docs/art/ART_DIRECTION.md`（八条观察、每章一个色系、和叙事不一样的四处、「听」的交互提案）；出了 12 张概念图 `Docs/art/concepts/round1/`（总览 `Docs/art/concepts/round1_sheet.jpg`，提示词在 `Tools/concepts/round1.json` 和每张图旁边的 `.txt`）。工具：`Tools/gemini_image.py`、`Tools/blender/video_frames.py`。
+- **游戏本身这一步什么都没改。** 第十三批还是分支上的最新画面。
+- 下一步：**等 Roma 看概念图。** 他定了哪几张对，再按那几张建模和改着色器（先做「按章节的色调」这件事，再建东西）。第十三批「下一步」里列的音乐厅、塔脚等不再照旧做，等新方向。
 
 **2026-11-11 · 第 1 次会话 · M3 第十三批：河第三轮、图书馆外面和书架、音乐厅的空气（没有 tag）**
 

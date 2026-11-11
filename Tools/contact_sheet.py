@@ -25,7 +25,8 @@ def main() -> int:
     a = ap.parse_args()
 
     wanted = [t for t in a.match.split(",") if t] or [""]       # "c4_,ch4,key4": any of these
-    files = sorted(p for p in pathlib.Path(a.folder).glob("*.png") if any(t in p.name for t in wanted))
+    files = sorted(p for p in pathlib.Path(a.folder).iterdir()
+                   if p.suffix.lower() in (".png", ".jpg") and not p.name.startswith("sheet") and any(t in p.name for t in wanted))
     if not files:
         print(f"no screenshots matching '{a.match}' in {a.folder}")
         return 1
