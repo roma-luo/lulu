@@ -51,7 +51,10 @@ def main():
     lb.reset()
     bm = bmesh.new()
     layer = bm.loops.layers.color.new("Col")
-    warm, cool, trim = lb.col_bmesh("warm_white"), lb.col_bmesh("white_shade"), lb.col_bmesh("paper")
+    # The wall is a warm stone a clear step below white, the trim stays pale. A white wall in full sun left no
+    # room for anything brighter: the light through the dome, drawn as added light, could not be seen on it
+    # (flow notes, chapter 2).
+    warm, cool, trim = lb.col_bmesh((0.84, 0.81, 0.74)), lb.col_bmesh((0.74, 0.76, 0.80)), lb.col_bmesh("paper")
     glass = lb.col_bmesh((0.80, 0.90, 0.96))
 
     def quad(pts, colours):

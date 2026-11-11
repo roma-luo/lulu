@@ -177,6 +177,17 @@ namespace Lulu.EditorTools
             GB.Prim(PrimitiveType.Cylinder, root, "Summit", new Vector3(axis.x, top + 0.25f, axis.z), new Vector3(World.TowerRadius * 1.3f, 0.25f, World.TowerRadius * 1.3f), GB.White, null, true, white);
             GB.Prim(PrimitiveType.Cylinder, root, "Antenna", new Vector3(axis.x, top + World.AntennaHeight * 0.5f, axis.z), new Vector3(0.5f, World.AntennaHeight * 0.5f, 0.5f), new Color(0.50f, 0.45f, 0.42f), null, true);     // old weathered metal; near-black filled a third of the summit shot (flow sheet c6)
             GB.Ball(root, "AntennaTip", World.AntennaTip, 0.6f, new Color(1f, 0.9f, 0.7f));
+            // The asset env_tower (columns with base and capital, the dome as one curve, the banded shaft) is what is
+            // seen, if it has been generated; the cylinders above then stay only as colliders. The antenna and
+            // its tip are separate objects either way.
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(AssetTool.PrefabPath("env_tower"));
+            if (model != null)
+            {
+                foreach (var r in root.GetComponentsInChildren<Renderer>())
+                    if (r.name != "Antenna" && r.name != "AntennaTip") r.enabled = false;
+                var tower = (GameObject)PrefabUtility.InstantiatePrefab(model, root);
+                tower.transform.SetPositionAndRotation(new Vector3(axis.x, 0f, axis.z), Quaternion.identity);
+            }
             var summit = new GameObject("SummitPoint").transform;
             summit.SetParent(root, false);
             summit.position = World.Summit;

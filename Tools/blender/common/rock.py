@@ -20,16 +20,22 @@ import lulu_bl as lb
 
 
 def main():
-    args = lb.args(lambda ap: ap.add_argument("--seed", type=int, default=1))
+    def extra(ap):
+        ap.add_argument("--seed", type=int, default=1)
+        # --moss: the same lump as a mound of moss for the stream's banks (the reference scene's banks are soft
+        # green mounds, never bare ground): moss greens instead of dust, yellow-green on top where light falls
+        ap.add_argument("--moss", action="store_true")
+    args = lb.args(extra)
     lb.reset()
     rnd = random.Random(args.seed)
     bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.7)
+    # moss is soft: a finer, rounder lump, shaded smooth; stone keeps its few flat planes
+    bmesh.ops.create_icosphere(bm, subdivisions=3 if args.moss else 2, radius=0.7)
     offset = Vector((rnd.uniform(-50, 50), rnd.uniform(-50, 50), rnd.uniform(-50, 50)))
     stretch = Vector((rnd.uniform(0.85, 1.25), rnd.uniform(0.75, 1.1), rnd.uniform(0.55, 0.8)))
     for v in bm.verts:
         n = noise.noise(v.co * 1.3 + offset)                      # broad lumps, not grit
-        v.co *= 1.0 + 0.32 * n
+        v.co *= 1.0 + (0.18 if args.moss else 0.32) * n
         v.co = Vector((v.co.x * stretch.x, v.co.y * stretch.y, v.co.z * stretch.z))
         if v.co.z < -0.12:                                          # a flat underside, sunk a little
             v.co.z = -0.12
@@ -38,15 +44,20 @@ def main():
     hi = max(v.co.z for v in ob.data.vertices)
     me = ob.data
     attr = me.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
-    top, low = lb.col("dust"), lb.col("dust_dark")
+    top, low = (lb.col((0.52, 0.72, 0.20)), lb.col((0.10, 0.38, 0.18))) if args.moss else (lb.col("dust"), lb.col("dust_dark"))
     for poly in me.polygons:
-        # one colour per face, by how much it faces the sky and how high it is: the planes read as planes
+        # stone: one colour per face, by how much it faces the sky and how high it is: the planes read as planes
         t = max(0.0, min(1.0, 0.55 * (poly.normal.z * 0.5 + 0.5) + 0.45 * (poly.center.z / hi)))
         c = tuple(low[i] + (top[i] - low[i]) * t for i in range(4))
         for li in poly.loop_indices:
-            attr.data[li].color = c
+            if args.moss:
+                # moss: the colour runs smoothly from the dark foot to the light crown, vertex by vertex
+                tv = max(0.0, min(1.0, me.vertices[me.loops[li].vertex_index].co.z / hi)) ** 0.8
+                attr.data[li].color = tuple(low[i] + (top[i] - low[i]) * tv for i in range(4))
+            else:
+                attr.data[li].color = c
     me.color_attributes.active_color = attr
-    lb.finish(ob, bevel=0.03, smooth=False)
+    lb.finish(ob, bevel=0.0 if args.moss else 0.03, smooth=args.moss)
     lb.export(args.out)
 
 

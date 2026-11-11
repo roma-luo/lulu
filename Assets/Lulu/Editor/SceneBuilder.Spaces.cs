@@ -38,6 +38,18 @@ namespace Lulu.EditorTools
             if (g > 0f) h -= 1.5f * Mathf.SmoothStep(0f, 1f, g);
             // the slope's lumps
             h += (Mathf.PerlinNoise(x * 0.03f + 10f, z * 0.03f) - 0.5f) * 1.2f * Mathf.Clamp01((Mathf.Abs(x) - 4f) / 20f);
+            // Dunes (Docs/art/LOOK_STUDY.md: the land is layers, not a plate). Away from the line he walks the
+            // ground rolls in long ridges that run slantwise across the slope, each with a gentle side and a
+            // steeper one; they grow with distance from the path, and near the edge of the walkable ground they
+            // rise into the first of the big dunes, so the world has no wall round it. Stops before the crest:
+            // the first sight of the library is over open ground.
+            float away = Mathf.Abs(x);
+            float grow = Mathf.Clamp01((away - 10f) / 50f) * Mathf.Clamp01((330f - z) / 40f);
+            float phase = x * 0.045f + z * 0.021f + Mathf.PerlinNoise(x * 0.01f, z * 0.01f + 3f) * 3f;
+            float wave = 0.5f + 0.5f * Mathf.Sin(phase);
+            h += grow * 4.2f * Mathf.Pow(wave, 1.6f);
+            h += 12f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(118f, 168f, away)) * Mathf.Clamp01((345f - z) / 30f);
+            h += 9f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-30f, -68f, z));
             return h;
         }
 
@@ -47,7 +59,50 @@ namespace Lulu.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var root = GB.Group("Wasteland");
             // the dust glints towards the low sun, like sand (STYLE §2), and carries broad brush marks
-            GB.Glint(GB.Ground(root, "wasteland_ground", WasteHeight, -170, 170, -70, 360, 3f, GB.Dust), 0.9f, 55f, 0.1f);
+            // warm sand, not grey dust: the colour of the dunes beyond it, so the ground and the far layers are one land
+            var sand = new Color(0.80f, 0.66f, 0.46f);
+            var ground = GB.Ground(root, "wasteland_ground", WasteHeight, -170, 170, -70, 360, 3f, sand);
+            GB.Glint(ground, 0.9f, 55f, 0.1f);
+            // sand under a low sun: flatten the normal, steepen the light (Journey's diffuse contrast), deepen the shade
+            var groundMat = ground.GetComponent<Renderer>().sharedMaterial;
+            groundMat.SetFloat("_SandContrast", 1f); groundMat.SetFloat("_ShadeDeepen", 0.7f); groundMat.SetFloat("_BandSoftness", 0.2f);
+            EditorUtility.SetDirty(groundMat);
+            // the far dunes are the same sand, lit the same way: their own material, white because they carry vertex colour
+            GB.Dir("Assets/Lulu/Art/Materials");
+            const string dunePath = "Assets/Lulu/Art/Materials/toon_sand.mat";
+            var duneMat = AssetDatabase.LoadAssetAtPath<Material>(dunePath);
+            if (duneMat == null) { duneMat = new Material(Shader.Find("Lulu/Toon")); AssetDatabase.CreateAsset(duneMat, dunePath); }
+            duneMat.SetColor("_BaseColor", Color.white);
+            duneMat.SetFloat("_SandContrast", 1f); duneMat.SetFloat("_ShadeDeepen", 0.7f); duneMat.SetFloat("_BandSoftness", 0.25f);
+            duneMat.SetFloat("_BrushStrength", 0.04f); duneMat.SetFloat("_Cull", 0f);
+            EditorUtility.SetDirty(duneMat);
+
+            // The layers of land beyond the ground he can walk on: long dunes standing behind one another to the
+            // west, the east and behind the start, each layer further off and bigger. Nothing is done to make
+            // them paler: the air between does that (the toon shader's aerial perspective), and that is the
+            // depth. Before this the ground ended at a straight dark wall with only sky above it.
+            var far = GB.Group("FarDunes", root);
+            string[] duneIds = { "env_dune", "env_dune_b", "env_dune_c" };
+            int dn = 0;
+            for (int layer = 0; layer < 4; layer++)
+            {
+                float off = 215f + layer * 120f, big = 1f + layer * 0.55f, tall = 1f + layer * 0.8f;
+                for (int side = -1; side <= 1; side += 2)
+                    for (float z = -120f + layer * 70f; z < 520f; z += 300f * big)
+                    {
+                        var dune = Prop(far, duneIds[dn++ % 3], new Vector3(side * off, -4f - layer * 2f, z + side * 40f), side > 0 ? -90f : 90f, 1f);
+                        if (dune == null) continue;
+                        dune.transform.localScale = new Vector3(big, tall, big);
+                        foreach (var r in dune.GetComponentsInChildren<Renderer>()) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.sharedMaterial = duneMat; }
+                    }
+                for (float x = -330f * big * 0.5f; x <= 330f * big * 0.5f + 1f; x += 300f * big)
+                {
+                    var dune = Prop(far, duneIds[dn++ % 3], new Vector3(x, -4f - layer * 2f, -150f - layer * 115f), 0f, 1f);
+                    if (dune == null) continue;
+                    dune.transform.localScale = new Vector3(big, tall, big);
+                    foreach (var r in dune.GetComponentsInChildren<Renderer>()) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.sharedMaterial = duneMat; }
+                }
+            }
             var rnd = new System.Random(1);
             System.Func<float, float, Vector3> at = (x, z) => new Vector3(x, WasteHeight(x, z), z);
 
@@ -176,6 +231,9 @@ namespace Lulu.EditorTools
             GB.Ridge(edge, "edgeE", new Vector2(168, -68), new Vector2(168, 358), -4, 34, ridge);
             GB.Ridge(edge, "edgeNW", new Vector2(-168, 358), new Vector2(-70, 358), 0, 26, ridge);
             GB.Ridge(edge, "edgeNE", new Vector2(70, 358), new Vector2(168, 358), 0, 26, ridge);
+            // the walls still stop him, but they are not seen: the ground rises into dunes where they stand
+            foreach (var r in edge.GetComponentsInChildren<Renderer>())
+                if (r.name == "edgeS" || r.name == "edgeW" || r.name == "edgeE") r.enabled = false;
             GB.PreviewCamera(at(0, -12) + Vector3.up * 6f, at(0, 60) + Vector3.up * 10f);
             GB.Save(scene, "10_Wasteland");
         }
@@ -210,7 +268,9 @@ namespace Lulu.EditorTools
             GB.Box(root, "Grounds", new Vector3(0, LibY - 0.51f, 407.75f), new Vector3(140, 1f, 106.5f), sage);
             // behind the library the ground falls away to the river bank, under the steps
             GB.Ground(root, "library_slope", (x, z) => Mathf.Lerp(LibY - 0.01f, 6f, Mathf.InverseLerp(461f, 470f, z)), -70, 70, 461, 470, 1.5f, sage);
-            GB.Prim(PrimitiveType.Cylinder, root, "HallFloor", LibC + Vector3.down * 0.24f, new Vector3(30f, 0.25f, 30f), new Color(0.9f, 0.88f, 0.84f));
+            // a warm stone floor, a step below white for the same reason as the wall (see rotunda.py): the pools of
+            // light the shafts leave on it have to be brighter than it is
+            GB.Prim(PrimitiveType.Cylinder, root, "HallFloor", LibC + Vector3.down * 0.24f, new Vector3(30f, 0.25f, 30f), new Color(0.80f, 0.77f, 0.70f));
 
             // round hall, 30 m across, openings for the door and the three corridors
             var walls = GB.Group("HallWalls", root);
@@ -259,7 +319,7 @@ namespace Lulu.EditorTools
             // (TimeOfDay around 0.25: 34 degrees up, in the south-east), landing on the floor round the middle.
             var shafts = GB.Group("DomeLight", root);
             Vector3 toSun = -(Quaternion.Euler(34f, 152f, 0f) * Vector3.forward);
-            var shaftTint = new Color(1f, 0.93f, 0.74f, 0.16f);
+            var shaftTint = new Color(1f, 0.93f, 0.74f, 0.30f);
             var feet = new[] { new Vector3(-2.5f, 0, 3.5f), new Vector3(4.5f, 0, 0.5f), new Vector3(-6.5f, 0, -2f), new Vector3(1.5f, 0, -5.5f), new Vector3(7.5f, 0, 6f) };
             for (int i = 0; i < feet.Length; i++)
                 LightShaft(shafts, LibC + feet[i] + Vector3.up * 0.02f, toSun, 20f + (i % 3) * 3f, 1f + (i % 2) * 0.5f, shaftTint);
@@ -476,6 +536,7 @@ namespace Lulu.EditorTools
             mat.SetFloat("_RippleAmount", amount);
             mat.SetFloat("_Crest", crest);
             mat.SetFloat("_SkyAtGrazing", sky);
+            mat.SetColor("_InShadow", new Color(0.30f, 0.56f, 0.60f));       // shade on water: deeper and bluer, not greyer
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -546,10 +607,13 @@ namespace Lulu.EditorTools
             // blue-green water (STYLE §4), painted in slow drifting ripples with thin bright crests (Lulu/Water).
             // If the shader is missing, the old flat translucent sheet.
             var waterMat = Shader.Find("Lulu/Water") != null
-                ? WaterMat("river", new Color(0.36f, 0.66f, 0.60f, 0.80f), new Color(0.27f, 0.57f, 0.57f, 0.88f), 0.35f, 0.45f, 0.5f, 0.55f)
+                // a clear bright turquoise in the light, as in the reference scene; the shade and the dapples come
+                // from the shadows that fall on it
+                ? WaterMat("river", new Color(0.50f, 0.84f, 0.74f, 0.86f), new Color(0.30f, 0.70f, 0.62f, 0.90f), 0.35f, 0.45f, 0.5f, 0.45f)
                 : GB.M(new Color(0.36f, 0.66f, 0.6f, 0.78f), 0.9f, null, true);
             // one valley floor: the bed where the stream runs, banks everywhere else, a shore that can be walked up
-            GB.Ground(root, "river_valley", RiverCourse.GroundHeight, -80, 80, z0, z1, 1.5f, new Color(0.42f, 0.6f, 0.36f));
+            // moss: a purer, deeper green than the grey-green it was, so its shade goes dark and its lit patches glow
+            GB.Ground(root, "river_valley", RiverCourse.GroundHeight, -80, 80, z0, z1, 1.5f, new Color(0.36f, 0.58f, 0.20f));
             // the water is one sheet under the whole valley; it only shows where the bed is lower than it.
             // Walkable at its surface: only reachable from the dock (the gates below) or in explore mode
             var waterGo = GB.Prim(PrimitiveType.Cube, root, "Water", new Vector3(0, RiverCourse.WaterY, zc), new Vector3(160f, 0.1f, len), GB.Water, null, true, waterMat);
@@ -594,6 +658,25 @@ namespace Lulu.EditorTools
                 var s = GB.Source(root, names[i % 6], at, kinds[i % 6], new Color(1f, 0.8f, 0.6f), 2f, 0.4f, 0.5f, Synth_Hz(64 + (i * 2) % 12));
                 s.special = CalSpecial.Join;
                 ch.sources.Add(s);
+                // Something to see where each sound is (§10: a new thing shows itself). Until now the six sounds
+                // of the stream were points in the air with nothing there. Petals: a lotus in flower. The rising
+                // sphere has the violet spheres RiverLife already sends up. The fish leaps. Lapping water: a stone
+                // the water laps at. Reeds: cattails. The opening flower: a bud.
+                Vector3 inWater = new Vector3(at.x, RiverCourse.WaterY - 0.2f, at.z);
+                switch (i % 6)
+                {
+                    case 0: Prop(root, "plant_lotus_flower", inWater, i * 47f, 0.75f); break;
+                    case 2:
+                        var fish = Prop(root, "prop_fish", new Vector3(at.x, RiverCourse.WaterY, at.z), i * 60f, 1f);
+                        if (fish != null) fish.AddComponent<FishLeap>();
+                        break;
+                    case 3: Prop(root, Rock(i), inWater + Vector3.down * 0.1f, i * 33f, 0.7f); break;
+                    case 4:
+                        Prop(root, "plant_cattail", inWater + new Vector3(0.25f, 0f, 0.2f), i * 21f, 0.95f);
+                        Prop(root, "plant_cattail_b", inWater + new Vector3(-0.3f, 0f, -0.15f), i * 77f, 0.85f);
+                        break;
+                    case 5: Prop(root, "plant_lotus_bud", inWater, i * 51f, 0.8f); break;
+                }
             }
             for (int i = 0; i < 6; i++)
             {

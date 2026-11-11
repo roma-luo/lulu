@@ -64,7 +64,7 @@ def leaf(v, radius=2.5, height=5.0, segments=40, rings=6):
     return ob
 
 
-def stem(v, height=5.0, radius=0.04, sides=6, steps=10):       # slender: hundreds of them stand in the water at once
+def stem(v, height=5.0, radius=0.075, sides=6, steps=10):      # as thick as his arm: in the reference scene the stems are dark strokes, not threads
     bm = bmesh.new()
     rows = []
     top = height - v["cup"] * 2.5
@@ -80,8 +80,10 @@ def stem(v, height=5.0, radius=0.04, sides=6, steps=10):       # slender: hundre
             n = (i + 1) % sides
             bm.faces.new((rows[k][i], rows[k][n], rows[k + 1][n], rows[k + 1][i]))
     ob = lb.new_object("stem", bm)
-    # light, like the leaves they hold: dark stems against bright water read as a fence of posts
-    lb.paint_gradient(ob, "lotus_mid", "lotus_light")
+    # Deep green at the water, mid green under the leaf. (The first pass made them light, because dark stems in
+    # full sun read as a fence of posts. They stand in the roof's shade now, fewer and thicker, and there they
+    # are the dark verticals that the lit leaves and water show against.)
+    lb.paint_gradient(ob, "lotus_dark", "lotus_mid")
     return ob
 
 

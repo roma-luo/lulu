@@ -16,6 +16,7 @@ Shader "Lulu/Water"
         _RippleAmount ("How much of the surface is ripple", Range(0, 1)) = 0.45
         _Crest ("Crest strength", Range(0, 1)) = 0.5
         _SkyAtGrazing ("Sky colour at a low angle", Range(0, 1)) = 0.6
+        _InShadow ("Colour multiplied in where a shadow falls on the water", Color) = (0.42, 0.62, 0.66, 1)
     }
     SubShader
     {
@@ -34,6 +35,8 @@ Shader "Lulu/Water"
             #pragma fragment frag
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -41,11 +44,16 @@ Shader "Lulu/Water"
                 float4 _BaseColor;
                 float4 _DeepColor;
                 float4 _CrestColor;
+                float4 _InShadow;
                 float _RippleScale, _RippleSpeed, _RippleAmount, _Crest, _SkyAtGrazing;
             CBUFFER_END
             // set every frame by TimeOfDay for the whole world
             float4 _LuluShadeColor;
             float4 _LuluSkyColor;
+            float4 _LuluAerial;          // rgb = the colour of the air, a = density per metre (see LuluToon.shader)
+            float4 _LuluAerialSun;
+            float4 _LuluSunDir;
+            float4 _LuluMist;            // w = how many metres from the eye the air starts
 
             struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float fogFactor : TEXCOORD1; };
@@ -90,7 +98,10 @@ Shader "Lulu/Water"
                 float3 view = normalize(_WorldSpaceCameraPos - i.positionWS);
                 float grazing = pow(1.0 - saturate(view.y), 4.0);                   // 0 looking down, 1 along the surface
 
-                Light sun = GetMainLight();
+                // the shadows of whatever stands over the water lie on it: under the lotus roof the stream is in
+                // deep shade, dappled where the light comes through (the reference scene's water is half shadow)
+                Light sun = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
+                float inSun = sun.shadowAttenuation;
                 // towards the sun the crests flash; away from it they stay quiet
                 float towardsSun = saturate(dot(normalize(float3(view.x, 0.0, view.z) + 1e-4), -normalize(float3(sun.direction.x, 0.0, sun.direction.z) + 1e-4)) * 0.5 + 0.5);
 
@@ -99,10 +110,18 @@ Shader "Lulu/Water"
                 // the hour: full colour in sunlight, the world's shadow colour at night
                 float3 light = saturate(sun.color * 0.9 + _LuluShadeColor.rgb * 0.6);
                 col *= light;
-                col = lerp(col, _LuluSkyColor.rgb * 0.75 + 0.25 * light, grazing * _SkyAtGrazing);
-                col = lerp(col, _CrestColor.rgb * light, crest * lerp(0.35, 1.0, towardsSun));
+                col *= lerp(_InShadow.rgb, float3(1.0, 1.0, 1.0), inSun);
+                col = lerp(col, _LuluSkyColor.rgb * 0.75 + 0.25 * light, grazing * _SkyAtGrazing * lerp(0.35, 1.0, inSun));
+                col = lerp(col, _CrestColor.rgb * light, crest * lerp(0.35, 1.0, towardsSun) * lerp(0.15, 1.0, inSun));
 
-                float alpha = saturate(lerp(body.a, 1.0, grazing * 0.7) + crest * 0.25);
+                // shadowed water is also more solid: you see less of the bed through it
+                float alpha = saturate(lerp(body.a, 1.0, grazing * 0.7) + crest * 0.25 + (1.0 - inSun) * 0.12);
+                // the same air as everything else
+                float3 toSurface = i.positionWS - _WorldSpaceCameraPos;
+                float dist = length(toSurface);
+                float sunward = saturate(dot(toSurface / max(dist, 1e-4), normalize(_LuluSunDir.xyz)));
+                float3 air = lerp(_LuluAerial.rgb, _LuluAerialSun.rgb, pow(sunward, 5.0) * _LuluAerialSun.a);
+                col = lerp(col, air, 1.0 - exp(-max(dist - _LuluMist.w, 0.0) * _LuluAerial.a));
                 col = MixFog(col, i.fogFactor);
                 return half4(col, alpha);
             }

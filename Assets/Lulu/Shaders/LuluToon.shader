@@ -20,6 +20,10 @@ Shader "Lulu/Toon"
         _Glint ("Glint strength (sand, shallow water)", Range(0, 2)) = 0
         _GlintScale ("Glint grain (per metre)", Float) = 40
         _Rim ("Sky light on the edges", Range(0, 1)) = 0.15
+        _ShadeDeepen ("Shadows deepen and saturate (0 = the plain shadow colour)", Range(0, 1)) = 0.35
+        _SandContrast ("Sand: flatten the normal and steepen the light (dunes)", Range(0, 1)) = 0
+        _Translucency ("Light through the leaf, seen from its shaded side", Range(0, 2)) = 0
+        _TransTint ("Colour of that light", Color) = (1.0, 0.95, 0.55, 1)
         [HDR] _EmissionColor ("Emission", Color) = (0, 0, 0, 1)
         _Smoothness ("(unused, kept so old materials load)", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
@@ -36,11 +40,31 @@ Shader "Lulu/Toon"
             float4 _ShadeTint;
             float4 _EmissionColor;
             float _Bands, _BandSoftness, _Wrap, _BrushStrength, _BrushScale, _Glint, _GlintScale, _Rim, _Smoothness, _Cull;
+            float4 _TransTint;
+            float _ShadeDeepen, _Translucency, _SandContrast;
         CBUFFER_END
         // set every frame by TimeOfDay for the whole world
         float4 _LuluShadeColor;      // what a shadow looks like right now: the sky, towards blue-violet
         float4 _LuluSkyColor;        // the sky overhead (rim light)
         float4 _LuluMist;            // x: height the ground mist reaches, y: its strength, z: 1 / falloff
+        // Aerial perspective, the thing that makes depth (Docs/art/LOOK_STUDY.md): with distance every surface goes
+        // towards one colour of air, and towards the sun that air glows. rgb = the colour, a = density per metre.
+        float4 _LuluAerial;
+        float4 _LuluAerialSun;       // rgb = the glow towards the sun, a = how much of it
+        float4 _LuluSunDir;          // xyz = towards the sun
+
+        // The air between the eye and a surface. Shared by every Lulu shader so that water, leaves and stone all
+        // sink into the same haze.
+        float3 LuluAerial(float3 col, float3 positionWS)
+        {
+            float3 toSurface = positionWS - _WorldSpaceCameraPos;
+            float dist = length(toSurface);
+            // the first metres are clear (_LuluMist.w): what is near stays dark and saturated, and frames the rest
+            float amount = 1.0 - exp(-max(dist - _LuluMist.w, 0.0) * _LuluAerial.a);
+            float towardsSun = saturate(dot(toSurface / max(dist, 1e-4), normalize(_LuluSunDir.xyz)));
+            float3 air = lerp(_LuluAerial.rgb, _LuluAerialSun.rgb, pow(towardsSun, 5.0) * _LuluAerialSun.a);
+            return lerp(col, air, amount);
+        }
         ENDHLSL
 
         Pass
@@ -126,7 +150,11 @@ Shader "Lulu/Toon"
                 // one main light, banded, with the cast shadow folded into the bands
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 Light light = GetMainLight(shadowCoord);
-                float ndl = dot(n, light.direction);
+                // Sand (Journey's "diffuse contrast": Edwards, GDC 2013): the normal is flattened towards the
+                // horizontal before lighting and the result steepened, so a gentle dune under a low sun still has a
+                // clear lit face and a clear shaded face. On a plain Lambert slope they are almost the same grey.
+                float3 nl = normalize(n * float3(1.0, lerp(1.0, 0.3, _SandContrast), 1.0));
+                float ndl = dot(nl, light.direction) * lerp(1.0, 3.0, _SandContrast);
                 float lit = saturate((ndl + _Wrap) / (1.0 + _Wrap));
                 lit = min(lit, lerp(0.0, 1.0, light.shadowAttenuation) + 0.0001) ;
                 lit = bands(lit + (brush - 0.5) * _BrushStrength);       // the band edge follows the brush a little
@@ -135,7 +163,28 @@ Shader "Lulu/Toon"
                 // roof, the world gets heavier without going grey
                 float3 shade = _LuluShadeColor.rgb * _ShadeTint.rgb * lerp(0.8, 1.0, light.shadowAttenuation);
                 float3 lightCol = light.color.rgb * light.distanceAttenuation;
-                float3 col = albedo * lerp(shade, max(lightCol, shade), lit);
+                // In shade a colour does not only get darker, it gets deeper: more saturated, a step down in value
+                // (the reference's darks are deep teal greens, not grey-greens). Raising a linear colour to a power
+                // does both, and leaves white almost alone.
+                // First try (run look2a): darkening with a power and multiplying by the sky's teal took the hue out of
+                // everything warm; the boat and Lulu came out a dull olive. In the reference scene each thing keeps
+                // its own hue in shade: the hull's dark is a dark warm brown. So: in shade a colour keeps its hue and
+                // gains saturation, and the shadow colour gives it its value and only half of its tint.
+                float lum = dot(albedo, float3(0.2126, 0.7152, 0.0722));
+                float3 deep = max(lerp(float3(lum, lum, lum), albedo, 1.0 + 0.7 * _ShadeDeepen), 0.0);
+                float shadeLum = dot(shade, float3(0.2126, 0.7152, 0.0722));
+                float3 shadeHalf = lerp(float3(shadeLum, shadeLum, shadeLum), shade, 0.5);
+                float3 col = lerp(deep * shadeHalf, albedo * max(lightCol, shade), lit);
+
+                // Light through a leaf. Where the sun is on the far side of a thin surface and reaches it (it is
+                // not in another leaf's shadow), the side we see glows with the leaf's own colour, warmed: the
+                // bright yellow-green undersides of a canopy seen from below.
+                if (_Translucency > 0.001)
+                {
+                    float through = saturate(-ndl) * light.shadowAttenuation;
+                    through = smoothstep(0.05, 0.35, through);
+                    col = lerp(col, albedo * _TransTint.rgb * lightCol * 1.15, saturate(through * _Translucency));
+                }
 
                 // the sky on the edges facing away from the eye: keeps silhouettes readable against dark ground
                 float rim = pow(1.0 - saturate(dot(n, view)), 3.0) * saturate(n.y * 0.5 + 0.5);
@@ -172,6 +221,7 @@ Shader "Lulu/Toon"
                 float distW = length(_WorldSpaceCameraPos - i.positionWS);
                 mist *= saturate(distW / 80.0);
                 col = lerp(col, unity_FogColor.rgb, mist);
+                col = LuluAerial(col, i.positionWS);
                 col = MixFog(col, i.fog);
                 return half4(col, 1);
             }

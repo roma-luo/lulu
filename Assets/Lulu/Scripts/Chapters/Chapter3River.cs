@@ -58,7 +58,12 @@ namespace Lulu
             Body.sitting = true;
             Body.seatHeight = 0.25f;                  // the bench, above the seat point
             if (Dog != null) { Dog.mode = DogMode.Ride; }
-            Cam.SetProfile(new CamProfile { distance = 3.4f, shoulder = 0.3f, pivotHeight = 1.4f, pitch = 12f, fov = 58f, minPitch = -20f, maxPitch = 70f }, 1.5f);
+            // The rowing camera is the reference scene's (lotus_river.blend: 5.5 m behind the boat, 2.2 m above the
+            // water, looking almost level through a 28 mm lens, which is a 40-degree field of view). Low and level,
+            // so the leaves and flowers on the banks cross the frame at every depth instead of lying under it; and
+            // narrow, so those depths stack up. It was 3.4 m back, looking down 12 degrees through 58: a wide
+            // view of flat water.
+            Cam.SetProfile(new CamProfile { distance = 5.2f, shoulder = 0.25f, pivotHeight = 1.25f, pitch = 5f, fov = 42f, minPitch = -20f, maxPitch = 70f }, 1.5f);
             boat.state = Boat.State.Rowing;
             Swarm.cloudTarget = (i, t) => boat.transform.position + Quaternion.Euler(0, t * 30f + i * 13f, 0) * new Vector3(0, 1f + (i % 9) * 0.25f, 1.5f + (i % 7) * 0.6f);
             bool libraryUnloaded = false;

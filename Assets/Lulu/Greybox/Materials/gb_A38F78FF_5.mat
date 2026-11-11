@@ -37,11 +37,14 @@ Material:
     - _Glint: 0.9
     - _GlintScale: 55
     - _Rim: 0.15
+    - _ShadeDeepen: 0.35
     - _Smoothness: 0.05
+    - _Translucency: 0
     - _Wrap: 0.35
     m_Colors:
     - _BaseColor: {r: 0.64, g: 0.56, b: 0.47, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _ShadeTint: {r: 1, g: 1, b: 1, a: 1}
+    - _TransTint: {r: 1, g: 0.95, b: 0.54999995, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

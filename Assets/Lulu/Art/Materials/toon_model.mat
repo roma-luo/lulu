@@ -29,7 +29,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BandSoftness: 0.09
+    - _BandSoftness: 0.06
     - _Bands: 3
     - _BrushScale: 0.9
     - _BrushStrength: 0.05
@@ -37,11 +37,15 @@ Material:
     - _Glint: 0
     - _GlintScale: 40
     - _Rim: 0.15
+    - _SandContrast: 0
+    - _ShadeDeepen: 0.45
     - _Smoothness: 0
+    - _Translucency: 0
     - _Wrap: 0.35
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _ShadeTint: {r: 1, g: 1, b: 1, a: 1}
+    - _TransTint: {r: 1, g: 0.97, b: 0.55, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -38,8 +38,11 @@ PALETTE = {
     "warm_white": (0.95, 0.93, 0.88), "vine": (0.36, 0.56, 0.32), "wood": (0.55, 0.40, 0.28),
     "paper": (0.96, 0.94, 0.86),
     # chapter 3
-    "lotus_light": (0.62, 0.78, 0.34), "lotus_mid": (0.40, 0.62, 0.34), "lotus_dark": (0.22, 0.44, 0.32),
-    "lotus_cream": (0.98, 0.91, 0.78), "lotus_blush": (0.97, 0.78, 0.72), "stem": (0.32, 0.50, 0.28),
+    # Second pass, after Roma's lotus_river.blend (Docs/art/LOOK_STUDY.md): the greens are purer and reach further
+    # apart (a yellow-green light, a deep teal dark), the flower is a warm peach, not a pale cream. The first
+    # pass's greens were all greyed towards each other and the picture had no value range.
+    "lotus_light": (0.68, 0.82, 0.24), "lotus_mid": (0.34, 0.62, 0.20), "lotus_dark": (0.10, 0.40, 0.24),
+    "lotus_cream": (1.00, 0.90, 0.72), "lotus_blush": (0.98, 0.66, 0.52), "stem": (0.24, 0.50, 0.20),
     "cattail": (0.45, 0.30, 0.20), "boat_wood": (0.60, 0.43, 0.30),     # brown, not orange: saturated orange is reserved (STYLE §4) "sphere_violet": (0.50, 0.48, 0.95),
     # chapter 4 / 5
     "white": (0.96, 0.96, 0.95), "white_shade": (0.84, 0.86, 0.92), "robot_white": (0.97, 0.97, 0.97),

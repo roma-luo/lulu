@@ -99,6 +99,12 @@ namespace Lulu.EditorTools
             m.SetColor("_BaseColor", Color.white);
             m.SetFloat("_Cull", twoSided ? 0f : 2f);
             m.SetFloat("_BrushStrength", 0.05f);
+            // Plants (Docs/art/LOOK_STUDY.md): their shadows go deep and saturated, the edge between light and
+            // shade is crisp, and a leaf with the sun behind it glows. Everything else deepens a little less.
+            m.SetFloat("_ShadeDeepen", twoSided ? 0.8f : 0.45f);
+            m.SetFloat("_BandSoftness", twoSided ? 0.03f : 0.06f);
+            m.SetFloat("_Translucency", twoSided ? 1.0f : 0f);
+            m.SetColor("_TransTint", new Color(1.0f, 0.97f, 0.55f));
             m.enableInstancing = true;
             EditorUtility.SetDirty(m);
             return m;

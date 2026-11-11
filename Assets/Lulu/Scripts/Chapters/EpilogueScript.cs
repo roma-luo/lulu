@@ -79,8 +79,12 @@ namespace Lulu
                 landing + Vector3.up * 0.5f      // the wasteland, where the green trail still is (M04)
             };
             if (robots != null) robots.breathSway = 1f;
-            G.timeOfDay.easeSpeed = 0.004f;
-            G.timeOfDay.goal = 1.0f;                     // night towards the hour before dawn
+            // Night towards the hour before dawn, and quickly: by the time the meteor has come down round the tower
+            // the sky is lightening, so the hall, the river and the library can be seen as it passes over them.
+            // At the old rate the first half of the flight was deep night and nothing could be made out
+            // (flow notes, epilogue).
+            G.timeOfDay.easeSpeed = 0.012f;
+            G.timeOfDay.goal = 1.0f;
             float T = 60f;
             G.cam.SetOverride(() =>
             {

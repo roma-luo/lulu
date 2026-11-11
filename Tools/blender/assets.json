@@ -28,6 +28,15 @@
     { "id": "env_puddle_b", "script": "hall/puddle.py", "args": ["--seed", "4"], "version": 1 },
     { "id": "fx_light_shaft", "script": "common/light_shaft.py", "args": [], "version": 1 },
     { "id": "prop_table", "script": "library/table.py", "args": [], "version": 1 },
-    { "id": "prop_book_open", "script": "library/table.py", "args": ["--book"], "version": 1 }
+    { "id": "prop_book_open", "script": "library/table.py", "args": ["--book"], "version": 1 },
+    { "id": "env_tower", "script": "tower/tower.py", "args": [], "version": 1 },
+    { "id": "prop_fish", "script": "river/fish.py", "args": [], "version": 1 },
+    { "id": "plant_moss_mound", "script": "common/rock.py", "args": ["--moss", "--seed", "2"], "version": 1 },
+    { "id": "plant_moss_mound_b", "script": "common/rock.py", "args": ["--moss", "--seed", "5"], "version": 1 },
+    { "id": "plant_grass", "script": "wasteland/dry_grass.py", "args": ["--green", "--seed", "3"], "version": 1 },
+    { "id": "plant_grass_b", "script": "wasteland/dry_grass.py", "args": ["--green", "--seed", "9"], "version": 1 },
+    { "id": "env_dune", "script": "wasteland/dune.py", "args": ["--seed", "1"], "version": 1 },
+    { "id": "env_dune_b", "script": "wasteland/dune.py", "args": ["--seed", "4"], "version": 1 },
+    { "id": "env_dune_c", "script": "wasteland/dune.py", "args": ["--seed", "7"], "version": 1 }
   ]
 }

@@ -18,7 +18,8 @@ REF = ROOT / "Docs" / "art" / "reference"
 PAIRS = {
     "key1_crest": ["605ffdf624914b387b405d5129591298.jpg", "57d8b251835ce20d41b69912c7ff1a94.jpg#2/3"],
     "key2_library_hall": ["57d8b251835ce20d41b69912c7ff1a94.jpg#1/3"],
-    "key3_river_rowing": ["LULU-river.jpg"],
+    # Roma's own Blender scene first (rendered by Tools/blender/inspect_blend.py): it is the picture to match
+    "key3_river_rowing": ["LULU-river-blend_camera.png", "LULU-river.jpg"],
     "key4_tower_base": ["LULU-tower.jpg"],
     "key5_climb": ["c9dbc5aed26724d0ca50307cebe0e121.jpg", "image-1794382364094.jpg"],
 }

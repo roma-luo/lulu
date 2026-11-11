@@ -27,7 +27,7 @@ namespace Lulu
         static readonly Key[] keys =
         {
             // dawn on the wasteland: pale gold to light blue, a low sun, shadows a light violet-grey
-            new Key { t = 0.00f, elev = 7f,  azim = 192f, sunI = 1.05f, fogD = 0.0030f, disc = 1f, sun = C(1.00f, 0.84f, 0.62f), shade = C(0.58f, 0.54f, 0.66f), hor = C(0.98f, 0.86f, 0.68f), zen = C(0.60f, 0.74f, 0.90f) },
+            new Key { t = 0.00f, elev = 7f,  azim = 192f, sunI = 1.05f, fogD = 0.0030f, disc = 1f, sun = C(1.00f, 0.84f, 0.62f), shade = C(0.50f, 0.40f, 0.56f), hor = C(0.98f, 0.86f, 0.68f), zen = C(0.60f, 0.74f, 0.90f) },
             // morning at the library: warm white walls, a light blue outside the dome, shadows a pale cyan
             new Key { t = 0.25f, elev = 34f, azim = 152f, sunI = 1.15f, fogD = 0.0022f, disc = 1f, sun = C(1.00f, 0.96f, 0.86f), shade = C(0.60f, 0.72f, 0.78f), hor = C(0.86f, 0.92f, 0.95f), zen = C(0.44f, 0.68f, 0.93f) },
             // noon on the river: yellow-green leaves, blue-green water, shadows a deep teal
@@ -41,7 +41,7 @@ namespace Lulu
             // the hour before dawn (the epilogue's flight back)
             new Key { t = 1.00f, elev = 20f, azim = 200f, sunI = 0.40f, fogD = 0.0030f, disc = 0f, sun = C(0.70f, 0.66f, 0.82f), shade = C(0.16f, 0.16f, 0.25f), hor = C(0.40f, 0.36f, 0.44f), zen = C(0.10f, 0.11f, 0.20f) },
             // dawn again: the first key
-            new Key { t = 1.10f, elev = 7f,  azim = 192f, sunI = 1.05f, fogD = 0.0030f, disc = 1f, sun = C(1.00f, 0.84f, 0.62f), shade = C(0.58f, 0.54f, 0.66f), hor = C(0.98f, 0.86f, 0.68f), zen = C(0.60f, 0.74f, 0.90f) },
+            new Key { t = 1.10f, elev = 7f,  azim = 192f, sunI = 1.05f, fogD = 0.0030f, disc = 1f, sun = C(1.00f, 0.84f, 0.62f), shade = C(0.50f, 0.40f, 0.56f), hor = C(0.98f, 0.86f, 0.68f), zen = C(0.60f, 0.74f, 0.90f) },
         };
 
         static readonly int ShadeId = Shader.PropertyToID("_LuluShadeColor"), SkyId = Shader.PropertyToID("_LuluSkyColor"),
@@ -134,6 +134,9 @@ namespace Lulu
             }
             indoors = Application.isPlaying ? Mathf.MoveTowards(indoors, deep, Time.deltaTime * 0.25f) : 0f;
             shade *= Mathf.Lerp(1f, hallShade, indoors);
+            // under the lotus roof the shade is deep: the leaves take the sky's fill light as well as the sun
+            // (the reference scene's darks are a quarter of its lights)
+            shade *= Mathf.Lerp(1f, canopyShade, underCanopy);
             Horizon = hor; Zenith = zen; Shade = shade;
             Quaternion light = Quaternion.Euler(Mathf.Max(elev, 2f), azim, 0);
             if (sun != null)
@@ -155,7 +158,19 @@ namespace Lulu
             Shader.SetGlobalColor(ShadeId, shade);
             Shader.SetGlobalColor(SkyId, zen);
             float feet = Game.I != null && Game.I.lulu != null ? Game.I.lulu.transform.position.y : 0f;
-            Shader.SetGlobalVector(MistId, new Vector4(feet + 0.6f, mistStrength * (1f - 0.8f * indoors), 1f / 7f, 0f));
+            Shader.SetGlobalVector(MistId, new Vector4(feet + 0.6f, mistStrength * (1f - 0.8f * indoors), 1f / 7f, airStartsAt));
+
+            // The air (Docs/art/LOOK_STUDY.md): with distance everything goes towards the horizon's colour, and
+            // towards the sun the air glows with the sun's colour. Under the lotus roof the air is close and green-
+            // gold, so the stream ahead melts into light within a few tens of metres.
+            float open = 1f - underCanopy;
+            Color air = Color.Lerp(canopyAir, hor, open);
+            float density = Mathf.Lerp(canopyAirDensity, Mathf.Lerp(a.fogD, b.fogD, u) * airDensityScale, open);
+            // (vectors are not colour-converted on the way to the shader: hand it linear values)
+            Color airL = air.linear;
+            Shader.SetGlobalVector(AerialId, new Vector4(airL.r, airL.g, airL.b, density));
+            Color glowL = Color.Lerp(air, Color.Lerp(sunC, Color.white, 0.25f), 0.75f).linear;
+            Shader.SetGlobalVector(AerialSunId, new Vector4(glowL.r, glowL.g, glowL.b, sunGlow * disc));
             Vector3 toSun = -(light * Vector3.forward);
             Shader.SetGlobalVector(SunDirId, new Vector4(toSun.x, toSun.y, toSun.z, disc));
 
@@ -193,6 +208,21 @@ namespace Lulu
 
         [Tooltip("How thick the mist lying on the ground is (0 = none).")]
         [Range(0, 1)] public float mistStrength = 0.28f;
+        [Tooltip("The air thickens with distance this many times faster than Unity's own fog (which stays thin).")]
+        public float airDensityScale = 1.6f;
+        [Tooltip("The air starts this many metres from the eye: nearer than that, things keep their full darks.")]
+        public float airStartsAt = 9f;
+        [Tooltip("How strongly the air glows towards the sun.")]
+        [Range(0, 1)] public float sunGlow = 0.75f;
+        [Tooltip("0 in the open, 1 under the lotus roof. Set every frame by RiverLife.")]
+        [Range(0, 1)] public float underCanopy;
+        [Tooltip("Under the lotus roof the shadow colour is multiplied by this.")]
+        [Range(0, 1)] public float canopyShade = 0.6f;
+        [Tooltip("The colour of the air under the lotus roof: light that has come through leaves.")]
+        public Color canopyAir = new Color(0.72f, 0.86f, 0.46f);
+        [Tooltip("How fast that air thickens (per metre): at 0.02 a leaf forty metres off is more than half air.")]
+        public float canopyAirDensity = 0.02f;
+        static readonly int AerialId = Shader.PropertyToID("_LuluAerial"), AerialSunId = Shader.PropertyToID("_LuluAerialSun");
         [Tooltip("How far down in the hall he is: 0 in the open, 1 on the hall floor. Set by itself.")]
         [Range(0, 1)] public float indoors;
         [Tooltip("On the hall floor the sun is multiplied by this.")]

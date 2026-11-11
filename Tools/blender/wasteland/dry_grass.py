@@ -48,12 +48,19 @@ def blade(bm, layer, foot, yaw, length, bend, width, c0, c1, steps=4, snap=None)
 
 
 def main():
-    args = lb.args(lambda ap: ap.add_argument("--seed", type=int, default=1))
+    def extra(ap):
+        ap.add_argument("--seed", type=int, default=1)
+        # --green: the same tuft alive, for the stream's banks: deep green at the root, yellow-green at the tips
+        ap.add_argument("--green", action="store_true")
+    args = lb.args(extra)
     lb.reset()
     rnd = random.Random(args.seed)
     bm = bmesh.new()
     layer = bm.loops.layers.color.new("Col")
-    root, straw, pale = lb.col_bmesh("dust_dark"), lb.col_bmesh("dry_grass"), lb.col_bmesh((0.80, 0.72, 0.52))
+    if args.green:
+        root, straw, pale = lb.col_bmesh("lotus_dark"), lb.col_bmesh("lotus_mid"), lb.col_bmesh("lotus_light")
+    else:
+        root, straw, pale = lb.col_bmesh("dust_dark"), lb.col_bmesh("dry_grass"), lb.col_bmesh((0.80, 0.72, 0.52))
 
     for i in range(rnd.randint(11, 15)):
         yaw = i * 2.4 + rnd.uniform(-0.4, 0.4)

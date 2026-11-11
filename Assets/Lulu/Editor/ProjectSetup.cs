@@ -39,7 +39,11 @@ namespace Lulu.EditorTools
                 AssetDatabase.CreateAsset(urp, urpPath);
             }
             urp.renderScale = 1f;
-            urp.shadowDistance = 120f;
+            // Shadows carry the picture now (the lotus roof's shade, the dapples on the water): four cascades over
+            // 90 m, so the ones near the boat are crisp and the far ones still there.
+            urp.shadowDistance = 90f;
+            urp.shadowCascadeCount = 4;
+            urp.mainLightShadowmapResolution = 4096;
             urp.supportsHDR = true;
             urp.msaaSampleCount = 4;
             EditorUtility.SetDirty(urp);
