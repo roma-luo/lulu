@@ -27,7 +27,9 @@ def main():
     lobes = [(rnd.choice([2, 3, 4]), rnd.uniform(0.12, 0.26), rnd.uniform(0, math.tau)) for _ in range(3)]
     bm = bmesh.new()
     layer = bm.loops.layers.color.new("Col")
-    water, pale = lb.col_bmesh((0.66, 0.82, 0.94)), lb.col_bmesh((0.90, 0.94, 0.97))
+    # deeper than it looks right in the preview: under the noon sun on the disc the first, paler blue burnt out
+    # to white and only one pool in ten could be seen (run m3q)
+    water, pale = lb.col_bmesh((0.54, 0.74, 0.92)), lb.col_bmesh((0.84, 0.91, 0.97))
 
     def radius(a):
         return 1.0 + sum(amp * math.sin(a * n + ph) for n, amp, ph in lobes)

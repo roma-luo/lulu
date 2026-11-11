@@ -723,12 +723,26 @@ namespace Lulu.EditorTools
             c5.epilogue = ep;
 
             // a layer of cloud the lift breaks through
-            var cloudMat = GB.M(new Color(1f, 1f, 1f, 0.35f), 0.1f, null, true);
+            // Each cloud is a heap of five or six flattened lumps, white on top and shaded underneath by the toon
+            // shader like everything else. They were single translucent discs, which from the wasteland read as a
+            // stack of plates on the tower (flow sheet c6).
+            var cloudMat = GB.M(new Color(0.98f, 0.98f, 0.99f), 0.1f);
             var rnd = new System.Random(2);
+            var clouds = GB.Group("CloudLayer", root);
             for (int i = 0; i < 14; i++)
             {
                 float a = i / 14f * Mathf.PI * 2f; float r = 40f + (float)rnd.NextDouble() * 120f;
-                GB.Prim(PrimitiveType.Cylinder, root, "cloud", new Vector3(Mathf.Cos(a) * r, 200f + (float)rnd.NextDouble() * 15f, TowerZ + Mathf.Sin(a) * r), new Vector3(60f + (float)rnd.NextDouble() * 40f, 2f, 40f + (float)rnd.NextDouble() * 30f), Color.white, null, false, cloudMat);
+                Vector3 heart = new Vector3(Mathf.Cos(a) * r, 200f + (float)rnd.NextDouble() * 15f, TowerZ + Mathf.Sin(a) * r);
+                float w = 60f + (float)rnd.NextDouble() * 40f, d = 40f + (float)rnd.NextDouble() * 30f;
+                int lumps = 5 + rnd.Next(2);
+                for (int k = 0; k < lumps; k++)
+                {
+                    float u = lumps == 1 ? 0.5f : k / (float)(lumps - 1);
+                    float big = Mathf.Sin(u * Mathf.PI) * 0.6f + 0.4f;                    // the middle lumps stand highest
+                    Vector3 at = heart + new Vector3((u - 0.5f) * w * 0.8f, big * 5f, ((float)rnd.NextDouble() - 0.5f) * d * 0.5f);
+                    var lump = GB.Prim(PrimitiveType.Sphere, clouds, "cloud", at, new Vector3(w * 0.42f * big, 10f + 12f * big, d * 0.6f * big), Color.white, null, false, cloudMat);
+                    lump.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
             }
             // the edge of the disc
             var discEdge = GB.Group("WorldEdge", root);

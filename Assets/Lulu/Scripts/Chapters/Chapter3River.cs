@@ -107,8 +107,11 @@ namespace Lulu
 
             // the river hits the white disc and is gone; the music stops dead; no cut (J06)
             boat.state = Boat.State.Aground;
-            // the river is gone at once: the water drops away under the boat
-            if (waterSheet != null) StartCoroutine(Tween(0.6f, u => waterSheet.position = new Vector3(waterSheet.position.x, Mathf.Lerp(RiverCourse.WaterY, RiverCourse.BedY - 0.2f, u * u), waterSheet.position.z)));
+            // The river is gone at once (J06): its current stops dead and the water drops away under the boat, which
+            // is left aground on the white stone. It drops a hand's breadth, not to the bed: what is left is the
+            // still, shallow water of the lotus pond that DECISIONS asks for at the tower's foot (LULU-tower.jpg).
+            // Drained to the bed, the first sight of the disc had a bare green trench across the bottom of it.
+            if (waterSheet != null) StartCoroutine(Tween(0.6f, u => waterSheet.position = new Vector3(waterSheet.position.x, Mathf.Lerp(RiverCourse.WaterY, RiverCourse.WaterY - Tuning.I.riverDrop, u * u), waterSheet.position.z)));
             Music.SilenceAll(0f);
             if (water != null) LuluAudio.SetVolume(water, 0f);
             if (windLoop != null) LuluAudio.SetVolume(windLoop, 0f);

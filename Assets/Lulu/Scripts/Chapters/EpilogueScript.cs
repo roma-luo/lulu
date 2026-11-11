@@ -104,7 +104,9 @@ namespace Lulu
             Vector3 lp = lulu.transform.position;
             // no cut (N01): the same camera lifts off the grass and sweeps the whole way back up to the summit
             const float back = 7f;
-            G.cam.SetOverride(() => CamPose.LookAt(lp + lulu.transform.forward * 2.6f + Vector3.up * 1.1f + lulu.transform.right * 0.6f, lp + Vector3.up * 0.5f, 40f), back);
+            // from his right side and a little in front: the antenna stands two metres ahead of him, and from straight
+            // in front the camera was pressed against it, a slab filling a third of the frame (flow sheet c6)
+            G.cam.SetOverride(() => CamPose.LookAt(lp + lulu.transform.right * 2.4f + lulu.transform.forward * 1.2f + Vector3.up * 1.1f, lp + Vector3.up * 0.5f, 40f), back);
             G.timeOfDay.easeSpeed = 0.12f;
             G.timeOfDay.goal = 0.25f;                    // the night turns to morning on the way; then time runs
             yield return new WaitForSeconds(back);
@@ -113,7 +115,7 @@ namespace Lulu
             var moss = new List<Transform>();
             var dew = new List<Transform>();
             var dewMat = new Material(Mats.AdditiveBase) { mainTexture = Mats.Glow, color = new Color(0.85f, 0.95f, 1f, 0f) };
-            var mossMat = Mats.Lit(new Color(0.3f, 0.5f, 0.25f));
+            var mossMat = Mats.Lit(new Color(0.42f, 0.56f, 0.30f));       // a soft moss green, not the dark saturated one
             var rnd = new System.Random(4);
             for (float t = 0; t < 40f; t += Time.deltaTime)
             {
@@ -126,11 +128,18 @@ namespace Lulu
                     m.GetComponent<Renderer>().sharedMaterial = mossMat;
                     Transform host = rnd.NextDouble() < 0.75 ? body.root : (Persist.Dog != null ? Persist.Dog.transform : body.root);
                     m.transform.SetParent(host, false);
-                    m.transform.localPosition = new Vector3((float)rnd.NextDouble() * 0.5f - 0.25f, (float)rnd.NextDouble() * 0.8f, (float)rnd.NextDouble() * 0.4f - 0.2f);
+                    // Moss lies on him in flat patches, on his shoulders, back, lap and shoes, and never on his face:
+                    // as balls scattered up to his hair it hid his eyes and read as green bubbles (flow sheet c6).
+                    Vector3 off = new Vector3((float)rnd.NextDouble() * 0.5f - 0.25f, (float)rnd.NextDouble() * 0.5f, (float)rnd.NextDouble() * 0.4f - 0.2f);
+                    if (off.z > 0.05f && off.y > 0.3f) off.z = -off.z;                  // the upper front of him is his face: put it behind
+                    m.transform.localPosition = off;
+                    Vector3 outward = new Vector3(off.x, 0.25f, off.z);
+                    m.transform.localRotation = Quaternion.LookRotation(outward.sqrMagnitude > 0.001f ? outward.normalized : Vector3.up) * Quaternion.Euler(0f, 0f, (float)rnd.NextDouble() * 360f);
                     m.transform.localScale = Vector3.zero;
                     moss.Add(m.transform);
                 }
-                foreach (var m in moss) m.localScale = Vector3.MoveTowards(m.localScale, Vector3.one * 0.12f, Time.deltaTime * 0.03f);
+                // a patch: wide, a little uneven, a finger thick (its local z points out of him)
+                foreach (var m in moss) m.localScale = Vector3.MoveTowards(m.localScale, new Vector3(0.13f, 0.10f, 0.035f), Time.deltaTime * 0.03f);
                 // before the rain and the moss: the morning's dew, small bright beads on him and on the dog (M02)
                 if (t < 12f && dew.Count < 22 && Random.value < Time.deltaTime * 3f)
                 {
@@ -327,15 +336,22 @@ namespace Lulu
         {
             var root = new GameObject("DawnGrass").transform;
             root.position = at;
-            var mat = Mats.Lit(new Color(0.35f, 0.65f, 0.3f));
+            // the same bent, pointed blades as the green trail (they were square green posts: flow sheet c6, run m3s),
+            // in the trail's young yellow-green
+            var mats = new[] { Mats.Lit(new Color(0.50f, 0.62f, 0.30f)), Mats.Lit(new Color(0.62f, 0.74f, 0.36f)), Mats.Lit(new Color(0.74f, 0.82f, 0.44f)) };
+            var blade = GreenTrail.BladeMesh();
             for (int i = 0; i < 60; i++)
             {
-                var b = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(b.GetComponent<Collider>());
+                var b = new GameObject("blade");
+                b.AddComponent<MeshFilter>().sharedMesh = blade;
+                var br = b.AddComponent<MeshRenderer>();
+                br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 b.transform.SetParent(root, false);
                 float h = Random.Range(0.15f, 0.4f);
-                b.transform.localPosition = new Vector3(Random.Range(-1.2f, 1.2f), h * 0.5f, Random.Range(-1.2f, 1.2f));
-                b.transform.localScale = new Vector3(0.02f, h, 0.02f);
-                b.GetComponent<Renderer>().sharedMaterial = mat;
+                b.transform.localPosition = new Vector3(Random.Range(-1.2f, 1.2f), 0f, Random.Range(-1.2f, 1.2f));
+                b.transform.localRotation = Quaternion.Euler(Random.Range(-10f, 10f), Random.Range(0f, 360f), 0f);
+                b.transform.localScale = new Vector3(Random.Range(0.035f, 0.06f), h, h);
+                br.sharedMaterial = mats[i % mats.Length];
                 b.AddComponent<GrassSway>();
             }
             return root;

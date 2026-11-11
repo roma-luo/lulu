@@ -514,6 +514,14 @@ namespace Lulu
             Music.bpm = 60f;
             Vector3 ant = antennaTip != null ? new Vector3(antennaTip.position.x, Lulu.transform.position.y, antennaTip.position.z) : new Vector3(World.TowerAxis.x, World.Summit.y, World.TowerAxis.z);
             Swarm.cloudBrightness = 1f;
+            Swarm.cloudFollow = 1.6f;                          // slow again: on the summit they drift, they do not chase
+            // five thousand lights turn round the antenna: their light is on him, the dog and the old metal.
+            // Without it the two of them were black cut-outs in the middle of all that orange (run m3t).
+            var sea = new GameObject("SeaOfLight").AddComponent<Light>();
+            sea.transform.SetParent(transform, false);
+            sea.transform.position = ant + Vector3.up * 2.2f;
+            sea.type = LightType.Point; sea.color = new Color(1f, 0.74f, 0.48f); sea.range = 14f; sea.intensity = 1.1f;
+            sea.shadows = LightShadows.None;
             Swarm.cloudTarget = (i, t) => ant + Quaternion.Euler(0, t * (8f + (i % 5)) + i * 3.7f, 0) * Vector3.forward * (3f + (i % 13) * 0.6f) + Vector3.up * (0.5f + (i % 17) * 1.4f + Mathf.Sin(t * 0.5f + i) * 0.4f);
             Lulu.speedScale = 0.5f;                            // only a few steps
             summitSource.transform.position = ant + Vector3.up * 0.6f;

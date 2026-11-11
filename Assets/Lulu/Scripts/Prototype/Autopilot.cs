@@ -168,7 +168,17 @@ namespace Lulu
             if (!keyDone[3] && G.chapter == Chapter.ConcertHall && G.lulu.mode == MoveMode.Walk && l.z > 1684f) Take(3, "tower_base");      // ten metres out, still in the wide arrival shot
             // 5 · the climb at night, the silencing ripples coming down
             if (!keyDone[4] && G.chapter == Chapter.Tower && G.lulu.mode == MoveMode.Climb && l.y > World.DiscY + 9f) Take(4, "climb");
+            // not one of the five keyframes, but the 40-second shots kept missing it: the summit, just after the lift
+            // sets him down above the clouds (flow notes, chapter 5)
+            if (!summitShot && G.chapter == Chapter.Tower && G.lulu.mode == MoveMode.Walk && l.y > World.TowerHeight - 2f)
+            {
+                summitShot = true;
+                StartCoroutine(Shot("c5_summit"));
+                Log("shot: summit");
+            }
         }
+
+        bool summitShot;
 
         bool menusShot, bookShot;
 

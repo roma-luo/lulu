@@ -175,7 +175,7 @@ namespace Lulu.EditorTools
             // summit platform and the oldest antenna
             float top = World.TowerHeight;
             GB.Prim(PrimitiveType.Cylinder, root, "Summit", new Vector3(axis.x, top + 0.25f, axis.z), new Vector3(World.TowerRadius * 1.3f, 0.25f, World.TowerRadius * 1.3f), GB.White, null, true, white);
-            GB.Prim(PrimitiveType.Cylinder, root, "Antenna", new Vector3(axis.x, top + World.AntennaHeight * 0.5f, axis.z), new Vector3(0.5f, World.AntennaHeight * 0.5f, 0.5f), GB.Dark, null, true);
+            GB.Prim(PrimitiveType.Cylinder, root, "Antenna", new Vector3(axis.x, top + World.AntennaHeight * 0.5f, axis.z), new Vector3(0.5f, World.AntennaHeight * 0.5f, 0.5f), new Color(0.50f, 0.45f, 0.42f), null, true);     // old weathered metal; near-black filled a third of the summit shot (flow sheet c6)
             GB.Ball(root, "AntennaTip", World.AntennaTip, 0.6f, new Color(1f, 0.9f, 0.7f));
             var summit = new GameObject("SummitPoint").transform;
             summit.SetParent(root, false);

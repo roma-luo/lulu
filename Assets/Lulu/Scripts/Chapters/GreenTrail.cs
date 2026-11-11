@@ -47,7 +47,7 @@ namespace Lulu
 
         /// <summary>A blade 1 high and 1 wide at the foot (scaled per particle), its foot at the origin, bending
         /// forwards as it rises and narrowing to a point. Both faces, normals up, so it is lit like the ground.</summary>
-        static Mesh BladeMesh()
+        public static Mesh BladeMesh()
         {
             const int seg = 4;
             var v = new System.Collections.Generic.List<Vector3>();
