@@ -17,6 +17,7 @@ Shader "Lulu/Toon"
         _Wrap ("Light wraps round the form", Range(0, 1)) = 0.35
         _BrushStrength ("Brush noise strength", Range(0, 0.3)) = 0.06
         _BrushScale ("Brush noise size (per metre)", Float) = 0.9
+        _Patch ("Painted patches: hard-edged blotches of lighter and darker (plants)", Range(0, 0.6)) = 0
         _Glint ("Glint strength (sand, shallow water)", Range(0, 2)) = 0
         _GlintScale ("Glint grain (per metre)", Float) = 40
         _Rim ("Sky light on the edges", Range(0, 1)) = 0.15
@@ -41,7 +42,7 @@ Shader "Lulu/Toon"
             float4 _EmissionColor;
             float _Bands, _BandSoftness, _Wrap, _BrushStrength, _BrushScale, _Glint, _GlintScale, _Rim, _Smoothness, _Cull;
             float4 _TransTint;
-            float _ShadeDeepen, _Translucency, _SandContrast;
+            float _ShadeDeepen, _Translucency, _SandContrast, _Patch;
         CBUFFER_END
         // set every frame by TimeOfDay for the whole world
         float4 _LuluShadeColor;      // what a shadow looks like right now: the sky, towards blue-violet
@@ -146,6 +147,16 @@ Shader "Lulu/Toon"
                 float2 buv = an.y > 0.6 ? wp.xz : (an.x > an.z ? wp.zy : wp.xy);
                 float brush = noise2(buv * float2(1.0, 2.6)) * 0.65 + noise2(buv * float2(3.1, 7.3) + 11.0) * 0.35;
                 albedo *= 1.0 + (brush - 0.5) * 2.0 * _BrushStrength;
+                // Painted patches (Docs/art/LOOK_STUDY.md: the reference scene's materials are a noise pushed through
+                // a colour ramp of hard steps). A slow noise cut into three flat levels with crisp edges: a leaf is
+                // two or three blotches of one green, in shade as well as in light, never one smooth gradient.
+                float patch = 0.0;
+                if (_Patch > 0.001)
+                {
+                    float pn = noise2(buv * float2(0.55, 0.9) + 5.3) * 0.6 + noise2(buv * float2(1.5, 2.1) + 17.0) * 0.4;
+                    patch = (smoothstep(0.40, 0.415, pn) + smoothstep(0.58, 0.595, pn)) * 0.5 - 0.5;      // −0.5, 0, +0.5
+                    albedo *= 1.0 + patch * _Patch;
+                }
 
                 // one main light, banded, with the cast shadow folded into the bands
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
@@ -157,7 +168,9 @@ Shader "Lulu/Toon"
                 float ndl = dot(nl, light.direction) * lerp(1.0, 3.0, _SandContrast);
                 float lit = saturate((ndl + _Wrap) / (1.0 + _Wrap));
                 lit = min(lit, lerp(0.0, 1.0, light.shadowAttenuation) + 0.0001) ;
-                lit = bands(lit + (brush - 0.5) * _BrushStrength);       // the band edge follows the brush a little
+                // the band edge follows the brush a little, and on plants the patches push it about: the line between
+                // light and shade on a leaf is a ragged painted edge, not the curve of the mesh
+                lit = bands(lit + (brush - 0.5) * _BrushStrength + patch * _Patch * 0.7);
 
                 // a cast shadow is a little deeper than the unlit side of a form: under the dome, under the lotus
                 // roof, the world gets heavier without going grey

@@ -19,7 +19,13 @@ from mathutils import Matrix, Vector
 
 W, H, D = 2.3, 6.0, 0.6
 SHELVES = 10
-SPINES = [(0.93, 0.90, 0.82), (0.80, 0.84, 0.86), (0.74, 0.80, 0.72), (0.86, 0.76, 0.74), (0.88, 0.86, 0.74), (0.70, 0.74, 0.80), (0.82, 0.80, 0.78)]
+# Second pass (Docs/art/LOOK_STUDY.md, NOTES pass 8: "the shelves are a pale grey-white wall"). The spines were all
+# pastels within a step of the white carcass, so a wall of books had one value. Now they are old cloth bindings:
+# each still greyed, none orange, but they reach from cream down to deep slate and oxblood, and the back of the
+# case is a dark recess, so every shelf is a dark band with a row of colours standing in it.
+SPINES = [(0.90, 0.85, 0.72), (0.36, 0.46, 0.52), (0.42, 0.52, 0.38), (0.56, 0.30, 0.28), (0.78, 0.66, 0.40), (0.26, 0.32, 0.42),
+          (0.66, 0.60, 0.54), (0.30, 0.40, 0.36), (0.72, 0.52, 0.46), (0.84, 0.80, 0.70)]
+RECESS = (0.20, 0.16, 0.15)
 
 
 def box(bm, size, at, colour, rot_y=0.0):
@@ -41,7 +47,7 @@ def main():
     rnd = random.Random(args.seed)
     bm = bmesh.new()
     t = 0.05                                   # thickness of the boards
-    white, shade = "warm_white", (0.86, 0.85, 0.82)
+    white, shade = (0.90, 0.86, 0.78), RECESS
     # carcass: two sides, a back, a top and a plinth
     box(bm, (t, D, H), (-W / 2 + t / 2, 0, H / 2), white)
     box(bm, (t, D, H), (W / 2 - t / 2, 0, H / 2), white)

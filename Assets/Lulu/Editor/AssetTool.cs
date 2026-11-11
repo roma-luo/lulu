@@ -105,6 +105,7 @@ namespace Lulu.EditorTools
             m.SetFloat("_BandSoftness", twoSided ? 0.03f : 0.06f);
             m.SetFloat("_Translucency", twoSided ? 1.0f : 0f);
             m.SetColor("_TransTint", new Color(1.0f, 0.97f, 0.55f));
+            m.SetFloat("_Patch", twoSided ? 0.55f : 0f);     // 0.34 could hardly be seen (run look3a)          // painted blotches on leaves, moss and grass
             m.enableInstancing = true;
             EditorUtility.SetDirty(m);
             return m;

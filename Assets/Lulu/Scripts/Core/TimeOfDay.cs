@@ -179,6 +179,12 @@ namespace Lulu
             float density = Mathf.Lerp(canopyAirDensity, Mathf.Lerp(a.fogD, b.fogD, u) * airDensityScale, open);
             air = Color.Lerp(air, roofAir, underRoof);
             density = Mathf.Lerp(density, roofAirDensity, underRoof);
+            // Down in the concert hall the air is a deep violet dusk: the far rows of robots sink into it, the
+            // near ones stand pale against it, and the light in the middle is the only bright thing. It was the
+            // horizon's pale haze, and the whole hall was one lavender grey with nothing dark in it (NOTES pass 8:
+            // "the narrative wants oppressive, this is empty").
+            air = Color.Lerp(air, hallAir, indoors);
+            density = Mathf.Lerp(density, hallAirDensity, indoors);
             // (vectors are not colour-converted on the way to the shader: hand it linear values)
             Color airL = air.linear;
             Shader.SetGlobalVector(AerialId, new Vector4(airL.r, airL.g, airL.b, density));
@@ -190,13 +196,17 @@ namespace Lulu
             var sky = RenderSettings.skybox;
             if (sky != null && sky.HasProperty("_Horizon"))
             {
-                sky.SetColor("_Horizon", hor);
-                sky.SetColor("_Zenith", zen);
+                // Under the lotus roof the gaps between the leaves do not show a blue sky: they show light, the pale
+                // yellow-green glare of sun through leaves (the top of the reference frame). A blue patch up there
+                // is the coolest, sharpest thing in a warm green picture and pulls the eye out of it.
+                Color glare = Color.Lerp(canopyAir, Color.white, 0.45f);
+                sky.SetColor("_Horizon", Color.Lerp(hor, glare, underCanopy));
+                sky.SetColor("_Zenith", Color.Lerp(zen, glare, underCanopy * 0.9f));
                 sky.SetColor("_SunColor", sunC);
                 // clouds: a few at dawn, heaped high round the white disc at noon (LULU-tower.jpg), gone by night.
                 // Lit side: white warmed by the sun; shaded side: between the horizon and the shadow colour.
                 float clouds = Mathf.Max(0f, CloudCurve(progress));
-                sky.SetFloat("_Clouds", clouds);
+                sky.SetFloat("_Clouds", clouds * (1f - underCanopy));
                 sky.SetColor("_CloudColor", Color.Lerp(Color.white, sunC, 0.35f) * Mathf.Lerp(0.25f, 1f, disc));
                 sky.SetColor("_CloudShade", Color.Lerp(hor, shade, 0.45f));
             }
@@ -236,7 +246,7 @@ namespace Lulu
         [Tooltip("The air inside the library: dust in warm light.")]
         public Color roofAir = new Color(0.98f, 0.90f, 0.72f);
         [Tooltip("How fast that air thickens (per metre).")]
-        public float roofAirDensity = 0.016f;
+        public float roofAirDensity = 0.011f;                 // 0.016 washed the shelves six metres away to a pale grey (NOTES pass 8)
         [Tooltip("Under the lotus roof the shadow colour is multiplied by this.")]
         [Range(0, 1)] public float canopyShade = 0.42f;      // 0.6 left the near leaves a mid green; the reference's are near black-green
         [Tooltip("The colour of the air under the lotus roof: light that has come through leaves.")]
@@ -247,8 +257,12 @@ namespace Lulu
         [Tooltip("How far down in the hall he is: 0 in the open, 1 on the hall floor. Set by itself.")]
         [Range(0, 1)] public float indoors;
         [Tooltip("On the hall floor the sun is multiplied by this.")]
-        [Range(0, 1)] public float hallSun = 0.2f;
+        [Range(0, 1)] public float hallSun = 0.12f;
         [Tooltip("On the hall floor the shadow colour is multiplied by this.")]
-        [Range(0, 1)] public float hallShade = 0.42f;
+        [Range(0, 1)] public float hallShade = 0.28f;          // 0.42 left the hall a mid lavender grey: no darks at all
+        [Tooltip("The air down in the hall: a deep violet dusk.")]
+        public Color hallAir = new Color(0.17f, 0.15f, 0.30f);
+        [Tooltip("How fast that air thickens (per metre).")]
+        public float hallAirDensity = 0.013f;
     }
 }

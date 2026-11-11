@@ -28,6 +28,30 @@ namespace Lulu
         float yawVel, lean;
         float rowPhase;
 
+        [Tooltip("The two oars (prop_oar), pivoted where they rest on the gunwale; local +Z runs out to the blade.")]
+        public Transform oarLeft, oarRight;
+        float stroke, pulling;
+
+        /// <summary>
+        /// The oars pull while he rows and trail in the water when he does not (LULU-river.jpg). A slow stroke,
+        /// a little late and never quite even: he is small and the oars are long (§9: not clever).
+        /// </summary>
+        void Oars(float dt, bool rowing)
+        {
+            if (oarLeft == null || oarRight == null) return;
+            pulling = Mathf.MoveTowards(pulling, rowing ? 1f : 0f, dt * 1.2f);
+            if (pulling > 0.01f) stroke += dt * 2.1f * pulling;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float ph = stroke + (side > 0 ? 0.25f : 0f);                 // the right oar a beat behind the left
+                // the blade goes in forward, pulls back through the water, lifts and swings forward again
+                float sweep = Mathf.Lerp(-24f, 30f * Mathf.Cos(ph), pulling) * Mathf.Deg2Rad;
+                float dip = Mathf.Lerp(9f, Mathf.Lerp(3f, 15f, Mathf.SmoothStep(0f, 1f, Mathf.Sin(ph) * 2f + 0.5f)), pulling) * Mathf.Deg2Rad;
+                var dir = new Vector3(side * Mathf.Cos(sweep) * Mathf.Cos(dip), -Mathf.Sin(dip), Mathf.Sin(sweep) * Mathf.Cos(dip));
+                (side < 0 ? oarLeft : oarRight).localRotation = Quaternion.LookRotation(dir, Vector3.up);
+            }
+        }
+
         void Update()
         {
             float dt = Time.deltaTime;
@@ -73,6 +97,7 @@ namespace Lulu
                 p -= right * (across - Mathf.Sign(across) * room);
                 Speed *= 0.98f;
             }
+            Oars(dt, state == State.Rowing && m.y > 0.1f);
             rowPhase += dt * (1f + Speed);
             p.y = waterY + Mathf.Sin(rowPhase * 1.3f) * 0.04f;
             p.z = Mathf.Min(p.z, endZ);

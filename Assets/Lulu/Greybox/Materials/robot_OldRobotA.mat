@@ -36,6 +36,7 @@ Material:
     - _Cull: 2
     - _Glint: 0
     - _GlintScale: 40
+    - _Patch: 0
     - _Rim: 0.4
     - _SandContrast: 0
     - _ShadeDeepen: 0.45

@@ -38,6 +38,9 @@
     { "id": "env_dune", "script": "wasteland/dune.py", "args": ["--seed", "1"], "version": 1 },
     { "id": "env_dune_b", "script": "wasteland/dune.py", "args": ["--seed", "4"], "version": 1 },
     { "id": "env_dune_c", "script": "wasteland/dune.py", "args": ["--seed", "7"], "version": 1 },
-    { "id": "fx_light_pool", "script": "common/light_pool.py", "args": [], "version": 1 }
+    { "id": "fx_light_pool", "script": "common/light_pool.py", "args": [], "version": 1 },
+    { "id": "prop_oar", "script": "river/oar.py", "args": [], "version": 1 },
+    { "id": "plant_cypress", "script": "library/cypress.py", "args": ["--seed", "1"], "version": 1 },
+    { "id": "plant_cypress_b", "script": "library/cypress.py", "args": ["--seed", "6"], "version": 1 }
   ]
 }

@@ -51,6 +51,10 @@ MonoBehaviour:
     prefab: {fileID: 3288967771919012010, guid: 8838421a8a6ef8448af325fcf876c500, type: 3}
   - id: plant_cattail_b
     prefab: {fileID: 4432200018461228329, guid: b773adbea049bab4d92869a82590cb7b, type: 3}
+  - id: plant_cypress
+    prefab: {fileID: 7012716698483144427, guid: 3a3aaffe163c5fe4bb9039fecaaff866, type: 3}
+  - id: plant_cypress_b
+    prefab: {fileID: 2879995757085301329, guid: b039f5b2ffeb79840b3edf6f3fd43054, type: 3}
   - id: plant_dead_shrub
     prefab: {fileID: 7840795377167407013, guid: 1918acfde76d0a742a3c46cb078dfaee, type: 3}
   - id: plant_dry_grass
@@ -85,6 +89,8 @@ MonoBehaviour:
     prefab: {fileID: 5262732461646203054, guid: f718fb603fa7fd84eb058b6c112d9f1d, type: 3}
   - id: prop_fish
     prefab: {fileID: 3076492576749453744, guid: d96ba6e0bdc344a49806582fdd1e4dc2, type: 3}
+  - id: prop_oar
+    prefab: {fileID: 1047782832454204956, guid: 51ee458b1cf5ab741bbdd88d1ae22d87, type: 3}
   - id: prop_table
     prefab: {fileID: 9204686212551291647, guid: 0c0cd7af80ea27e4b9d3fac377d4a435, type: 3}
   - id: prop_tumbleweed

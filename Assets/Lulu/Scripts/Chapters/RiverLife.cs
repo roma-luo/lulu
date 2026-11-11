@@ -52,6 +52,11 @@ namespace Lulu
                 if (AssetLibrary.Mesh(id, out var m, out var mat, out var toRoot)) leafModels.Add((m, mat, toRoot));
             hasFlower = AssetLibrary.Mesh("plant_lotus_flower", out flowerMesh, out flowerMat, out flowerRoot);
             hasBud = AssetLibrary.Mesh("plant_lotus_bud", out budMesh, out budMat, out budRoot);
+            // The flowers are the light accents of the frame (LOOK_STUDY rule 7): in the reference they stay pale
+            // peach even under the roof, where ours went a dull brown with every other shaded thing. Their own
+            // copy of the material: the shade on them is lifted, and it keeps their hue without deepening it.
+            if (hasFlower) flowerMat = Pale(flowerMat);
+            if (hasBud) budMat = Pale(budMat);
             Generate();
         }
 
@@ -68,6 +73,15 @@ namespace Lulu
         readonly List<Matrix4x4>[] grassLists = { new List<Matrix4x4>(2048), new List<Matrix4x4>(2048) };
 
         static Mesh Prim(PrimitiveType t) { var g = GameObject.CreatePrimitive(t); var m = g.GetComponent<MeshFilter>().sharedMesh; Destroy(g); return m; }
+
+        static Material Pale(Material source)
+        {
+            var m = new Material(source) { enableInstancing = true };
+            if (m.HasProperty("_ShadeTint")) m.SetColor("_ShadeTint", new Color(2.6f, 2.3f, 2.2f));
+            if (m.HasProperty("_ShadeDeepen")) m.SetFloat("_ShadeDeepen", 0.15f);
+            if (m.HasProperty("_Patch")) m.SetFloat("_Patch", 0.12f);
+            return m;
+        }
 
         static Material Mat(Material m, Color col)
         {

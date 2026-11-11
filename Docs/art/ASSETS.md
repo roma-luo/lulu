@@ -22,8 +22,8 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | char_robot | char | `Assets/Lulu/Prefabs/char/char_robot.prefab` | `Assets/Art/Generated/char/char_robot_v1.fbx` | v1 | `Tools/blender/hall/robot.py` | 508 |
 | char_xiaohe | char | `Assets/Lulu/Prefabs/char/char_xiaohe.prefab` | `Assets/Art/Generated/char/char_xiaohe_v1.fbx` | v1 | `Tools/blender/tower/xiaohe.py` | 896 |
-| env_bookshelf | env | `Assets/Lulu/Prefabs/env/env_bookshelf.prefab` | `Assets/Art/Generated/env/env_bookshelf_v1.fbx` | v1 | `Tools/blender/library/bookshelf.py` | 3624 |
-| env_bookshelf_b | env | `Assets/Lulu/Prefabs/env/env_bookshelf_b.prefab` | `Assets/Art/Generated/env/env_bookshelf_b_v1.fbx` | v1 | `Tools/blender/library/bookshelf.py` | 3144 |
+| env_bookshelf | env | `Assets/Lulu/Prefabs/env/env_bookshelf.prefab` | `Assets/Art/Generated/env/env_bookshelf_v1.fbx` | v1 | `Tools/blender/library/bookshelf.py` | 3396 |
+| env_bookshelf_b | env | `Assets/Lulu/Prefabs/env/env_bookshelf_b.prefab` | `Assets/Art/Generated/env/env_bookshelf_b_v1.fbx` | v1 | `Tools/blender/library/bookshelf.py` | 3408 |
 | env_dune | env | `Assets/Lulu/Prefabs/env/env_dune.prefab` | `Assets/Art/Generated/env/env_dune_v1.fbx` | v1 | `Tools/blender/wasteland/dune.py` | 1344 |
 | env_dune_b | env | `Assets/Lulu/Prefabs/env/env_dune_b.prefab` | `Assets/Art/Generated/env/env_dune_b_v1.fbx` | v1 | `Tools/blender/wasteland/dune.py` | 1344 |
 | env_dune_c | env | `Assets/Lulu/Prefabs/env/env_dune_c.prefab` | `Assets/Art/Generated/env/env_dune_c_v1.fbx` | v1 | `Tools/blender/wasteland/dune.py` | 1344 |
@@ -39,6 +39,8 @@
 | fx_light_shaft | fx | `Assets/Lulu/Prefabs/fx/fx_light_shaft.prefab` | `Assets/Art/Generated/fx/fx_light_shaft_v1.fbx` | v1 | `Tools/blender/common/light_shaft.py` | 60 |
 | plant_cattail | plant | `Assets/Lulu/Prefabs/plant/plant_cattail.prefab` | `Assets/Art/Generated/plant/plant_cattail_v1.fbx` | v1 | `Tools/blender/river/cattail.py` | 227 |
 | plant_cattail_b | plant | `Assets/Lulu/Prefabs/plant/plant_cattail_b.prefab` | `Assets/Art/Generated/plant/plant_cattail_b_v1.fbx` | v1 | `Tools/blender/river/cattail.py` | 266 |
+| plant_cypress | plant | `Assets/Lulu/Prefabs/plant/plant_cypress.prefab` | `Assets/Art/Generated/plant/plant_cypress_v1.fbx` | v1 | `Tools/blender/library/cypress.py` | 984 |
+| plant_cypress_b | plant | `Assets/Lulu/Prefabs/plant/plant_cypress_b.prefab` | `Assets/Art/Generated/plant/plant_cypress_b_v1.fbx` | v1 | `Tools/blender/library/cypress.py` | 984 |
 | plant_dead_shrub | plant | `Assets/Lulu/Prefabs/plant/plant_dead_shrub.prefab` | `Assets/Art/Generated/plant/plant_dead_shrub_v1.fbx` | v1 | `Tools/blender/wasteland/dead_shrub.py` | 594 |
 | plant_dry_grass | plant | `Assets/Lulu/Prefabs/plant/plant_dry_grass.prefab` | `Assets/Art/Generated/plant/plant_dry_grass_v1.fbx` | v1 | `Tools/blender/wasteland/dry_grass.py` | 102 |
 | plant_dry_grass_b | plant | `Assets/Lulu/Prefabs/plant/plant_dry_grass_b.prefab` | `Assets/Art/Generated/plant/plant_dry_grass_b_v1.fbx` | v1 | `Tools/blender/wasteland/dry_grass.py` | 123 |
@@ -56,6 +58,7 @@
 | prop_boat | prop | `Assets/Lulu/Prefabs/prop/prop_boat.prefab` | `Assets/Art/Generated/prop/prop_boat_v1.fbx` | v1 | `Tools/blender/river/boat.py` | 876 |
 | prop_book_open | prop | `Assets/Lulu/Prefabs/prop/prop_book_open.prefab` | `Assets/Art/Generated/prop/prop_book_open_v1.fbx` | v1 | `Tools/blender/library/table.py` | 32 |
 | prop_fish | prop | `Assets/Lulu/Prefabs/prop/prop_fish.prefab` | `Assets/Art/Generated/prop/prop_fish_v1.fbx` | v1 | `Tools/blender/river/fish.py` | 125 |
+| prop_oar | prop | `Assets/Lulu/Prefabs/prop/prop_oar.prefab` | `Assets/Art/Generated/prop/prop_oar_v1.fbx` | v1 | `Tools/blender/river/oar.py` | 132 |
 | prop_table | prop | `Assets/Lulu/Prefabs/prop/prop_table.prefab` | `Assets/Art/Generated/prop/prop_table_v1.fbx` | v1 | `Tools/blender/library/table.py` | 96 |
 | prop_tumbleweed | prop | `Assets/Lulu/Prefabs/prop/prop_tumbleweed.prefab` | `Assets/Art/Generated/prop/prop_tumbleweed_v1.fbx` | v1 | `Tools/blender/wasteland/dead_shrub.py` | 1404 |
 
@@ -67,7 +70,9 @@
 | --- | --- | --- | --- |
 | plant_lotus_leaf、_b、_c | 30_River：荷叶顶和岸边立叶（`RiverLife` 按 ID 实例化） | 约 2000 | 草模：三种变体，已接进游戏 |
 | plant_lotus_flower、plant_lotus_bud | 30_River：两岸（`RiverLife` 按 ID 实例化） | 约 3000 | 草模：已接进游戏 |
-| prop_boat | 30_River：小木船（`SceneBuilder.BuildRiver` 放的 Prefab 实例） | 1 | 草模：已接进游戏；还没有桨 |
+| prop_boat | 30_River：小木船（`SceneBuilder.BuildRiver` 放的 Prefab 实例） | 1 | 草模：已接进游戏 |
+| prop_oar | 30_River：船两边的桨（`BuildRiver` 放的 Prefab 实例，`Boat.Oars` 摆动）。轴心在搁在船舷上的那一点，不在底面 | 2 | 草模：已接进游戏 |
+| plant_cypress、_b | 20_Library：图书馆两侧和场地两边的柏树排、草地上零散几棵（`BuildLibrary`） | 约 150 | 草模：已接进游戏 |
 | char_lulu | 00_Boot | 1 | Eva 的 `Assets/Art/Incoming/char_lulu_v02.fbx` 在用（走 ArtSlots）；按 STYLE §6 重做是 M3-5 |
 | char_dog | 20_Library 起 | 1 | Eva 的 `char_dog_v01.fbx` 在用（走 ArtSlots） |
 | char_robot | 20_Library（3），40_HallTower（约 500，实例化） | 约 500 | 占位（胶囊体） |

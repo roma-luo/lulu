@@ -413,10 +413,76 @@ namespace Lulu.EditorTools
 
             // the only way past the library is through it: hedges from the front door out to the world's edge
             var hedges = GB.Group("Hedges", root);
-            GB.Ridge(hedges, "hedgeW", new Vector2(-2.45f, 405), new Vector2(-70, 405), LibY - 1, 7, GB.Vine, true, 1.2f);
-            GB.Ridge(hedges, "hedgeE", new Vector2(2.45f, 405), new Vector2(70, 405), LibY - 1, 7, GB.Vine, true, 1.2f);
-            GB.Ridge(hedges, "edgeW", new Vector2(-70, 354), new Vector2(-70, 476), 4, 14, GB.Vine, true, 1.2f);
-            GB.Ridge(hedges, "edgeE", new Vector2(70, 354), new Vector2(70, 476), 4, 14, GB.Vine, true, 1.2f);
+            // The hedges were four flat green walls, the plainest thing on the way in (NOTES pass 8). They stay as
+            // what stops him, unseen; what he sees is rows of tall cypresses (plant_cypress): dark upright shapes
+            // against the dawn haze with light between them, the lit doorway in the gap, and their long shadows
+            // lying towards him across the grass (Docs/art/LOOK_STUDY.md rules 1 and 2). If the asset is missing
+            // the walls show as before.
+            bool trees = AssetDatabase.LoadAssetAtPath<GameObject>(AssetTool.PrefabPath("plant_cypress")) != null;
+            GB.Ridge(hedges, "hedgeW", new Vector2(-2.45f, 405), new Vector2(-70, 405), LibY - 1, 7, GB.Vine, !trees, 1.2f);
+            GB.Ridge(hedges, "hedgeE", new Vector2(2.45f, 405), new Vector2(70, 405), LibY - 1, 7, GB.Vine, !trees, 1.2f);
+            GB.Ridge(hedges, "edgeW", new Vector2(-70, 354), new Vector2(-70, 476), 4, 14, GB.Vine, !trees, 1.2f);
+            GB.Ridge(hedges, "edgeE", new Vector2(70, 354), new Vector2(70, 476), 4, 14, GB.Vine, !trees, 1.2f);
+            if (trees)
+            {
+                var rnd = new System.Random(31);
+                float R(float lo, float hi) => lo + (float)rnd.NextDouble() * (hi - lo);
+                var grove = GB.Group("Cypresses", root);
+                string Kind() => rnd.Next(2) == 0 ? "plant_cypress" : "plant_cypress_b";
+                // A cypress is dense: no light comes through it. With the plants' shared material the low sun
+                // behind the rows made every tree glow a mid green on the side he sees (run look3c), and the rows
+                // were no darker than the grass. Their own material, the same but opaque to light: dark shapes.
+                var plantMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Lulu/Art/Materials/toon_model_twosided.mat");
+                Material dense = null;
+                if (plantMat != null)
+                {
+                    const string densePath = "Assets/Lulu/Art/Materials/toon_foliage_dense.mat";
+                    dense = AssetDatabase.LoadAssetAtPath<Material>(densePath);
+                    if (dense == null) { dense = new Material(plantMat); AssetDatabase.CreateAsset(dense, densePath); }
+                    dense.CopyPropertiesFromMaterial(plantMat);
+                    dense.SetFloat("_Translucency", 0f);
+                    dense.SetFloat("_Wrap", 0.1f);
+                    dense.SetFloat("_Cull", 2f);
+                    EditorUtility.SetDirty(dense);
+                }
+                GameObject Tree(Vector3 at, float yaw, float scale)
+                {
+                    var go = Prop(grove, Kind(), at, yaw, scale);
+                    if (go != null && dense != null)
+                        foreach (var r in go.GetComponentsInChildren<Renderer>()) r.sharedMaterial = dense;
+                    return go;
+                }
+                // across the front, either side of the door: a close front row and a taller, looser row behind it
+                for (int side = -1; side <= 1; side += 2)
+                    for (float x = 4.2f; x < 72f; x += R(2.2f, 3.4f))
+                    {
+                        // the two nearest the door are the tallest: a gate
+                        float tall = x < 7f ? 1.5f : R(0.85f, 1.3f);
+                        Tree(new Vector3(side * x, LibY - 0.05f, 405.4f + R(-0.5f, 0.5f)), R(0f, 360f), tall);
+                        if (rnd.NextDouble() < 0.6) Tree(new Vector3(side * (x + R(-1f, 1f)), LibY - 0.05f, 409.5f + R(-1f, 1.5f)), R(0f, 360f), R(1.2f, 1.7f));
+                    }
+                // down both edges of the grounds, to the world's edge and past the library to the river bank
+                for (int side = -1; side <= 1; side += 2)
+                    for (float z = 356f; z < 476f; z += R(2.6f, 4.2f))
+                    {
+                        float y = z > 461f ? Mathf.Lerp(LibY, 6f, Mathf.InverseLerp(461f, 470f, z)) : LibY;
+                        Tree(new Vector3(side * (70.5f + R(-0.6f, 0.6f)), y - 0.05f, z), R(0f, 360f), R(1.2f, 1.9f));
+                        if (rnd.NextDouble() < 0.5) Tree(new Vector3(side * (75f + R(-1f, 2f)), y - 0.05f, z + R(-1f, 1f)), R(0f, 360f), R(1.6f, 2.2f));
+                    }
+                // a few stand free on the grass between the crest and the door, off the path: something near,
+                // something in the middle, the rows behind
+                foreach (var p in new[] { new Vector2(-17f, 372f), new Vector2(-21f, 376f), new Vector2(24f, 381f), new Vector2(-34f, 392f), new Vector2(38f, 396f), new Vector2(15f, 393f) })
+                    Tree(new Vector3(p.x, LibY - 0.05f, p.y), R(0f, 360f), R(0.9f, 1.5f));
+                // and the grass itself: tufts all over the grounds, thicker towards the trees, none on the way to
+                // the door (the floor was one bare flat colour from the crest to the wall)
+                var tufts = GB.Group("GroundsGrass", root);
+                for (int i = 0; i < 260; i++)
+                {
+                    float x = R(-66f, 66f), z = R(357f, 403f);
+                    if (Mathf.Abs(x) < 2.2f) continue;
+                    Prop(tufts, rnd.Next(2) == 0 ? "plant_grass" : "plant_grass_b", new Vector3(x, LibY - 0.04f, z), R(0f, 360f), R(0.8f, 2.0f));
+                }
+            }
             GB.PreviewCamera(new Vector3(0, LibY + 16f, 385f), LibC + Vector3.up * 6f);
             GB.Save(scene, "20_Library");
         }
@@ -485,8 +551,9 @@ namespace Lulu.EditorTools
                 // rules 1 and 2). It was open to the sky from end to end and one flat pale colour.
                 if (i % 3 != 1)
                 {
-                    var roof = GB.Box(root, "corridorRoof", c + Vector3.up * 6.5f, new Vector3(5.8f, 0.2f, 2.5f), Color.white, q, false);
-                    roof.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+                    // (it was seen only by its shadow, and a strip of blue sky ran down the top of the frame over a
+                    // corridor in shade; now it is a ceiling of warm stone slabs, and the open bays are the light)
+                    GB.Box(root, "corridorRoof", c + Vector3.up * 6.5f, new Vector3(5.8f, 0.4f, 2.5f), new Color(0.74f, 0.69f, 0.60f), q, false);
                 }
                 else
                 {
@@ -568,7 +635,7 @@ namespace Lulu.EditorTools
             mat.SetFloat("_RippleAmount", amount);
             mat.SetFloat("_Crest", crest);
             mat.SetFloat("_SkyAtGrazing", sky);
-            mat.SetColor("_InShadow", new Color(0.30f, 0.56f, 0.60f));       // shade on water: deeper and bluer, not greyer
+            mat.SetColor("_InShadow", new Color(0.42f, 0.70f, 0.64f));       // shade on water: deeper, not greyer; lighter and greener than the first try (0.30, 0.56, 0.60), which read as a dark blue next to the reference's pale mint (NOTES pass 9)
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -674,6 +741,17 @@ namespace Lulu.EditorTools
             var bow = new GameObject("Bow").transform; bow.SetParent(boatGo.transform, false); bow.position = boatGo.transform.position + new Vector3(0, 0.3f, 1.2f);
             var boat = boatGo.AddComponent<Boat>();
             boat.seat = seat; boat.bow = bow; boat.endZ = 1670.5f;
+            // the two oars, resting on the gunwale either side of his bench (prop_oar; Boat turns them)
+            var oarPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetTool.PrefabPath("prop_oar"));
+            if (oarPrefab != null)
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var oar = (GameObject)PrefabUtility.InstantiatePrefab(oarPrefab, boatGo.transform);
+                    oar.name = side < 0 ? "OarLeft" : "OarRight";
+                    oar.transform.localPosition = new Vector3(side * 0.6f, 0.33f, -0.15f);
+                    oar.transform.localRotation = Quaternion.LookRotation(new Vector3(side, -0.15f, -0.4f));
+                    if (side < 0) boat.oarLeft = oar.transform; else boat.oarRight = oar.transform;
+                }
             ch.endZ = 1670.5f;
             ch.boat = boat;
             ch.boatZone = GB.Zone(root, "boat", boatGo.transform.position + Vector3.up * 0.8f, new Vector3(2.4f, 3f, 4f));
