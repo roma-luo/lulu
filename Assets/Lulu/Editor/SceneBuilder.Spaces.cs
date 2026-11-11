@@ -210,6 +210,9 @@ namespace Lulu.EditorTools
 
             // round hall, 30 m across, openings for the door and the three corridors
             var walls = GB.Group("HallWalls", root);
+            // the wall as a model (env_library_rotunda: arched doorways, plinth, string course, windows, cornice);
+            // the blocks below stay as its collider, or as the wall itself until the asset exists
+            var rotunda = Prop(root, "env_library_rotunda", LibC, 0f, 1f);
             int segs = 36;
             for (int i = 0; i < segs; i++)
             {
@@ -218,7 +221,19 @@ namespace Lulu.EditorTools
                 if (opening) continue;
                 float r = a * Mathf.Deg2Rad;
                 Vector3 p = LibC + new Vector3(Mathf.Cos(r) * 15f, 5f, Mathf.Sin(r) * 15f);
-                GB.Box(walls, "wall", p, new Vector3(0.6f, 10f, 2.7f), white, Quaternion.Euler(0, -a, 0));
+                var seg = GB.Box(walls, "wall", p, new Vector3(0.6f, 10f, 2.7f), white, Quaternion.Euler(0, -a, 0));
+                if (rotunda != null) seg.GetComponent<Renderer>().enabled = false;       // the model is what is seen; this is what stops him
+            }
+            if (rotunda != null)
+            {
+                // the model's doorways are 16 degrees wide, the gaps in the blocks above 20: close the difference
+                foreach (float door in new[] { 0f, 90f, 180f, 270f })
+                    foreach (float side in new[] { -9f, 9f })
+                    {
+                        float a = door + side, r = a * Mathf.Deg2Rad;
+                        var jamb = GB.Box(walls, "jamb", LibC + new Vector3(Mathf.Cos(r) * 15f, 5f, Mathf.Sin(r) * 15f), new Vector3(0.6f, 10f, 0.55f), white, Quaternion.Euler(0, -a, 0));
+                        jamb.GetComponent<Renderer>().enabled = false;
+                    }
             }
             // glass dome: just the ribs, so the tower shows through (I01)
             var dome = GB.Group("DomeRibs", root);
@@ -243,11 +258,11 @@ namespace Lulu.EditorTools
                 if (i % 5 == 3) continue;                                  // gaps: bare wall between the clumps
                 float a = deg * Mathf.Deg2Rad;
                 Vector3 radial = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-                Vine(root, LibC + radial * 14.7f, -radial, i, 0.9f + (i % 4) * 0.18f);
+                Vine(root, LibC + radial * 14.5f, -radial, i, 0.9f + (i % 4) * 0.18f);
                 // a shorter one beside it: clumps, not a row of poles (seen in run m3h)
                 float a2 = (deg + 3.5f) * Mathf.Deg2Rad;
                 Vector3 radial2 = new Vector3(Mathf.Cos(a2), 0f, Mathf.Sin(a2));
-                Vine(root, LibC + radial2 * 14.7f, -radial2, i + 1, 0.55f + (i % 3) * 0.15f);
+                Vine(root, LibC + radial2 * 14.5f, -radial2, i + 1, 0.55f + (i % 3) * 0.15f);
             }
 
             var ch = new GameObject("Chapter2").AddComponent<Chapter2Library>();
@@ -586,8 +601,11 @@ namespace Lulu.EditorTools
             var root = GB.Group("HallTower");
             // pure white, almost no brush: a quiet area (STYLE §1). The shallow water on it carries the glints.
             GB.Glint(GB.Ground(root, "disc_ground", DiscHeight, -180, 180, 1670, 2160, 2f, new Color(0.95f, 0.95f, 0.94f)), 0.5f, 26f, 0.025f);
-            // ring lines on the bowl so the concentric steps read
-            for (int k = 1; k < 8; k++)
+            // The bowl's hundred low concentric steps (env_hall_steps): only to look at, lying on the slope he walks
+            // on. Without the asset, the old ring lines so the concentric steps read at all.
+            // lifted a few centimetres so the coarse ground mesh underneath never shows through a tread
+            bool hasSteps = Prop(root, "env_hall_steps", new Vector3(HallC.x, World.HallFloorY + 0.06f, HallC.z), 0f, 1f) != null;
+            for (int k = 1; k < 8 && !hasSteps; k++)
             {
                 float rr = 8f + k * 4.2f;
                 var ring = GB.Prim(PrimitiveType.Cylinder, root, "ringLine", new Vector3(HallC.x, DiscHeight(rr, HallC.z) + 0.02f, HallC.z), new Vector3(rr * 2f, 0.01f, rr * 2f), new Color(0.85f, 0.85f, 0.85f), null, false);

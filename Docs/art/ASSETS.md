@@ -21,8 +21,11 @@
 | 资产 ID | 类别 | Prefab | FBX | 版本 | 生成脚本 | 三角形 |
 | --- | --- | --- | --- | --- | --- | --- |
 | char_robot | char | `Assets/Lulu/Prefabs/char/char_robot.prefab` | `Assets/Art/Generated/char/char_robot_v1.fbx` | v1 | `Tools/blender/hall/robot.py` | 508 |
+| char_xiaohe | char | `Assets/Lulu/Prefabs/char/char_xiaohe.prefab` | `Assets/Art/Generated/char/char_xiaohe_v1.fbx` | v1 | `Tools/blender/tower/xiaohe.py` | 896 |
 | env_bookshelf | env | `Assets/Lulu/Prefabs/env/env_bookshelf.prefab` | `Assets/Art/Generated/env/env_bookshelf_v1.fbx` | v1 | `Tools/blender/library/bookshelf.py` | 3624 |
 | env_bookshelf_b | env | `Assets/Lulu/Prefabs/env/env_bookshelf_b.prefab` | `Assets/Art/Generated/env/env_bookshelf_b_v1.fbx` | v1 | `Tools/blender/library/bookshelf.py` | 3144 |
+| env_hall_steps | env | `Assets/Lulu/Prefabs/env/env_hall_steps.prefab` | `Assets/Art/Generated/env/env_hall_steps_v1.fbx` | v1 | `Tools/blender/hall/steps.py` | 38400 |
+| env_library_rotunda | env | `Assets/Lulu/Prefabs/env/env_library_rotunda.prefab` | `Assets/Art/Generated/env/env_library_rotunda_v1.fbx` | v1 | `Tools/blender/library/rotunda.py` | 5352 |
 | env_rock | env | `Assets/Lulu/Prefabs/env/env_rock.prefab` | `Assets/Art/Generated/env/env_rock_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 172 |
 | env_rock_b | env | `Assets/Lulu/Prefabs/env/env_rock_b.prefab` | `Assets/Art/Generated/env/env_rock_b_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 158 |
 | env_rock_c | env | `Assets/Lulu/Prefabs/env/env_rock_c.prefab` | `Assets/Art/Generated/env/env_rock_c_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 150 |

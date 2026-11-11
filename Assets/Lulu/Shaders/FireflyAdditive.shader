@@ -5,6 +5,9 @@ Shader "Lulu/FireflyAdditive"
     Properties
     {
         _MainTex ("Texture", 2D) = "white" {}
+        // A tint for things drawn as ordinary meshes (her projection, her eyes), whose vertex colour is white.
+        // It was missing: `material.color` on this shader did nothing and she was drawn pure white (run m3n).
+        _Color ("Tint", Color) = (1, 1, 1, 1)
         _Intensity ("Intensity", Float) = 1.6
         _NearFade ("Near fade start (m)", Float) = 0.6
         [Enum(UnityEngine.Rendering.CompareFunction)] _ZTest ("ZTest", Float) = 4
@@ -30,6 +33,7 @@ Shader "Lulu/FireflyAdditive"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
                 float4 _MainTex_ST;
+                float4 _Color;
                 float _Intensity;
                 float _NearFade;
                 float _ZTest;
@@ -44,7 +48,7 @@ Shader "Lulu/FireflyAdditive"
                 UNITY_SETUP_INSTANCE_ID(v);
                 float3 ws = TransformObjectToWorld(v.positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(ws);
-                o.color = v.color;
+                o.color = v.color * _Color;
                 o.uv = TRANSFORM_TEX(v.uv, _MainTex);
                 o.viewDist = distance(ws, _WorldSpaceCameraPos);
                 return o;

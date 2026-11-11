@@ -20,6 +20,9 @@
     { "id": "plant_dry_grass", "script": "wasteland/dry_grass.py", "args": ["--seed", "1"], "version": 1 },
     { "id": "plant_dry_grass_b", "script": "wasteland/dry_grass.py", "args": ["--seed", "6"], "version": 1 },
     { "id": "plant_dead_shrub", "script": "wasteland/dead_shrub.py", "args": ["--seed", "2"], "version": 1 },
-    { "id": "prop_tumbleweed", "script": "wasteland/dead_shrub.py", "args": ["--ball", "--seed", "3"], "version": 1 }
+    { "id": "prop_tumbleweed", "script": "wasteland/dead_shrub.py", "args": ["--ball", "--seed", "3"], "version": 1 },
+    { "id": "env_hall_steps", "script": "hall/steps.py", "args": [], "version": 1 },
+    { "id": "env_library_rotunda", "script": "library/rotunda.py", "args": [], "version": 1 },
+    { "id": "char_xiaohe", "script": "tower/xiaohe.py", "args": [], "version": 1 }
   ]
 }

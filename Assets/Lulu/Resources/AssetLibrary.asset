@@ -15,10 +15,16 @@ MonoBehaviour:
   entries:
   - id: char_robot
     prefab: {fileID: 283126031149404857, guid: 861dd61551454314ab0d4f7aa605bc2a, type: 3}
+  - id: char_xiaohe
+    prefab: {fileID: 3514135994340743041, guid: 8c8d7800a4bec2a4bbbaac703072ffbc, type: 3}
   - id: env_bookshelf
     prefab: {fileID: 2362342786436308252, guid: 537f3e60912c8b34f8937fb961fc7459, type: 3}
   - id: env_bookshelf_b
     prefab: {fileID: 8788349837815250228, guid: 869959baf4392954996b3c4aca9f9c8f, type: 3}
+  - id: env_hall_steps
+    prefab: {fileID: 6750107447737227963, guid: a345120851cce28478c05ddef0821512, type: 3}
+  - id: env_library_rotunda
+    prefab: {fileID: 5504403438284789683, guid: 0344eee31ad47d546b76d214f2989892, type: 3}
   - id: env_rock
     prefab: {fileID: 8763961879494295291, guid: 1ea3f3c3da9f76840b56238c8de7f0ac, type: 3}
   - id: env_rock_b

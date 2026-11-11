@@ -163,6 +163,10 @@ namespace Lulu
             // the meeting takes about a minute in the narrative: the light spreads slowly, and every beat is given time (§10)
             PostFX.I.black = 0.55f; PostFX.I.FadeFromBlack(tune.herAppearSeconds * 0.7f);
             var her = BuildHer(stair.StepPos(stair.step + 3), out var herHand, out var herEyes, out var herDog);
+            // the camera eases back and up so that both of them are in the frame, head to foot: before, it stayed
+            // on his hand and she stood there cut off at the shoulders (run m3n)
+            Cam.SetOverride(() => CamPose.LookAt(l.position + l.right * 2.6f + Vector3.up * 0.9f - l.forward * 2.0f,
+                Vector3.Lerp(Body.Fingertip, her.position + Vector3.up * 0.9f, 0.55f), 50f), tune.herAppearSeconds * 0.6f);
             yield return Wait(tune.herAppearSeconds);
             // she taps the air: once, a long pause, once again — his rhythm, given back
             yield return TapAir(herHand, Mathf.Clamp(between, 1.2f, 5f));    // the pause the player just left (L07)
@@ -234,8 +238,30 @@ namespace Lulu
             var root = new GameObject("Her").transform;
             root.position = at;
             root.rotation = Quaternion.LookRotation(Flat(Lulu.transform.position - at));
-            Part(PrimitiveType.Capsule, root, new Vector3(0, 0.6f, 0), new Vector3(0.38f, 0.5f, 0.3f), warm);
-            var head = Part(PrimitiveType.Sphere, root, new Vector3(0, 1.22f, 0), Vector3.one * 0.3f, warm);
+            // her shape is the asset char_xiaohe (a girl in a dress, a bob, 1.25 m), drawn in the same warm additive
+            // light; the capsule and ball it replaces remain as the stand-in if the asset is missing
+            Transform head;
+            var figure = AssetLibrary.Spawn("char_xiaohe", root, at, root.rotation);
+            if (figure != null)
+            {
+                // dim: added light over a whole body saturates to a white cut-out at once (run m3n)
+                var soft = new Material(Mats.AdditiveBase) { mainTexture = Texture2D.whiteTexture };
+                Mats.SetColor(soft, new Color(0.42f, 0.22f, 0.08f, 0.5f));
+                foreach (var r in figure.GetComponentsInChildren<Renderer>())
+                {
+                    r.sharedMaterial = soft;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+                head = new GameObject("Head").transform;
+                head.SetParent(root, false);
+                head.localPosition = new Vector3(0f, 1.12f, 0f);
+                head.localScale = Vector3.one * 0.27f;                // the eyes below are placed in the old head's units
+            }
+            else
+            {
+                Part(PrimitiveType.Capsule, root, new Vector3(0, 0.6f, 0), new Vector3(0.38f, 0.5f, 0.3f), warm);
+                head = Part(PrimitiveType.Sphere, root, new Vector3(0, 1.22f, 0), Vector3.one * 0.3f, warm);
+            }
             eyes = new List<Material>();
             for (int i = 0; i < 2; i++)
             {
