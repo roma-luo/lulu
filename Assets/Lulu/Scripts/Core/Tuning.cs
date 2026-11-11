@@ -159,6 +159,7 @@ namespace Lulu
         [Tooltip("In the dark, nothing responds for this long (L05).")] public float darkIgnoreSeconds = 6f;
         [Tooltip("After this long in the dark his fingertip glows faintly.")] public float darkHintSeconds = 40f;
         [Tooltip("The lift to the summit takes this long (L08).")] public float liftSeconds = 20f;
+        [Tooltip("Chapter 5: how long the wide shot of the summit holds before the camera returns to his shoulder.")] public float summitWideSeconds = 7f;
         [Tooltip("How far the river's surface falls when it meets the disc (J06). 1.55 empties it to the bed.")] public float riverDrop = 0.18f;
         [Tooltip("Chapter 4: the wide arrival camera over the pond lets go after this long if he has not walked out onto the disc.")] public float arrivalHoldSeconds = 22f;
         [Tooltip("She takes this long to form out of the firefly's light (the narrative gives the meeting about a minute).")] public float herAppearSeconds = 12f;

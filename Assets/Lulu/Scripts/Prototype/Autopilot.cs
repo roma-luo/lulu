@@ -163,6 +163,18 @@ namespace Lulu
         void KeyframeShots()
         {
             var l = G.lulu.transform.position;
+            // Not one of the five keyframes, but the 40-second shots kept missing it: the summit, just after the lift
+            // sets him down above the clouds (flow notes, chapter 5). Taken four seconds in, when the wide shot has
+            // finished blending in; by then he is already holding the summit's sound, so this one is taken whether
+            // or not the camera is "free".
+            bool onSummit = G.chapter == Chapter.Tower && G.lulu.mode == MoveMode.Walk && l.y > World.TowerHeight - 2f;
+            if (onSummit && summitSince < 0f) summitSince = Time.time;
+            if (!summitShot && onSummit && Time.time - summitSince > 4f && !Game.Paused)
+            {
+                summitShot = true;
+                StartCoroutine(Shot("c5_summit"));
+                Log("shot: summit");
+            }
             bool free = G.cam.FocusWeight <= 0.01f && !Game.Paused && PostFX.I.black < 0.05f;
             if (!free) return;
             void Take(int i, string name) { keyDone[i] = true; StartCoroutine(Shot("key" + (i + 1) + "_" + name)); Log("keyframe " + (i + 1) + " " + name); }
@@ -176,17 +188,10 @@ namespace Lulu
             if (!keyDone[3] && G.chapter == Chapter.ConcertHall && G.lulu.mode == MoveMode.Walk && l.z > 1684f) Take(3, "tower_base");      // ten metres out, still in the wide arrival shot
             // 5 · the climb at night, the silencing ripples coming down
             if (!keyDone[4] && G.chapter == Chapter.Tower && G.lulu.mode == MoveMode.Climb && l.y > World.DiscY + 9f) Take(4, "climb");
-            // not one of the five keyframes, but the 40-second shots kept missing it: the summit, just after the lift
-            // sets him down above the clouds (flow notes, chapter 5)
-            if (!summitShot && G.chapter == Chapter.Tower && G.lulu.mode == MoveMode.Walk && l.y > World.TowerHeight - 2f)
-            {
-                summitShot = true;
-                StartCoroutine(Shot("c5_summit"));
-                Log("shot: summit");
-            }
         }
 
         bool summitShot;
+        float summitSince = -1f;
 
         bool menusShot, bookShot;
 

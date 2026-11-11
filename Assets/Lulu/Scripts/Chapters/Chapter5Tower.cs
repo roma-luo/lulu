@@ -513,6 +513,19 @@ namespace Lulu
             Music.Set("summit", 1f, 4f);
             Music.bpm = 60f;
             Vector3 ant = antennaTip != null ? new Vector3(antennaTip.position.x, Lulu.transform.position.y, antennaTip.position.z) : new Vector3(World.TowerAxis.x, World.Summit.y, World.TowerAxis.z);
+            // The first sight of the summit (L08, §10 "small figure, big world"): for a few seconds the camera stands
+            // well off and above, so he and the dog are small on the top of the tower, the lights turn round the
+            // antenna over them and the clouds lie far below. Then it comes back to his shoulder and he can walk.
+            // The same camera, blended in and out; before this the summit opened on a close view of his back
+            // (flow notes, chapter 5).
+            {
+                Vector3 top = Lulu.transform.position;
+                Vector3 away = Flat(top - World.TowerAxis);
+                away = away.sqrMagnitude > 0.01f ? away.normalized : Vector3.back;
+                Vector3 stand = top + away * 19f + Vector3.up * 8.5f;
+                Cam.SetOverride(() => CamPose.LookAt(stand, Vector3.Lerp(ant, Lulu.transform.position, 0.5f) + Vector3.up * 1.5f, 55f), 2.5f);
+                StartCoroutine(ReleaseSummitShot());
+            }
             Swarm.cloudBrightness = 1f;
             Swarm.cloudFollow = 1.6f;                          // slow again: on the summit they drift, they do not chase
             // five thousand lights turn round the antenna: their light is on him, the dog and the old metal.
@@ -550,6 +563,12 @@ namespace Lulu
             summitSource.available = false;
             LuluInput.Blocked = true;                          // from this moment the camera is no longer the player's
             Cam.orbitEnabled = false;
+        }
+
+        IEnumerator ReleaseSummitShot()
+        {
+            yield return Wait(Tuning.I.summitWideSeconds);
+            Cam.ClearOverride(3f);
         }
 
         void OnSummitStart(SoundSource s)
