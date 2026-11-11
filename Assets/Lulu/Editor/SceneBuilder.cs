@@ -23,6 +23,7 @@ namespace Lulu.EditorTools
         {
             ProjectSetup.Run();
             GB.Dirs();
+            AssetTool.Sync();          // prefabs for every generated model, before the scenes that place them
             BuildLab();
             BuildBoot();
             BuildWasteland();

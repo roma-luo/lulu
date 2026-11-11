@@ -56,14 +56,20 @@ namespace Lulu.EditorTools
             var unlit = Shader.Find("Universal Render Pipeline/Unlit");
             var add = Shader.Find("Lulu/FireflyAdditive");
             // instancing on, so its instanced variants survive shader stripping (robots, flowers, fish are drawn instanced)
-            Mat("GreyLit", lit, m => { m.SetColor("_BaseColor", new Color(0.7f, 0.7f, 0.7f)); m.SetFloat("_Smoothness", 0.2f); m.enableInstancing = true; });
+            // every opaque surface in the game is the toon shader (STYLE §2). The name stays "GreyLit" so nothing else has to change.
+            var toon = Shader.Find("Lulu/Toon");
+            Mat("GreyLit", toon != null ? toon : lit, m => { m.SetColor("_BaseColor", new Color(0.7f, 0.7f, 0.7f)); m.SetFloat("_Smoothness", 0.2f); m.enableInstancing = true; });
             Mat("Unlit", unlit, m => m.SetColor("_BaseColor", Color.white));
             Mat("ParticleUnlit", Shader.Find("Universal Render Pipeline/Particles/Unlit"), m => m.SetColor("_BaseColor", Color.white));
             Mat("Firefly", add, m => { m.SetFloat("_NearFade", 0.6f); m.SetFloat("_Intensity", 1.6f); });
             Mat("Line", add, m => { m.SetFloat("_NearFade", 0.02f); m.SetFloat("_ZTest", 8f); m.SetFloat("_Intensity", 1.2f); });
-            var sky = Mat("Sky", Shader.Find("Skybox/Procedural"), m =>
+            // a clean gradient and one sun disc; TimeOfDay sets its colours (STYLE §3)
+            var skyShader = Shader.Find("Lulu/Sky");
+            var sky = Mat("Sky", skyShader != null ? skyShader : Shader.Find("Skybox/Procedural"), m =>
             {
-                m.SetFloat("_SunSize", 0.03f); m.SetFloat("_AtmosphereThickness", 0.8f); m.SetFloat("_Exposure", 1.1f);
+                m.SetFloat("_SunSize", 0.035f);
+                if (m.HasProperty("_SunGlow")) m.SetFloat("_SunGlow", 0.6f);
+                if (m.HasProperty("_Curve")) m.SetFloat("_Curve", 1.2f);
             });
             RenderSettings.skybox = sky;
 

@@ -13,7 +13,16 @@ namespace Lulu.EditorTools
         const string MeshDir = "Assets/Lulu/Greybox/Meshes";
         static readonly Dictionary<string, Material> mats = new Dictionary<string, Material>();
 
-        public static readonly Color Dust = new Color(0.55f, 0.53f, 0.5f);
+        public static readonly Color Dust = new Color(0.64f, 0.56f, 0.47f);      // grey-ochre dust (STYLE §4, chapter 1)
+
+        /// <summary>Gives a ground its glint: grains that sparkle towards the light (sand, shallow water; STYLE §2).</summary>
+        public static void Glint(GameObject go, float strength, float grain = 40f, float brush = 0.08f)
+        {
+            var m = go.GetComponent<Renderer>().sharedMaterial;
+            if (m == null || !m.HasProperty("_Glint")) return;
+            m.SetFloat("_Glint", strength); m.SetFloat("_GlintScale", grain); m.SetFloat("_BrushStrength", brush);
+            EditorUtility.SetDirty(m);
+        }
         public static readonly Color White = new Color(0.92f, 0.92f, 0.9f);
         public static readonly Color Shelf = new Color(0.86f, 0.85f, 0.82f);
         public static readonly Color Wood = new Color(0.45f, 0.32f, 0.22f);
@@ -41,9 +50,18 @@ namespace Lulu.EditorTools
             if (mats.TryGetValue(key, out var m) && m != null) return m;
             string path = MatDir + "/gb_" + key + ".mat";
             m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            // opaque surfaces are the toon shader (STYLE §2); see-through ones (water, cloud) stay on URP Lit for now
+            var toon = Shader.Find("Lulu/Toon");
+            if (m != null && !transparent && toon != null && m.shader != toon)
+            {
+                m.shader = toon;
+                m.SetColor("_BaseColor", c);
+                if (emission.HasValue) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", emission.Value); }
+                EditorUtility.SetDirty(m);
+            }
             if (m == null)
             {
-                m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                m = new Material(!transparent && toon != null ? toon : Shader.Find("Universal Render Pipeline/Lit"));
                 m.SetColor("_BaseColor", c);
                 m.SetFloat("_Smoothness", smooth);
                 if (emission.HasValue) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", emission.Value); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }

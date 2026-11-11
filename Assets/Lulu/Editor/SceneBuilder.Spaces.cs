@@ -46,7 +46,8 @@ namespace Lulu.EditorTools
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var root = GB.Group("Wasteland");
-            GB.Ground(root, "wasteland_ground", WasteHeight, -170, 170, -70, 360, 3f, GB.Dust);
+            // the dust glints towards the low sun, like sand (STYLE §2), and carries broad brush marks
+            GB.Glint(GB.Ground(root, "wasteland_ground", WasteHeight, -170, 170, -70, 360, 3f, GB.Dust), 0.9f, 55f, 0.1f);
             var rnd = new System.Random(1);
             System.Func<float, float, Vector3> at = (x, z) => new Vector3(x, WasteHeight(x, z), z);
 
@@ -207,7 +208,7 @@ namespace Lulu.EditorTools
             var robot = new GameObject("LibrarianRobot");
             robot.transform.SetParent(root, false);
             robot.transform.position = new Vector3(18f, LibY, 419f);
-            GB.Prim(PrimitiveType.Capsule, robot.transform, "Body", robot.transform.position + Vector3.up * 0.9f, new Vector3(0.5f, 0.9f, 0.5f), GB.Robot, null, false);
+            RobotBody(robot.transform, "Body", robot.transform.position, Quaternion.identity);
             GB.Box(robot.transform, "Books", robot.transform.position + new Vector3(0, 1.1f, 0.3f), new Vector3(0.35f, 0.4f, 0.25f), new Color(0.6f, 0.4f, 0.3f), null, false);
             var stepsSrc = robot.AddComponent<SoundSource>();
             stepsSrc.displayName = "Footsteps"; stepsSrc.kind = SoundKind.Footsteps; stepsSrc.moving = true; stepsSrc.holdSeconds = 3f; stepsSrc.roughness = 0.4f; stepsSrc.waveLength = 0.6f; stepsSrc.toneHz = 262f; stepsSrc.startRadius = 2.5f; stepsSrc.slipRadius = 3f;
@@ -217,12 +218,12 @@ namespace Lulu.EditorTools
             ch.steps = stepsSrc; ch.robot = rm;
 
             // the conversation: two old robots leaning together, switched off until the other two are in
-            var a1 = GB.Prim(PrimitiveType.Capsule, root, "OldRobotA", new Vector3(-0.7f, LibY + 0.9f, 450f), new Vector3(0.5f, 0.9f, 0.5f), new Color(0.85f, 0.85f, 0.83f), Quaternion.Euler(0, 0, -8));
-            var a2 = GB.Prim(PrimitiveType.Capsule, root, "OldRobotB", new Vector3(0.7f, LibY + 0.9f, 450f), new Vector3(0.5f, 0.9f, 0.5f), new Color(0.85f, 0.85f, 0.83f), Quaternion.Euler(0, 0, 8));
-            a1.GetComponent<Renderer>().sharedMaterial = GB.M(new Color(0.85f, 0.85f, 0.83f), 0.2f, Color.black);
-            a2.GetComponent<Renderer>().sharedMaterial = GB.M(new Color(0.85f, 0.85f, 0.83f), 0.2f, Color.black);
-            ch.oldRobotA = a1.GetComponent<Renderer>(); ch.oldRobotB = a2.GetComponent<Renderer>();
-            ch.talk = GB.Source(root, "Conversation", new Vector3(0, LibY + 1.3f, 449.2f), SoundKind.Conversation, Story.TalkColor, 3f, 0.5f, 0.7f, 175f);
+            // leaning together, facing each other across the corridor; older and greyer than the rest (B09: told apart by wear)
+            // (against the shelves on the west side, out of the way to the back door: the memory that follows happens
+            // in the middle of the corridor and its close-up looks from the east side, so that side stays clear)
+            ch.oldRobotA = RobotBody(root, "OldRobotA", new Vector3(-1.3f, LibY, 450.5f), Quaternion.Euler(0, 0, 0) * Quaternion.Euler(8, 0, 0), new Color(0.85f, 0.85f, 0.83f));
+            ch.oldRobotB = RobotBody(root, "OldRobotB", new Vector3(-1.3f, LibY, 451.35f), Quaternion.Euler(0, 180, 0) * Quaternion.Euler(8, 0, 0), new Color(0.85f, 0.85f, 0.83f));
+            ch.talk = GB.Source(root, "Conversation", new Vector3(-1.0f, LibY + 1.2f, 450.9f), SoundKind.Conversation, Story.TalkColor, 3f, 0.5f, 0.7f, 175f);
             ch.talk.overlap = true; ch.talk.available = false;
 
             // the dusty dog under a small table at the end of the shelves
@@ -263,6 +264,37 @@ namespace Lulu.EditorTools
             GB.Save(scene, "20_Library");
         }
 
+        /// <summary>
+        /// One of the white faceless robots, standing with its feet at `feet`: the asset char_robot if it has been
+        /// generated (Docs/art/ASSETS.md), a greybox capsule until then. Returns its renderer, with a material of
+        /// its own so a chapter can make it glow (the two old robots switching on).
+        /// </summary>
+        static Renderer RobotBody(Transform parent, string name, Vector3 feet, Quaternion rot, Color? tint = null)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetTool.PrefabPath("char_robot"));
+            Renderer r;
+            if (prefab != null)
+            {
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+                go.name = name;
+                go.transform.SetPositionAndRotation(feet, rot);
+                r = go.GetComponentInChildren<Renderer>();
+                var own = new Material(r.sharedMaterial) { name = name };
+                own.SetColor("_BaseColor", tint ?? Color.white);
+                own.SetFloat("_Rim", 0.4f);
+                GB.Dir("Assets/Lulu/Greybox/Materials");
+                AssetDatabase.CreateAsset(own, $"Assets/Lulu/Greybox/Materials/robot_{name}.mat");
+                r.sharedMaterial = own;
+            }
+            else
+            {
+                var go = GB.Prim(PrimitiveType.Capsule, parent, name, feet + rot * Vector3.up * 0.9f, new Vector3(0.5f, 0.9f, 0.5f), tint ?? GB.Robot, rot, false);
+                r = go.GetComponent<Renderer>();
+                r.sharedMaterial = GB.M(tint ?? GB.Robot, 0.2f, Color.black);
+            }
+            return r;
+        }
+
         static Vector3 DomePt(float aDeg, float t)
         {
             float a = aDeg * Mathf.Deg2Rad;
@@ -288,10 +320,29 @@ namespace Lulu.EditorTools
             for (int i = 0; i < n; i++)
             {
                 Vector3 c = a + d * (1.25f + i * 2.5f);
-                GB.Box(root, "shelf", c + side * 2.3f + Vector3.up * 3f, new Vector3(0.6f, 6f, 2.3f), GB.Shelf, q);
-                GB.Box(root, "shelf", c - side * 2.3f + Vector3.up * 3f, new Vector3(0.6f, 6f, 2.3f), GB.Shelf, q);
+                Shelf(root, c + side * 2.3f, -side, i);
+                Shelf(root, c - side * 2.3f, side, i + 1);
                 if (i % 2 == 0) GB.Box(root, "vine", c + side * 1.95f + Vector3.up * 5.4f, new Vector3(0.15f, 1.2f, 1.5f), GB.Vine, q, false);
             }
+        }
+
+        /// <summary>
+        /// One bay of shelving, 2.3 m wide and 6 m high, its foot at `foot`, its open front facing `front`: the asset
+        /// env_bookshelf (two variants, alternating) if generated, the greybox slab until then. Solid either way.
+        /// </summary>
+        static void Shelf(Transform root, Vector3 foot, Vector3 front, int variant)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetTool.PrefabPath(variant % 2 == 0 ? "env_bookshelf" : "env_bookshelf_b"));
+            Quaternion rot = Quaternion.LookRotation(front);
+            if (prefab == null)
+            {
+                GB.Box(root, "shelf", foot + Vector3.up * 3f, new Vector3(2.3f, 6f, 0.6f), GB.Shelf, rot);
+                return;
+            }
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root);
+            go.transform.SetPositionAndRotation(foot, rot);
+            var col = go.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 3f, 0f); col.size = new Vector3(2.3f, 6f, 0.6f);
         }
 
         // ------------------------------------------------------------------ 30 River
@@ -318,8 +369,19 @@ namespace Lulu.EditorTools
             var boatGo = new GameObject("Boat");
             boatGo.transform.SetParent(root, false);
             boatGo.transform.position = new Vector3(0, 5f, 476f);
-            GB.Box(boatGo.transform, "Hull", boatGo.transform.position + Vector3.up * 0.1f, new Vector3(1.3f, 0.4f, 3f), GB.Wood, null, false);
-            GB.Box(boatGo.transform, "Bench", boatGo.transform.position + new Vector3(0, 0.3f, -0.3f), new Vector3(1.1f, 0.06f, 0.35f), new Color(0.55f, 0.4f, 0.28f), null, false);
+            // the asset prop_boat (Docs/art/ASSETS.md) if it has been generated; the greybox box until then
+            var boatPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetTool.PrefabPath("prop_boat"));
+            if (boatPrefab != null)
+            {
+                var hull = (GameObject)PrefabUtility.InstantiatePrefab(boatPrefab, boatGo.transform);
+                hull.transform.localPosition = new Vector3(0f, -0.16f, 0f);       // it draws a hand's breadth of water
+                hull.transform.localRotation = Quaternion.identity;
+            }
+            else
+            {
+                GB.Box(boatGo.transform, "Hull", boatGo.transform.position + Vector3.up * 0.1f, new Vector3(1.3f, 0.4f, 3f), GB.Wood, null, false);
+                GB.Box(boatGo.transform, "Bench", boatGo.transform.position + new Vector3(0, 0.3f, -0.3f), new Vector3(1.1f, 0.06f, 0.35f), new Color(0.55f, 0.4f, 0.28f), null, false);
+            }
             var seat = new GameObject("Seat").transform; seat.SetParent(boatGo.transform, false); seat.position = boatGo.transform.position + new Vector3(0, 0.08f, -0.35f);
             var bow = new GameObject("Bow").transform; bow.SetParent(boatGo.transform, false); bow.position = boatGo.transform.position + new Vector3(0, 0.3f, 1.2f);
             var boat = boatGo.AddComponent<Boat>();
@@ -392,7 +454,8 @@ namespace Lulu.EditorTools
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var root = GB.Group("HallTower");
-            GB.Ground(root, "disc_ground", DiscHeight, -180, 180, 1670, 2160, 2f, new Color(0.95f, 0.95f, 0.94f));
+            // pure white, almost no brush: a quiet area (STYLE §1). The shallow water on it carries the glints.
+            GB.Glint(GB.Ground(root, "disc_ground", DiscHeight, -180, 180, 1670, 2160, 2f, new Color(0.95f, 0.95f, 0.94f)), 0.5f, 26f, 0.025f);
             // ring lines on the bowl so the concentric steps read
             for (int k = 1; k < 8; k++)
             {

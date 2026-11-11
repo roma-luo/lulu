@@ -1,0 +1,14 @@
+{
+  "_comment": "Every generated model: its ID (category_name), the script that makes it, extra arguments, and the current version. `python Tools/build_assets.py` regenerates them all (or the ones named) and renders their previews. Bump `version` when the shape changes in a way worth keeping the old file for; otherwise regenerate in place.",
+  "assets": [
+    { "id": "plant_lotus_leaf", "script": "river/lotus_leaf.py", "args": ["--variant", "0"], "version": 2 },
+    { "id": "plant_lotus_leaf_b", "script": "river/lotus_leaf.py", "args": ["--variant", "1"], "version": 1 },
+    { "id": "plant_lotus_leaf_c", "script": "river/lotus_leaf.py", "args": ["--variant", "2"], "version": 1 },
+    { "id": "plant_lotus_flower", "script": "river/lotus_flower.py", "args": [], "version": 1 },
+    { "id": "plant_lotus_bud", "script": "river/lotus_flower.py", "args": ["--bud"], "version": 1 },
+    { "id": "prop_boat", "script": "river/boat.py", "args": [], "version": 1 },
+    { "id": "char_robot", "script": "hall/robot.py", "args": [], "version": 1 },
+    { "id": "env_bookshelf", "script": "library/bookshelf.py", "args": ["--seed", "1"], "version": 1 },
+    { "id": "env_bookshelf_b", "script": "library/bookshelf.py", "args": ["--seed", "7"], "version": 1 }
+  ]
+}

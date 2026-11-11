@@ -41,8 +41,19 @@ namespace Lulu
             fishMat = Mat(fishMat, new Color(0.2f, 0.36f, 0.36f));
             leafMat = Mat(leafMat, new Color(0.56f, 0.74f, 0.3f));               // yellow-green, lit from above
             leafDarkMat = Mat(leafDarkMat, new Color(0.24f, 0.46f, 0.3f));       // blue-green, in shade
+            // the Blender models, by asset ID (Docs/art/ASSETS.md). Any that is missing keeps its greybox shape.
+            foreach (var id in new[] { "plant_lotus_leaf", "plant_lotus_leaf_b", "plant_lotus_leaf_c" })
+                if (AssetLibrary.Mesh(id, out var m, out var mat, out var toRoot)) leafModels.Add((m, mat, toRoot));
+            hasFlower = AssetLibrary.Mesh("plant_lotus_flower", out flowerMesh, out flowerMat, out flowerRoot);
+            hasBud = AssetLibrary.Mesh("plant_lotus_bud", out budMesh, out budMat, out budRoot);
             Generate();
         }
+
+        // models (LeafModelHeight: where the leaf sits on its stem in the model; LeafModelRadius: its radius)
+        const float LeafModelHeight = 4.9f, LeafModelRadius = 2.5f, FlowerModelHeight = 2.7f, BudModelHeight = 2.42f;
+        readonly List<(Mesh mesh, Material mat, Matrix4x4 toRoot)> leafModels = new List<(Mesh, Material, Matrix4x4)>();
+        readonly List<Matrix4x4>[] leafLists = { new List<Matrix4x4>(2048), new List<Matrix4x4>(2048), new List<Matrix4x4>(2048) };
+        Mesh flowerMesh, budMesh; Material flowerMat, budMat; Matrix4x4 flowerRoot, budRoot; bool hasFlower, hasBud;
 
         static Mesh Prim(PrimitiveType t) { var g = GameObject.CreatePrimitive(t); var m = g.GetComponent<MeshFilter>().sharedMesh; Destroy(g); return m; }
 
@@ -67,32 +78,39 @@ namespace Lulu
                 Vector3 t = RiverCourse.Tangent(z), right = new Vector3(t.z, 0f, -t.x);
                 float hw = RiverCourse.HalfWidth(z);
                 float reach = hw + 13f;
-                for (float across = -reach; across <= reach; across += 3.1f)
+                for (float across = -reach; across <= reach; across += 3.5f)
                 {
-                    // one in ten is missing even at full cover: the gaps the light falls through
-                    if (rnd.NextDouble() > cover * 0.9f) continue;
+                    // one in seven is missing even at full cover: the gaps the light falls through
+                    if (rnd.NextDouble() > cover * 0.86f) continue;
                     float ac = across + R(-1f, 1f);
                     float over = Mathf.Clamp01(1f - Mathf.Abs(ac) / reach);               // higher over the middle: an arch
-                    Vector3 p = RiverCourse.Center(z + R(-1f, 1f)) + right * ac;
-                    p.y = RiverCourse.WaterY + R(4.6f, 6.2f) + over * 2.4f;
+                    float zl = z + R(-1f, 1f);
+                    Vector3 p = RiverCourse.Center(zl) + right * ac;
+                    // well above his head and the camera's: the roof is a ceiling, not a curtain (STYLE §1: the
+                    // water and the air under the leaves are the quiet area)
+                    p.y = RiverCourse.WaterY + R(5.0f, 6.4f) + over * 2.8f;
                     int side = ac < 0f ? -1 : 1;
-                    // leaves over the water grow from the bank and lean in; the ones over land stand on their own stem
-                    Vector3 foot = Mathf.Abs(ac) < hw + 0.5f
-                        ? RiverCourse.Edge(z, side, -R(0.6f, 1.6f))
-                        : new Vector3(p.x + R(-0.4f, 0.4f), 0f, p.z + R(-0.4f, 0.4f));
-                    foot.y = RiverCourse.BankY - 0.1f;
+                    // every leaf stands on its own stem, straight up out of the water or the bank (LULU-river.jpg:
+                    // slender uprights all around the boat). Only the lane the boat takes down the middle is kept
+                    // clear: a leaf over it leans in a little from a stem at the lane's edge.
+                    float footAc = side * Mathf.Max(Mathf.Abs(ac), 1.9f) + R(-0.3f, 0.3f);
+                    Vector3 foot = RiverCourse.Center(zl) + right * footAc + new Vector3(0f, 0f, R(-0.4f, 0.4f));
+                    foot.y = Mathf.Abs(footAc) < hw ? RiverCourse.WaterY - 0.25f : RiverCourse.BankY - 0.1f;
                     leaves.Add(new Leaf { pos = p, stemBase = foot, radius = R(2f, 3f), tilt = R(-12f, 12f), yaw = R(0f, 360f), dark = rnd.NextDouble() < 0.45 });
                 }
                 // the bank walls: big leaves standing nearly upright just behind each bank, low enough to close the
                 // gap under the roof (without them the foot of the tower shows between the roof and the ground)
                 for (int side = -1; side <= 1; side += 2)
-                    for (int row = 0; row < 2; row++)
+                    for (int row = 0; row < 3; row++)
                     {
                         if (rnd.NextDouble() > cover) continue;
-                        Vector3 p = RiverCourse.Edge(z + R(-1f, 1f), side, -(1.5f + row * 3.2f + R(0f, 1.2f)));
+                        // set back from the water, low, tipped this way and that: a bank of leaves that frames the
+                        // stream and closes the view under the roof, without hanging into the water
+                        Vector3 p = RiverCourse.Edge(z + R(-1f, 1f), side, -(1.8f + row * 2.6f + R(0f, 1.2f)));
                         Vector3 foot = new Vector3(p.x, RiverCourse.BankY - 0.1f, p.z);
                         p.y = RiverCourse.BankY + R(1.4f, 2.6f) + row * 1.6f;
-                        leaves.Add(new Leaf { pos = p, stemBase = foot, radius = R(1.6f, 2.4f), tilt = R(55f, 80f) * side, yaw = RiverCourse.Yaw(z) + R(-25f, 25f), dark = row == 1 || rnd.NextDouble() < 0.5 });
+                        float tip = row == 0 ? -R(25f, 45f) * side : R(-50f, 50f);      // the front row leans away from the water
+                        leaves.Add(new Leaf { pos = p, stemBase = foot, radius = R(1.2f, 1.9f) * (0.55f + row * 0.2f), tilt = Mathf.Abs(tip) < 31f ? 31f * Mathf.Sign(tip + 0.01f) : tip, yaw = RiverCourse.Yaw(z) + R(-40f, 40f), dark = row >= 1 || rnd.NextDouble() < 0.5 });
                     }
             }
 
@@ -126,11 +144,25 @@ namespace Lulu
 
             // leaves: a disc and a stem each; the roof sways a little, all one way (STYLE §5)
             a.Clear(); b.Clear(); c.Clear();
+            foreach (var list in leafLists) list.Clear();
             for (int i = 0; i < leaves.Count; i++)
             {
                 var l = leaves[i];
                 if (Mathf.Abs(l.pos.z - cz) > 220f) continue;
                 float sway = Mathf.Sin(t * 0.6f + l.pos.z * 0.11f + l.pos.x * 0.07f) * 2.5f + windBend * 14f;
+                if (leafModels.Count > 0)
+                {
+                    // the model is a leaf on its stem, foot at the origin: stand it on the leaf's foot, lean it so
+                    // the leaf ends where the layout wants it, and scale it to the leaf's size
+                    Vector3 reach = l.pos - l.stemBase;
+                    bool standing = Mathf.Abs(l.tilt) > 30f;                    // the bank walls: tipped right over
+                    Quaternion lean = standing ? Quaternion.Euler(0f, l.yaw, l.tilt) : Quaternion.FromToRotation(Vector3.up, reach.normalized) * Quaternion.Euler(sway, l.yaw, 0f);
+                    float wide = l.radius / LeafModelRadius;
+                    float tall = standing ? wide : reach.magnitude / LeafModelHeight;
+                    int v = i % leafModels.Count;
+                    leafLists[v].Add(Matrix4x4.TRS(l.stemBase, lean, new Vector3(wide, tall, wide)) * leafModels[v].toRoot);
+                    continue;
+                }
                 Quaternion rot = Quaternion.Euler(sway, l.yaw, l.tilt);
                 var m = Matrix4x4.TRS(l.pos, rot, new Vector3(l.radius * 2f, 0.03f, l.radius * 2f));
                 (l.dark ? b : a).Add(m);
@@ -140,9 +172,10 @@ namespace Lulu
             Draw(disc, leafMat, a);
             Draw(disc, leafDarkMat, b);
             Draw(cube, stemMat, c);
+            for (int v = 0; v < leafModels.Count; v++) Draw(leafModels[v].mesh, leafModels[v].mat, leafLists[v]);
 
             // flowers: stem and head; they bow together in the wind and ripple as the fireflies pass
-            c.Clear(); d.Clear();
+            c.Clear(); d.Clear(); a.Clear(); b.Clear();
             for (int i = 0; i < flowerBase.Count; i++)
             {
                 Vector3 p = flowerBase[i];
@@ -152,11 +185,22 @@ namespace Lulu
                 float bendDeg = windBend * 55f + Mathf.Sin(t * 6f + i) * windBend * 6f;
                 float ripple = Mathf.Exp(-Mathf.Abs(p.z - rippleZ) * 0.08f) * 20f * Mathf.Sin(t * 4f - p.z * 0.4f);
                 Quaternion rot = Quaternion.Euler(-(bendDeg + ripple * 0.3f), 0, sway * Mathf.Sign(p.x - RiverCourse.CenterX(p.z)));
+                // one in three is still a bud; each turned its own way
+                bool bud = i % 3 == 0;
+                if (bud ? hasBud : hasFlower)
+                {
+                    Quaternion turned = rot * Quaternion.Euler(0f, i * 73f, 0f);
+                    if (bud) b.Add(Matrix4x4.TRS(p, turned, Vector3.one * (h / BudModelHeight)) * budRoot);
+                    else a.Add(Matrix4x4.TRS(p, turned, Vector3.one * (h / FlowerModelHeight)) * flowerRoot);
+                    continue;
+                }
                 c.Add(Matrix4x4.TRS(p + rot * Vector3.up * h * 0.5f, rot, new Vector3(0.06f, h, 0.06f)));
                 d.Add(Matrix4x4.TRS(p + rot * Vector3.up * h, rot, Vector3.one * (0.42f + Mathf.Abs(ripple) * 0.01f)));
             }
             Draw(cube, stemMat, c);
             Draw(sphere, headMat, d);
+            if (hasFlower) Draw(flowerMesh, flowerMat, a);
+            if (hasBud) Draw(budMesh, budMat, b);
 
             a.Clear();
             for (int i = 0; i < spheres.Length; i++)

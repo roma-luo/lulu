@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86dfeece26454b2438a948218fa3895a, type: 3}
+  m_Name: AssetLibrary
+  m_EditorClassIdentifier: 
+  entries:
+  - id: char_robot
+    prefab: {fileID: 283126031149404857, guid: 861dd61551454314ab0d4f7aa605bc2a, type: 3}
+  - id: env_bookshelf
+    prefab: {fileID: 2362342786436308252, guid: 537f3e60912c8b34f8937fb961fc7459, type: 3}
+  - id: env_bookshelf_b
+    prefab: {fileID: 8788349837815250228, guid: 869959baf4392954996b3c4aca9f9c8f, type: 3}
+  - id: plant_lotus_bud
+    prefab: {fileID: 7412639567145728875, guid: 876ed647661066d4db70d1ecbb6b0358, type: 3}
+  - id: plant_lotus_flower
+    prefab: {fileID: 4837743032445359246, guid: 29f64b9f05825404fa526aefe099e17f, type: 3}
+  - id: plant_lotus_leaf
+    prefab: {fileID: 6382557526423491434, guid: 9cf9b338ca093294986468173d017640, type: 3}
+  - id: plant_lotus_leaf_b
+    prefab: {fileID: 836722261802032627, guid: 63ac5a4d13daa814d899297dcea1f642, type: 3}
+  - id: plant_lotus_leaf_c
+    prefab: {fileID: 8994293215971923373, guid: d6932b7759f1ce84bbd6e954cfb98c1e, type: 3}
+  - id: prop_boat
+    prefab: {fileID: 6632002397418122939, guid: d23441b6f8b66ff4ca0d789353f947fb, type: 3}

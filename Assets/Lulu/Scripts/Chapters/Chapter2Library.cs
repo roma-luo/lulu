@@ -216,7 +216,9 @@ namespace Lulu
 
             PostFX.I.memory = 1f;
             // from his right side, a little above the page: his hand and hers in the middle of the frame, his head out of it
-            Cam.SetOverride(() => CamPose.LookAt(mem.position + l.right * 0.85f - l.forward * 0.1f + Vector3.up * 0.42f, mem.position + Vector3.up * 0.03f, 40f), 1.5f);
+            // (always from the east side of the corridor, whichever way he has turned: the old robots stand on the west)
+            Vector3 camSide = Vector3.right * 0.85f;
+            Cam.SetOverride(() => CamPose.LookAt(mem.position + camSide - l.forward * 0.1f + Vector3.up * 0.42f, mem.position + Vector3.up * 0.03f, 40f), 1.5f);
             Body.pose = HandPose.Reach;
 
             float t = 0f, sinceTap = 0f, waitStart = 0f;

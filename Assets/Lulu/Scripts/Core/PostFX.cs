@@ -44,9 +44,11 @@ namespace Lulu
             lens = p.Add<LensDistortion>(true);
             chroma = p.Add<ChromaticAberration>(true);
             var bloom = p.Add<Bloom>(true);
-            bloom.intensity.Override(0.8f); bloom.threshold.Override(0.9f); bloom.scatter.Override(0.6f);
+            // STYLE §3: a soft bloom (the sun, the fireflies; not the white walls), a faint vignette, no chromatic
+            // aberration, no grain. Neutral tonemapping keeps the flat, pale colours as they were painted.
+            bloom.intensity.Override(0.55f); bloom.threshold.Override(1.05f); bloom.scatter.Override(0.65f);
             var tone = p.Add<Tonemapping>(true);
-            tone.mode.Override(TonemappingMode.ACES);
+            tone.mode.Override(TonemappingMode.Neutral);
             dof.mode.Override(DepthOfFieldMode.Gaussian);
             dof.gaussianMaxRadius.Override(1.5f);
             vol.sharedProfile = p;
@@ -72,7 +74,7 @@ namespace Lulu
             color.saturation.Override(desaturate * 100f + memory * -15f);
             color.colorFilter.Override(Color.Lerp(Color.white, new Color(1f, 0.82f, 0.6f), memory * 0.8f));
             lens.intensity.Override(-distortion * 0.5f);
-            chroma.intensity.Override(Mathf.Clamp01(distortion * 0.8f + memory * 0.2f));
+            chroma.intensity.Override(Mathf.Clamp01(distortion * 0.8f));     // only inside a silencing ripple's jolt (L03)
         }
 
         /// <summary>Lights that show through the black (the one firefly in the dark, the fingertip, her small hands).</summary>

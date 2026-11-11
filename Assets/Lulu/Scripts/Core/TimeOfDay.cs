@@ -14,17 +14,43 @@ namespace Lulu
         [Range(0, 1.1f)] public float goal;
         public float easeSpeed = 0.02f;
 
-        struct Key { public float t, elev, azim, sunI; public Color sun, amb, fog, sky; public float fogD; }
+        // One key per moment of the day, in the colours of Docs/art/STYLE.md §4.
+        //   elev, azim: where the light comes from. azim is the way the light TRAVELS (0 = towards the tower), so
+        //     about 180 means the sun stands over the tower and everything is seen against the light (the dawn and
+        //     the dusk: Lulu's silhouette in front of the brightest thing in the frame, STYLE §1).
+        //   sun: the lit colour. shade: what a shadow looks like: the sky pushed towards blue-violet, never grey
+        //     (STYLE §2); only the night is allowed near-black.
+        //   hor, zen: the sky at the horizon and overhead. The fog is always the horizon's colour (STYLE §3).
+        //   fogD: how soon the distance melts into it. disc: is the sun's disc in the sky.
+        struct Key { public float t, elev, azim, sunI, fogD, disc; public Color sun, shade, hor, zen; }
+        static Color C(float r, float g, float b) => new Color(r, g, b);
         static readonly Key[] keys =
         {
-            new Key { t = 0.00f, elev = 4f,  azim = 15f,  sunI = 0.6f, sun = new Color(1f, 0.62f, 0.42f), amb = new Color(0.35f, 0.36f, 0.42f), fog = new Color(0.62f, 0.6f, 0.62f), sky = new Color(0.75f, 0.6f, 0.55f), fogD = 0.004f },
-            new Key { t = 0.25f, elev = 28f, azim = 30f,  sunI = 1.0f, sun = new Color(1f, 0.92f, 0.8f),  amb = new Color(0.5f, 0.53f, 0.56f),  fog = new Color(0.78f, 0.82f, 0.85f), sky = new Color(0.55f, 0.7f, 0.85f), fogD = 0.0025f },
-            new Key { t = 0.45f, elev = 62f, azim = 40f,  sunI = 1.25f, sun = new Color(1f, 0.97f, 0.9f), amb = new Color(0.58f, 0.6f, 0.62f),  fog = new Color(0.82f, 0.88f, 0.92f), sky = new Color(0.45f, 0.65f, 0.9f), fogD = 0.0018f },
-            new Key { t = 0.70f, elev = 6f,  azim = 300f, sunI = 0.7f, sun = new Color(1f, 0.5f, 0.3f),   amb = new Color(0.32f, 0.27f, 0.3f),  fog = new Color(0.55f, 0.4f, 0.38f), sky = new Color(0.8f, 0.45f, 0.35f), fogD = 0.003f },
-            new Key { t = 0.90f, elev = -12f, azim = 290f, sunI = 0.12f, sun = new Color(0.5f, 0.6f, 1f), amb = new Color(0.07f, 0.08f, 0.14f), fog = new Color(0.05f, 0.06f, 0.1f), sky = new Color(0.02f, 0.03f, 0.08f), fogD = 0.002f },
-            new Key { t = 1.00f, elev = -6f, azim = 10f, sunI = 0.2f, sun = new Color(0.8f, 0.6f, 0.7f), amb = new Color(0.15f, 0.15f, 0.22f), fog = new Color(0.25f, 0.24f, 0.3f), sky = new Color(0.3f, 0.25f, 0.35f), fogD = 0.003f },   // just before dawn (epilogue)
-            new Key { t = 1.10f, elev = 4f,  azim = 15f,  sunI = 0.6f, sun = new Color(1f, 0.62f, 0.42f), amb = new Color(0.35f, 0.36f, 0.42f), fog = new Color(0.62f, 0.6f, 0.62f), sky = new Color(0.75f, 0.6f, 0.55f), fogD = 0.004f },   // dawn again
+            // dawn on the wasteland: pale gold to light blue, a low sun, shadows a light violet-grey
+            new Key { t = 0.00f, elev = 7f,  azim = 192f, sunI = 1.05f, fogD = 0.0030f, disc = 1f, sun = C(1.00f, 0.84f, 0.62f), shade = C(0.58f, 0.54f, 0.66f), hor = C(0.98f, 0.86f, 0.68f), zen = C(0.60f, 0.74f, 0.90f) },
+            // morning at the library: warm white walls, a light blue outside the dome, shadows a pale cyan
+            new Key { t = 0.25f, elev = 34f, azim = 152f, sunI = 1.15f, fogD = 0.0022f, disc = 1f, sun = C(1.00f, 0.96f, 0.86f), shade = C(0.60f, 0.72f, 0.78f), hor = C(0.86f, 0.92f, 0.95f), zen = C(0.44f, 0.68f, 0.93f) },
+            // noon on the river: yellow-green leaves, blue-green water, shadows a deep teal
+            new Key { t = 0.45f, elev = 66f, azim = 160f, sunI = 1.25f, fogD = 0.0019f, disc = 1f, sun = C(1.00f, 0.98f, 0.90f), shade = C(0.34f, 0.54f, 0.54f), hor = C(0.82f, 0.93f, 0.94f), zen = C(0.34f, 0.62f, 0.94f) },
+            // arriving at the white disc: still blue sky and white cloud, shadows a pale blue-violet
+            new Key { t = 0.52f, elev = 52f, azim = 205f, sunI = 1.02f, fogD = 0.0016f, disc = 1f, sun = C(1.00f, 0.98f, 0.94f), shade = C(0.66f, 0.70f, 0.88f), hor = C(0.86f, 0.92f, 0.98f), zen = C(0.38f, 0.60f, 0.93f) },
+            // dusk in the hall: everything drains towards a pale violet-grey
+            new Key { t = 0.70f, elev = 9f,  azim = 232f, sunI = 0.80f, fogD = 0.0028f, disc = 1f, sun = C(0.96f, 0.80f, 0.76f), shade = C(0.50f, 0.48f, 0.64f), hor = C(0.76f, 0.70f, 0.78f), zen = C(0.46f, 0.45f, 0.62f) },
+            // night on the tower: deep blue-teal mist, only silhouettes, the one place near-black is allowed
+            new Key { t = 0.90f, elev = 38f, azim = 215f, sunI = 0.30f, fogD = 0.0024f, disc = 0f, sun = C(0.50f, 0.66f, 0.95f), shade = C(0.045f, 0.065f, 0.10f), hor = C(0.07f, 0.13f, 0.19f), zen = C(0.015f, 0.03f, 0.075f) },
+            // the hour before dawn (the epilogue's flight back)
+            new Key { t = 1.00f, elev = 20f, azim = 200f, sunI = 0.40f, fogD = 0.0030f, disc = 0f, sun = C(0.70f, 0.66f, 0.82f), shade = C(0.16f, 0.16f, 0.25f), hor = C(0.40f, 0.36f, 0.44f), zen = C(0.10f, 0.11f, 0.20f) },
+            // dawn again: the first key
+            new Key { t = 1.10f, elev = 7f,  azim = 192f, sunI = 1.05f, fogD = 0.0030f, disc = 1f, sun = C(1.00f, 0.84f, 0.62f), shade = C(0.58f, 0.54f, 0.66f), hor = C(0.98f, 0.86f, 0.68f), zen = C(0.60f, 0.74f, 0.90f) },
         };
+
+        static readonly int ShadeId = Shader.PropertyToID("_LuluShadeColor"), SkyId = Shader.PropertyToID("_LuluSkyColor"),
+            MistId = Shader.PropertyToID("_LuluMist"), SunDirId = Shader.PropertyToID("_LuluSunDir");
+
+        /// <summary>The colours right now, for anything that wants to match the sky (water, particles).</summary>
+        public Color Horizon { get; private set; }
+        public Color Zenith { get; private set; }
+        public Color Shade { get; private set; }
 
         public void SetGoal(float g, bool snap = false) { goal = g; if (snap) { progress = g; Apply(); } }
 
@@ -92,31 +118,67 @@ namespace Lulu
             float u = Mathf.InverseLerp(a.t, b.t, progress);
             float elev = Mathf.Lerp(a.elev, b.elev, u);
             float azim = Mathf.LerpAngle(a.azim, b.azim, u);
+            Color sunC = Color.Lerp(a.sun, b.sun, u), shade = Color.Lerp(a.shade, b.shade, u);
+            Color hor = Color.Lerp(a.hor, b.hor, u), zen = Color.Lerp(a.zen, b.zen, u);
+            float disc = Mathf.Lerp(a.disc, b.disc, u);
+            Horizon = hor; Zenith = zen; Shade = shade;
+            Quaternion light = Quaternion.Euler(Mathf.Max(elev, 2f), azim, 0);
             if (sun != null)
             {
-                sun.transform.rotation = Quaternion.Euler(Mathf.Max(elev, 2f), azim, 0);
-                sun.color = Color.Lerp(a.sun, b.sun, u);
+                sun.transform.rotation = light;
+                sun.color = sunC;
                 sun.intensity = Mathf.Lerp(a.sunI, b.sunI, u);
             }
+            // the old PBR models (Eva's characters) are lit by the ambient; give them the same shadow colour
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = Color.Lerp(a.amb, b.amb, u);
+            RenderSettings.ambientLight = shade;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = Color.Lerp(a.fog, b.fog, u);
-            RenderSettings.fogDensity = Mathf.Lerp(a.fogD, b.fogD, u) * 0.35f;
+            RenderSettings.fogColor = hor;                                       // the distance melts into the horizon
+            RenderSettings.fogDensity = Mathf.Lerp(a.fogD, b.fogD, u);
+
+            // the toon shader's world: shadow colour, sky colour, the low ground mist (it lies about his feet,
+            // wherever he is: on the slope, in the hall's bowl, on the stair)
+            Shader.SetGlobalColor(ShadeId, shade);
+            Shader.SetGlobalColor(SkyId, zen);
+            float feet = Game.I != null && Game.I.lulu != null ? Game.I.lulu.transform.position.y : 0f;
+            Shader.SetGlobalVector(MistId, new Vector4(feet + 0.6f, mistStrength, 1f / 7f, 0f));
+            Vector3 toSun = -(light * Vector3.forward);
+            Shader.SetGlobalVector(SunDirId, new Vector4(toSun.x, toSun.y, toSun.z, disc));
+
             var sky = RenderSettings.skybox;
-            Color skyC = Color.Lerp(a.sky, b.sky, u);
-            if (sky != null)
+            if (sky != null && sky.HasProperty("_Horizon"))
             {
-                if (sky.HasProperty("_SkyTint")) sky.SetColor("_SkyTint", skyC);
-                if (sky.HasProperty("_GroundColor")) sky.SetColor("_GroundColor", skyC * 0.5f);
-                if (sky.HasProperty("_Exposure")) sky.SetFloat("_Exposure", Mathf.Lerp(0.15f, 1.3f, Mathf.InverseLerp(-12f, 40f, elev)));
+                sky.SetColor("_Horizon", hor);
+                sky.SetColor("_Zenith", zen);
+                sky.SetColor("_SunColor", sunC);
+                // clouds: a few at dawn, heaped high round the white disc at noon (LULU-tower.jpg), gone by night.
+                // Lit side: white warmed by the sun; shaded side: between the horizon and the shadow colour.
+                float clouds = Mathf.Max(0f, CloudCurve(progress));
+                sky.SetFloat("_Clouds", clouds);
+                sky.SetColor("_CloudColor", Color.Lerp(Color.white, sunC, 0.35f) * Mathf.Lerp(0.25f, 1f, disc));
+                sky.SetColor("_CloudShade", Color.Lerp(hor, shade, 0.45f));
             }
             var cam = Camera.main;
-            if (cam != null) cam.backgroundColor = skyC;
-            // stars: none by day, all of them once the sun is well under
+            if (cam != null) cam.backgroundColor = hor;
+            // stars: none by day, all of them at night
             if (starMat != null && starMat.HasProperty("_Intensity"))
-                starMat.SetFloat("_Intensity", 1.8f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(3f, -8f, elev)));
+                starMat.SetFloat("_Intensity", 1.8f * Mathf.SmoothStep(0f, 1f, 1f - disc));
         }
+
+        /// <summary>How much cloud stands on the horizon at each moment of the day (0..1).</summary>
+        static float CloudCurve(float t)
+        {
+            for (int i = 0; i < CloudT.Length - 1; i++)
+                if (t <= CloudT[i + 1]) return Mathf.Lerp(CloudC[i], CloudC[i + 1], Mathf.InverseLerp(CloudT[i], CloudT[i + 1], t));
+            return CloudC[CloudC.Length - 1];
+        }
+
+        // dawn 0.18 · morning 0.3 · river noon 0.35 · the white disc 0.85 · dusk 0.5 · night 0.1 · dawn again 0.18
+        static readonly float[] CloudT = { 0f, 0.25f, 0.45f, 0.52f, 0.7f, 0.9f, 1.0f, 1.1f };
+        static readonly float[] CloudC = { 0.18f, 0.3f, 0.35f, 0.85f, 0.5f, 0.1f, 0.12f, 0.18f };
+
+        [Tooltip("How thick the mist lying on the ground is (0 = none).")]
+        [Range(0, 1)] public float mistStrength = 0.28f;
     }
 }

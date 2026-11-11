@@ -1,0 +1,53 @@
+# ASSETS · 资产表
+
+规则见 CLAUDE.md §5：一种物体 = 一个 FBX（`Assets/Art/Generated/<类别>/<类别>_<名字>_vN.fbx`）+ 一个同名 Prefab（`Assets/Lulu/Prefabs/<类别>/<类别>_<名字>.prefab`，不带版本号）。生成脚本是源文件，FBX 是产物。场景里只放 Prefab 的实例。
+
+所有资产：1 单位 = 1 米；轴心在底面中心（角色在两脚之间）；正面朝 Unity 的 +Z（Blender 里是 −Y）；名字只用小写英文和下划线；颜色用顶点色（调色板在 `Tools/blender/lulu_bl.py`，对应 STYLE.md §4）。
+
+**怎么做一个资产**
+1. 写 `Tools/blender/<空间>/<名字>.py`（照 `Tools/blender/river/lotus_leaf.py` 的样子，公共函数在 `Tools/blender/lulu_bl.py`）。
+2. 生成：`bash Tools/cli/blender.sh --python Tools/blender/<空间>/<名字>.py -- --out Assets/Art/Generated/<类别>/<类别>_<名字>_v1.fbx`
+3. 看：`bash Tools/cli/blender.sh --python Tools/blender/render_preview.py -- --fbx <那个 fbx>`，然后打开 `Logs/previews/<名字>_sheet.png`（正面、侧面、45°，旁边的灰柱子是 1.1 米的 Lulu）。
+   一次全部重新生成并出预览：`python Tools/build_assets.py`（清单在 `Tools/blender/assets.json`，新资产在那里加一行）。
+4. 接进游戏：Unity 菜单 `Lulu/Art/Sync Generated Assets`（或者重建场景时自动跑）：给每个 FBX 建好同名 Prefab，登记进 `Resources/AssetLibrary.asset`，并重写下面那张表。代码里用 `AssetLibrary.Spawn("资产 ID", …)` 放一个，或者 `AssetLibrary.Mesh("资产 ID", …)` 拿去做 GPU 实例化。
+5. 换模型：菜单 `Lulu/Art/Replace Asset…`，选资产 ID 和新的 FBX。所有用到它的地方一起变，受影响的场景列在 `Logs/replace_<ID>.log`。命令行：`bash Tools/cli/unity.sh -quit -executeMethod Lulu.EditorTools.AssetTool.ReplaceFromArgs -assetId <ID> -fbx <Assets/…fbx>`。
+
+**状态**：占位 = 灰盒几何体（代码里拼的方块、胶囊）；草模 = 有 Blender 脚本和 FBX，还没接进游戏或还要改；正式 = 接进游戏、截图对过参考图。
+
+### 已经生成的资产（这一块由 `Lulu/Art/Sync Generated Assets` 自动重写，不要手改）
+
+<!-- generated: begin (Lulu/Art/Sync Generated Assets rewrites this block) -->
+
+| 资产 ID | 类别 | Prefab | FBX | 版本 | 生成脚本 | 三角形 |
+| --- | --- | --- | --- | --- | --- | --- |
+| char_robot | char | `Assets/Lulu/Prefabs/char/char_robot.prefab` | `Assets/Art/Generated/char/char_robot_v1.fbx` | v1 | `Tools/blender/hall/robot.py` | 508 |
+| env_bookshelf | env | `Assets/Lulu/Prefabs/env/env_bookshelf.prefab` | `Assets/Art/Generated/env/env_bookshelf_v1.fbx` | v1 | `Tools/blender/library/bookshelf.py` | 3624 |
+| env_bookshelf_b | env | `Assets/Lulu/Prefabs/env/env_bookshelf_b.prefab` | `Assets/Art/Generated/env/env_bookshelf_b_v1.fbx` | v1 | `Tools/blender/library/bookshelf.py` | 3144 |
+| plant_lotus_bud | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_bud.prefab` | `Assets/Art/Generated/plant/plant_lotus_bud_v1.fbx` | v1 | `Tools/blender/river/lotus_flower.py` | 216 |
+| plant_lotus_flower | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_flower.prefab` | `Assets/Art/Generated/plant/plant_lotus_flower_v1.fbx` | v1 | `Tools/blender/river/lotus_flower.py` | 504 |
+| plant_lotus_leaf | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_leaf.prefab` | `Assets/Art/Generated/plant/plant_lotus_leaf_v2.fbx` | v2 | `Tools/blender/river/lotus_leaf.py` | 560 |
+| plant_lotus_leaf_b | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_leaf_b.prefab` | `Assets/Art/Generated/plant/plant_lotus_leaf_b_v1.fbx` | v1 | `Tools/blender/river/lotus_leaf.py` | 560 |
+| plant_lotus_leaf_c | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_leaf_c.prefab` | `Assets/Art/Generated/plant/plant_lotus_leaf_c_v1.fbx` | v1 | `Tools/blender/river/lotus_leaf.py` | 560 |
+| prop_boat | prop | `Assets/Lulu/Prefabs/prop/prop_boat.prefab` | `Assets/Art/Generated/prop/prop_boat_v1.fbx` | v1 | `Tools/blender/river/boat.py` | 876 |
+
+<!-- generated: end -->
+
+### 用在哪里、多少、状态（手写）
+
+| 资产 ID | 出现在 | 数量 | 状态 |
+| --- | --- | --- | --- |
+| plant_lotus_leaf、_b、_c | 30_River：荷叶顶和岸边立叶（`RiverLife` 按 ID 实例化） | 约 2000 | 草模：三种变体，已接进游戏 |
+| plant_lotus_flower、plant_lotus_bud | 30_River：两岸（`RiverLife` 按 ID 实例化） | 约 3000 | 草模：已接进游戏 |
+| prop_boat | 30_River：小木船（`SceneBuilder.BuildRiver` 放的 Prefab 实例） | 1 | 草模：已接进游戏；还没有桨 |
+| char_lulu | 00_Boot | 1 | Eva 的 `Assets/Art/Incoming/char_lulu_v02.fbx` 在用（走 ArtSlots）；按 STYLE §6 重做是 M3-5 |
+| char_dog | 20_Library 起 | 1 | Eva 的 `char_dog_v01.fbx` 在用（走 ArtSlots） |
+| char_robot | 20_Library（3），40_HallTower（约 500，实例化） | 约 500 | 占位（胶囊体） |
+| char_xiaohe | 三段回忆 | 1 | 占位（橘色几何体） |
+
+下面这些都还是 `SceneBuilder` 里用代码拼的灰盒，M3-5 逐个换成资产（每章【本章清单】里的东西）：
+
+- 荒原：地形、干草、石缝、风滚草、枯灌木和种荚、裂石、绿草。
+- 图书馆：圆厅和穹顶、三条走廊的书架、木桌和书、还书口、书页、藤蔓、后门石阶。
+- 河：河谷地形、小木船、荷花、香蒲、蓝紫圆球、鱼、6 种声源各自的东西。
+- 塔脚和塔：盘面和下沉的音乐厅、16 根柱、穹顶、塔身、螺旋阶梯、天线、云。
+- 萤火虫的光、光轨、消音波纹是着色器和粒子，不是模型。

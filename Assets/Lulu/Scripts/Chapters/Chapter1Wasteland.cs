@@ -246,16 +246,20 @@ namespace Lulu
             // the camera lifts and pulls back a little for ~3 s; LULU in the sky; control is never taken (G02)
             float d0 = Cam.extraDistance, h0 = Cam.extraHeight;
             G.GetComponent<GameUI>().ShowTitle("LULU", 1.5f, 4f, 1.5f);
-            yield return Tween(1.5f, u => { Cam.extraDistance = Mathf.Lerp(d0, 2.6f, u); Cam.extraHeight = Mathf.Lerp(h0, 1.3f, u); });
-            yield return Wait(3f);
-            yield return Tween(2f, u => { Cam.extraDistance = Mathf.Lerp(2.6f, d0, u); Cam.extraHeight = Mathf.Lerp(1.3f, h0, u); });
+            // far enough back that he is small against the valley, the dome and the tower (STYLE §1: 5–10% of the frame)
+            const float back = 7f, up = 2.6f;
+            yield return Tween(2.5f, u => { float e = u * u * (3f - 2f * u); Cam.extraDistance = Mathf.Lerp(d0, back, e); Cam.extraHeight = Mathf.Lerp(h0, up, e); });
+            yield return Wait(4f);
+            yield return Tween(3f, u => { float e = u * u * (3f - 2f * u); Cam.extraDistance = Mathf.Lerp(back, d0, e); Cam.extraHeight = Mathf.Lerp(up, h0, e); });
         }
 
         void Update()
         {
             if (!Running || Done) return;
             float z = Lulu.transform.position.z;
-            G.timeOfDay.goal = Mathf.Lerp(0f, 0.2f, Mathf.Clamp01(z / 400f));
+            // the whole chapter is dawn: one warm colour from the first step to the crest (STYLE §1, §4). The morning
+            // comes inside the library.
+            G.timeOfDay.goal = Mathf.Lerp(0f, 0.07f, Mathf.Clamp01(z / 400f));
             var first = Swarm.First;
             if (guiding && first != null)
             {

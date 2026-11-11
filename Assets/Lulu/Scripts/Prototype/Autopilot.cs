@@ -137,11 +137,37 @@ namespace Lulu
             if (!bookShot && G.chapter == Chapter.ConcertHall && GameUI.I.FirstEmptyPage() >= 0 && !Game.Paused)
             { bookShot = true; StartCoroutine(ShootScreens(true)); }
 
+            KeyframeShots();
+
             wantRmb = wantLmb = wantJog = wantW = false;
             target = null;
             Decide();
             if (phase != lastPhase) { Log($"phase: {phase}  at {G.lulu.transform.position}  mode {G.lulu.mode}"); lastPhase = phase; }
             Drive();
+        }
+
+        /// <summary>
+        /// The five frames that set the look (Docs/art/STYLE.md §7), each taken at the same moment of every run so
+        /// they can be laid beside their reference images (python Tools/keyframes.py).
+        /// </summary>
+        readonly bool[] keyDone = new bool[5];
+
+        void KeyframeShots()
+        {
+            var l = G.lulu.transform.position;
+            bool free = G.cam.FocusWeight <= 0.01f && !Game.Paused && PostFX.I.black < 0.05f;
+            if (!free) return;
+            void Take(int i, string name) { keyDone[i] = true; StartCoroutine(Shot("key" + (i + 1) + "_" + name)); Log("keyframe " + (i + 1) + " " + name); }
+            // 1 · the crest: the library's dome comes into view, the tower beyond it, LULU in the sky
+            if (!keyDone[0] && G.chapter == Chapter.Wasteland && l.z > 303f) Take(0, "crest");
+            // 2 · the round hall: light through the dome, the three corridors
+            if (!keyDone[1] && G.chapter == Chapter.Library && l.z > 411f && l.z < 425f && Mathf.Abs(l.x) < 4f) Take(1, "library_hall");
+            // 3 · rowing under the lotus roof
+            if (!keyDone[2] && G.chapter == Chapter.River && G.lulu.mode == MoveMode.Boat && l.z > 585f) Take(2, "river_rowing");
+            // 4 · arriving at the white disc: shallow water, the colonnade, the sunken hall
+            if (!keyDone[3] && G.chapter == Chapter.ConcertHall && G.lulu.mode == MoveMode.Walk && l.z > 1700f) Take(3, "tower_base");
+            // 5 · the climb at night, the silencing ripples coming down
+            if (!keyDone[4] && G.chapter == Chapter.Tower && G.lulu.mode == MoveMode.Climb && l.y > World.DiscY + 9f) Take(4, "climb");
         }
 
         bool menusShot, bookShot;

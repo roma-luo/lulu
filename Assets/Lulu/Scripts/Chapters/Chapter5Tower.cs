@@ -110,7 +110,9 @@ namespace Lulu
             Vector3 nextStep = stair.StepPos(stair.step + 1) + Vector3.up * 0.15f;
             Body.reachTarget = nextStep;
             var l = Lulu.transform;
-            Cam.SetOverride(() => CamPose.LookAt(l.position + l.right * 0.7f + Vector3.up * 0.25f - l.forward * 0.2f, Body.Fingertip, 46f), 1.2f);
+            // at the height of the steps, off to his side and a little behind: the whole of him lying there, his hand
+            // out in the middle of the frame, and the steps above him (where she will stand) beyond it
+            Cam.SetOverride(() => CamPose.LookAt(l.position + l.right * 1.7f + Vector3.up * 0.4f - l.forward * 1.0f, Body.Fingertip + l.forward * 0.7f + Vector3.up * 0.25f, 46f), 1.2f);
             yield return Wait(2f);
             // the last orange settles on his fingertip and blinks, late, one last time
             if (first != null)
@@ -291,7 +293,8 @@ namespace Lulu
                 ep.position = Lulu.transform.position + side * Random.Range(-0.5f, 0.5f) + Vector3.up * Random.Range(0.03f, 0.5f);
                 ep.velocity = down * Random.Range(0.5f, 1.3f) + Vector3.down * Random.Range(0f, 0.25f);
                 ep.startSize = Random.Range(0.012f, 0.03f);
-                ep.startColor = Color.Lerp(new Color(0.72f, 0.68f, 0.6f), new Color(0.55f, 0.53f, 0.5f), Random.value);
+                // unlit particles: give them the night's colour by hand, or they shine like sparks (keyframe 5 notes)
+                ep.startColor = Color.Lerp(new Color(0.72f, 0.68f, 0.6f), new Color(0.55f, 0.53f, 0.5f), Random.value) * new Color(0.3f, 0.36f, 0.5f, 1f);
                 ep.startLifetime = Random.Range(3f, 5f);
                 sand.Emit(ep, 1);
             }

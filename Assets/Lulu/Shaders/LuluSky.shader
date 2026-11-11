@@ -1,0 +1,93 @@
+// Lulu's sky (Docs/art/STYLE.md §3, §4): a clean gradient from the horizon colour to the zenith colour, one sun
+// disc with a soft glow, nothing else. Below the horizon it is the horizon colour, the same colour as the fog, so
+// distant ground melts into it. TimeOfDay sets the colours for the whole take, from dawn to night.
+Shader "Lulu/Sky"
+{
+    Properties
+    {
+        _Horizon ("Horizon", Color) = (0.85, 0.8, 0.7, 1)
+        _Zenith ("Zenith", Color) = (0.45, 0.6, 0.85, 1)
+        _Curve ("How fast the horizon colour gives way", Range(0.2, 4)) = 1.2
+        _SunColor ("Sun", Color) = (1, 0.9, 0.7, 1)
+        _SunSize ("Sun disc size", Range(0, 0.2)) = 0.035
+        _SunGlow ("Sun glow", Range(0, 2)) = 0.6
+        _Clouds ("Cloud cover (0 none, 1 heaped)", Range(0, 1)) = 0.3
+        _CloudColor ("Cloud, lit", Color) = (1, 1, 1, 1)
+        _CloudShade ("Cloud, shaded", Color) = (0.78, 0.84, 0.94, 1)
+    }
+    SubShader
+    {
+        Tags { "Queue"="Background" "RenderType"="Background" "PreviewType"="Skybox" }
+        Cull Off ZWrite Off
+
+        Pass
+        {
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                float4 _Horizon, _Zenith, _SunColor, _CloudColor, _CloudShade;
+                float _Curve, _SunSize, _SunGlow, _Clouds;
+            CBUFFER_END
+
+            float hash21(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
+            float noise2(float2 p)
+            {
+                float2 i = floor(p), f = frac(p);
+                float2 u = f * f * (3.0 - 2.0 * f);
+                return lerp(lerp(hash21(i), hash21(i + float2(1, 0)), u.x), lerp(hash21(i + float2(0, 1)), hash21(i + float2(1, 1)), u.x), u.y);
+            }
+            // heaped cloud: a few broad octaves, so the shapes are big brush marks and not fluff
+            float heap(float2 p) { return noise2(p) * 0.55 + noise2(p * 2.1 + 7.3) * 0.3 + noise2(p * 4.3 + 19.1) * 0.15; }
+            float4 _LuluSunDir;      // towards the sun, world space; w = 0 when the sun is under the horizon
+
+            struct Attributes { float4 positionOS : POSITION; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 dir : TEXCOORD0; };
+
+            Varyings vert (Attributes v)
+            {
+                Varyings o;
+                o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
+                o.dir = v.positionOS.xyz;
+                return o;
+            }
+
+            half4 frag (Varyings i) : SV_Target
+            {
+                float3 d = normalize(i.dir);
+                float up = saturate(d.y);
+                float3 col = lerp(_Horizon.rgb, _Zenith.rgb, pow(up, 1.0 / _Curve) );
+                // a band of extra light low over the horizon towards the sun (dawn, dusk)
+                float3 s = normalize(_LuluSunDir.xyz);
+                float toSun = saturate(dot(d, s));
+                float low = pow(1.0 - up, 6.0);
+                col += _SunColor.rgb * pow(toSun, 6.0) * low * 0.35 * _SunGlow;
+                // clouds: great white heaps standing on the horizon all round, flat-bottomed, lit from the sun's side,
+                // drifting very slowly one way (STYLE §4 chapter 4, §5). Painted as two tones with a soft edge.
+                if (_Clouds > 0.01)
+                {
+                    // looked up as if on a high flat ceiling: no seam anywhere round the horizon, and the heaps get
+                    // smaller and closer together towards it, as clouds do
+                    float2 cp = d.xz * 2.4 / (0.3 + d.y) + float2(_Time.y * 0.004, 0.0);
+                    float h = heap(cp);
+                    // tall near the horizon, thinning out upwards; nothing below the horizon line
+                    float tall = saturate(1.0 - d.y / lerp(0.16, 0.5, _Clouds));
+                    float body = smoothstep(0.52, 0.6, h * 0.65 + tall * 0.5 * (0.35 + _Clouds)) * step(0.0, d.y) * smoothstep(0.0, 0.03, d.y);
+                    float lit = smoothstep(0.42, 0.62, heap(cp + float2(0.12, 0.35)) + toSun * 0.25);
+                    float3 cloud = lerp(_CloudShade.rgb, _CloudColor.rgb, lit);
+                    col = lerp(col, cloud, body * saturate(_Clouds * 2.5));
+                }
+                // the disc and its glow
+                float ang = acos(clamp(dot(d, s), -1.0, 1.0));
+                float disc = smoothstep(_SunSize, _SunSize * 0.82, ang);
+                float glow = exp(-ang * 9.0) * _SunGlow * 0.55 + exp(-ang * 38.0) * _SunGlow;
+                col += _SunColor.rgb * (disc * 1.6 + glow) * _LuluSunDir.w * step(-0.02, d.y);
+                return half4(col, 1);
+            }
+            ENDHLSL
+        }
+    }
+    Fallback Off
+}
