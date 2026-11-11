@@ -559,16 +559,22 @@ namespace Lulu
                 yield return null;
             }
             Cal.SessionStarted -= OnSummitStart;
+            summitWide = false;                                // the wide shot's timer no longer owns the camera
             Cal.allowSessions = false;
             summitSource.available = false;
             LuluInput.Blocked = true;                          // from this moment the camera is no longer the player's
             Cam.orbitEnabled = false;
         }
 
+        bool summitWide;
+
         IEnumerator ReleaseSummitShot()
         {
+            summitWide = true;
             yield return Wait(Tuning.I.summitWideSeconds);
-            Cam.ClearOverride(3f);
+            // if the summit's sound was finished before this fired, the epilogue has the camera now: leave it alone
+            if (summitWide) Cam.ClearOverride(3f);
+            summitWide = false;
         }
 
         void OnSummitStart(SoundSource s)
