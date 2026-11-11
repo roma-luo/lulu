@@ -25,6 +25,10 @@ MonoBehaviour:
     prefab: {fileID: 6750107447737227963, guid: a345120851cce28478c05ddef0821512, type: 3}
   - id: env_library_rotunda
     prefab: {fileID: 5504403438284789683, guid: 0344eee31ad47d546b76d214f2989892, type: 3}
+  - id: env_puddle
+    prefab: {fileID: 8467187524734261702, guid: 2d75124e619381649864ee404faa397a, type: 3}
+  - id: env_puddle_b
+    prefab: {fileID: 4272937181939086515, guid: 8285e029e74632b4388c5c52bc3feed1, type: 3}
   - id: env_rock
     prefab: {fileID: 8763961879494295291, guid: 1ea3f3c3da9f76840b56238c8de7f0ac, type: 3}
   - id: env_rock_b

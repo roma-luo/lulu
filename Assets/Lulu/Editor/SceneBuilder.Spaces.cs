@@ -619,6 +619,48 @@ namespace Lulu.EditorTools
             GB.Prim(PrimitiveType.Cube, root, "ShallowN", new Vector3(0, wy, (2160f + az + hx) * 0.5f), new Vector3(360f, 0.03f, 2160f - az - hx), Color.white, null, false, shallow);
             GB.Prim(PrimitiveType.Cube, root, "ShallowW", new Vector3(-(180f + hx) * 0.5f, wy, az), new Vector3(180f - hx, 0.03f, hx * 2f), Color.white, null, false, shallow);
             GB.Prim(PrimitiveType.Cube, root, "ShallowE", new Vector3((180f + hx) * 0.5f, wy, az), new Vector3(180f - hx, 0.03f, hx * 2f), Color.white, null, false, shallow);
+            // pools of standing water that hold the sky: long, irregular, pale blue on the white stone
+            // (LULU-tower.jpg; keyframe 4 notes: the ground was one burnt-out white with nothing on it)
+            var pools = GB.Group("Pools", root);
+            var prnd = new System.Random(14);
+            System.Func<float, float, float> PR = (a, b) => a + (float)prnd.NextDouble() * (b - a);
+            for (int i = 0; i < 70; i++)
+            {
+                float px = PR(-150f, 150f), pz = PR(1678f, 2100f);
+                if (Vector2.Distance(new Vector2(px, pz), new Vector2(HallC.x, HallC.z)) < World.HallRadius + 6f) continue;   // not over the bowl
+                var pool = Prop(pools, i % 2 == 0 ? "env_puddle" : "env_puddle_b", new Vector3(px, World.DiscY + 0.06f, pz), PR(-25f, 25f), 1f);
+                if (pool == null) break;
+                pool.transform.localScale = new Vector3(PR(0.8f, 3.2f), 1f, PR(0.5f, 1.6f));       // long across the view from the river
+                foreach (var r in pool.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+
+            // The river mouth is a lotus pond (LULU-tower.jpg): leaves on short stems, flowers, buds and cattails
+            // on both sides of the boat's line, thickest at the shore, with a few tall ones right where the arrival
+            // camera stands so they frame the first sight of the disc. Nothing within 5 m of the middle.
+            var pond = GB.Group("RiverMouthPond", root);
+            var pondSway = pond.gameObject.AddComponent<WindSway>();
+            pondSway.lean = 4f; pondSway.tremble = 3f;
+            var ornd = new System.Random(21);
+            System.Func<float, float, float> OR = (a, b) => a + (float)ornd.NextDouble() * (b - a);
+            string[] leafIds = { "plant_lotus_leaf", "plant_lotus_leaf_b", "plant_lotus_leaf_c" };
+            for (int i = 0; i < 150; i++)
+            {
+                float side = i % 2 == 0 ? -1f : 1f;
+                float ox = side * (5f + Mathf.Pow(OR(0f, 1f), 1.6f) * 44f), oz = OR(1650f, 1692f);
+                if (oz > 1676f && Mathf.Abs(ox) < 9f + (oz - 1676f) * 1.2f) continue;       // the pond opens out onto the stone
+                Vector3 foot = new Vector3(ox, RiverCourse.WaterY - 0.05f, oz);
+                int kind = i % 10;
+                if (kind < 6) Prop(pond, leafIds[i % 3], foot, OR(0f, 360f), OR(0.14f, 0.5f));          // 0.7–2.5 m: knee high to over his head
+                else if (kind < 8) Prop(pond, i % 4 == 0 ? "plant_lotus_bud" : "plant_lotus_flower", foot, OR(0f, 360f), OR(0.45f, 0.9f));
+                else Prop(pond, i % 3 == 0 ? "plant_cattail_b" : "plant_cattail", foot, OR(0f, 360f), OR(0.8f, 1.3f));
+            }
+            // the frame of the arrival shot (Chapter4Hall: the camera stands at landing + (2.5, 3.3, -15))
+            Prop(pond, "plant_lotus_leaf", new Vector3(-4.6f, RiverCourse.WaterY - 0.05f, 1663.5f), 40f, 0.66f);
+            Prop(pond, "plant_lotus_leaf_c", new Vector3(8.2f, RiverCourse.WaterY - 0.05f, 1664.5f), 200f, 0.72f);
+            Prop(pond, "plant_cattail", new Vector3(6.4f, RiverCourse.WaterY - 0.05f, 1662.2f), 0f, 1.25f);
+            Prop(pond, "plant_cattail_b", new Vector3(-6.2f, RiverCourse.WaterY - 0.05f, 1662.8f), 90f, 1.2f);
+            Prop(pond, "plant_lotus_flower", new Vector3(-3.9f, RiverCourse.WaterY - 0.05f, 1665.5f), 130f, 0.8f);
+
             // where the river spills onto the disc: the last lotus pads and a little green
             var padMat = GB.M(new Color(0.5f, 0.7f, 0.34f), 0.2f);
             var mouth = new System.Random(6);

@@ -165,7 +165,7 @@ namespace Lulu
             // 3 · rowing under the lotus roof
             if (!keyDone[2] && G.chapter == Chapter.River && G.lulu.mode == MoveMode.Boat && l.z > 585f) Take(2, "river_rowing");
             // 4 · arriving at the white disc: shallow water, the colonnade, the sunken hall
-            if (!keyDone[3] && G.chapter == Chapter.ConcertHall && G.lulu.mode == MoveMode.Walk && l.z > 1700f) Take(3, "tower_base");
+            if (!keyDone[3] && G.chapter == Chapter.ConcertHall && G.lulu.mode == MoveMode.Walk && l.z > 1684f) Take(3, "tower_base");      // ten metres out, still in the wide arrival shot
             // 5 · the climb at night, the silencing ripples coming down
             if (!keyDone[4] && G.chapter == Chapter.Tower && G.lulu.mode == MoveMode.Climb && l.y > World.DiscY + 9f) Take(4, "climb");
         }

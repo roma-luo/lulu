@@ -59,6 +59,14 @@ namespace Lulu
             Lulu.Teleport(boat != null ? boat.seat.position : landing, 0f);
             Lulu.WalkTo(landing + Vector3.forward * 2.5f, 1.4f);
             Cam.SetProfile(CamProfile.Default, 1.5f);
+            // The first sight of the disc (LULU-tower.jpg, §10 "small figure, big world"): the camera falls back
+            // over the pond and looks up, so the lotus is in front, he and the dog are small on the white stone,
+            // and the colonnade, the dome and the cloud stand over them. It stays there while he walks his first
+            // steps out, then comes back to his shoulder.
+            Vector3 camAt = landing + new Vector3(2.5f, 3.3f, -15f);
+            Vector3 lookFar = World.TowerAxis + Vector3.up * 30f;
+            Cam.SetOverride(() => CamPose.LookAt(camAt, Vector3.Lerp(lookFar, Lulu.transform.position + Vector3.up, 0.22f), 65f), 2.5f);
+            StartCoroutine(ReleaseArrival());
             if (Dog != null) { Dog.transform.position = landing + Vector3.right * 0.8f; Dog.mode = DogMode.Follow; }
             yield return WaitUntilOr(() => Lulu.ScriptedArrived, 3f);
             Lulu.mode = MoveMode.Walk;
@@ -167,6 +175,14 @@ namespace Lulu
             Done = true;
             var next = FindAnyObjectByType<Chapter5Tower>();
             next.Begin();
+        }
+
+        IEnumerator ReleaseArrival()
+        {
+            // until he is eighteen metres out on the stone, or has stood and looked for long enough
+            float t = 0f;
+            while (Lulu.transform.position.z < landing.z + 18f && t < Tuning.I.arrivalHoldSeconds) { t += Time.deltaTime; yield return null; }
+            Cam.ClearOverride(3.5f);
         }
 
         IEnumerator RaiseWall()

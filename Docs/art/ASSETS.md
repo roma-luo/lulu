@@ -26,6 +26,8 @@
 | env_bookshelf_b | env | `Assets/Lulu/Prefabs/env/env_bookshelf_b.prefab` | `Assets/Art/Generated/env/env_bookshelf_b_v1.fbx` | v1 | `Tools/blender/library/bookshelf.py` | 3144 |
 | env_hall_steps | env | `Assets/Lulu/Prefabs/env/env_hall_steps.prefab` | `Assets/Art/Generated/env/env_hall_steps_v1.fbx` | v1 | `Tools/blender/hall/steps.py` | 38400 |
 | env_library_rotunda | env | `Assets/Lulu/Prefabs/env/env_library_rotunda.prefab` | `Assets/Art/Generated/env/env_library_rotunda_v1.fbx` | v1 | `Tools/blender/library/rotunda.py` | 5352 |
+| env_puddle | env | `Assets/Lulu/Prefabs/env/env_puddle.prefab` | `Assets/Art/Generated/env/env_puddle_v1.fbx` | v1 | `Tools/blender/hall/puddle.py` | 120 |
+| env_puddle_b | env | `Assets/Lulu/Prefabs/env/env_puddle_b.prefab` | `Assets/Art/Generated/env/env_puddle_b_v1.fbx` | v1 | `Tools/blender/hall/puddle.py` | 120 |
 | env_rock | env | `Assets/Lulu/Prefabs/env/env_rock.prefab` | `Assets/Art/Generated/env/env_rock_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 172 |
 | env_rock_b | env | `Assets/Lulu/Prefabs/env/env_rock_b.prefab` | `Assets/Art/Generated/env/env_rock_b_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 158 |
 | env_rock_c | env | `Assets/Lulu/Prefabs/env/env_rock_c.prefab` | `Assets/Art/Generated/env/env_rock_c_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 150 |
