@@ -472,11 +472,26 @@ namespace Lulu.EditorTools
             Vector3 d = (b - a); float len = d.magnitude; d.Normalize();
             Vector3 side = Vector3.Cross(Vector3.up, d);
             var q = Quaternion.LookRotation(d);
-            GB.Box(root, "corridorFloor", (a + b) * 0.5f + Vector3.down * 0.24f, new Vector3(4.6f, 0.5f, len), new Color(0.88f, 0.86f, 0.82f), q);
+            // warm stone, a step below white, like the round hall's floor: the light that lands on it must be brighter
+            GB.Box(root, "corridorFloor", (a + b) * 0.5f + Vector3.down * 0.24f, new Vector3(4.6f, 0.5f, len), new Color(0.78f, 0.75f, 0.68f), q);
             int n = Mathf.FloorToInt(len / 2.5f);
+            var light = new Color(1f, 0.93f, 0.74f, 0.30f);
             for (int i = 0; i < n; i++)
             {
                 Vector3 c = a + d * (1.25f + i * 2.5f);
+                // The corridor has a roof now, seen only by its shadow: two bays roofed, one open, all the way
+                // down. So the corridor is in shade, and every third bay light comes down through the opening in
+                // a shaft with a pool under it: bright, dark, dark, bright, receding (Docs/art/LOOK_STUDY.md,
+                // rules 1 and 2). It was open to the sky from end to end and one flat pale colour.
+                if (i % 3 != 1)
+                {
+                    var roof = GB.Box(root, "corridorRoof", c + Vector3.up * 6.5f, new Vector3(5.8f, 0.2f, 2.5f), Color.white, q, false);
+                    roof.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+                }
+                else
+                {
+                    LightShaft(root, c + Vector3.up * 0.02f + side * ((i % 2 == 0) ? 0.5f : -0.5f), new Vector3(-0.18f, 1f, 0.22f), 7.2f, 0.85f, light);
+                }
                 Shelf(root, c + side * 2.3f, -side, i);
                 Shelf(root, c - side * 2.3f, side, i + 1);
                 // every few bays a vine has climbed the front of the shelves, on one side or the other
@@ -512,6 +527,23 @@ namespace Lulu.EditorTools
                 r.sharedMaterial = mat;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 r.receiveShadows = false;
+            }
+            // where it lands: a pool of the same light on the floor, drawn out away from the sun (fx_light_pool).
+            // The pool is what makes the shaft read as light falling on something, not a pale sheet in the air.
+            Vector3 flat = new Vector3(-toSun.x, 0f, -toSun.z);
+            var pool = flat.sqrMagnitude > 1e-4f ? Prop(root, "fx_light_pool", foot, 0f, 1f) : null;
+            if (pool != null)
+            {
+                pool.name = "lightPool";
+                pool.transform.rotation = Quaternion.LookRotation(flat.normalized);
+                float stretch = Mathf.Clamp(1f / Mathf.Max(0.25f, toSun.normalized.y), 1f, 3f);     // a low sun draws it out
+                pool.transform.localScale = new Vector3(width * 1.3f, 1f, width * 1.1f * stretch);
+                foreach (var r in pool.GetComponentsInChildren<Renderer>())
+                {
+                    r.sharedMaterial = mat;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    r.receiveShadows = false;
+                }
             }
             return go;
         }

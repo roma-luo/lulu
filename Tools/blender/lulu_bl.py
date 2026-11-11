@@ -43,7 +43,7 @@ PALETTE = {
     # pass's greens were all greyed towards each other and the picture had no value range.
     "lotus_light": (0.68, 0.82, 0.24), "lotus_mid": (0.34, 0.62, 0.20), "lotus_dark": (0.10, 0.40, 0.24),
     "lotus_cream": (1.00, 0.90, 0.72), "lotus_blush": (0.98, 0.66, 0.52), "stem": (0.24, 0.50, 0.20),
-    "cattail": (0.45, 0.30, 0.20), "boat_wood": (0.60, 0.43, 0.30),     # brown, not orange: saturated orange is reserved (STYLE §4) "sphere_violet": (0.50, 0.48, 0.95),
+    "cattail": (0.45, 0.30, 0.20), "boat_wood": (0.78, 0.44, 0.20),     # a warm orange-brown, as in Roma's lotus_river.blend, where the boat is the warmest thing in the frame (was a greyed brown: DECISIONS_LOG 19, 34) "sphere_violet": (0.50, 0.48, 0.95),
     # chapter 4 / 5
     "white": (0.96, 0.96, 0.95), "white_shade": (0.84, 0.86, 0.92), "robot_white": (0.97, 0.97, 0.97),
     # characters

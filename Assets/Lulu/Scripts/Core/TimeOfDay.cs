@@ -137,6 +137,17 @@ namespace Lulu
             // under the lotus roof the shade is deep: the leaves take the sky's fill light as well as the sun
             // (the reference scene's darks are a quarter of its lights)
             shade *= Mathf.Lerp(1f, canopyShade, underCanopy);
+            // The library is a building: inside it he is out of the open sky's light. The shade is deeper and the
+            // air is dusty and gold, so the far end of a corridor is paler than the near end, and the light that
+            // comes in through the dome and the doors is the brightest thing (Docs/art/LOOK_STUDY.md, rule 1).
+            float inside = 0f;
+            if (Game.I != null && Game.I.lulu != null)
+            {
+                Vector3 lp = Game.I.lulu.transform.position;
+                if (lp.z > 404f && lp.z < 462f && Mathf.Abs(lp.x) < 42f) inside = 1f;
+            }
+            underRoof = Application.isPlaying ? Mathf.MoveTowards(underRoof, inside, Time.deltaTime * 0.5f) : 0f;
+            shade *= Mathf.Lerp(1f, roofShade, underRoof);
             Horizon = hor; Zenith = zen; Shade = shade;
             Quaternion light = Quaternion.Euler(Mathf.Max(elev, 2f), azim, 0);
             if (sun != null)
@@ -166,6 +177,8 @@ namespace Lulu
             float open = 1f - underCanopy;
             Color air = Color.Lerp(canopyAir, hor, open);
             float density = Mathf.Lerp(canopyAirDensity, Mathf.Lerp(a.fogD, b.fogD, u) * airDensityScale, open);
+            air = Color.Lerp(air, roofAir, underRoof);
+            density = Mathf.Lerp(density, roofAirDensity, underRoof);
             // (vectors are not colour-converted on the way to the shader: hand it linear values)
             Color airL = air.linear;
             Shader.SetGlobalVector(AerialId, new Vector4(airL.r, airL.g, airL.b, density));
@@ -211,17 +224,25 @@ namespace Lulu
         [Tooltip("The air thickens with distance this many times faster than Unity's own fog (which stays thin).")]
         public float airDensityScale = 1.6f;
         [Tooltip("The air starts this many metres from the eye: nearer than that, things keep their full darks.")]
-        public float airStartsAt = 9f;
+        public float airStartsAt = 14f;
         [Tooltip("How strongly the air glows towards the sun.")]
         [Range(0, 1)] public float sunGlow = 0.75f;
         [Tooltip("0 in the open, 1 under the lotus roof. Set every frame by RiverLife.")]
         [Range(0, 1)] public float underCanopy;
+        [Tooltip("0 outside, 1 inside the library. Set by itself from where he is.")]
+        [Range(0, 1)] public float underRoof;
+        [Tooltip("Inside the library the shadow colour is multiplied by this.")]
+        [Range(0, 1)] public float roofShade = 0.62f;
+        [Tooltip("The air inside the library: dust in warm light.")]
+        public Color roofAir = new Color(0.98f, 0.90f, 0.72f);
+        [Tooltip("How fast that air thickens (per metre).")]
+        public float roofAirDensity = 0.016f;
         [Tooltip("Under the lotus roof the shadow colour is multiplied by this.")]
-        [Range(0, 1)] public float canopyShade = 0.6f;
+        [Range(0, 1)] public float canopyShade = 0.42f;      // 0.6 left the near leaves a mid green; the reference's are near black-green
         [Tooltip("The colour of the air under the lotus roof: light that has come through leaves.")]
         public Color canopyAir = new Color(0.72f, 0.86f, 0.46f);
         [Tooltip("How fast that air thickens (per metre): at 0.02 a leaf forty metres off is more than half air.")]
-        public float canopyAirDensity = 0.02f;
+        public float canopyAirDensity = 0.014f;               // 0.02 greyed the middle distance (NOTES pass 7)
         static readonly int AerialId = Shader.PropertyToID("_LuluAerial"), AerialSunId = Shader.PropertyToID("_LuluAerialSun");
         [Tooltip("How far down in the hall he is: 0 in the open, 1 on the hall floor. Set by itself.")]
         [Range(0, 1)] public float indoors;

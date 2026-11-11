@@ -142,6 +142,27 @@ namespace Lulu
             }
 
             // ---- lotus flowers along both banks, the whole length ----
+            // ---- low leaves reaching out over the stream from either bank ----
+            // The reference scene's foreground is a few very large dark leaves across the top and sides of the
+            // frame, close to the eye. These hang just above the camera's height (it rides about 1.9 m over the
+            // water), a little way in from each bank, so the boat passes under them one after another and each
+            // crosses the upper frame as a big shape seen from below: dark if it is in the roof's shade, glowing
+            // if the sun is on it.
+            for (float z = z0 + 8f; z < RiverCourse.RowEndZ + 40f; z += 3.6f)
+            {
+                if (RiverCourse.Canopy(z) < 0.5f) break;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    if (rnd.NextDouble() > 0.16) continue;         // one every twenty metres or so a side: an accent, not a tunnel
+                    Vector3 t = RiverCourse.Tangent(z), right = new Vector3(t.z, 0f, -t.x);
+                    Vector3 p = RiverCourse.Center(z) + right * (side * R(2.8f, 4.4f));
+                    p.y = RiverCourse.WaterY + R(2.7f, 3.7f);
+                    Vector3 foot = RiverCourse.Edge(z + R(-1f, 1f), side, -R(0.2f, 1.2f));
+                    foot.y = RiverCourse.BankY - 0.1f;
+                    leaves.Add(new Leaf { pos = p, stemBase = foot, radius = R(2.6f, 3.7f), tilt = R(-18f, 18f), yaw = R(0f, 360f), dark = true });
+                }
+            }
+
             // Fewer than before and much bigger: a lotus here is as wide as he is tall and stands over his head (in
             // the reference scene the flowers are the largest warm shapes in the frame). Some stand right at the
             // water's edge, where the boat passes under them.

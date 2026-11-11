@@ -37,6 +37,7 @@
     { "id": "plant_grass_b", "script": "wasteland/dry_grass.py", "args": ["--green", "--seed", "9"], "version": 1 },
     { "id": "env_dune", "script": "wasteland/dune.py", "args": ["--seed", "1"], "version": 1 },
     { "id": "env_dune_b", "script": "wasteland/dune.py", "args": ["--seed", "4"], "version": 1 },
-    { "id": "env_dune_c", "script": "wasteland/dune.py", "args": ["--seed", "7"], "version": 1 }
+    { "id": "env_dune_c", "script": "wasteland/dune.py", "args": ["--seed", "7"], "version": 1 },
+    { "id": "fx_light_pool", "script": "common/light_pool.py", "args": [], "version": 1 }
   ]
 }

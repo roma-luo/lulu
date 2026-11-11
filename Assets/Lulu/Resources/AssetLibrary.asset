@@ -43,6 +43,8 @@ MonoBehaviour:
     prefab: {fileID: 1122761912001740440, guid: 4c6aa4a5589716b4e86725e71389654e, type: 3}
   - id: env_tower
     prefab: {fileID: 8885491108291110377, guid: d9b5ae0cae1cd6b45bd62ab7541e0e7a, type: 3}
+  - id: fx_light_pool
+    prefab: {fileID: 4024047600888625370, guid: 2aa96910b7abe64409385dbf05a3cffd, type: 3}
   - id: fx_light_shaft
     prefab: {fileID: 2821979549656698229, guid: bf1e4c21e4fc0ec43a35e157d2d3bfc0, type: 3}
   - id: plant_cattail

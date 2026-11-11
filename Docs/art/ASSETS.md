@@ -35,6 +35,7 @@
 | env_rock_b | env | `Assets/Lulu/Prefabs/env/env_rock_b.prefab` | `Assets/Art/Generated/env/env_rock_b_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 158 |
 | env_rock_c | env | `Assets/Lulu/Prefabs/env/env_rock_c.prefab` | `Assets/Art/Generated/env/env_rock_c_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 150 |
 | env_tower | env | `Assets/Lulu/Prefabs/env/env_tower.prefab` | `Assets/Art/Generated/env/env_tower_v1.fbx` | v1 | `Tools/blender/tower/tower.py` | 7774 |
+| fx_light_pool | fx | `Assets/Lulu/Prefabs/fx/fx_light_pool.prefab` | `Assets/Art/Generated/fx/fx_light_pool_v1.fbx` | v1 | `Tools/blender/common/light_pool.py` | 140 |
 | fx_light_shaft | fx | `Assets/Lulu/Prefabs/fx/fx_light_shaft.prefab` | `Assets/Art/Generated/fx/fx_light_shaft_v1.fbx` | v1 | `Tools/blender/common/light_shaft.py` | 60 |
 | plant_cattail | plant | `Assets/Lulu/Prefabs/plant/plant_cattail.prefab` | `Assets/Art/Generated/plant/plant_cattail_v1.fbx` | v1 | `Tools/blender/river/cattail.py` | 227 |
 | plant_cattail_b | plant | `Assets/Lulu/Prefabs/plant/plant_cattail_b.prefab` | `Assets/Art/Generated/plant/plant_cattail_b_v1.fbx` | v1 | `Tools/blender/river/cattail.py` | 266 |
