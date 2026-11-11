@@ -11,6 +11,8 @@ namespace Lulu
     {
         public Transform lulu;
         public bool active;
+        [Tooltip("False while the grass is being redesigned (Roma, 2026-11-11: take all the grass out for now): the trail is tracked but not drawn.")]
+        public bool draw = true;
         public float radius = 2f;
         public float bladesPerMetre = 34f;
         public float distance;          // walked while active
@@ -100,6 +102,7 @@ namespace Lulu
             float d = Vector3.Distance(new Vector3(p.x, 0, p.z), new Vector3(last.x, 0, last.z));
             if (d < 0.01f) return;
             distance += d;
+            if (!draw) { last = p; return; }         // the walk still counts; nothing is planted (see `draw`)
             acc += d * bladesPerMetre;
             int n = Mathf.FloorToInt(acc);
             acc -= n;

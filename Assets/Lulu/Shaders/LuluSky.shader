@@ -13,6 +13,9 @@ Shader "Lulu/Sky"
         _SunGlow ("Sun glow", Range(0, 2)) = 0.6
         _Clouds ("Cloud cover (0 none, 1 heaped)", Range(0, 1)) = 0.3
         _CloudSoft ("Cloud edge softness (0.04 crisp, 0.16 haze)", Range(0.01, 0.3)) = 0.04
+        _Streaks ("Morning bands and wisps (0 none)", Range(0, 1)) = 0
+        _SunBoost ("Sun disc brightness (above 1 it blooms)", Range(0, 12)) = 1.6
+        _Halo ("Wide veil of light round a low sun", Range(0, 1)) = 0
         _CloudColor ("Cloud, lit", Color) = (1, 1, 1, 1)
         _CloudShade ("Cloud, shaded", Color) = (0.78, 0.84, 0.94, 1)
     }
@@ -30,7 +33,7 @@ Shader "Lulu/Sky"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _Horizon, _Zenith, _SunColor, _CloudColor, _CloudShade;
-                float _Curve, _SunSize, _SunGlow, _Clouds, _CloudSoft;
+                float _Curve, _SunSize, _SunGlow, _Clouds, _CloudSoft, _Streaks, _SunBoost, _Halo;
             CBUFFER_END
 
             float hash21(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
@@ -80,11 +83,34 @@ Shader "Lulu/Sky"
                     float3 cloud = lerp(_CloudShade.rgb, _CloudColor.rgb, lit);
                     col = lerp(col, cloud, body * saturate(_Clouds * 2.5));
                 }
-                // the disc and its glow
                 float ang = acos(clamp(dot(d, s), -1.0, 1.0));
+                // The morning sky over the wasteland (Roma, 2026-11-11: design the clouds; the sun dazzles).
+                if (_Streaks > 0.01)
+                {
+                    float az = atan2(d.x, d.z);                                   // 0 towards the tower; the seam is behind him
+                    float seam = 1.0 - smoothstep(2.6, 3.1, abs(az));
+                    // long bands of thin cloud lying low over the horizon, drifting slowly sideways: each a little
+                    // lighter than the sky on top where the sun catches it and a little deeper underneath
+                    float2 p = float2(az * 2.4 + _Time.y * 0.006, d.y * 30.0);
+                    float n = heap(p);
+                    float under = heap(p + float2(0.07, -0.8));
+                    float low = smoothstep(0.012, 0.07, d.y) * (1.0 - smoothstep(0.20, 0.36, d.y));
+                    float band = smoothstep(0.50, 0.68, n) * low * seam;
+                    float3 bandCol = lerp(_CloudShade.rgb, _CloudColor.rgb, saturate(0.55 + (n - under) * 3.5));
+                    // towards the sun the bands burn out into the glare instead of crossing it
+                    bandCol = lerp(bandCol, col + _SunColor.rgb * 0.25, exp(-ang * 4.0));
+                    col = lerp(col, bandCol, band * 0.75 * _Streaks);
+                    // and high up, a few long wisps, barely there
+                    float2 q = float2(az * 1.2 + d.y * 0.9 - _Time.y * 0.003, d.y * 7.0);
+                    float wisp = smoothstep(0.60, 0.82, noise2(q * float2(1.0, 3.5)) * 0.7 + noise2(q * float2(2.3, 9.0) + 4.0) * 0.3);
+                    col = lerp(col, _CloudColor.rgb, wisp * smoothstep(0.22, 0.45, d.y) * (1.0 - smoothstep(0.75, 0.95, d.y)) * seam * 0.28 * _Streaks);
+                }
+                // the disc and its glow
                 float disc = smoothstep(_SunSize, _SunSize * 0.82, ang);
                 float glow = exp(-ang * 9.0) * _SunGlow * 0.55 + exp(-ang * 38.0) * _SunGlow;
-                col += _SunColor.rgb * (disc * 1.6 + glow) * _LuluSunDir.w * step(-0.02, d.y);
+                // a low sun looked at through dust: a very wide veil of light round it that bleaches a third of the sky
+                glow += (exp(-ang * 2.4) * 0.30 + exp(-ang * 5.5) * 0.45) * _Halo;
+                col += _SunColor.rgb * (disc * _SunBoost + glow) * _LuluSunDir.w * step(-0.02, d.y);
                 return half4(col, 1);
             }
             ENDHLSL

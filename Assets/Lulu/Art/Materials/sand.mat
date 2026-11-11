@@ -28,16 +28,16 @@ Material:
     - _Contrast: 3
     - _Cull: 0
     - _Flatten: 0.3
-    - _Glint: 1.2
+    - _Glint: 1.8
     - _GlintScale: 70
     - _Graze: 0.35
     - _RippleFar: 45
     - _RippleScale: 7
     - _RippleStrength: 0.2
-    - _Sheen: 0.45
+    - _Sheen: 0.9
     - _VertexColor: 0
     m_Colors:
     - _BaseColor: {r: 0.99, g: 0.93, b: 0.78, a: 1}
-    - _ShadeColor: {r: 0.92, g: 0.82, b: 0.62, a: 1}
+    - _ShadeColor: {r: 0.96, g: 0.88, b: 0.7, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

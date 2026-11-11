@@ -25,6 +25,12 @@ namespace Lulu.EditorTools
 
         // ------------------------------------------------------------------ 10 Wasteland
 
+        // Roma, 2026-11-11, on the first desert pass: take out all the grass, the stones, the shrubs; they do not
+        // belong to this look and will be designed on their own later; the scene's atmosphere comes first. While
+        // this is false the wasteland is land, sky, air and light only. The things the chapter needs (the sound
+        // sources, the tumbleweed he chases, the zones) are still there; what stood for them to look at is not.
+        static readonly bool WastelandDressing = false;
+
         public static float WasteHeight(float x, float z)
         {
             float h;
@@ -78,6 +84,9 @@ namespace Lulu.EditorTools
             duneMat.shader = sandShader;
             duneMat.SetColor("_BaseColor", new Color(0.99f, 0.93f, 0.78f));
             duneMat.SetColor("_ShadeColor", new Color(0.92f, 0.82f, 0.62f));        // (0.86, 0.72, 0.50) made every slope facing him a flat mid orange (run desert1): in the target the shaded sand is still pale
+            duneMat.SetColor("_ShadeColor", new Color(0.96f, 0.88f, 0.70f));        // paler again: walking up a slope into the sun it was still a mid orange (run desert2)
+            duneMat.SetFloat("_Sheen", 0.9f);                                       // the long bright path on the sand under the sun
+            duneMat.SetFloat("_Glint", 1.8f);
             duneMat.SetFloat("_RippleStrength", 0.2f);
             duneMat.SetFloat("_RippleScale", 7f);
             duneMat.SetFloat("_Cull", 0f);
@@ -116,7 +125,7 @@ namespace Lulu.EditorTools
 
             // dead, motionless plants
             var plants = GB.Group("DeadPlants", root);
-            for (int i = 0; i < 260; i++)
+            for (int i = 0; WastelandDressing && i < 260; i++)
             {
                 float x = (float)rnd.NextDouble() * 200f - 100f, z = (float)rnd.NextDouble() * 360f - 40f;
                 if (Mathf.Abs(x) < 1.5f) continue;
@@ -131,7 +140,7 @@ namespace Lulu.EditorTools
             var rocks = GB.Group("Rocks", root);
             var rrnd = new System.Random(11);
             System.Func<float, float, float> RR = (a, b) => a + (float)rrnd.NextDouble() * (b - a);
-            for (int i = 0; i < 46; i++)
+            for (int i = 0; WastelandDressing && i < 46; i++)
             {
                 float x = RR(-110f, 110f), z = RR(-45f, 330f);
                 if (Mathf.Abs(x) < (z < 70f ? 14f : 6f)) continue;         // the opening's sources and the way to the crest stay clear
@@ -155,7 +164,7 @@ namespace Lulu.EditorTools
             // and a few placed by hand beside the way up, close enough to pass (run m3i: scattered at random they
             // were specks on the horizon and the walk had nothing in it to walk past)
             var beside = new[] { new Vector3(-7f, 0, 78f), new Vector3(8.5f, 0, 118f), new Vector3(-9f, 0, 165f), new Vector3(7f, 0, 214f), new Vector3(-6.5f, 0, 262f), new Vector3(9f, 0, 300f) };
-            for (int i = 0; i < beside.Length; i++)
+            for (int i = 0; WastelandDressing && i < beside.Length; i++)
             {
                 float s = 1.4f + (i % 3) * 0.55f;
                 Prop(rocks, Rock(i), at(beside[i].x, beside[i].z) - Vector3.up * 0.06f * s, i * 67f, s);      // no collider: see above
@@ -182,7 +191,7 @@ namespace Lulu.EditorTools
             // the opening shot looks at a few still stalks first
             var shot = GB.Group("GrassShot", root);
             shot.position = at(0.3f, -15.3f);
-            for (int i = 0; i < 5; i++) GB.Box(shot, "stalk", shot.position + new Vector3(i * 0.06f - 0.12f, 0.15f, (i % 2) * 0.05f), new Vector3(0.012f, 0.3f + i * 0.04f, 0.012f), new Color(0.55f, 0.5f, 0.38f), Quaternion.Euler(i * 4f - 8f, 0, 0), false);
+            for (int i = 0; WastelandDressing && i < 5; i++) GB.Box(shot, "stalk", shot.position + new Vector3(i * 0.06f - 0.12f, 0.15f, (i % 2) * 0.05f), new Vector3(0.012f, 0.3f + i * 0.04f, 0.012f), new Color(0.55f, 0.5f, 0.38f), Quaternion.Euler(i * 4f - 8f, 0, 0), false);
 
             // still until the first wind of the game, then they lean and tremble with it (1-15)
             plants.gameObject.AddComponent<WindSway>();
@@ -198,7 +207,7 @@ namespace Lulu.EditorTools
 
             // the orange appears in the grass ~5 m to the right
             var spot = GB.Group("OrangeSpot", root); spot.position = at(6.5f, 34f) + Vector3.up * 0.15f;
-            for (int i = 0; i < 6; i++) GB.Box(spot, "stalk", spot.position + new Vector3(i * 0.1f - 0.25f, 0.1f, (i % 3) * 0.08f), new Vector3(0.015f, 0.35f, 0.015f), new Color(0.55f, 0.5f, 0.38f), null, false);
+            for (int i = 0; WastelandDressing && i < 6; i++) GB.Box(spot, "stalk", spot.position + new Vector3(i * 0.1f - 0.25f, 0.1f, (i % 3) * 0.08f), new Vector3(0.015f, 0.35f, 0.015f), new Color(0.55f, 0.5f, 0.38f), null, false);
             ch.orangeSpot = spot;
             ch.orangeSource = GB.Source(root, "—", spot.position + Vector3.up * 0.3f, SoundKind.Orange, Story.Orange, 2f, 0.7f, 0.5f, 392f);
             ch.orangeSource.special = CalSpecial.Impossible; ch.orangeSource.available = false;
@@ -219,11 +228,11 @@ namespace Lulu.EditorTools
 
             // the optional gully: a seed pod on a dead shrub, a sun-warmed cracking stone
             var shrub = GB.Group("Shrub", root); shrub.position = at(-30, 9);
-            if (Prop(shrub, "plant_dead_shrub", shrub.position, 30f, 1.1f) == null)
+            if (WastelandDressing && Prop(shrub, "plant_dead_shrub", shrub.position, 30f, 1.1f) == null)
                 for (int i = 0; i < 8; i++) GB.Box(shrub, "branch", shrub.position + Vector3.up * 0.4f, new Vector3(0.04f, 0.9f, 0.04f), new Color(0.45f, 0.38f, 0.28f), Quaternion.Euler(i * 9f - 30f, i * 45f, 0), false);
             // more of them over the wasteland, thinly, beside some of the boulders
             var shrubs = GB.Group("DeadShrubs", root);
-            for (int i = 0; i < 34; i++)
+            for (int i = 0; WastelandDressing && i < 34; i++)
             {
                 float x = RR(-100f, 100f), z = RR(-40f, 320f);
                 if (Mathf.Abs(x) < 4f) continue;
@@ -232,7 +241,8 @@ namespace Lulu.EditorTools
             shrubs.gameObject.AddComponent<WindSway>().lean = 5f;
             ch.seedPod = GB.Source(shrub, "Seed Pods", shrub.position + Vector3.up * 0.8f, SoundKind.SeedPod, FireflySwarm.White, 2f, 0.3f, 0.4f, 330f);
             ch.seedPod.optional = true;
-            GB.Prim(PrimitiveType.Sphere, root, "CrackedStone", at(-20, 0) + Vector3.up * 0.3f, new Vector3(1.2f, 0.6f, 0.9f), new Color(0.5f, 0.48f, 0.45f));
+            var crackedStone = GB.Prim(PrimitiveType.Sphere, root, "CrackedStone", at(-20, 0) + Vector3.up * 0.3f, new Vector3(1.2f, 0.6f, 0.9f), new Color(0.5f, 0.48f, 0.45f));
+            if (!WastelandDressing) crackedStone.GetComponent<Renderer>().enabled = false;
             ch.crackStone = GB.Source(root, "Cracking Stone", at(-20, 0) + Vector3.up * 0.65f, SoundKind.CrackStone, FireflySwarm.White, 2f, 0.3f, 0.4f, 523f);
             ch.crackStone.optional = true;
 
@@ -245,7 +255,19 @@ namespace Lulu.EditorTools
             trailGo.transform.SetParent(root, false);
             var trail = trailGo.AddComponent<GreenTrail>();
             trail.grassMaterial = GrassMaterial();
+            trail.draw = WastelandDressing;
             ch.trail = trail;
+
+            // the air in motion: sand streaming over the ground, veils of dust, gusts (SandWind)
+            const string dustPath = "Assets/Lulu/Art/Materials/dust.mat";
+            var dust = AssetDatabase.LoadAssetAtPath<Material>(dustPath);
+            var dustShader = Shader.Find("Lulu/Dust");
+            if (dust == null) { dust = new Material(dustShader); AssetDatabase.CreateAsset(dust, dustPath); }
+            dust.shader = dustShader;
+            EditorUtility.SetDirty(dust);
+            var wind = new GameObject("SandWind").AddComponent<SandWind>();
+            wind.transform.SetParent(root, false);
+            wind.dustMat = dust;
 
             // the edge of the walkable world: low ridges, so nobody walks off into nothing
             var ridge = new Color(0.42f, 0.4f, 0.37f);

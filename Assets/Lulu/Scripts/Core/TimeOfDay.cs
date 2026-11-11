@@ -30,7 +30,7 @@ namespace Lulu
             // top of the sky. The sky overhead is the same gold a step deeper, not blue; shadows are the same gold
             // deeper and warmer, not violet; the air is thick, so a dune three hundred metres off is nearly sky.
             // (It was gold below and light blue above with violet-grey shadows: three colour families in one frame.)
-            new Key { t = 0.00f, elev = 15f, azim = 192f, sunI = 1.10f, fogD = 0.0042f, disc = 1f, sun = C(1.00f, 0.95f, 0.80f), shade = C(0.66f, 0.54f, 0.38f), hor = C(0.97f, 0.92f, 0.74f), zen = C(0.93f, 0.86f, 0.64f) },
+            new Key { t = 0.00f, elev = 10f, azim = 184f, sunI = 1.15f, fogD = 0.0042f, disc = 1f, sun = C(1.00f, 0.95f, 0.80f), shade = C(0.66f, 0.54f, 0.38f), hor = C(0.97f, 0.92f, 0.74f), zen = C(0.93f, 0.86f, 0.64f) },
             // morning at the library: warm white walls, a light blue outside the dome, shadows a pale cyan
             new Key { t = 0.25f, elev = 34f, azim = 152f, sunI = 1.15f, fogD = 0.0022f, disc = 1f, sun = C(1.00f, 0.96f, 0.86f), shade = C(0.60f, 0.72f, 0.78f), hor = C(0.86f, 0.92f, 0.95f), zen = C(0.44f, 0.68f, 0.93f) },
             // noon on the river: yellow-green leaves, blue-green water, shadows a deep teal
@@ -44,7 +44,7 @@ namespace Lulu
             // the hour before dawn (the epilogue's flight back)
             new Key { t = 1.00f, elev = 20f, azim = 200f, sunI = 0.40f, fogD = 0.0030f, disc = 0f, sun = C(0.70f, 0.66f, 0.82f), shade = C(0.16f, 0.16f, 0.25f), hor = C(0.40f, 0.36f, 0.44f), zen = C(0.10f, 0.11f, 0.20f) },
             // dawn again: the first key
-            new Key { t = 1.10f, elev = 15f, azim = 192f, sunI = 1.10f, fogD = 0.0042f, disc = 1f, sun = C(1.00f, 0.95f, 0.80f), shade = C(0.66f, 0.54f, 0.38f), hor = C(0.97f, 0.92f, 0.74f), zen = C(0.93f, 0.86f, 0.64f) },
+            new Key { t = 1.10f, elev = 10f, azim = 184f, sunI = 1.15f, fogD = 0.0042f, disc = 1f, sun = C(1.00f, 0.95f, 0.80f), shade = C(0.66f, 0.54f, 0.38f), hor = C(0.97f, 0.92f, 0.74f), zen = C(0.93f, 0.86f, 0.64f) },
         };
 
         static readonly int ShadeId = Shader.PropertyToID("_LuluShadeColor"), SkyId = Shader.PropertyToID("_LuluSkyColor"),
@@ -188,6 +188,18 @@ namespace Lulu
             // "the narrative wants oppressive, this is empty").
             air = Color.Lerp(air, hallAir, indoors);
             density = Mathf.Lerp(density, hallAirDensity, indoors);
+            // a gust of blown sand closes the distance in for a few seconds (SandWind)
+            if (SandWind.I != null) density *= 1f + 0.9f * SandWind.I.gust;
+            // Looking into the low morning sun dazzles (Roma, 2026-11-11: the light goes straight into his eyes, the
+            // player sees a sun too bright to look at). The more the camera faces the sun at dawn, the more the
+            // picture blooms and lifts (PostFX.glare).
+            if (PostFX.I != null)
+            {
+                var eye = Camera.main;
+                float low = Mathf.Clamp01(1f - progress / 0.2f) + Mathf.Clamp01((progress - 1.0f) / 0.1f);
+                float facing = eye != null ? Mathf.Clamp01(Vector3.Dot(eye.transform.forward, -(light * Vector3.forward))) : 0f;
+                PostFX.I.glare = Mathf.MoveTowards(PostFX.I.glare, Mathf.Pow(facing, 3f) * low * disc, Time.deltaTime * 0.8f);
+            }
             // (vectors are not colour-converted on the way to the shader: hand it linear values)
             Color airL = air.linear;
             Shader.SetGlobalVector(AerialId, new Vector4(airL.r, airL.g, airL.b, density));
@@ -214,9 +226,14 @@ namespace Lulu
                 // At dawn the clouds are haze with a shape: soft-edged, a breath lighter and a breath deeper than the
                 // sky (the target picture's cloud bank). By mid-morning they are the crisp painted heaps again.
                 float dawn = Mathf.Clamp01(1f - progress / 0.2f) + Mathf.Clamp01((progress - 1.0f) / 0.1f);
-                sky.SetColor("_CloudShade", Color.Lerp(hor, shade, Mathf.Lerp(0.45f, 0.12f, dawn)));
+                sky.SetFloat("_Clouds", clouds * (1f - underCanopy) * (1f - dawn));      // the heaped clouds belong to the later hours
+                sky.SetColor("_CloudShade", Color.Lerp(hor, shade, Mathf.Lerp(0.45f, 0.16f, dawn)));
                 if (dawn > 0f) sky.SetColor("_CloudColor", Color.Lerp(Color.Lerp(Color.white, sunC, 0.35f) * Mathf.Lerp(0.25f, 1f, disc), Color.Lerp(hor, Color.white, 0.45f), dawn));
                 if (sky.HasProperty("_CloudSoft")) sky.SetFloat("_CloudSoft", Mathf.Lerp(0.04f, 0.16f, dawn));
+                // the morning's own sky: long bands of thin cloud low over the horizon, and a sun too bright to look at
+                if (sky.HasProperty("_Streaks")) sky.SetFloat("_Streaks", dawn);
+                if (sky.HasProperty("_SunBoost")) sky.SetFloat("_SunBoost", Mathf.Lerp(1.6f, 7f, dawn));
+                if (sky.HasProperty("_Halo")) sky.SetFloat("_Halo", dawn);
             }
             var cam = Camera.main;
             if (cam != null) cam.backgroundColor = hor;

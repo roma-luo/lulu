@@ -161,6 +161,11 @@ Shader "Lulu/Sand"
                 float graze = pow(1.0 - saturate(dot(n, view)), 4.0);
                 col = lerp(col, max(col, _LuluAerial.rgb), graze * _Graze);
 
+                // dust lies in the hollows: ground below the eye, some way off, sinks into the air's colour sooner
+                // than ground level with it, so the valleys between the dunes are pools of haze and the crests
+                // stand out of them
+                float sink = saturate((_WorldSpaceCameraPos.y - i.positionWS.y) * 0.04) * saturate((dist - 25.0) / 110.0);
+                col = lerp(col, _LuluAerial.rgb, sink * 0.55);
                 col = LuluAerial(col, i.positionWS);
                 col = MixFog(col, i.fog);
                 return half4(col, 1);

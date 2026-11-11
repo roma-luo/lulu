@@ -31,6 +31,9 @@ Material:
     - _Clouds: 0.3
     - _Curve: 1.2
     - _Exposure: 1.1
+    - _Halo: 0
+    - _Streaks: 0
+    - _SunBoost: 1.6
     - _SunDisk: 2
     - _SunGlow: 0.6
     - _SunSize: 0.035

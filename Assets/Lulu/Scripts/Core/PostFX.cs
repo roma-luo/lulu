@@ -22,6 +22,8 @@ namespace Lulu
         float blackTarget;
         public float vignetteBase = 0.18f;
 
+        [Range(0, 1)] public float glare;        // looking into the low sun: the picture blooms and lifts (set by TimeOfDay)
+        Bloom bloom;
         Volume vol;
         Vignette vig;
         DepthOfField dof;
@@ -43,7 +45,7 @@ namespace Lulu
             color = p.Add<ColorAdjustments>(true);
             lens = p.Add<LensDistortion>(true);
             chroma = p.Add<ChromaticAberration>(true);
-            var bloom = p.Add<Bloom>(true);
+            bloom = p.Add<Bloom>(true);
             // STYLE §3: a soft bloom (the sun, the fireflies; not the white walls), a faint vignette, no chromatic
             // aberration, no grain. Neutral tonemapping keeps the flat, pale colours as they were painted.
             bloom.intensity.Override(0.55f); bloom.threshold.Override(1.05f); bloom.scatter.Override(0.65f);
@@ -73,6 +75,11 @@ namespace Lulu
             dof.gaussianEnd.Override(Mathf.Lerp(60f, 2.5f, f));
             color.saturation.Override(desaturate * 100f + memory * -15f);
             color.colorFilter.Override(Color.Lerp(Color.white, new Color(1f, 0.82f, 0.6f), memory * 0.8f));
+            // dazzle: more of the picture blooms, further, and the whole frame lifts a third of a stop
+            bloom.intensity.Override(Mathf.Lerp(0.55f, 2.2f, glare));
+            bloom.threshold.Override(Mathf.Lerp(1.05f, 0.82f, glare));
+            bloom.scatter.Override(Mathf.Lerp(0.65f, 0.85f, glare));
+            color.postExposure.Override(glare * 0.3f);
             lens.intensity.Override(-distortion * 0.5f);
             chroma.intensity.Override(Mathf.Clamp01(distortion * 0.8f));     // only inside a silencing ripple's jolt (L03)
         }
