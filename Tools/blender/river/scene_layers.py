@@ -1,22 +1,29 @@
 """The river as a composed scene, built in Blender (Roma, 2026-11-12: "你要通过 Blender 来做场景 … 我喜欢的是这种很有
-层次感的", targets Docs/art/reference/target_river2_1_layers.jpg and target_river2_4_palette.jpg; and of the game's
-river: "岸边都是圆形的问题").
+层次感的", targets Docs/art/reference/target_river2_1_layers.jpg and target_river2_4_palette.jpg; of the game's
+river: "岸边都是圆形的问题"; and of the first version of this scene: "任何细节都没有").
 
     bash Tools/cli/blender.sh --background --python Tools/blender/river/scene_layers.py -- --out Logs/previews/river_layers --blend ../blender_river/river_layers.blend
 
-This is the picture before it is the game: a 100 m reach of the stream, rendered from the boat's camera, to be
+This is the picture before it is the game: a 120 m reach of the stream, rendered from the boat's camera, to be
 agreed on first and brought into Unity after.
 
-What the targets do, and what this scene does:
-  * There is no bank. No slope of ground, no mound, no stone: the plants stand in the water, and the land is
-    never seen. What closes the stream in is leaves, layer behind layer.
-  * The layers are by height and by distance from the stream, each with its own colour and each overlapping
-    the one behind: flat pads lying on the water (pale yellow-green) -> low leaves a metre up (deep blue-green)
-    -> middle leaves (green and mint) -> tall leaves, the light through them (yellow-green) -> a far wall of
-    very big dark leaves and upright strokes, going blue with distance.
-  * Every leaf is a broad flat disc with a wavy rim on a thin leaning stem; the undersides are rust.
-  * The water is pale and still: it carries the stems' reflections.
-  * Accents, few: tall crimson and pink flowers, blue and violet balls with a thread hanging, the boat.
+The composition (unchanged from the first version):
+  * There is no bank. The plants stand in the water, and what closes the stream in is leaves, layer behind layer:
+    pads on the water -> low leaves (deep blue-green) -> middle (green, mint) -> tall, the light through them
+    (yellow-green) -> a far wall of very big leaves going blue -> upright strokes of colour behind that.
+  * The leaves beside the stream turn their faces to it.
+
+The detail (second version: the first was flat discs and nothing else):
+  * a leaf: veins fanning from the navel, forking towards the rim; a pale navel and a pale rim; the colour broken
+    into brush patches and radial streaks; the rim in waves, on some leaves folded up along one side; the
+    underside going to rust;
+  * among them: old leaves gone rust and hanging like shut umbrellas; seed heads; flowers of three rings of petals,
+    pale at the heart and deep at the tips, and buds; reeds and cattails in clumps at the water;
+  * on the water: pads with a notch; drifts of duckweed; fallen petals; a ring where a stem stands in it; the
+    surface broken by slow ripples; small fish in schools, each school its own way;
+  * behind: upright strokes in deep blue-green, blue and violet, pale ones between them; shafts of light;
+  * in the air: balls with a thread and a weight; points of light;
+  * the game's own boat, oars, Lulu and dog.
 """
 import argparse
 import math
@@ -29,13 +36,15 @@ import bpy
 from mathutils import Matrix, Vector
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--out", required=True, help="PNG path without extension; _boat and _side are added")
+ap.add_argument("--out", required=True, help="PNG path without extension; _boat, _low and _side are added")
 ap.add_argument("--blend", default="", help="where to save the scene (optional)")
 ap.add_argument("--seed", type=int, default=7)
-ap.add_argument("--size", type=int, default=1600)
+ap.add_argument("--size", type=int, default=2560)
+ap.add_argument("--brush", type=int, default=3, help="Kuwahara size; 0 = none")
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
 rnd = random.Random(args.seed)
 R = rnd.uniform
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
 
 def lin(v):
@@ -50,16 +59,21 @@ def mix(a, b, t):
     return tuple(a[i] + (b[i] - a[i]) * t for i in range(4))
 
 
+WHITE, BLACK = C(1, 1, 1), C(0, 0, 0)
+
 # ---------------------------------------------------------------- the palette (as seen on screen)
-PAD = [C(0.74, 0.86, 0.42), C(0.62, 0.82, 0.46), C(0.86, 0.88, 0.50)]            # lying on the water
-LOW = [C(0.10, 0.46, 0.44), C(0.14, 0.52, 0.46), C(0.08, 0.38, 0.40)]            # deep blue-green
-MID = [C(0.22, 0.66, 0.50), C(0.30, 0.74, 0.58), C(0.36, 0.72, 0.36)]            # green and mint
-TALL = [C(0.66, 0.86, 0.30), C(0.80, 0.90, 0.36), C(0.48, 0.82, 0.40)]           # the light through them
-FAR = [C(0.14, 0.44, 0.46), C(0.18, 0.42, 0.54), C(0.28, 0.42, 0.62)]            # the far wall, going blue
+PAD = [C(0.74, 0.86, 0.42), C(0.58, 0.80, 0.50), C(0.86, 0.88, 0.50), C(0.46, 0.76, 0.62)]
+LOW = [C(0.08, 0.44, 0.46), C(0.12, 0.52, 0.50), C(0.06, 0.36, 0.42), C(0.10, 0.48, 0.38)]
+MID = [C(0.20, 0.66, 0.54), C(0.30, 0.76, 0.62), C(0.34, 0.72, 0.38), C(0.16, 0.60, 0.60)]
+TALL = [C(0.66, 0.86, 0.30), C(0.80, 0.90, 0.36), C(0.48, 0.84, 0.44), C(0.56, 0.88, 0.62)]
+FAR = [C(0.12, 0.44, 0.48), C(0.16, 0.42, 0.56), C(0.26, 0.42, 0.64), C(0.34, 0.40, 0.66)]
+OLD = [C(0.78, 0.46, 0.20), C(0.66, 0.36, 0.16), C(0.84, 0.60, 0.26)]
 RUST = C(0.74, 0.44, 0.20)
-STEM = [C(0.56, 0.62, 0.22), C(0.30, 0.50, 0.30), C(0.22, 0.40, 0.38), C(0.66, 0.56, 0.22)]
-FLOWER = [C(0.86, 0.20, 0.34), C(0.98, 0.46, 0.58), C(1.0, 0.74, 0.80), C(0.52, 0.10, 0.22)]
+STEM = [C(0.58, 0.64, 0.24), C(0.32, 0.54, 0.32), C(0.22, 0.42, 0.40), C(0.70, 0.58, 0.24), C(0.50, 0.36, 0.20)]
+PETAL = [(C(1.0, 0.90, 0.90), C(0.96, 0.40, 0.56)), (C(1.0, 0.82, 0.84), C(0.86, 0.18, 0.34)), (C(1.0, 0.96, 0.92), C(1.0, 0.66, 0.74)), (C(0.80, 0.30, 0.40), C(0.48, 0.08, 0.20))]
 BALL = [C(0.38, 0.50, 0.90), C(0.56, 0.44, 0.88), C(0.30, 0.66, 0.82), C(0.80, 0.66, 0.92)]
+REED = [C(0.62, 0.78, 0.28), C(0.36, 0.64, 0.36), C(0.18, 0.48, 0.44), C(0.78, 0.80, 0.36)]
+STROKE = [C(0.06, 0.26, 0.34), C(0.10, 0.22, 0.42), C(0.22, 0.24, 0.52), C(0.08, 0.34, 0.36), C(0.56, 0.80, 0.80), C(0.80, 0.90, 0.84), C(0.90, 0.78, 0.86)]
 
 
 def centre_x(y):
@@ -75,14 +89,17 @@ class Batch:
         self.name = name
         self.bm = bmesh.new()
         self.col = self.bm.loops.layers.color.new("Col")
+        self.uv = self.bm.loops.layers.uv.new("UVMap")
 
-    def face(self, verts, cols):
+    def face(self, verts, cols, uvs=None):
         try:
             f = self.bm.faces.new(verts)
         except ValueError:
             return
-        for loop, c in zip(f.loops, cols):
-            loop[self.col] = c
+        for k, loop in enumerate(f.loops):
+            loop[self.col] = cols[k]
+            if uvs:
+                loop[self.uv].uv = uvs[k]
 
     def finish(self, material, smooth=True):
         me = bpy.data.meshes.new(self.name)
@@ -97,14 +114,15 @@ class Batch:
         return ob
 
 
-def leaf(batch, at, radius, colour, tilt=0.0, heading=0.0, cup=0.10, wave=0.03):
-    """A lotus leaf: a broad disc, a little cupped, its rim in slow waves. `at` is its middle.
-    It is tipped by `tilt` so that its upper face turns towards `heading` (an angle in the ground plane): the
-    leaves beside the stream show their faces to it, as the target's do, not their edges."""
-    seg, rings = 32, 4
-    ph, ph2 = R(0, 6.28), R(0, 6.28)
+def leaf(batch, at, radius, colour, tilt=0.0, heading=0.0, cup=0.10, wave=0.03, notch=False, fold=0.0, droop=0.0):
+    """A lotus leaf. `at` is its navel. It is tipped by `tilt` so that its upper face turns towards `heading`.
+    UV: u = the way round (0..1), v = navel to rim (0..1): the material draws the veins from them.
+    notch: a pad's V-shaped cut. fold: how far one side of the rim is folded up. droop: an old leaf, hanging."""
+    seg, rings = 40, 6
+    ph, ph2, ph3 = R(0, 6.28), R(0, 6.28), R(0, 6.28)
+    fold_at = R(0, 6.28)
     rot = Matrix.Rotation(heading, 4, "Z") @ Matrix.Rotation(tilt, 4, "Y")
-    dark, light = mix(colour, C(0, 0, 0), 0.22), mix(colour, C(1, 1, 0.8), 0.14)
+    dark, light = mix(colour, BLACK, 0.16), mix(colour, C(1, 1, 0.8), 0.12)
     centre = batch.bm.verts.new(Vector(at) + rot @ Vector((0, 0, -cup * radius * 0.5)))
     prev, prev_c = None, None
     for k in range(1, rings + 1):
@@ -112,123 +130,401 @@ def leaf(batch, at, radius, colour, tilt=0.0, heading=0.0, cup=0.10, wave=0.03):
         row, row_c = [], []
         for i in range(seg):
             a = i / seg * math.tau
-            r = radius * rho * (1 + 0.05 * math.sin(3 * a + ph) + 0.025 * math.sin(5 * a + ph2))
-            z = cup * radius * (rho * rho - 0.5) + wave * radius * rho * rho * math.sin(4 * a + ph)
+            r = radius * rho * (1 + 0.05 * math.sin(3 * a + ph) + 0.03 * math.sin(5 * a + ph2) + 0.012 * rho * math.sin(17 * a + ph3))
+            z = cup * radius * (rho * rho - 0.5) + wave * radius * rho ** 3 * (math.sin(4 * a + ph) + 0.5 * math.sin(9 * a + ph2))
+            # one side of the rim folded up and over
+            near = max(0.0, math.cos(a - fold_at)) ** 3
+            lift = fold * radius * near * max(0.0, rho - 0.55) ** 1.5 * 2.6
+            z += lift
+            r -= lift * 0.55
+            # an old leaf hangs from its navel like a shut umbrella
+            z -= droop * radius * rho ** 1.6
+            r *= 1.0 - droop * 0.45 * rho
             row.append(batch.bm.verts.new(Vector(at) + rot @ Vector((math.cos(a) * r, math.sin(a) * r, z))))
-            # lighter towards the rim, a broad lighter side (painted, not lit)
-            row_c.append(mix(dark, light, 0.25 + 0.75 * rho * (0.6 + 0.4 * math.sin(a + ph))))
+            row_c.append(mix(dark, light, 0.2 + 0.8 * rho * (0.6 + 0.4 * math.sin(a + ph))))
         for i in range(seg):
+            if notch and i == 0:
+                continue
             j = (i + 1) % seg
+            u0, u1 = i / seg, (i + 1) / seg
             if prev is None:
-                batch.face([centre, row[i], row[j]], [dark, row_c[i], row_c[j]])
+                batch.face([centre, row[i], row[j]], [dark, row_c[i], row_c[j]], [((u0 + u1) * 0.5, 0.0), (u0, rho), (u1, rho)])
             else:
-                batch.face([prev[i], row[i], row[j], prev[j]], [prev_c[i], row_c[i], row_c[j], prev_c[j]])
+                rp = (k - 1) / rings
+                batch.face([prev[i], row[i], row[j], prev[j]], [prev_c[i], row_c[i], row_c[j], prev_c[j]], [(u0, rp), (u0, rho), (u1, rho), (u1, rp)])
         prev, prev_c = row, row_c
 
 
-def stem(batch, foot, top, colour, width=0.05):
-    """A thin stem from the water to under the leaf, leaning and a little bowed."""
-    foot, top = Vector(foot), Vector(top)
-    bow = Vector((R(-1, 1), R(-1, 1), 0)) * (top - foot).length * 0.06
-    n = 5
+def tube(batch, points, colours, width, sides=5, taper=0.4):
+    """A thin tube through the points (a stem, a thread)."""
+    n = len(points)
     rings = []
-    for k in range(n + 1):
-        t = k / n
-        p = foot.lerp(top, t) + bow * math.sin(t * math.pi)
-        w = width * (1.0 - 0.35 * t)
-        rings.append([batch.bm.verts.new(p + Vector((math.cos(a) * w, math.sin(a) * w, 0))) for a in (0.5, 2.6, 4.7)])
-    for k in range(n):
-        for i in range(3):
-            j = (i + 1) % 3
-            batch.face([rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]], [colour] * 4)
+    for k, p in enumerate(points):
+        w = width * (1.0 - taper * k / max(1, n - 1))
+        rings.append([batch.bm.verts.new(Vector(p) + Vector((math.cos(a) * w, math.sin(a) * w, 0))) for a in [s / sides * math.tau for s in range(sides)]])
+    for k in range(n - 1):
+        c0, c1 = colours[k], colours[k + 1]
+        for i in range(sides):
+            j = (i + 1) % sides
+            batch.face([rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]], [c0, c0, c1, c1])
 
 
-def standing_leaf(leaves, stems, x, y, height, radius, tones, lean=0.5, tilt=0.35, stem_w=0.05):
+def stem(batch, foot, top, colour, width=0.05):
+    """From under the water to under the leaf: leaning, bowed, dark and wet at the foot, paler towards the leaf."""
+    foot, top = Vector(foot), Vector(top)
+    bow = Vector((R(-1, 1), R(-1, 1), 0)) * (top - foot).length * 0.07
+    n = 8
+    pts = [foot.lerp(top, k / n) + bow * math.sin(k / n * math.pi) for k in range(n + 1)]
+    cols = [mix(mix(colour, BLACK, 0.45), mix(colour, C(1, 1, 0.7), 0.15), min(1.0, k / n * 1.4)) for k in range(n + 1)]
+    tube(batch, pts, cols, width)
+    return pts
+
+
+def standing_leaf(leaves, x, y, height, radius, tones, lean=0.5, tilt=0.35, stem_w=0.05, old=0.0):
     off = Vector((R(-1, 1), R(-1, 1), 0)) * lean * height * 0.25
     top = Vector((x, y, height)) + off
-    # its face turns towards the stream and a little upstream (towards the boat that is coming), give or take
     to_stream = math.atan2(-6.0, centre_x(y) - x) + R(-0.7, 0.7)
-    leaf(leaves, top, radius, rnd.choice(tones), tilt=tilt * R(0.5, 1.2), heading=to_stream)
-    stem(stems, (x, y, -0.6), top + Vector((0, 0, -0.04)), rnd.choice(STEM), width=stem_w * (0.7 + radius * 0.25))
+    if rnd.random() < old:
+        # an old leaf: rust, shut, hanging
+        leaf(old_leaves, top, radius * R(0.5, 0.8), rnd.choice(OLD), tilt=R(0.1, 0.5), heading=to_stream, cup=0.0, wave=0.07, droop=R(0.7, 1.3))
+        stem(stems, (x, y, -0.6), top, STEM[4], width=stem_w * 0.8)
+    else:
+        leaf(leaves, top, radius, rnd.choice(tones), tilt=tilt * R(0.5, 1.2), heading=to_stream, cup=R(0.06, 0.16), wave=R(0.02, 0.06), fold=R(0.2, 0.6) if rnd.random() < 0.3 else 0.0)
+        stem(stems, (x, y, -0.6), top + Vector((0, 0, -0.04)), rnd.choice(STEM[:4]), width=stem_w * (0.7 + radius * 0.25))
+    if rnd.random() < 0.5:
+        ring(x, y, R(0.18, 0.5))
 
 
-def flower(batch, stems, x, y, height, size, colour):
-    """A tall bud or half-open flower: a cup of six broad petals."""
+def petal(batch, base, out, up, length, width, c_in, c_out, curl=0.25):
+    """One petal: broad in the middle, pointed, a little hollow; pale at the heart, deep at the tip."""
+    side = out.cross(up).normalized()
+    pts = []
+    for t, w in ((0.0, 0.08), (0.35, 0.85), (0.7, 1.0), (1.0, 0.0)):
+        mid = base + (out * math.sin(t * 1.3) + up * math.cos(t * 1.3)) * length * t + out * curl * length * t * t
+        pts.append((mid - side * width * w * 0.5, mid + side * width * w * 0.5, t))
+    for k in range(3):
+        (l0, r0, t0), (l1, r1, t1) = pts[k], pts[k + 1]
+        c0, c1 = mix(c_in, c_out, t0), mix(c_in, c_out, t1)
+        vs = [batch.bm.verts.new(p) for p in (l0, r0, r1, l1)]
+        batch.face(vs, [c0, c0, c1, c1])
+
+
+def flower(x, y, height, size, tone, bud=False):
+    """A lotus: three rings of petals round a yellow heart, on a tall stem; or a bud, shut."""
     top = Vector((x + R(-0.3, 0.3), y + R(-0.3, 0.3), height))
-    open_ = R(0.25, 0.8)
-    for i in range(6):
-        a = i / 6 * math.tau + R(-0.1, 0.1)
-        d = Vector((math.cos(a), math.sin(a), 0))
-        side = Vector((-d.y, d.x, 0))
-        base = top
-        mid = top + d * size * 0.45 * open_ + Vector((0, 0, size * 0.55))
-        tip = top + d * size * 0.75 * open_ + Vector((0, 0, size * 1.1))
-        w = size * 0.34
-        vs = [batch.bm.verts.new(p) for p in (base, mid - side * w, tip, mid + side * w)]
-        c2 = mix(colour, C(1, 1, 1), 0.25)
-        batch.face(vs, [mix(colour, C(0, 0, 0), 0.25), colour, c2, colour])
-    stem(stems, (x, y, -0.6), top, rnd.choice(STEM[:3]), width=0.035)
+    c_in, c_out = tone
+    up = Vector((R(-0.15, 0.15), R(-0.15, 0.15), 1)).normalized()
+    rings_ = [(5, 0.12, 1.0)] if bud else [(7, R(0.8, 1.1), 1.0), (6, 0.5, 0.85), (5, 0.2, 0.7)]
+    for count, open_, scale in rings_:
+        for i in range(count):
+            a = i / count * math.tau + R(-0.15, 0.15)
+            d = (Vector((math.cos(a), math.sin(a), 0)) * open_ + up * (1.3 - open_)).normalized()
+            out = Vector((math.cos(a), math.sin(a), 0))
+            petal(flowers, top, out, d if bud else (out * open_ * 0.6 + up).normalized(), size * scale * R(0.9, 1.1), size * 0.5 * scale, c_in, c_out, curl=0.0 if bud else 0.3 * open_)
+    if not bud:
+        seed_head(top + up * size * 0.05, size * 0.2, C(0.96, 0.82, 0.30), stemless=True)
+        # a petal or two has fallen on the water below
+        for _ in range(rnd.randint(0, 3)):
+            fallen_petal(x + R(-1.5, 1.5), y + R(-1.5, 1.5), c_out)
+    stem(stems, (x, y, -0.6), top, rnd.choice(STEM[:3]), width=0.04)
 
 
-def ball(batch, threads, at, radius, colour):
-    seg, rings = 16, 10
+def seed_head(at, radius, colour=None, stemless=False):
+    """The lotus's seed head: a cone with a flat top."""
+    colour = colour or C(0.62, 0.74, 0.30)
+    at = Vector(at)
+    n = 10
+    top = [details.bm.verts.new(at + Vector((math.cos(i / n * math.tau) * radius, math.sin(i / n * math.tau) * radius, radius * 0.9))) for i in range(n)]
+    foot = [details.bm.verts.new(at + Vector((math.cos(i / n * math.tau) * radius * 0.25, math.sin(i / n * math.tau) * radius * 0.25, 0))) for i in range(n)]
+    details.face(top, [mix(colour, WHITE, 0.2)] * n)
+    for i in range(n):
+        j = (i + 1) % n
+        details.face([foot[i], foot[j], top[j], top[i]], [mix(colour, BLACK, 0.3), mix(colour, BLACK, 0.3), colour, colour])
+    if not stemless:
+        # the seeds: dark dots on the flat top
+        for i in range(6):
+            a = i / 6 * math.tau
+            c = at + Vector((math.cos(a) * radius * 0.55, math.sin(a) * radius * 0.55, radius * 0.905))
+            dot = [details.bm.verts.new(c + Vector((math.cos(k / 5 * math.tau), math.sin(k / 5 * math.tau), 0)) * radius * 0.13) for k in range(5)]
+            details.face(dot, [C(0.24, 0.30, 0.14)] * 5)
+
+
+def fallen_petal(x, y, colour):
+    a = R(0, 6.28)
+    d, s = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0))
+    c = Vector((x, y, 0.012))
+    l, w = R(0.12, 0.26), R(0.05, 0.1)
+    vs = [float_bits.bm.verts.new(p) for p in (c - d * l, c - s * w, c + d * l, c + s * w)]
+    float_bits.face(vs, [mix(colour, WHITE, 0.5), colour, colour, colour])
+
+
+def duckweed(x, y, spread, count):
+    """A drift of duckweed: tiny leaves lying on the water, thick at the middle of the drift."""
+    for _ in range(count):
+        a, d = R(0, 6.28), abs(rnd.gauss(0, 0.4)) * spread
+        c = Vector((x + math.cos(a) * d, y + math.sin(a) * d * 1.6, 0.008))
+        r = R(0.03, 0.075)
+        col = mix(rnd.choice(PAD), C(0.30, 0.62, 0.30), R(0, 0.6))
+        vs = [float_bits.bm.verts.new(c + Vector((math.cos(k / 6 * math.tau + a), math.sin(k / 6 * math.tau + a), 0)) * r) for k in range(6)]
+        float_bits.face(vs, [col] * 6)
+
+
+def ring(x, y, radius):
+    """Where a stem stands in the water the surface makes a ring round it: a thin pale line."""
+    n = 24
+    w = radius * 0.07 + 0.008
+    inner = [rings.bm.verts.new((x + math.cos(i / n * math.tau) * radius, y + math.sin(i / n * math.tau) * radius * 1.0, 0.006)) for i in range(n)]
+    outer = [rings.bm.verts.new((x + math.cos(i / n * math.tau) * (radius + w), y + math.sin(i / n * math.tau) * (radius + w), 0.006)) for i in range(n)]
+    for i in range(n):
+        if i % 6 == 5:
+            continue                                   # broken, like a brush line
+        j = (i + 1) % n
+        rings.face([inner[i], inner[j], outer[j], outer[i]], [C(0.90, 0.98, 0.96)] * 4)
+
+
+def reeds(x, y, count, tall):
+    """A clump of blades standing out of the water, each bent its own way; now and then a cattail."""
+    for _ in range(count):
+        foot = Vector((x + R(-0.25, 0.25), y + R(-0.25, 0.25), -0.3))
+        h = tall * R(0.5, 1.0)
+        lean = Vector((R(-1, 1), R(-1, 1), 0)) * h * R(0.05, 0.3)
+        a = R(0, 6.28)
+        side = Vector((math.cos(a), math.sin(a), 0))
+        col = rnd.choice(REED)
+        n = 5
+        prev = None
+        for k in range(n + 1):
+            t = k / n
+            p = foot + Vector((0, 0, h * t)) + lean * t * t
+            w = 0.035 * (1 - t) + 0.004
+            cur = (details.bm.verts.new(p - side * w), details.bm.verts.new(p + side * w), mix(mix(col, BLACK, 0.4), mix(col, C(1, 1, 0.7), 0.2), t))
+            if prev:
+                details.face([prev[0], prev[1], cur[1], cur[0]], [prev[2], prev[2], cur[2], cur[2]])
+            prev = cur
+    if rnd.random() < 0.35:
+        top = Vector((x + R(-0.2, 0.2), y + R(-0.2, 0.2), tall * R(0.85, 1.1)))
+        tube(stems, [Vector((top.x, top.y, -0.3)), top], [C(0.34, 0.50, 0.26)] * 2, 0.012, taper=0.0)
+        tube(details, [top + Vector((0, 0, -0.28)), top], [C(0.42, 0.26, 0.16), C(0.52, 0.32, 0.18)], 0.035, sides=6, taper=0.0)
+
+
+def fish_school(x, y, count, heading, tone):
+    """Small fish just under the surface, all one way, strung out along their line."""
+    d, s = Vector((math.cos(heading), math.sin(heading), 0)), Vector((-math.sin(heading), math.cos(heading), 0))
+    for _ in range(count):
+        c = Vector((x, y, 0.004)) + d * R(-1.6, 1.6) + s * R(-0.5, 0.5)
+        turn = R(-0.25, 0.25)
+        dd = (d * math.cos(turn) + s * math.sin(turn)).normalized()
+        ss = Vector((-dd.y, dd.x, 0))
+        l, w = R(0.09, 0.16), R(0.022, 0.034)
+        body = [c + dd * l, c + ss * w, c - dd * l * 0.7, c - ss * w]
+        vs = [fish.bm.verts.new(p) for p in body]
+        fish.face(vs, [tone] * 4)
+        tail = [c - dd * l * 0.65, c - dd * l * 1.15 + ss * w * 0.9, c - dd * l * 1.15 - ss * w * 0.9]
+        fish.face([fish.bm.verts.new(p) for p in tail], [tone] * 3)
+
+
+def ball(at, radius, colour):
+    seg, rows_n = 20, 12
     at = Vector(at)
     rows = []
-    for k in range(rings + 1):
-        phi = k / rings * math.pi
-        rows.append([batch.bm.verts.new(at + Vector((math.sin(phi) * math.cos(i / seg * math.tau), math.sin(phi) * math.sin(i / seg * math.tau), math.cos(phi))) * radius) for i in range(seg)])
-    for k in range(rings):
+    for k in range(rows_n + 1):
+        phi = k / rows_n * math.pi
+        rows.append([balls.bm.verts.new(at + Vector((math.sin(phi) * math.cos(i / seg * math.tau), math.sin(phi) * math.sin(i / seg * math.tau), math.cos(phi))) * radius) for i in range(seg)])
+    hi, lo = mix(colour, WHITE, 0.35), mix(colour, C(0.08, 0.08, 0.30), 0.35)
+    for k in range(rows_n):
         for i in range(seg):
             j = (i + 1) % seg
-            t0, t1 = k / rings, (k + 1) / rings
-            c0, c1 = mix(mix(colour, C(1, 1, 1), 0.3), mix(colour, C(0.1, 0.1, 0.3), 0.3), t0), mix(mix(colour, C(1, 1, 1), 0.3), mix(colour, C(0.1, 0.1, 0.3), 0.3), t1)
-            batch.face([rows[k][i], rows[k + 1][i], rows[k + 1][j], rows[k][j]], [c0, c1, c1, c0])
-    # the thread and the small weight that hang from it
-    foot = at + Vector((0, 0, -radius))
-    end = foot + Vector((R(-0.1, 0.1), R(-0.1, 0.1), -radius * R(1.2, 2.2)))
-    stem(threads, foot, end, C(0.12, 0.14, 0.24), width=0.012)
+            c0, c1 = mix(hi, lo, k / rows_n), mix(hi, lo, (k + 1) / rows_n)
+            balls.face([rows[k][i], rows[k + 1][i], rows[k + 1][j], rows[k][j]], [c0, c1, c1, c0])
+    # the threads that hang from it, gathered to a small weight (the target's balloons)
+    foot = at + Vector((0, 0, -radius * 0.9))
+    end = at + Vector((R(-0.1, 0.1), R(-0.1, 0.1), -radius * R(2.0, 2.8)))
+    for i in range(4):
+        a = i / 4 * math.tau
+        tube(details, [at + Vector((math.cos(a), math.sin(a), -0.75)) * radius * 0.66, end], [C(0.10, 0.12, 0.22)] * 2, 0.008 + radius * 0.004, sides=3, taper=0.0)
+    w = radius * 0.16
+    box = [details.bm.verts.new(end + Vector((sx * w, sy * w, sz * w * 0.8))) for sz in (-1, 0) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    dk = C(0.10, 0.12, 0.20)
+    for i in range(4):
+        j = (i + 1) % 4
+        details.face([box[i], box[j], box[4 + j], box[4 + i]], [dk] * 4)
+    details.face(box[:4], [dk] * 4)
 
 
 # ---------------------------------------------------------------- materials
-def material(name, emit=0.3, back=None, rough=1.0, alpha=1.0):
+class Nodes:
+    """A few words for building a node tree without a page of boilerplate."""
+
+    def __init__(self, tree):
+        self.t = tree
+
+    def link(self, value, socket):
+        if isinstance(value, bpy.types.NodeSocket):
+            self.t.links.new(value, socket)
+        else:
+            socket.default_value = value
+
+    def math(self, op, a, b=0.0):
+        n = self.t.nodes.new("ShaderNodeMath")
+        n.operation = op
+        self.link(a, n.inputs[0])
+        self.link(b, n.inputs[1])
+        return n.outputs[0]
+
+    def ramp(self, value, lo, hi, out_lo=0.0, out_hi=1.0):
+        """Smoothstep from lo to hi, mapped to out_lo..out_hi."""
+        n = self.t.nodes.new("ShaderNodeMapRange")
+        n.interpolation_type = "SMOOTHSTEP"
+        self.link(value, n.inputs["Value"])
+        n.inputs["From Min"].default_value, n.inputs["From Max"].default_value = lo, hi
+        n.inputs["To Min"].default_value, n.inputs["To Max"].default_value = out_lo, out_hi
+        return n.outputs["Result"]
+
+    def mix(self, fac, a, b):
+        n = self.t.nodes.new("ShaderNodeMix")
+        n.data_type = "RGBA"
+        self.link(fac, n.inputs[0])
+        self.link(a, n.inputs[6])
+        self.link(b, n.inputs[7])
+        return n.outputs[2]
+
+    def noise(self, vector, scale, detail=2.0):
+        n = self.t.nodes.new("ShaderNodeTexNoise")
+        n.inputs["Scale"].default_value = scale
+        n.inputs["Detail"].default_value = detail
+        if vector is not None:
+            self.t.links.new(vector, n.inputs["Vector"])
+        return n.outputs["Fac"] if "Fac" in n.outputs else n.outputs[0]
+
+    def xyz(self, x, y, z=0.0):
+        n = self.t.nodes.new("ShaderNodeCombineXYZ")
+        self.link(x, n.inputs[0])
+        self.link(y, n.inputs[1])
+        self.link(z, n.inputs[2])
+        return n.outputs[0]
+
+
+def base_material(name, emit, rough=1.0):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
-    nt = m.node_tree
-    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
-    vc = nt.nodes.new("ShaderNodeVertexColor")
-    vc.layer_name = "Col"
-    colour = vc.outputs["Color"]
-    if back is not None:
-        geo = nt.nodes.new("ShaderNodeNewGeometry")
-        mx = nt.nodes.new("ShaderNodeMix")
-        mx.data_type = "RGBA"
-        # the underside is the leaf's own colour gone a little towards rust, not a rust sheet
-        part = nt.nodes.new("ShaderNodeMath")
-        part.operation = "MULTIPLY"
-        part.inputs[1].default_value = 0.3
-        nt.links.new(geo.outputs["Backfacing"], part.inputs[0])
-        nt.links.new(part.outputs[0], mx.inputs[0])
-        nt.links.new(vc.outputs["Color"], mx.inputs[6])
-        mx.inputs[7].default_value = back
-        colour = mx.outputs[2]
-    nt.links.new(colour, bsdf.inputs["Base Color"])
-    nt.links.new(colour, bsdf.inputs["Emission Color"])
+    bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     bsdf.inputs["Emission Strength"].default_value = emit
     bsdf.inputs["Roughness"].default_value = rough
     bsdf.inputs["Specular IOR Level"].default_value = 0.0
     m.use_backface_culling = False
+    return m, bsdf, Nodes(m.node_tree)
+
+
+def plain_material(name, emit=0.3, patches=0.0, layer="Col"):
+    """Vertex colour, broken into brush patches if asked."""
+    m, bsdf, n = base_material(name, emit)
+    vc = m.node_tree.nodes.new("ShaderNodeVertexColor")
+    vc.layer_name = layer
+    colour = vc.outputs["Color"]
+    if patches > 0:
+        geo = m.node_tree.nodes.new("ShaderNodeNewGeometry")
+        spot = n.ramp(n.noise(geo.outputs["Position"], 2.2, 3.0), 0.44, 0.50)
+        colour = n.mix(n.math("MULTIPLY", spot, patches), colour, n.mix(0.2, colour, C(1, 1, 0.82)))
+        spot2 = n.ramp(n.noise(geo.outputs["Position"], 5.0, 2.0), 0.56, 0.60)
+        colour = n.mix(n.math("MULTIPLY", spot2, patches), colour, n.mix(0.2, colour, C(0.02, 0.10, 0.20)))
+    m.node_tree.links.new(colour, bsdf.inputs["Base Color"])
+    m.node_tree.links.new(colour, bsdf.inputs["Emission Color"])
+    return m
+
+
+def leaf_material(name, emit=0.32, back=RUST, back_amount=0.35, vein=0.6):
+    """A painted leaf: the vertex colour is its tone; over it veins, a pale navel, a pale rim, brush patches and
+    radial streaks. The underside goes towards `back` and its veins are darker instead of lighter."""
+    m, bsdf, n = base_material(name, emit)
+    t = m.node_tree
+    vc = t.nodes.new("ShaderNodeVertexColor")
+    vc.layer_name = "Col"
+    base = vc.outputs["Color"]
+    uvn = t.nodes.new("ShaderNodeUVMap")
+    uvn.uv_map = "UVMap"
+    sep = t.nodes.new("ShaderNodeSeparateXYZ")
+    t.links.new(uvn.outputs["UV"], sep.inputs[0])
+    u, v = sep.outputs[0], sep.outputs[1]
+    geo = t.nodes.new("ShaderNodeNewGeometry")
+
+    def veins(count, width):
+        d = n.math("ABSOLUTE", n.math("SUBTRACT", n.math("FRACT", n.math("MULTIPLY", u, count)), 0.5))
+        return n.ramp(d, 0.0, width, 1.0, 0.0)
+
+    # the main veins run from the navel to the rim; between them, from half way out, each forks
+    main = n.math("MULTIPLY", veins(12.0, 0.035), n.ramp(v, 0.03, 0.14))
+    forks = n.math("MULTIPLY", veins(24.0, 0.05), n.ramp(v, 0.5, 0.72))
+    fine = n.math("MULTIPLY", veins(48.0, 0.07), n.ramp(v, 0.82, 0.95))
+    vein_mask = n.math("MAXIMUM", n.math("MAXIMUM", main, n.math("MULTIPLY", forks, 0.7)), n.math("MULTIPLY", fine, 0.45))
+    navel = n.ramp(v, 0.0, 0.085, 1.0, 0.0)
+    rim = n.ramp(v, 0.95, 1.0)
+
+    # the brush: broad patches in world space, and streaks that run out along the veins
+    patch_a = n.ramp(n.noise(geo.outputs["Position"], 1.1, 3.0), 0.46, 0.52)
+    patch_b = n.ramp(n.noise(geo.outputs["Position"], 2.6, 2.0), 0.55, 0.60)
+    streak = n.ramp(n.noise(n.xyz(n.math("MULTIPLY", u, 46.0), n.math("MULTIPLY", v, 1.6)), 1.0, 2.0), 0.50, 0.58)
+    # (a step lighter and a step deeper of the leaf's own colour. At 0.34 towards pale yellow and 0.75 strength
+    # the patches turned every leaf into grey camouflage, run 2.)
+    light, dark = n.mix(0.16, base, C(0.86, 1.0, 0.56)), n.mix(0.20, base, C(0.02, 0.16, 0.26))
+    colour = n.mix(n.math("MULTIPLY", patch_a, 0.55), base, light)
+    colour = n.mix(n.math("MULTIPLY", patch_b, 0.50), colour, dark)
+    colour = n.mix(n.math("MULTIPLY", streak, 0.35), colour, light)
+    # darker towards the navel, where the leaf dips
+    colour = n.mix(n.ramp(v, 0.45, 0.05, 0.0, 0.3), colour, dark)
+
+    front = n.mix(n.math("MULTIPLY", vein_mask, vein), colour, n.mix(0.6, base, C(0.96, 1.0, 0.78)))
+    front = n.mix(n.math("MULTIPLY", navel, 0.8), front, n.mix(0.7, base, C(0.98, 1.0, 0.80)))
+    front = n.mix(n.math("MULTIPLY", rim, 0.5), front, light)
+    under = n.mix(back_amount, colour, back)
+    under = n.mix(n.math("MULTIPLY", vein_mask, 0.7), under, n.mix(0.5, under, C(0.10, 0.16, 0.12)))
+    out = n.mix(geo.outputs["Backfacing"], front, under)
+    t.links.new(out, bsdf.inputs["Base Color"])
+    t.links.new(out, bsdf.inputs["Emission Color"])
     return m
 
 
 def water_material():
-    m = bpy.data.materials.new("water")
+    m, bsdf, n = base_material("water", 0.22, rough=0.05)
+    t = m.node_tree
+    geo = t.nodes.new("ShaderNodeNewGeometry")
+    sep = t.nodes.new("ShaderNodeSeparateXYZ")
+    t.links.new(geo.outputs["Position"], sep.inputs[0])
+    # stretched across the stream: long slow ripples
+    stretched = n.xyz(n.math("MULTIPLY", sep.outputs[0], 0.5), n.math("MULTIPLY", sep.outputs[1], 1.6))
+    ripples = n.noise(stretched, 1.3, 3.0)
+    deep = n.ramp(n.noise(geo.outputs["Position"], 0.11, 2.0), 0.40, 0.62)
+    colour = n.mix(deep, C(0.60, 0.86, 0.84), C(0.20, 0.56, 0.62))
+    # painted lines of light on the ripples' crests
+    crest = n.ramp(ripples, 0.60, 0.63)
+    colour = n.mix(n.math("MULTIPLY", crest, 0.5), colour, C(0.90, 0.98, 0.96))
+    hollow = n.ramp(ripples, 0.40, 0.37)
+    colour = n.mix(n.math("MULTIPLY", hollow, 0.3), colour, C(0.10, 0.40, 0.48))
+    t.links.new(colour, bsdf.inputs["Base Color"])
+    t.links.new(colour, bsdf.inputs["Emission Color"])
+    bsdf.inputs["Metallic"].default_value = 0.6
+    bump = t.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.25
+    t.links.new(ripples, bump.inputs["Height"])
+    t.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return m
+
+
+def glow_material(name, colour, strength, alpha=1.0):
+    m = bpy.data.materials.new(name)
     m.use_nodes = True
-    bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    bsdf.inputs["Base Color"].default_value = C(0.50, 0.78, 0.76)
-    bsdf.inputs["Roughness"].default_value = 0.06
-    bsdf.inputs["Metallic"].default_value = 0.55
-    bsdf.inputs["Emission Color"].default_value = C(0.62, 0.86, 0.84)
-    bsdf.inputs["Emission Strength"].default_value = 0.25
+    t = m.node_tree
+    bsdf = next(nd for nd in t.nodes if nd.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Base Color"].default_value = colour
+    bsdf.inputs["Emission Color"].default_value = colour
+    bsdf.inputs["Emission Strength"].default_value = strength
+    bsdf.inputs["Alpha"].default_value = alpha
+    bsdf.inputs["Specular IOR Level"].default_value = 0.0
+    m.use_backface_culling = False
+    if alpha < 1.0:
+        try:
+            m.surface_render_method = "BLENDED"
+        except Exception:
+            pass
     return m
 
 
@@ -236,94 +532,168 @@ def water_material():
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
-pads, low, mid_, tall, far = Batch("pads"), Batch("leaves_low"), Batch("leaves_mid"), Batch("leaves_tall"), Batch("leaves_far")
-stems, flowers, balls, threads = Batch("stems"), Batch("flowers"), Batch("balls"), Batch("threads")
+pads, low, mid_, tall, far, old_leaves = Batch("pads"), Batch("leaves_low"), Batch("leaves_mid"), Batch("leaves_tall"), Batch("leaves_far"), Batch("leaves_old")
+stems, flowers, balls, details = Batch("stems"), Batch("flowers"), Batch("balls"), Batch("details")
+float_bits, rings, fish, strokes, shafts, lights = Batch("on_the_water"), Batch("water_rings"), Batch("fish"), Batch("strokes"), Batch("light_shafts"), Batch("lights")
 
-Y0, Y1 = -14.0, 110.0
+Y0, Y1 = -16.0, 125.0
 y = Y0
 while y < Y1:
-    y += R(0.5, 0.9)
+    y += R(0.45, 0.8)
     cx = centre_x(y)
     for side in (-1, 1):
-        # ---- pads on the water: along the edge of the open stream, some out in it
-        if rnd.random() < 0.8:
-            d = R(-1.6, 3.5)
-            leaf(pads, (cx + side * (HALF + d), y + R(-0.4, 0.4), 0.03 + R(0, 0.02)), R(0.45, 1.5) if rnd.random() < 0.8 else R(1.6, 2.6), rnd.choice(PAD), tilt=0.0, heading=R(0, 6.28), cup=0.0, wave=0.0)
+        edge = cx + side * HALF
+        # ---- pads on the water: along the edge of the open stream, some out in it; duckweed between them
+        if rnd.random() < 0.85:
+            d = R(-1.8, 3.8)
+            leaf(pads, (edge + side * d, y + R(-0.4, 0.4), 0.02 + R(0, 0.012)), R(0.4, 1.3) if rnd.random() < 0.8 else R(1.5, 2.5), rnd.choice(PAD), heading=R(0, 6.28), cup=0.0, wave=0.0, notch=True)
+        if rnd.random() < 0.3:
+            duckweed(edge + side * R(-2.0, 3.0), y, R(0.5, 1.6), rnd.randint(25, 90))
+        # ---- reeds in clumps where the water opens
+        if rnd.random() < 0.22:
+            reeds(edge + side * R(-0.4, 3.5), y, rnd.randint(5, 14), R(0.9, 2.6))
         # ---- low leaves, a metre or so up: the deep blue-green skirt
-        if rnd.random() < 0.55:
-            d = R(0.4, 5.0)
-            standing_leaf(low, stems, cx + side * (HALF + d), y, R(0.5, 1.7), R(0.7, 1.5), LOW, tilt=0.45)
+        if rnd.random() < 0.6:
+            standing_leaf(low, edge + side * R(0.4, 5.0), y, R(0.5, 1.7), R(0.7, 1.5), LOW, tilt=0.45, old=0.14)
         # ---- the middle
         if rnd.random() < 0.6:
-            d = R(3.0, 10.0)
-            standing_leaf(mid_, stems, cx + side * (HALF + d), y, R(2.0, 4.4), R(1.4, 2.6), MID, tilt=0.75)
+            standing_leaf(mid_, edge + side * R(3.0, 10.0), y, R(2.0, 4.4), R(1.4, 2.6), MID, tilt=0.75, old=0.06)
         # ---- tall leaves, the light through them
         if rnd.random() < 0.5:
-            d = R(7.0, 17.0)
-            standing_leaf(tall, stems, cx + side * (HALF + d), y, R(4.6, 8.2), R(2.2, 3.8), TALL, tilt=0.95)
-        # ---- the far wall
-        # (nearly upright, face on: a wall of big overlapping discs that shuts out the sky)
+            standing_leaf(tall, edge + side * R(7.0, 17.0), y, R(4.6, 8.2), R(2.2, 3.8), TALL, tilt=0.95)
+        # ---- the far wall: nearly upright, face on, big overlapping discs that shut out the sky
         for _ in range(2):
-            d = R(15.0, 34.0)
-            standing_leaf(far, stems, cx + side * (HALF + d), y, R(3.0, 15.0), R(3.0, 5.5), FAR, tilt=1.25, stem_w=0.09)
-        # ---- flowers: few, in twos and threes
-        if rnd.random() < 0.05:
-            fx, fd = cx + side * (HALF + R(0.5, 7.0)), None
+            standing_leaf(far, edge + side * R(15.0, 34.0), y, R(3.0, 15.0), R(3.0, 5.5), FAR, tilt=1.25, stem_w=0.09)
+        # ---- upright strokes behind everything: dark ones, and pale ones where light comes through
+        if rnd.random() < 0.9:
+            sx, w, h = edge + side * R(30.0, 52.0), R(0.3, 1.8), R(9.0, 30.0)
+            c = rnd.choice(STROKE)
+            lean = R(-1.2, 1.2)
+            vs = [strokes.bm.verts.new(p) for p in ((sx - w, y, -1), (sx + w, y, -1), (sx + w * 0.6 + lean, y, h), (sx - w * 0.6 + lean, y, h))]
+            strokes.face(vs, [mix(c, BLACK, 0.2), mix(c, BLACK, 0.2), mix(c, WHITE, 0.12), mix(c, WHITE, 0.12)])
+        # ---- flowers: few, in twos and threes, with a bud beside them
+        if rnd.random() < 0.06:
+            fx = edge + side * R(0.5, 7.0)
+            tone = rnd.choice(PETAL)
             for _ in range(rnd.randint(1, 3)):
-                flower(flowers, stems, fx + R(-1.2, 1.2), y + R(-1.2, 1.2), R(1.6, 5.2), R(0.5, 0.95), rnd.choice(FLOWER))
+                flower(fx + R(-1.2, 1.2), y + R(-1.2, 1.2), R(1.6, 5.2), R(0.45, 0.85), tone, bud=rnd.random() < 0.35)
+        # ---- seed heads
+        if rnd.random() < 0.05:
+            px, py, ph_ = edge + side * R(0.5, 6.0), y + R(-0.5, 0.5), R(1.0, 3.2)
+            pts = stem(stems, (px, py, -0.6), (px + R(-0.3, 0.3), py + R(-0.3, 0.3), ph_), STEM[1], width=0.03)
+            seed_head(pts[-1], R(0.13, 0.22))
         # ---- balls
-        if rnd.random() < 0.045:
+        if rnd.random() < 0.05:
             big = rnd.random() < 0.4
-            ball(balls, threads, (cx + side * (HALF + (R(3, 16) if big else R(-2, 8))), y, R(1.2, 9.0)), R(0.9, 2.0) if big else R(0.22, 0.6), rnd.choice(BALL))
+            ball((edge + side * (R(3, 16) if big else R(-2, 8)), y, R(1.6, 9.5)), R(0.9, 2.0) if big else R(0.22, 0.6), rnd.choice(BALL))
+    # ---- fish, in the open water: each school its own way
+    if rnd.random() < 0.3:
+        tone = rnd.choice([C(0.16, 0.40, 0.50), C(0.16, 0.40, 0.50), C(0.94, 0.52, 0.40), C(0.90, 0.96, 0.92)])
+        fish_school(cx + R(-HALF, HALF) * 0.8, y, rnd.randint(8, 26), R(0, 6.28), tone)
     # ---- now and then a great leaf leans out over the stream, close overhead
     if rnd.random() < 0.035 and y > 2:
         side = rnd.choice((-1, 1))
         foot = Vector((cx + side * (HALF + R(0.5, 2.0)), y, -0.6))
         top = Vector((cx + side * R(0.5, 3.0), y + R(-1, 1), R(4.6, 6.4)))
-        leaf(mid_, top, R(2.4, 3.6), rnd.choice(LOW + MID), tilt=R(0.1, 0.4), heading=-1.57 + R(-0.5, 0.5))
-        stem(stems, foot, top, rnd.choice(STEM), width=0.11)
+        leaf(mid_, top, R(2.4, 3.6), rnd.choice(LOW + MID), tilt=R(0.1, 0.4), heading=-1.57 + R(-0.5, 0.5), fold=R(0.2, 0.5))
+        stem(stems, foot, top, rnd.choice(STEM[:4]), width=0.11)
+    # ---- shafts of light across the stream, and points of light in the air
+    if rnd.random() < 0.05 and y > 8:
+        sx, w = cx + R(-5, 5), R(0.6, 1.6)
+        vs = [shafts.bm.verts.new(p) for p in ((sx - w, y, 0.02), (sx + w, y, 0.02), (sx + w * 2 + 5, y - 2, 16), (sx - w * 2 + 5, y - 2, 16))]
+        shafts.face(vs, [WHITE] * 4)
+    for _ in range(3):
+        p = Vector((cx + R(-9, 9), y + R(-0.4, 0.4), R(0.3, 5.0)))
+        s = R(0.012, 0.03)
+        vs = [lights.bm.verts.new(p + Vector(o) * s) for o in ((1, 0, 0), (0, 0, 1), (-1, 0, 0), (0, 0, -1))]
+        lights.face(vs, [WHITE] * 4)
+        vs = [lights.bm.verts.new(p + Vector(o) * s) for o in ((0, 1, 0), (0, 0, 1), (0, -1, 0), (0, 0, -1))]
+        lights.face(vs, [WHITE] * 4)
 
-leaf_mat = material("leaf", emit=0.32, back=RUST)
-ob_far = far.finish(material("leaf_far", emit=0.20, back=C(0.16, 0.26, 0.40)))
+near_leaf = leaf_material("leaf")
 for b in (pads, low, mid_, tall):
-    b.finish(leaf_mat)
-stems.finish(material("stem", emit=0.25))
-flowers.finish(material("flower", emit=0.55))
-balls.finish(material("ball", emit=0.30))
-threads.finish(material("thread", emit=0.1))
+    b.finish(near_leaf)
+far.finish(leaf_material("leaf_far", emit=0.20, back=C(0.16, 0.26, 0.40), back_amount=0.6, vein=0.35))
+old_leaves.finish(leaf_material("leaf_old", emit=0.30, back=C(0.50, 0.26, 0.12), back_amount=0.4, vein=0.5))
+stems.finish(plain_material("stem", emit=0.25))
+flowers.finish(plain_material("flower", emit=0.55))
+balls.finish(plain_material("ball", emit=0.30, patches=0.35))
+details.finish(plain_material("detail", emit=0.3), smooth=False)
+float_bits.finish(plain_material("on_the_water", emit=0.35), smooth=False)
+rings.finish(glow_material("water_ring", C(0.92, 0.99, 0.97), 0.9), smooth=False)
+fish.finish(plain_material("fish", emit=0.3), smooth=False)
+strokes.finish(plain_material("stroke", emit=0.5, patches=0.6), smooth=False)
+shafts.finish(glow_material("light_shaft", C(1.0, 0.98, 0.82), 1.2, alpha=0.10), smooth=False)
+lights.finish(glow_material("light_point", C(1.0, 0.78, 0.40), 9.0), smooth=False)
 
 # the water: one sheet under everything (there is no land)
 bpy.ops.mesh.primitive_plane_add(size=1, location=(0, (Y0 + Y1) * 0.5, 0))
 water = bpy.context.object
 water.name = "water"
-water.scale = (160, Y1 - Y0 + 120, 1)
+water.scale = (220, Y1 - Y0 + 160, 1)
 water.data.materials.append(water_material())
 
-# the boat and the two in it, for scale (placeholders: the game has the real ones)
-boat = Batch("boat")
-wood, wood_d = C(0.78, 0.44, 0.20), C(0.52, 0.28, 0.14)
-by = 1.5
-bx = centre_x(by)
-prof = [(-1.5, 0.0), (-1.2, 0.5), (-0.4, 0.66), (0.5, 0.62), (1.2, 0.36), (1.6, 0.0)]
-rows = []
-for py, w in prof:
-    rows.append([boat.bm.verts.new((bx - w, by + py, 0.42)), boat.bm.verts.new((bx - w * 0.6, by + py, 0.0)), boat.bm.verts.new((bx + w * 0.6, by + py, 0.0)), boat.bm.verts.new((bx + w, by + py, 0.42))])
-for k in range(len(rows) - 1):
-    for i in range(3):
-        boat.face([rows[k][i], rows[k][i + 1], rows[k + 1][i + 1], rows[k + 1][i]], [wood if i != 1 else wood_d] * 4)
-boat.finish(material("boat", emit=0.3), smooth=False)
-bpy.ops.mesh.primitive_uv_sphere_add(radius=0.2, location=(bx, by - 0.3, 0.86), segments=12, ring_count=8)
-bpy.context.object.data.materials.append(material("hair", emit=0.3))
-bpy.context.object.data.materials[0].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = C(0.58, 0.28, 0.16)
-bpy.ops.mesh.primitive_cylinder_add(radius=0.19, depth=0.5, location=(bx, by - 0.3, 0.45), vertices=10)
-bpy.context.object.data.materials.append(material("coat", emit=0.3))
-bpy.context.object.data.materials[0].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = C(0.80, 0.62, 0.30)
-for name in ("hair", "coat"):
-    m = bpy.data.materials[name]
-    bsdf = m.node_tree.nodes["Principled BSDF"]
-    for link in list(bsdf.inputs["Base Color"].links) + list(bsdf.inputs["Emission Color"].links):
-        m.node_tree.links.remove(link)
-    bsdf.inputs["Emission Color"].default_value = bsdf.inputs["Base Color"].default_value
+
+# ---------------------------------------------------------------- the game's own boat, oars, Lulu and dog
+def bring(path, name, height=None):
+    """Imports one of the game's models and returns its root, scaled so it is `height` tall if given."""
+    full = os.path.join(REPO, path)
+    if not os.path.exists(full):
+        print("[scene_layers] missing", full)
+        return None
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=full)
+    new = [o for o in bpy.data.objects if o not in before]
+    root = bpy.data.objects.new(name, None)
+    scene.collection.objects.link(root)
+    for o in new:
+        if o.parent is None:
+            o.parent = root
+    bpy.context.view_layer.update()
+    if height:
+        zs = [(o.matrix_world @ Vector(c)).z for o in new if o.type == "MESH" for c in o.bound_box]
+        if zs and max(zs) - min(zs) > 1e-4:
+            s = height / (max(zs) - min(zs))
+            root.scale = (s, s, s)
+            bpy.context.view_layer.update()
+            zs = [(o.matrix_world @ Vector(c)).z for o in new if o.type == "MESH" for c in o.bound_box]
+            root["foot"] = min(zs)
+    return root
+
+
+BY = 1.5
+BX = centre_x(BY)
+turn = math.pi + math.atan2(centre_x(BY + 1) - centre_x(BY - 1), 2.0) * -1.0          # the models' fronts face -Y here
+try:
+    # the game's generated models carry their colour as vertex colour, which the FBX's own material does not show
+    wood = plain_material("game_vertex_colour", emit=0.3, layer="")
+
+    def painted(root):
+        for o in root.children_recursive:
+            if o.type == "MESH":
+                o.data.materials.clear()
+                o.data.materials.append(wood)
+
+    boat = bring("Assets/Art/Generated/prop/prop_boat_v1.fbx", "boat")
+    if boat:
+        boat.location, boat.rotation_euler = (BX, BY, -0.16), (0, 0, turn)
+        painted(boat)
+    for s in (-1, 1):
+        oar = bring("Assets/Art/Generated/prop/prop_oar_v1.fbx", "oar")
+        if oar:
+            painted(oar)
+            oar.location = (BX + s * 0.6, BY - 0.15, 0.17)
+            oar.rotation_euler = (0, 0, turn + s * 1.25)
+    lulu = bring("Assets/Art/Incoming/char_lulu_v02.fbx", "lulu", height=1.1)
+    if lulu:
+        lulu.location = (BX, BY - 0.35, -lulu.get("foot", 0.0) - 0.28)          # sitting: sunk to the bench
+        lulu.rotation_euler = (0, 0, turn)
+    dog = bring("Assets/Art/Incoming/char_dog_v01.fbx", "dog", height=0.42)
+    if dog:
+        dog.location = (BX + 0.0, BY + 1.1, -dog.get("foot", 0.0) + 0.14)
+        dog.rotation_euler = (0, 0, turn)
+except Exception as e:                                                             # the picture matters more than the props
+    print("[scene_layers] props:", e)
 
 # ---------------------------------------------------------------- light and air
 world = bpy.data.worlds.new("air")
@@ -333,13 +703,13 @@ bg.inputs["Color"].default_value = C(0.80, 0.93, 0.90)
 bg.inputs["Strength"].default_value = 0.9
 scene.world = world
 world.mist_settings.start = 8.0
-world.mist_settings.depth = 80.0
+world.mist_settings.depth = 85.0
 world.mist_settings.falloff = "QUADRATIC"
 
 sun = bpy.data.lights.new("sun", "SUN")
-sun.energy = 3.2
+sun.energy = 3.4
 sun.color = (1.0, 0.96, 0.82)
-sun.angle = math.radians(3)
+sun.angle = math.radians(2)
 so = bpy.data.objects.new("sun", sun)
 scene.collection.objects.link(so)
 so.rotation_euler = (math.radians(52), 0, math.radians(200))        # high, from ahead and a little to the right
@@ -347,6 +717,7 @@ so.rotation_euler = (math.radians(52), 0, math.radians(200))        # high, from
 cam = bpy.data.cameras.new("boat_cam")
 cam.sensor_fit = "VERTICAL"
 cam.angle_y = math.radians(44)
+cam.clip_end = 400
 co = bpy.data.objects.new("boat_cam", cam)
 scene.collection.objects.link(co)
 scene.camera = co
@@ -362,7 +733,7 @@ r = scene.render
 r.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in [e.identifier for e in type(r).bl_rna.properties["engine"].enum_items] else "BLENDER_EEVEE"
 r.resolution_x, r.resolution_y, r.resolution_percentage = args.size, args.size * 9 // 16, 100
 r.image_settings.file_format = "PNG"
-scene.eevee.taa_render_samples = 48
+scene.eevee.taa_render_samples = 64
 scene.eevee.use_shadows = True
 scene.eevee.use_raytracing = True
 scene.view_settings.view_transform = "Standard"
@@ -379,25 +750,43 @@ air.data_type = "RGBA"
 air.inputs[7].default_value = C(0.74, 0.90, 0.90)
 scale = g.nodes.new("ShaderNodeMath")
 scale.operation = "MULTIPLY"
-scale.inputs[1].default_value = 0.78
+scale.inputs[1].default_value = 0.80
 g.links.new(rl.outputs["Mist"], scale.inputs[0])
 g.links.new(scale.outputs[0], air.inputs[0])
 g.links.new(rl.outputs["Image"], air.inputs[6])
-kw = g.nodes.new("CompositorNodeKuwahara")
-kw.inputs["Type"].default_value = "Anisotropic"
-kw.inputs["Size"].default_value = 5
-kw.inputs["Uniformity"].default_value = 3
-kw.inputs["Sharpness"].default_value = 0.6
-kw.inputs["Eccentricity"].default_value = 1.0
-g.links.new(air.outputs[2], kw.inputs["Image"])
+last = air.outputs[2]
+if args.brush > 0:
+    # a small brush: enough to lay the colour flat, not enough to wipe the veins out (the first version used 5
+    # at 1600 pixels and nothing finer than a leaf was left)
+    kw = g.nodes.new("CompositorNodeKuwahara")
+    kw.inputs["Type"].default_value = "Anisotropic"
+    kw.inputs["Size"].default_value = args.brush
+    kw.inputs["Uniformity"].default_value = 3
+    kw.inputs["Sharpness"].default_value = 0.6
+    kw.inputs["Eccentricity"].default_value = 1.0
+    g.links.new(last, kw.inputs["Image"])
+    last = kw.outputs["Image"]
+gl = g.nodes.new("CompositorNodeGlare")
+gl.inputs["Type"].default_value = "Bloom"
+gl.inputs["Threshold"].default_value = 1.0
+gl.inputs["Strength"].default_value = 0.6
+gl.inputs["Size"].default_value = 0.3
+g.links.new(rl.outputs["Image"], gl.inputs["Image"])
+add = g.nodes.new("ShaderNodeMix")
+add.data_type = "RGBA"
+add.blend_type = "ADD"
+add.inputs[0].default_value = 1.0
+g.links.new(last, add.inputs[6])
+g.links.new(gl.outputs["Glare"], add.inputs[7])
 out = g.nodes.new("NodeGroupOutput")
-g.links.new(kw.outputs["Image"], out.inputs[0])
+g.links.new(add.outputs[2], out.inputs[0])
 scene.compositing_node_group = g
 
 shots = {
     "boat": ((centre_x(-5) + 0.4, -5.0, 2.1), (centre_x(20), 20.0, 1.9)),
     "low": ((centre_x(30) - 1.5, 30.0, 0.9), (centre_x(52) + 1.0, 52.0, 2.6)),
     "side": ((centre_x(40) - 3.0, 40.0, 1.7), (centre_x(46) + 16.0, 49.0, 2.6)),
+    "close": ((centre_x(60) + 1.5, 60.0, 1.2), (centre_x(63) + 8.0, 64.0, 1.5)),
 }
 for name, (pos, target) in shots.items():
     look(pos, target)
