@@ -65,6 +65,10 @@ MonoBehaviour:
     prefab: {fileID: 7643026727350536809, guid: 3d0b8c6a151e4894da676f44d5c4fbe3, type: 3}
   - id: plant_grass_b
     prefab: {fileID: 8747437774576077309, guid: daec3cdd828e4dc4198ad76ab3a9831f, type: 3}
+  - id: plant_lily_pad
+    prefab: {fileID: 3867687550014542925, guid: 4cf456584797d264681faf12cb3f39da, type: 3}
+  - id: plant_lily_pad_b
+    prefab: {fileID: 6331903596588114537, guid: e1ada9a6f7abde549b00bd440c7edfbd, type: 3}
   - id: plant_lotus_bud
     prefab: {fileID: 7412639567145728875, guid: 876ed647661066d4db70d1ecbb6b0358, type: 3}
   - id: plant_lotus_flower
@@ -75,6 +79,10 @@ MonoBehaviour:
     prefab: {fileID: 836722261802032627, guid: 63ac5a4d13daa814d899297dcea1f642, type: 3}
   - id: plant_lotus_leaf_c
     prefab: {fileID: 8994293215971923373, guid: d6932b7759f1ce84bbd6e954cfb98c1e, type: 3}
+  - id: plant_lotus_leaf_d
+    prefab: {fileID: 4561615154169344885, guid: 490756999ceee5e4cbaef46916909ef0, type: 3}
+  - id: plant_lotus_leaf_e
+    prefab: {fileID: 7804549277180067899, guid: 193778313c6b90741bfc2800b366a5ad, type: 3}
   - id: plant_moss_mound
     prefab: {fileID: 8810929108496470204, guid: a5d2ba30a42784e4d9b562dfb6b4ce9e, type: 3}
   - id: plant_moss_mound_b

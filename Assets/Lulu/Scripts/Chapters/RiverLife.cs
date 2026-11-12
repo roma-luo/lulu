@@ -48,7 +48,7 @@ namespace Lulu
             leafMat = Mat(leafMat, new Color(0.56f, 0.74f, 0.3f));               // yellow-green, lit from above
             leafDarkMat = Mat(leafDarkMat, new Color(0.24f, 0.46f, 0.3f));       // blue-green, in shade
             // the Blender models, by asset ID (Docs/art/ASSETS.md). Any that is missing keeps its greybox shape.
-            foreach (var id in new[] { "plant_lotus_leaf", "plant_lotus_leaf_b", "plant_lotus_leaf_c" })
+            foreach (var id in new[] { "plant_lotus_leaf", "plant_lotus_leaf_b", "plant_lotus_leaf_c", "plant_lotus_leaf_d", "plant_lotus_leaf_e" })
                 if (AssetLibrary.Mesh(id, out var m, out var mat, out var toRoot)) leafModels.Add((m, mat, toRoot));
             hasFlower = AssetLibrary.Mesh("plant_lotus_flower", out flowerMesh, out flowerMat, out flowerRoot);
             hasBud = AssetLibrary.Mesh("plant_lotus_bud", out budMesh, out budMat, out budRoot);
@@ -63,7 +63,15 @@ namespace Lulu
         // models (LeafModelHeight: where the leaf sits on its stem in the model; LeafModelRadius: its radius)
         const float LeafModelHeight = 4.9f, LeafModelRadius = 2.5f, FlowerModelHeight = 2.7f, BudModelHeight = 2.42f;
         readonly List<(Mesh mesh, Material mat, Matrix4x4 toRoot)> leafModels = new List<(Mesh, Material, Matrix4x4)>();
-        readonly List<Matrix4x4>[] leafLists = { new List<Matrix4x4>(2048), new List<Matrix4x4>(2048), new List<Matrix4x4>(2048) };
+        readonly List<Matrix4x4>[] leafLists = { new List<Matrix4x4>(2048), new List<Matrix4x4>(2048), new List<Matrix4x4>(2048), new List<Matrix4x4>(2048), new List<Matrix4x4>(2048) };
+
+        // lily pads on the water, and the shafts of sun that come down through the gaps in the roof
+        readonly Mesh[] padMesh = new Mesh[2];
+        readonly Matrix4x4[] padRoot = new Matrix4x4[2];
+        Material padMat; bool hasPad;
+        readonly List<Matrix4x4>[] padLists = { new List<Matrix4x4>(2048), new List<Matrix4x4>(2048) };
+        Mesh shaftMesh; Matrix4x4 shaftRoot; Material shaftMat; bool hasShaft;
+        readonly List<Vector4> shaftFeet = new List<Vector4>();          // xyz = where it lands on the water, w = its width
         Mesh flowerMesh, budMesh; Material flowerMat, budMat; Matrix4x4 flowerRoot, budRoot; bool hasFlower, hasBud;
 
         readonly Mesh[] stoneMesh = new Mesh[2];
@@ -123,21 +131,29 @@ namespace Lulu
                     Vector3 p = RiverCourse.Center(zl) + right * ac;
                     // well above his head and the camera's: the roof is a ceiling, not a curtain (STYLE §1: the
                     // water and the air under the leaves are the quiet area)
-                    p.y = RiverCourse.WaterY + R(4.4f, 7.2f) + over * 2.8f;     // at several heights: they overlap, layer on layer
+                    // Three storeys, not a scatter of heights (Roma, 2026-11-11: "我想要非常有层次感的那种场景"; the targets'
+                    // leaves stand in clear tiers, each seen through the gaps of the one below). The low storey is
+                    // the smallest leaves, just over his head; the middle is the roof proper; the high one is the
+                    // biggest, far up, lit from behind, the bright ceiling the others are dark against.
+                    double pick = rnd.NextDouble();
+                    int storey = pick < 0.34 ? 0 : pick < 0.74 ? 1 : 2;
+                    float[] storeyY = { 4.5f, 6.9f, 9.8f };
+                    p.y = RiverCourse.WaterY + storeyY[storey] + R(-0.45f, 0.45f) + over * 1.4f;
+                    float storeyRadius = storey == 0 ? R(2.6f, 3.4f) : storey == 1 ? R(3.4f, 4.6f) : R(4.6f, 6.2f);
                     int side = ac < 0f ? -1 : 1;
                     // every leaf stands on its own stem, straight up out of the water or the bank (LULU-river.jpg:
                     // slender uprights all around the boat). Only the lane the boat takes down the middle is kept
                     // clear: a leaf over it leans in a little from a stem at the lane's edge.
                     // 2.8 m either side, less the jitter: at 1.9 a stem now and then stood right at the bow, and one
                     // crossed a quarter of the frame close to the camera (flow sheet c3)
-                    float footAc = side * Mathf.Max(Mathf.Abs(ac), 2.8f) + R(-0.3f, 0.3f);
+                    float footAc = side * Mathf.Max(Mathf.Abs(ac), 3.5f) + R(-0.3f, 0.3f);      // 3.5: the new stems curve and stand up to a metre off their mark
                     Vector3 foot = RiverCourse.Center(zl) + right * footAc + new Vector3(0f, 0f, R(-0.4f, 0.4f));
                     // down to the bed: the water is clear now, a stem that stopped just under the surface would show
                     foot.y = RiverCourse.GroundHeight(foot.x, foot.z) - 0.1f;
                     // 6 to 9 m across, as in the reference scene (they were 4 to 6): big enough to overlap their
                     // neighbours and close the sky, tipped more so that some show their lit tops and some their
                     // glowing undersides
-                    leaves.Add(new Leaf { pos = p, stemBase = foot, radius = R(3.0f, 4.5f), tilt = R(-20f, 20f), yaw = R(0f, 360f), dark = rnd.NextDouble() < 0.45 });
+                    leaves.Add(new Leaf { pos = p, stemBase = foot, radius = storeyRadius, tilt = R(-14f, 14f), yaw = R(0f, 360f), dark = rnd.NextDouble() < 0.45 });
                 }
                 // the bank walls: big leaves standing nearly upright just behind each bank, low enough to close the
                 // gap under the roof (without them the foot of the tower shows between the roof and the ground)
@@ -174,11 +190,13 @@ namespace Lulu
                 {
                     if (rnd.NextDouble() > 0.16) continue;         // one every twenty metres or so a side: an accent, not a tunnel
                     Vector3 t = RiverCourse.Tangent(z), right = new Vector3(t.z, 0f, -t.x);
-                    Vector3 p = RiverCourse.Center(z) + right * (side * R(2.8f, 4.4f));
-                    p.y = RiverCourse.WaterY + R(2.7f, 3.7f);
+                    // (further out and higher than before, and smaller: the camera rides higher now that it looks
+                    // down into the water, and one of these filled the left half of the frame in run river6)
+                    Vector3 p = RiverCourse.Center(z) + right * (side * R(3.8f, 5.4f));
+                    p.y = RiverCourse.WaterY + R(4.0f, 4.9f);
                     Vector3 foot = RiverCourse.Edge(z + R(-1f, 1f), side, -R(0.2f, 1.2f));
                     foot.y = RiverCourse.BankY - 0.1f;
-                    leaves.Add(new Leaf { pos = p, stemBase = foot, radius = R(2.6f, 3.7f), tilt = R(-18f, 18f), yaw = R(0f, 360f), dark = true });
+                    leaves.Add(new Leaf { pos = p, stemBase = foot, radius = R(2.0f, 2.9f), tilt = R(-18f, 18f), yaw = R(0f, 360f), dark = true });
                 }
             }
 
@@ -222,6 +240,55 @@ namespace Lulu
                         int v = rnd.Next(2);
                         grassLists[v].Add(Matrix4x4.TRS(p, Quaternion.Euler(R(-8f, 8f), R(0f, 360f), 0f), Vector3.one * s) * grassRoot[v]);
                     }
+                }
+            }
+
+            // ---- lily pads: the layer at the water itself ----
+            // Small round leaves lying on the surface, in drifts along both banks and now and then out in the
+            // stream. Each throws its shadow on the bed through the clear water: that pair, pad and shadow, is what
+            // shows how deep the water is (target_river_4_clear_water.png).
+            hasPad = AssetLibrary.Mesh("plant_lily_pad", out padMesh[0], out padMat, out padRoot[0]) & AssetLibrary.Mesh("plant_lily_pad_b", out padMesh[1], out _, out padRoot[1]);
+            if (hasPad)
+                for (float z = z0 + 4f; z < z1; z += 2.2f)
+                {
+                    float hw = RiverCourse.HalfWidth(z);
+                    Vector3 t = RiverCourse.Tangent(z), right = new Vector3(t.z, 0f, -t.x);
+                    for (int side = -1; side <= 1; side++)
+                    {
+                        // side 0 is the open stream: rare there, and never under the boat's own line
+                        if (rnd.NextDouble() > (side == 0 ? 0.07 : 0.5)) continue;
+                        float ac = side == 0 ? R(1.6f, 2.6f) * (rnd.Next(2) * 2 - 1) : side * (hw - R(0.4f, 2.4f));
+                        Vector3 c = RiverCourse.Center(z + R(0f, 2.2f)) + right * ac;
+                        int n = rnd.Next(3, 10);
+                        for (int k = 0; k < n; k++)
+                        {
+                            Vector2 o = new Vector2(R(-1f, 1f), R(-1f, 1f)) * R(0.3f, 1.7f);
+                            Vector3 p = c + new Vector3(o.x, 0f, o.y);
+                            if (RiverCourse.GroundHeight(p.x, p.z) > RiverCourse.WaterY - 0.15f) continue;      // on the water, not the bank
+                            p.y = RiverCourse.WaterY + 0.058f + k * 0.0004f;
+                            float s = R(0.34f, 1.05f);
+                            int v = rnd.Next(2);
+                            padLists[v].Add(Matrix4x4.TRS(p, Quaternion.Euler(0f, R(0f, 360f), 0f), new Vector3(s, 1f, s)) * padRoot[v]);
+                        }
+                    }
+                }
+
+            // ---- shafts of sun through the gaps ----
+            // Where the roof is open over the middle of the stream the light comes down in a shaft you can see
+            // (the first target's slanting rays): one every ten metres or so, landing on the water in the sun's ribbon.
+            hasShaft = AssetLibrary.Mesh("fx_light_shaft", out shaftMesh, out _, out shaftRoot);
+            if (hasShaft)
+            {
+                shaftMat = new Material(Mats.AdditiveBase) { mainTexture = Texture2D.whiteTexture, enableInstancing = true };
+                Mats.SetColor(shaftMat, new Color(1f, 0.97f, 0.70f, 0.12f));
+                if (shaftMat.HasProperty("_NearFade")) shaftMat.SetFloat("_NearFade", 3f);
+                for (float z = z0 + 10f; z < RiverCourse.RowEndZ + 60f; z += R(7f, 13f))
+                {
+                    if (RiverCourse.Canopy(z) < 0.45f) break;
+                    Vector3 t = RiverCourse.Tangent(z), right = new Vector3(t.z, 0f, -t.x);
+                    Vector3 p = RiverCourse.Center(z) + right * R(-2.2f, 2.2f);
+                    p.y = RiverCourse.WaterY + 0.06f;
+                    shaftFeet.Add(new Vector4(p.x, p.y, p.z, R(1.4f, 3.2f)));
                 }
             }
 
@@ -315,6 +382,20 @@ namespace Lulu
                 if (hasMoss) DrawNear(mossMesh[v], mossMat, mossLists[v], cz, 170f);
                 if (hasGrass) DrawNear(grassMesh[v], grassMat, grassLists[v], cz, 110f);
                 if (hasStone) DrawNear(stoneMesh[v], stoneMat, stoneLists[v], cz, 80f);
+                if (hasPad) DrawNear(padMesh[v], padMat, padLists[v], cz, 130f, true);
+            }
+            if (hasShaft && Game.I != null && Game.I.timeOfDay != null && Game.I.timeOfDay.sun != null)
+            {
+                // they lean the way the sun stands, so they follow it through the chapter
+                Quaternion lean = Quaternion.FromToRotation(Vector3.up, -Game.I.timeOfDay.sun.transform.forward);
+                d.Clear();
+                for (int i = 0; i < shaftFeet.Count; i++)
+                {
+                    Vector4 f = shaftFeet[i];
+                    if (Mathf.Abs(f.z - cz) > 120f) continue;
+                    d.Add(Matrix4x4.TRS(new Vector3(f.x, f.y, f.z), lean, new Vector3(f.w, 15f / 12f, f.w)) * shaftRoot);
+                }
+                Draw(shaftMesh, shaftMat, d);
             }
 
             // tell the sky how much roof is overhead: the air under it is close and green-gold (TimeOfDay)
@@ -380,12 +461,12 @@ namespace Lulu
         }
 
         /// <summary>Draws the part of a fixed list that lies within `range` metres of the camera along the river.</summary>
-        void DrawNear(Mesh mesh, Material mat, List<Matrix4x4> all, float cz, float range)
+        void DrawNear(Mesh mesh, Material mat, List<Matrix4x4> all, float cz, float range, bool shadows = false)
         {
             d.Clear();
             for (int i = 0; i < all.Count; i++)
                 if (Mathf.Abs(all[i].m23 - cz) < range) d.Add(all[i]);
-            Draw(mesh, mat, d);
+            Draw(mesh, mat, d, shadows);
         }
 
         void OnDisable()

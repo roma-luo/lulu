@@ -25,7 +25,7 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Caustics: 0.8
+    - _Caustics: 0.12
     - _Clarity: 2.2
     - _Crest: 0.3
     - _Refraction: 0.025

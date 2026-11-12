@@ -153,8 +153,10 @@ Shader "Lulu/Water"
                 float3 col = lerp(below * _BaseColor.rgb, own, body);
 
                 // a pale line where the water thins out against a bank, a stone, a stem
-                float shore = (1.0 - smoothstep(0.0, 0.10, through)) * step(0.001, through);
-                col = lerp(col, _CrestColor.rgb * light, shore * 0.35);
+                // (a thin line: at 10 cm it also whitened the few centimetres of water standing in the boat, and the
+                // inside of the hull looked grey)
+                float shore = (1.0 - smoothstep(0.0, 0.035, through)) * step(0.001, through);
+                col = lerp(col, _CrestColor.rgb * light, shore * 0.3);
 
                 // ---- the surface ----
                 float fres = 0.02 + 0.98 * pow(1.0 - saturate(dot(n, view)), 5.0);

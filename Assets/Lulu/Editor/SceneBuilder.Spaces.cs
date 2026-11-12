@@ -966,6 +966,9 @@ namespace Lulu.EditorTools
             var shallow = Shader.Find("Lulu/Water") != null
                 ? WaterMat("disc", new Color(0.82f, 0.91f, 0.96f, 0.28f), new Color(0.66f, 0.82f, 0.94f, 0.46f), 0.10f, 0.4f, 0.3f, 0.5f)
                 : GB.M(new Color(0.78f, 0.9f, 0.95f, 0.35f), 0.95f, null, true);
+            // a film a hand deep over white stone: a faint net of light at most (at the river's strength the whole
+            // plaza was scribbled over with white lines, run river5)
+            if (shallow.HasProperty("_Caustics")) { shallow.SetFloat("_Caustics", 0.12f); EditorUtility.SetDirty(shallow); }
             float hx = World.HallRadius + 1f, wy = World.DiscY + 0.04f, az = World.TowerAxis.z;
             GB.Prim(PrimitiveType.Cube, root, "ShallowS", new Vector3(0, wy, (1670f + az - hx) * 0.5f), new Vector3(360f, 0.03f, az - hx - 1670f), Color.white, null, false, shallow);
             GB.Prim(PrimitiveType.Cube, root, "ShallowN", new Vector3(0, wy, (2160f + az + hx) * 0.5f), new Vector3(360f, 0.03f, 2160f - az - hx), Color.white, null, false, shallow);
