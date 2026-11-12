@@ -21,7 +21,7 @@ namespace Lulu
 
         Mesh cube, sphere, capsule, disc;
 
-        struct Leaf { public Vector3 pos, stemBase; public float radius, tilt, yaw; public bool dark; }
+        struct Leaf { public Vector3 pos, stemBase; public float radius, tilt, yaw; public bool dark; public int tone; }
         readonly List<Leaf> leaves = new List<Leaf>();
         readonly List<Vector3> flowerBase = new List<Vector3>();
         readonly List<float> flowerH = new List<float>();
@@ -57,13 +57,83 @@ namespace Lulu
             // copy of the material: the shade on them is lifted, and it keeps their hue without deepening it.
             if (hasFlower) flowerMat = Pale(flowerMat);
             if (hasBud) budMat = Pale(budMat);
+            // flowers in drifts of colour: cream, coral, violet-pink, and now and then yellow
+            flowerMats = new Material[FlowerTone.Length]; budMats = new Material[FlowerTone.Length];
+            for (int i = 0; i < FlowerTone.Length; i++)
+            {
+                if (hasFlower) flowerMats[i] = Tinted(flowerMat, FlowerTone[i]);
+                if (hasBud) budMats[i] = Tinted(budMat, FlowerTone[i]);
+            }
+            leafMats = new Material[leafModels.Count * LeafTones];
+            leafLists = new List<Matrix4x4>[leafModels.Count * LeafTones];
+            for (int v = 0; v < leafModels.Count; v++)
+                for (int k = 0; k < LeafTones; k++)
+                {
+                    var lm = Tinted(leafModels[v].mat, LeafTone[k]);
+                    // the far rows are colour seen through air, not lit leaves: no glow through them
+                    if (k >= 3 && lm.HasProperty("_Translucency")) lm.SetFloat("_Translucency", 0.15f);
+                    leafMats[v * LeafTones + k] = lm;
+                    leafLists[v * LeafTones + k] = new List<Matrix4x4>(1024);
+                }
+            // The rising spheres (target_river2_4_palette.jpg): matt balls of blue, violet, blue-green and lilac,
+            // from the size of his head to bigger than the boat, painted like everything else. They were small
+            // additive points of one blue.
+            var ballBase = leafModels.Count > 0 ? leafModels[0].mat : null;
+            var ballCols = new[] { new Color(0.38f, 0.50f, 0.88f), new Color(0.56f, 0.42f, 0.90f), new Color(0.28f, 0.66f, 0.82f), new Color(0.80f, 0.64f, 0.90f) };
+            sphereMats = new Material[ballCols.Length];
+            for (int i = 0; i < ballCols.Length; i++)
+            {
+                var bm = ballBase != null ? new Material(ballBase) : new Material(Mats.LitBase);
+                bm.enableInstancing = true;
+                Mats.SetColor(bm, ballCols[i]);
+                if (bm.HasProperty("_BaseMap")) bm.SetTexture("_BaseMap", Texture2D.whiteTexture);
+                // (1.9, 1.9, 2.5 lifted the shade to the lit colour: flat discs, run riv2a)
+                if (bm.HasProperty("_ShadeTint")) bm.SetColor("_ShadeTint", new Color(1.15f, 1.15f, 1.7f));
+                if (bm.HasProperty("_ShadeDeepen")) bm.SetFloat("_ShadeDeepen", 0.2f);
+                if (bm.HasProperty("_Translucency")) bm.SetFloat("_Translucency", 0f);
+                if (bm.HasProperty("_Patch")) bm.SetFloat("_Patch", 0.08f);
+                if (bm.HasProperty("_BandSoftness")) bm.SetFloat("_BandSoftness", 0.3f);
+                if (bm.HasProperty("_Wrap")) bm.SetFloat("_Wrap", 0.6f);
+                if (bm.HasProperty("_Rim")) bm.SetFloat("_Rim", 0.35f);
+                sphereMats[i] = bm;
+            }
             Generate();
         }
 
         // models (LeafModelHeight: where the leaf sits on its stem in the model; LeafModelRadius: its radius)
         const float LeafModelHeight = 4.9f, LeafModelRadius = 2.5f, FlowerModelHeight = 2.7f, BudModelHeight = 2.42f;
         readonly List<(Mesh mesh, Material mat, Matrix4x4 toRoot)> leafModels = new List<(Mesh, Material, Matrix4x4)>();
-        readonly List<Matrix4x4>[] leafLists = { new List<Matrix4x4>(2048), new List<Matrix4x4>(2048), new List<Matrix4x4>(2048), new List<Matrix4x4>(2048), new List<Matrix4x4>(2048) };
+        // Every leaf model in five tones (Roma's brief for scene 3, 2026-11-12: the palette is to be rich and in
+        // layers; targets target_river2_4_palette.jpg and target_river2_5_tall_leaves.jpg). The storeys of the
+        // roof and the rows of the bank walls each have their own: deep blue-green low and near, full green in
+        // the middle, the sun's yellow-green on top, and blue then violet for the rows that stand far back.
+        const int LeafTones = 5;
+        static readonly Color[] LeafTone =
+        {
+            new Color(0.50f, 0.84f, 1.00f),     // 0 deep blue-green: the low storey, the near wall
+            new Color(1.00f, 1.00f, 1.00f),     // 1 the model's own green: the middle storey
+            new Color(1.20f, 1.18f, 0.66f),     // 2 yellow-green: the high storey, lit from behind
+            new Color(0.46f, 0.80f, 1.30f),     // 3 blue: the walls further back
+            new Color(0.74f, 0.62f, 1.45f),     // 4 violet: the furthest
+        };
+        Material[] leafMats;                    // [model * LeafTones + tone]
+        List<Matrix4x4>[] leafLists;
+        static readonly Color[] FlowerTone = { Color.white, new Color(1.0f, 0.56f, 0.50f), new Color(0.96f, 0.58f, 1.0f), new Color(1.0f, 0.86f, 0.42f) };
+        Material[] flowerMats, budMats;
+        readonly List<Matrix4x4>[] flowerLists = { new List<Matrix4x4>(512), new List<Matrix4x4>(512), new List<Matrix4x4>(512), new List<Matrix4x4>(512) };
+        readonly List<Matrix4x4>[] budLists = { new List<Matrix4x4>(512), new List<Matrix4x4>(512), new List<Matrix4x4>(512), new List<Matrix4x4>(512) };
+        Material[] sphereMats;
+        readonly List<Matrix4x4>[] sphereLists = { new List<Matrix4x4>(256), new List<Matrix4x4>(256), new List<Matrix4x4>(256), new List<Matrix4x4>(256) };
+        float[] sphereSize;
+        Material[] fishMats;
+        readonly List<Matrix4x4>[] fishLists = { new List<Matrix4x4>(1024), new List<Matrix4x4>(1024), new List<Matrix4x4>(1024) };
+
+        static Material Tinted(Material source, Color tint)
+        {
+            var m = new Material(source) { enableInstancing = true };
+            if (m.HasProperty("_BaseColor")) { var c = m.GetColor("_BaseColor"); m.SetColor("_BaseColor", new Color(c.r * tint.r, c.g * tint.g, c.b * tint.b, c.a)); }
+            return m;
+        }
 
         // lily pads on the water, and the shafts of sun that come down through the gaps in the roof
         readonly Mesh[] padMesh = new Mesh[2];
@@ -92,10 +162,12 @@ namespace Lulu
         readonly List<Matrix4x4>[] bedMossLists = { new List<Matrix4x4>(2048), new List<Matrix4x4>(2048) };
         Material bedMossMat; bool hasBedMoss;
 
-        struct School { public float z, across, speed, phase; public int first, count; }
-        struct Swimmer { public Vector3 off; public float size, depth; public bool pale; }
+        // a school: its home on the river (z, across), the loop it swims there (along metres, wide as a share of
+        // the stream's width, speed in radians a second, signed; ratio between the two swings)
+        struct School { public float z, across, along, wide, speed, ratio, phase; public int first, count, tone; }
+        struct Swimmer { public Vector3 off; public float size, depth; }
         School[] schools; Swimmer[] swimmers;
-        Mesh fishMesh; Matrix4x4 fishRoot; Material fishDarkMat, fishPaleMat; bool hasFish;
+        Mesh fishMesh; Matrix4x4 fishRoot; bool hasFish;
         Boat boat;
         readonly Mesh[] mossMesh = new Mesh[2], grassMesh = new Mesh[2];
         readonly Matrix4x4[] mossRoot = new Matrix4x4[2], grassRoot = new Matrix4x4[2];
@@ -182,7 +254,7 @@ namespace Lulu
                     // 6 to 9 m across, as in the reference scene (they were 4 to 6): big enough to overlap their
                     // neighbours and close the sky, tipped more so that some show their lit tops and some their
                     // glowing undersides
-                    leaves.Add(new Leaf { pos = p, stemBase = foot, radius = storeyRadius, tilt = R(-14f, 14f), yaw = R(0f, 360f), dark = rnd.NextDouble() < 0.45 });
+                    leaves.Add(new Leaf { pos = p, stemBase = foot, radius = storeyRadius, tilt = R(-14f, 14f), yaw = R(0f, 360f), dark = rnd.NextDouble() < 0.45, tone = storey });
                 }
                 // the bank walls: big leaves standing nearly upright just behind each bank, low enough to close the
                 // gap under the roof (without them the foot of the tower shows between the roof and the ground)
@@ -203,7 +275,7 @@ namespace Lulu
                         float tip = row == 0 ? -R(25f, 45f) * side : R(-50f, 50f);      // the front row leans away from the water
                         // a wall of big leaves at four depths behind each bank (the reference scene's "outer_wall" is
                         // three hundred of them): the further rows are larger, so the wall rises as it goes back
-                        leaves.Add(new Leaf { pos = p, stemBase = foot, radius = R(1.6f, 2.6f) * (0.6f + row * 0.28f), tilt = Mathf.Abs(tip) < 31f ? 31f * Mathf.Sign(tip + 0.01f) : tip, yaw = RiverCourse.Yaw(z) + R(-40f, 40f), dark = row >= 1 || rnd.NextDouble() < 0.5 });
+                        leaves.Add(new Leaf { pos = p, stemBase = foot, radius = R(1.6f, 2.6f) * (0.6f + row * 0.28f), tilt = Mathf.Abs(tip) < 31f ? 31f * Mathf.Sign(tip + 0.01f) : tip, yaw = RiverCourse.Yaw(z) + R(-40f, 40f), dark = row >= 1 || rnd.NextDouble() < 0.5, tone = row == 0 ? rnd.Next(2) : row < 3 ? (rnd.NextDouble() < 0.35 ? 1 : 0) : row == 3 ? 3 : row == 4 ? 3 + rnd.Next(2) : 4 });
                     }
             }
 
@@ -419,39 +491,53 @@ namespace Lulu
             hasFish = AssetLibrary.Mesh("prop_fish", out fishMesh, out var fishShared, out fishRoot);
             if (hasFish)
             {
-                fishDarkMat = UnderWater(fishShared);
-                fishDarkMat.SetColor("_BaseColor", new Color(0.30f, 0.44f, 0.46f));
-                fishPaleMat = Pale(fishShared);
-                fishPaleMat.SetColor("_BaseColor", new Color(1f, 0.86f, 0.74f));
+                // Roma's brief for scene 3, 2026-11-12: "河里应当有小小的，不同方向流动的鱼群" (targets
+                // target_river2_4_palette.jpg, target_river2_6_fish.jpg). Small fish, a hand long, in schools of a
+                // dozen to forty. Every school has its own water and its own way through it: it streams round a
+                // loop of its own, one up the river, the next across it, the next back down, and the fish follow
+                // one another along that line, so a school bends like a ribbon when it turns.
+                // (They were ones to fours, all heading for the tower.)
+                fishMats = new Material[3];
+                fishMats[0] = UnderWater(fishShared); fishMats[0].SetColor("_BaseColor", new Color(0.26f, 0.40f, 0.52f));     // blue-grey backs
+                fishMats[1] = Pale(fishShared); fishMats[1].SetColor("_BaseColor", new Color(1f, 0.90f, 0.80f));              // pale
+                fishMats[2] = Pale(fishShared); fishMats[2].SetColor("_BaseColor", new Color(1f, 0.52f, 0.34f));              // coral
                 var rf = new System.Random(47);
                 float F(float lo, float hi) => lo + (float)rf.NextDouble() * (hi - lo);
                 var sc = new List<School>(); var sw = new List<Swimmer>();
-                // (Roma, 2026-11-11: spread out, not bunched. They were 110 tight schools of 7 to 18. Now 560 loose
-                // groups of one to four, each fish metres from the next, so there are fish everywhere he looks.)
-                for (int i = 0; i < 560; i++)
+                const int schoolCount = 330;
+                for (int i = 0; i < schoolCount; i++)
                 {
-                    bool big = i % 14 == 13;
-                    int n = big ? 1 : rf.Next(1, 5);
-                    sc.Add(new School { z = Mathf.Lerp(z0, z1, (i + F(0f, 1f)) / 560f), across = big ? F(-0.25f, 0.25f) : F(-0.85f, 0.85f), speed = big ? F(0.4f, 0.7f) : F(0.6f, 1.5f), phase = F(0f, 6.28f), first = sw.Count, count = n });
-                    float spread = 1.6f;
+                    int n = rf.Next(12, 41);
+                    int tone = i % 7 == 3 ? 2 : i % 4 == 1 ? 1 : 0;
+                    sc.Add(new School
+                    {
+                        z = Mathf.Lerp(z0 + 6f, z1 - 6f, (i + F(0f, 1f)) / schoolCount), across = F(-0.6f, 0.6f),
+                        along = F(3f, 9f), wide = F(0.25f, 0.75f), speed = F(0.10f, 0.26f) * (rf.Next(2) * 2 - 1), ratio = F(0.5f, 2.1f),
+                        phase = F(0f, 6.28f), first = sw.Count, count = n, tone = tone,
+                    });
                     for (int k = 0; k < n; k++)
                         sw.Add(new Swimmer
                         {
-                            off = big ? Vector3.zero : new Vector3(F(-1f, 1f) * spread, 0f, F(-1f, 1f) * spread * 1.8f),
-                            size = big ? F(2.4f, 3.2f) : F(0.85f, 1.5f),
-                            depth = big ? F(0.2f, 0.4f) : F(0.25f, 0.8f),
-                            pale = !big && rf.Next(9) == 0,
+                            // x: to one side of the school's line; z: how far behind its head (seconds of its way)
+                            off = new Vector3(F(-1f, 1f) * F(0.1f, 0.55f), 0f, F(0f, 1f) * Mathf.Lerp(1.5f, 4.5f, n / 40f)),
+                            size = F(0.42f, 0.8f),
+                            depth = F(0.3f, 0.85f),
                         });
                 }
                 schools = sc.ToArray(); swimmers = sw.ToArray();
             }
 
-            spheres = new Vector3[300]; sphereSpeed = new float[300];
+            spheres = new Vector3[560]; sphereSpeed = new float[560]; sphereSize = new float[560];
             for (int i = 0; i < spheres.Length; i++)
             {
                 float z = Mathf.Lerp(z0, z1, (float)rnd.NextDouble());
-                spheres[i] = new Vector3(RiverCourse.CenterX(z) + R(-1f, 1f) * (RiverCourse.HalfWidth(z) + 10f), RiverCourse.BankY + R(0f, 30f), z);
-                sphereSpeed[i] = R(0.2f, 0.6f);
+                float hw = RiverCourse.HalfWidth(z);
+                // small ones anywhere, also over the water; the big ones stand off over the banks, among the stems
+                bool big = rnd.NextDouble() < 0.45;
+                float off = big ? (rnd.Next(2) * 2 - 1) * (hw + R(2.5f, 22f)) : R(-1f, 1f) * (hw + 6f);
+                spheres[i] = new Vector3(RiverCourse.CenterX(z) + off, RiverCourse.WaterY + R(0.5f, 30f), z);
+                sphereSize[i] = big ? R(0.9f, 3.0f) : R(0.22f, 0.7f);
+                sphereSpeed[i] = R(0.12f, 0.5f) / Mathf.Sqrt(sphereSize[i] + 0.3f);       // the big ones are slow
             }
             fish = new Vector3[hasFish ? 0 : 260];          // the greybox capsules, only if the model is missing
             for (int i = 0; i < fish.Length; i++)
@@ -465,7 +551,7 @@ namespace Lulu
 
             // leaves: a disc and a stem each; the roof sways a little, all one way (STYLE §5)
             a.Clear(); b.Clear(); c.Clear();
-            foreach (var list in leafLists) list.Clear();
+            if (leafLists != null) foreach (var list in leafLists) list.Clear();
             for (int i = 0; i < leaves.Count; i++)
             {
                 var l = leaves[i];
@@ -480,8 +566,8 @@ namespace Lulu
                     Quaternion lean = standing ? Quaternion.Euler(0f, l.yaw, l.tilt) : Quaternion.FromToRotation(Vector3.up, reach.normalized) * Quaternion.Euler(sway, l.yaw, 0f);
                     float wide = l.radius / LeafModelRadius;
                     float tall = standing ? wide : reach.magnitude / LeafModelHeight;
-                    int v = i % leafModels.Count;
-                    leafLists[v].Add(Matrix4x4.TRS(l.stemBase, lean, new Vector3(wide, tall, wide)) * leafModels[v].toRoot);
+                    int v = (i % leafModels.Count) * LeafTones + l.tone;
+                    leafLists[v].Add(Matrix4x4.TRS(l.stemBase, lean, new Vector3(wide, tall, wide)) * leafModels[i % leafModels.Count].toRoot);
                     continue;
                 }
                 Quaternion rot = Quaternion.Euler(sway, l.yaw, l.tilt);
@@ -495,7 +581,7 @@ namespace Lulu
             Draw(disc, leafMat, a, true);
             Draw(disc, leafDarkMat, b, true);
             Draw(cube, stemMat, c, true);
-            for (int v = 0; v < leafModels.Count; v++) Draw(leafModels[v].mesh, leafModels[v].mat, leafLists[v], true);
+            for (int v = 0; v < leafModels.Count * LeafTones; v++) Draw(leafModels[v / LeafTones].mesh, leafMats[v], leafLists[v], true);
 
             for (int v = 0; v < 2; v++)
             {
@@ -525,35 +611,40 @@ namespace Lulu
             {
                 if (boat == null) boat = FindFirstObjectByType<Boat>();
                 Vector3 bp = boat != null ? boat.transform.position : new Vector3(0f, -999f, -9999f);
-                a.Clear(); b.Clear();
+                foreach (var list in fishLists) list.Clear();
                 for (int s = 0; s < schools.Length; s++)
                 {
-                    schools[s].z += schools[s].speed * dt;
-                    if (schools[s].z > z1) schools[s].z = z0;
                     var sch = schools[s];
-                    if (Mathf.Abs(sch.z - cz) > 70f) continue;
+                    if (Mathf.Abs(sch.z - cz) > 75f) continue;
                     Vector3 tan = RiverCourse.Tangent(sch.z), right = new Vector3(tan.z, 0f, -tan.x);
-                    float wander = Mathf.Clamp(sch.across + Mathf.Sin(t * 0.17f + sch.phase) * 0.35f, -0.9f, 0.9f);
-                    Vector3 centre = RiverCourse.Center(sch.z) + right * (wander * (RiverCourse.HalfWidth(sch.z) - 1f));
-                    float turn = Mathf.Cos(t * 0.17f + sch.phase) * 14f;               // the school turns as it wanders
+                    float room = Mathf.Max(RiverCourse.HalfWidth(sch.z) - 0.8f, 1f);
+                    Vector3 home = RiverCourse.Center(sch.z) + right * (sch.across * room);
                     for (int k = sch.first; k < sch.first + sch.count; k++)
                     {
                         var f = swimmers[k];
-                        Vector3 p = centre + right * (f.off.x + Mathf.Sin(t * 0.7f + k * 1.9f) * 0.12f) + tan * (f.off.z + Mathf.Sin(t * 0.5f + k * 1.3f) * 0.22f);
+                        // where the school's line was a moment ago: the fish behind follow the ones ahead
+                        // (about 0.4 to 1 m/s along the loop, whatever its size)
+                        float ph = sch.phase + (t - f.off.z) * sch.speed * 4f / Mathf.Max(sch.along, 1f);
+                        float ca = Mathf.Cos(ph), sa = Mathf.Sin(ph), cb = Mathf.Cos(ph * sch.ratio + 1.3f), sb = Mathf.Sin(ph * sch.ratio + 1.3f);
+                        Vector3 p = home + tan * (sa * sch.along) + right * (sb * sch.wide * room);
+                        Vector3 heading = tan * (ca * sch.along) + right * (cb * sch.ratio * sch.wide * room);
+                        if (sch.speed < 0f) heading = -heading;
+                        if (heading.sqrMagnitude < 1e-4f) heading = tan;
+                        heading.Normalize();
+                        Vector3 side = new Vector3(heading.z, 0f, -heading.x);
+                        p += side * (f.off.x + Mathf.Sin(t * 0.7f + k * 1.9f) * 0.06f);
                         // they keep clear of the boat: the school parts round it and closes again behind
                         Vector2 away = new Vector2(p.x - bp.x, p.z - bp.z);
                         float dist = away.magnitude;
-                        if (dist < 2.4f) { away = dist > 0.01f ? away / dist : Vector2.right; p += new Vector3(away.x, 0f, away.y) * (2.4f - dist) * 0.8f; }
+                        if (dist < 2.2f) { away = dist > 0.01f ? away / dist : Vector2.right; p += new Vector3(away.x, 0f, away.y) * (2.2f - dist) * 0.8f; }
                         float bed = RiverCourse.GroundHeight(p.x, p.z);
-                        float room = RiverCourse.WaterY - bed;
-                        if (room < 0.4f) continue;
-                        p.y = Mathf.Lerp(bed + 0.14f, RiverCourse.WaterY - 0.2f, f.depth);
-                        float wag = Mathf.Sin(t * (9f / f.size + 2f) + k * 2.3f) * 9f;
-                        (f.pale ? b : a).Add(Matrix4x4.TRS(p, Quaternion.LookRotation(tan) * Quaternion.Euler(0f, turn + wag, 0f), Vector3.one * f.size) * fishRoot);
+                        if (RiverCourse.WaterY - bed < 0.3f) continue;
+                        p.y = Mathf.Lerp(bed + 0.12f, RiverCourse.WaterY - 0.15f, f.depth);
+                        float wag = Mathf.Sin(t * (7f / f.size + 2f) + k * 2.3f) * 10f;
+                        fishLists[sch.tone].Add(Matrix4x4.TRS(p, Quaternion.LookRotation(heading) * Quaternion.Euler(0f, wag, 0f), Vector3.one * f.size) * fishRoot);
                     }
                 }
-                Draw(fishMesh, fishDarkMat, a, true);
-                Draw(fishMesh, fishPaleMat, b, true);
+                for (int k = 0; k < fishLists.Length; k++) Draw(fishMesh, fishMats[k], fishLists[k], true);
             }
             if (hasShaft && Game.I != null && Game.I.timeOfDay != null && Game.I.timeOfDay.sun != null)
             {
@@ -578,6 +669,8 @@ namespace Lulu
 
             // flowers: stem and head; they bow together in the wind and ripple as the fireflies pass
             c.Clear(); d.Clear(); a.Clear(); b.Clear();
+            foreach (var list in flowerLists) list.Clear();
+            foreach (var list in budLists) list.Clear();
             for (int i = 0; i < flowerBase.Count; i++)
             {
                 Vector3 p = flowerBase[i];
@@ -592,8 +685,12 @@ namespace Lulu
                 if (bud ? hasBud : hasFlower)
                 {
                     Quaternion turned = rot * Quaternion.Euler(0f, i * 73f, 0f);
-                    if (bud) b.Add(Matrix4x4.TRS(p, turned, Vector3.one * (h / BudModelHeight)) * budRoot);
-                    else a.Add(Matrix4x4.TRS(p, turned, Vector3.one * (h / FlowerModelHeight)) * flowerRoot);
+                    // the colour comes in drifts along the banks: a reach of coral, a reach of violet, cream between
+                    float drift = Mathf.PerlinNoise(p.z * 0.021f + 5f, p.x * 0.03f + 2f);
+                    int tone = drift < 0.40f ? 1 : drift > 0.60f ? 2 : 0;
+                    if (i % 11 == 0) tone = 3; else if (i % 5 == 0) tone = 0;
+                    if (bud) budLists[tone].Add(Matrix4x4.TRS(p, turned, Vector3.one * (h / BudModelHeight)) * budRoot);
+                    else flowerLists[tone].Add(Matrix4x4.TRS(p, turned, Vector3.one * (h / FlowerModelHeight)) * flowerRoot);
                     continue;
                 }
                 c.Add(Matrix4x4.TRS(p + rot * Vector3.up * h * 0.5f, rot, new Vector3(0.06f, h, 0.06f)));
@@ -601,20 +698,28 @@ namespace Lulu
             }
             Draw(cube, stemMat, c);
             Draw(sphere, headMat, d);
-            if (hasFlower) Draw(flowerMesh, flowerMat, a, true);
-            if (hasBud) Draw(budMesh, budMat, b, true);
+            for (int k = 0; k < FlowerTone.Length; k++)
+            {
+                if (hasFlower) Draw(flowerMesh, flowerMats[k], flowerLists[k], true);
+                if (hasBud) Draw(budMesh, budMats[k], budLists[k], true);
+            }
 
-            a.Clear();
+            foreach (var list in sphereLists) list.Clear();
             for (int i = 0; i < spheres.Length; i++)
             {
                 spheres[i].y += sphereSpeed[i] * dt;
-                if (spheres[i].y > RiverCourse.BankY + 40f) spheres[i].y = RiverCourse.WaterY + 0.3f;
-                // under the roof they stay below the leaves: they are part of what the light falls on
-                float ceiling = Mathf.Lerp(RiverCourse.BankY + 40f, RiverCourse.WaterY + 4.2f, RiverCourse.Canopy(spheres[i].z));
-                if (spheres[i].y > ceiling) spheres[i].y = RiverCourse.WaterY + 0.3f;
-                if (Mathf.Abs(spheres[i].z - cz) < 260f) a.Add(Matrix4x4.TRS(spheres[i], Quaternion.identity, Vector3.one * (0.22f + (i % 5) * 0.07f)));
+                // under the roof they stay below the high leaves: they are part of what the light falls on
+                float ceiling = Mathf.Lerp(RiverCourse.BankY + 40f, RiverCourse.WaterY + 7.5f, RiverCourse.Canopy(spheres[i].z));
+                if (spheres[i].y > ceiling) spheres[i].y = RiverCourse.WaterY + 0.2f;
+                if (Mathf.Abs(spheres[i].z - cz) > 260f) continue;
+                // it swells out of nothing at the water and thins away again under the ceiling: no popping
+                float life = Mathf.Min(Mathf.InverseLerp(RiverCourse.WaterY + 0.2f, RiverCourse.WaterY + 1.6f, spheres[i].y), Mathf.InverseLerp(ceiling, ceiling - 1.5f, spheres[i].y));
+                float s = sphereSize[i] * Mathf.SmoothStep(0f, 1f, life);
+                if (s < 0.02f) continue;
+                Vector3 p = spheres[i] + new Vector3(Mathf.Sin(t * 0.3f + i) * 0.35f, 0f, Mathf.Cos(t * 0.23f + i * 1.7f) * 0.35f);
+                sphereLists[i % sphereLists.Length].Add(Matrix4x4.TRS(p, Quaternion.identity, Vector3.one * s));
             }
-            Draw(sphere, sphereMat, a);
+            for (int k = 0; k < sphereLists.Length; k++) Draw(sphere, sphereMats[k], sphereLists[k]);
 
             a.Clear();
             for (int i = 0; i < fish.Length; i++)

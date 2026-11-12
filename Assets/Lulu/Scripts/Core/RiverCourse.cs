@@ -131,7 +131,9 @@ namespace Lulu
             // mode), in another it shelves away for six or seven metres, wet ground and shallows with no clear
             // line between them. The land behind rolls a little, and in places stays low.
             float s = side < 0 ? 23.1f : 57.9f;
-            float shelf = Mathf.Lerp(1.6f, Mathf.Lerp(1.3f, 7.5f, Mathf.SmoothStep(0.25f, 0.8f, Mathf.PerlinNoise(z * 0.027f, s))), wild);
+            // (3.4 to 11 m, was 1.3 to 7.5: on the steep stretches the shore's layers were squeezed into a line at
+            // the water, the "trim" Roma asked to be rid of, 2026-11-12. Now even the steepest shore takes metres.)
+            float shelf = Mathf.Lerp(1.6f, Mathf.Lerp(3.4f, 11f, Mathf.SmoothStep(0.25f, 0.8f, Mathf.PerlinNoise(z * 0.027f, s))), wild);
             float top = BankY + ((Mathf.PerlinNoise(x * 0.06f + 11f, z * 0.05f) - 0.5f) * 1.5f - 0.25f) * wild
                         + Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(hw + 10f, hw + 45f, d)) * 3.5f * wild;      // and climbs towards the valley's edge
             return Mathf.Lerp(bed, top, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(hw - 0.4f, hw + shelf, d)));

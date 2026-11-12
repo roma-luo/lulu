@@ -456,6 +456,11 @@ namespace Lulu.EditorTools
             Frame(root, new Vector3(0, LibY, 460.6f), 0f);
             for (int i = 0; i < 7; i++) GB.Box(root, "step", new Vector3(0, LibY - 0.15f - i * 0.3f, 461.8f + i * 0.7f), new Vector3(3f, 0.3f, 0.7f), new Color(0.8f, 0.78f, 0.74f));
             GB.Box(root, "Dock", new Vector3(0, 5.75f, 471f), new Vector3(4f, 0.5f, 5f), GB.Wood);
+            // the way down to the dock is through plants taller than he is, which part as he comes (Roma's brief
+            // for scene 3, 2026-11-12)
+            var thicket = new GameObject("Thicket").AddComponent<Thicket>();
+            thicket.transform.SetParent(root, false);
+            thicket.topY = LibY;
             ch.backDoor = GB.Zone(root, "back_door", new Vector3(0, LibY + 1.5f, 461.4f), new Vector3(4, 4, 1.5f));
             // shut until the dog has woken: the story opens it
             ch.backDoorGate = GB.Box(root, "StoryGate_BackDoor", new Vector3(0, LibY + 2.5f, 460.6f), new Vector3(3.9f, 5f, 0.3f), GB.Wood);
@@ -760,9 +765,11 @@ namespace Lulu.EditorTools
                 // Clear water (Roma, 2026-11-11; Docs/art/reference/target_river_4_clear_water.png): the first colour
                 // tints what is seen through the shallows (hardly at all), the second is what the water becomes
                 // with depth: a deep clear green, the cool end of the chapter's one green family.
-                ? WaterMat("river", new Color(0.86f, 0.99f, 0.92f, 1f), new Color(0.06f, 0.42f, 0.36f, 1f), 0.55f, 0.5f, 0.6f, 0.5f)
+                // (2026-11-12: the depth colour is a clear blue-green turquoise now, not a green: the leaves are
+                // the green, the water is the blue under them. target_river2_6_fish.jpg)
+                ? WaterMat("river", new Color(0.88f, 0.98f, 0.97f, 1f), new Color(0.04f, 0.42f, 0.60f, 1f), 0.55f, 0.5f, 0.6f, 0.5f)
                 : GB.M(new Color(0.36f, 0.66f, 0.6f, 0.78f), 0.9f, null, true);
-            if (waterMat.HasProperty("_Clarity")) { waterMat.SetFloat("_Clarity", 3.2f); waterMat.SetFloat("_Caustics", 1.1f); waterMat.SetFloat("_RippleAmount", 0.3f); EditorUtility.SetDirty(waterMat); }
+            if (waterMat.HasProperty("_Clarity")) { waterMat.SetFloat("_Clarity", 3.2f); waterMat.SetFloat("_Caustics", 1.1f); waterMat.SetFloat("_RippleAmount", 0.3f); waterMat.SetColor("_InShadow", new Color(0.56f, 0.74f, 0.90f)); EditorUtility.SetDirty(waterMat); }
             // one valley floor: the bed where the stream runs, banks everywhere else, a shore that can be walked up
             // moss: a purer, deeper green than the grey-green it was, so its shade goes dark and its lit patches glow
             var valley = GB.Ground(root, "river_valley", RiverCourse.GroundHeight, -80, 80, z0, z1, 1f, new Color(0.36f, 0.58f, 0.20f));
@@ -779,6 +786,18 @@ namespace Lulu.EditorTools
                 if (groundMat == null) { groundMat = new Material(Shader.Find("Lulu/RiverGround")); AssetDatabase.CreateAsset(groundMat, groundPath); }
                 groundMat.shader = Shader.Find("Lulu/RiverGround");
                 groundMat.SetFloat("_WaterY", RiverCourse.WaterY);
+                // Roma's brief for scene 3 (2026-11-12): a rich palette in layers. Warm sand with coral drifts under
+                // blue water, blue-grey stone, red earth, and two greens on the bank.
+                groundMat.SetColor("_Sand", new Color(0.96f, 0.84f, 0.66f));
+                groundMat.SetColor("_Coral", new Color(0.94f, 0.56f, 0.42f));
+                groundMat.SetColor("_StoneLight", new Color(0.80f, 0.82f, 0.84f));
+                groundMat.SetColor("_StoneDark", new Color(0.44f, 0.54f, 0.66f));
+                groundMat.SetColor("_Gap", new Color(0.15f, 0.26f, 0.36f));
+                groundMat.SetColor("_MossLight", new Color(0.40f, 0.66f, 0.30f));
+                groundMat.SetColor("_MossDark", new Color(0.10f, 0.40f, 0.36f));
+                groundMat.SetColor("_Earth", new Color(0.58f, 0.34f, 0.24f));
+                groundMat.SetColor("_Grass", new Color(0.30f, 0.58f, 0.24f));
+                groundMat.SetColor("_GrassLow", new Color(0.50f, 0.64f, 0.26f));
                 EditorUtility.SetDirty(groundMat);
                 valley.GetComponent<Renderer>().sharedMaterial = groundMat;
             }

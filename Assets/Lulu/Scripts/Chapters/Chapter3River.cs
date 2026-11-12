@@ -28,7 +28,9 @@ namespace Lulu
         AudioSource water, windLoop;
         float lookDown;
 
-        public override Vector3 JumpInPosition => dock;
+        // (jumping in for a test starts at the library's back door, not on the dock: the way down through the tall
+        // plants is part of this chapter's picture)
+        public override Vector3 JumpInPosition => new Vector3(0f, dock.y + 2.2f, 461.7f);
 
         public override void PrepareJumpIn()
         {

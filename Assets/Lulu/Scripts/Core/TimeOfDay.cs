@@ -239,7 +239,7 @@ namespace Lulu
                 // Under the lotus roof the gaps between the leaves do not show a blue sky: they show light, the pale
                 // yellow-green glare of sun through leaves (the top of the reference frame). A blue patch up there
                 // is the coolest, sharpest thing in a warm green picture and pulls the eye out of it.
-                Color glare = Color.Lerp(canopyAir, Color.white, 0.45f);
+                Color glare = canopyGlare;
                 sky.SetColor("_Horizon", Color.Lerp(hor, glare, underCanopy));
                 sky.SetColor("_Zenith", Color.Lerp(zen, glare, underCanopy * 0.9f));
                 // the disc and its glow are warm from the first moment they show: the light before sunrise is the
@@ -325,7 +325,9 @@ namespace Lulu
         [Tooltip("Under the lotus roof the shadow colour is multiplied by this.")]
         [Range(0, 1)] public float canopyShade = 0.42f;      // 0.6 left the near leaves a mid green; the reference's are near black-green
         [Tooltip("The colour of the air under the lotus roof: light that has come through leaves.")]
-        public Color canopyAir = new Color(0.72f, 0.86f, 0.46f);
+        public Color canopyAir = new Color(0.66f, 0.88f, 0.84f);       // a pale blue-green (2026-11-12; it was green-gold 0.72, 0.86, 0.46: with it every far layer went the same yellow-green as the near ones)
+        [Tooltip("What shows in the gaps between the leaves: light, a pale warm pink.")]
+        public Color canopyGlare = new Color(1.0f, 0.90f, 0.88f);
         [Tooltip("How fast that air thickens (per metre): at 0.02 a leaf forty metres off is more than half air.")]
         public float canopyAirDensity = 0.014f;               // 0.02 greyed the middle distance (NOTES pass 7)
         static readonly int AerialId = Shader.PropertyToID("_LuluAerial"), AerialSunId = Shader.PropertyToID("_LuluAerialSun");

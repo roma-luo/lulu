@@ -29,14 +29,16 @@ Material:
     - _MossAmount: 0.5
     - _WaterY: 4.95
     m_Colors:
-    - _Earth: {r: 0.41999996, g: 0.30999997, b: 0.18999997, a: 1}
-    - _Gap: {r: 0.16999996, g: 0.29999998, b: 0.29999998, a: 1}
-    - _Grass: {r: 0.35999998, g: 0.58, b: 0.19999996, a: 1}
-    - _MossDark: {r: 0.12999997, g: 0.39999998, b: 0.27999997, a: 1}
-    - _MossLight: {r: 0.39999998, g: 0.62, b: 0.27999997, a: 1}
-    - _Sand: {r: 0.9, g: 0.88, b: 0.65999997, a: 1}
+    - _Coral: {r: 0.94, g: 0.56, b: 0.42, a: 1}
+    - _Earth: {r: 0.58, g: 0.34, b: 0.24, a: 1}
+    - _Gap: {r: 0.15, g: 0.26, b: 0.36, a: 1}
+    - _Grass: {r: 0.3, g: 0.58, b: 0.24, a: 1}
+    - _GrassLow: {r: 0.5, g: 0.64, b: 0.26, a: 1}
+    - _MossDark: {r: 0.1, g: 0.4, b: 0.36, a: 1}
+    - _MossLight: {r: 0.4, g: 0.66, b: 0.3, a: 1}
+    - _Sand: {r: 0.96, g: 0.84, b: 0.66, a: 1}
     - _ShadeTint: {r: 1.7, g: 1.7, b: 1.45, a: 1}
-    - _StoneDark: {r: 0.5, g: 0.6, b: 0.56, a: 1}
-    - _StoneLight: {r: 0.8399999, g: 0.85, b: 0.74, a: 1}
+    - _StoneDark: {r: 0.44, g: 0.54, b: 0.66, a: 1}
+    - _StoneLight: {r: 0.8, g: 0.82, b: 0.84, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

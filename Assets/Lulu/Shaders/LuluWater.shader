@@ -156,7 +156,8 @@ Shader "Lulu/Water"
                 // (a thin line: at 10 cm it also whitened the few centimetres of water standing in the boat, and the
                 // inside of the hull looked grey)
                 float shore = (1.0 - smoothstep(0.0, 0.035, through)) * step(0.001, through);
-                col = lerp(col, _CrestColor.rgb * light, shore * 0.3);
+                // (0.1, was 0.3: it drew the shore as a line, and the shore is to have none; Roma, 2026-11-12)
+                col = lerp(col, _CrestColor.rgb * light, shore * 0.1);
 
                 // ---- the surface ----
                 float fres = 0.02 + 0.98 * pow(1.0 - saturate(dot(n, view)), 5.0);

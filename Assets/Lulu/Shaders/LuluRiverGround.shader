@@ -20,14 +20,16 @@ Shader "Lulu/RiverGround"
     Properties
     {
         _WaterY ("Height of the water's surface", Float) = 4.95
-        _Sand ("Bed: sand", Color) = (0.90, 0.88, 0.66, 1)
-        _StoneLight ("Stone, light", Color) = (0.84, 0.85, 0.74, 1)
-        _StoneDark ("Stone, dark", Color) = (0.50, 0.60, 0.56, 1)
-        _Gap ("Gaps between stones", Color) = (0.17, 0.30, 0.30, 1)
-        _MossLight ("Moss, light", Color) = (0.40, 0.62, 0.28, 1)
-        _MossDark ("Moss, dark", Color) = (0.13, 0.40, 0.28, 1)
-        _Earth ("Bank: bare earth", Color) = (0.42, 0.31, 0.19, 1)
-        _Grass ("Bank: grass", Color) = (0.36, 0.58, 0.20, 1)
+        _Sand ("Bed: sand", Color) = (0.96, 0.84, 0.66, 1)
+        _Coral ("Bed: warm drifts", Color) = (0.94, 0.56, 0.42, 1)
+        _StoneLight ("Stone, light", Color) = (0.80, 0.82, 0.84, 1)
+        _StoneDark ("Stone, dark", Color) = (0.44, 0.54, 0.66, 1)
+        _Gap ("Gaps between stones", Color) = (0.15, 0.26, 0.36, 1)
+        _MossLight ("Moss, light", Color) = (0.40, 0.66, 0.30, 1)
+        _MossDark ("Moss, dark", Color) = (0.10, 0.40, 0.36, 1)
+        _Earth ("Bank: bare earth", Color) = (0.58, 0.34, 0.24, 1)
+        _Grass ("Bank: grass", Color) = (0.30, 0.58, 0.24, 1)
+        _GrassLow ("Bank: low grass by the water", Color) = (0.62, 0.74, 0.24, 1)
         _MossAmount ("How much of the bed is moss", Range(0, 1)) = 0.5
         _ShadeTint ("Shadow tint (multiplies the sky's shade colour)", Color) = (1.7, 1.7, 1.45, 1)
         _AirMax ("Most the air can take of it", Range(0, 1)) = 0.6
@@ -39,7 +41,7 @@ Shader "Lulu/RiverGround"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            float4 _Sand, _StoneLight, _StoneDark, _Gap, _MossLight, _MossDark, _Earth, _Grass, _ShadeTint;
+            float4 _Sand, _Coral, _GrassLow, _StoneLight, _StoneDark, _Gap, _MossLight, _MossDark, _Earth, _Grass, _ShadeTint;
             float _WaterY, _MossAmount, _AirMax;
         CBUFFER_END
         float4 _LuluMist, _LuluAerial, _LuluAerialSun, _LuluSunDir, _LuluShadeColor;
@@ -148,22 +150,50 @@ Shader "Lulu/RiverGround"
                 // the bank's earth runs on under the shallows
                 bed = lerp(bed, _Earth.rgb * 1.15, earthBank * smoothstep(-0.7, -0.1, h) * 0.75);
 
-                // ---- the bank ----
-                float3 grass = _Grass.rgb * (0.86 + 0.28 * steps3(noise2(w * 0.3 + 31.0) * 0.6 + noise2(w * 0.8) * 0.4, 0.42, 0.60));
-                float3 earth = _Earth.rgb * (0.82 + 0.34 * steps3(noise2(w * 0.5 + 77.0), 0.40, 0.62));
-                float3 rock = stones(w, 0.55, 0.35) * 0.84;       // in the open sun the stone bank was the whitest thing in the frame
-                float3 low = lerp(grass, earth, earthBank);
-                low = lerp(low, rock, stoneBank);
-                // higher up the grass takes everything over, in tongues
-                float climb = h - (noise2(w * 0.22 + 14.0) * 1.3 + noise2(w * 0.7 + 3.0) * 0.5) - stoneBank * 0.9;
-                float3 bank = lerp(low, grass, smoothstep(0.0, 0.06, climb));
-                // wet ground just above the water: a darker band that wanders
-                float wet = 1.0 - smoothstep(0.0, 0.04, h - 0.05 - noise2(w * 0.6 + 8.0) * 0.28);
-                bank *= lerp(1.0, 0.72, wet);
+                // warm drifts on the bed: coral sand in broad patches, mostly in the shallows (the target's red-orange
+                // ground under the blue and green)
+                float coralN = noise2(w * 0.06 + 140.0) * 0.6 + noise2(w * 0.19 + 61.0) * 0.4;
+                bed = lerp(bed, _Coral.rgb * (0.92 + 0.16 * steps3(noise2(w * 0.7 + 19.0), 0.4, 0.6)), smoothstep(0.52, 0.56, coralN) * smoothstep(-2.2, -0.5, h) * 0.7 * (1.0 - mossA));
 
-                // no line at the water: the two run into each other over a few centimetres of height, raggedly
-                float above = smoothstep(-0.04, 0.02, h + (noise2(w * 0.9 + 4.0) - 0.5) * 0.10);
-                float3 albedo = lerp(bed, bank, above);
+                // ---- the shore (Roma's brief for scene 3, 2026-11-12: "岸边应当很自然的过渡，不要有明显的 trim 割裂，而是
+                // 非常有层次感的过渡") ----
+                // There is no bank colour that meets a bed colour. From the bed up to the grass the ground goes through
+                // six layers, each laid over the one below with its own ragged, dragged edge, and each edge wanders
+                // up and down the slope by more than the layer is deep: on a shelving shore the layers run into one
+                // another over metres, tongues of each reaching into the next, above and below the waterline alike.
+                // The water's surface is nowhere one of the edges.
+                //   bed  →  pale shallows  →  wet margin  →  damp earth and moss  →  low yellow grass  →  grass
+                float dab = noise2(w * 3.1 + 2.0) * 0.6 + noise2(w * 7.3 + 11.0) * 0.4;              // the brush's drag at an edge
+                float hA = h + (noise2(w * 0.31 + 4.0) - 0.5) * 0.70 + (dab - 0.5) * 0.16;
+                float hB = h + (noise2(w * 0.27 + 44.0) - 0.5) * 0.60 + (dab - 0.5) * 0.14;
+                float hC = h + (noise2(w * 0.23 + 84.0) - 0.5) * 0.80 + (dab - 0.5) * 0.18;
+                float hD = h + (noise2(w * 0.19 + 124.0) - 0.5) * 1.00 + (dab - 0.5) * 0.22;
+                float hE = h + (noise2(w * 0.15 + 164.0) - 0.5) * 1.40 + (dab - 0.5) * 0.30;
+
+                float3 grass = _Grass.rgb * (0.86 + 0.28 * steps3(noise2(w * 0.3 + 31.0) * 0.6 + noise2(w * 0.8) * 0.4, 0.42, 0.60));
+                float3 lowGrass = _GrassLow.rgb * (0.90 + 0.22 * steps3(noise2(w * 0.45 + 51.0), 0.40, 0.62));
+                float3 earth = _Earth.rgb * (0.82 + 0.34 * steps3(noise2(w * 0.5 + 77.0), 0.40, 0.62));
+                float3 rock = stones(w, 0.55, 0.45) * 0.74;       // in the open sun the stone bank was the whitest thing in the frame
+                // what this stretch of shore is made of: grass to the water, bare earth, or stone
+                // (bare earth comes in blotches, not as one strip along the water: as a strip it was a trim again,
+                // run riv2a)
+                earthBank *= smoothstep(0.38, 0.62, noise2(w * 0.42 + 200.0) * 0.65 + noise2(w * 1.3 + 90.0) * 0.35);
+                float3 pale = lerp(bed, _Sand.rgb * 1.06, 0.55);
+                float3 wetCol = lerp(lerp(_MossDark.rgb * 1.1, _Earth.rgb * 0.62, earthBank), _Gap.rgb * 1.5, stoneBank);
+                float3 damp = lerp(lerp(_MossLight.rgb, earth, earthBank), rock, stoneBank);
+                // moss in blotches on the damp ground, whatever it is
+                damp = lerp(damp, _MossLight.rgb * 0.9, smoothstep(0.56, 0.58, noise2(w * 0.8 + 70.0)) * 0.8);
+
+                float3 albedo = bed;
+                albedo = lerp(albedo, pale, smoothstep(-0.55, -0.40, hA) * 0.8);
+                albedo = lerp(albedo, wetCol, smoothstep(-0.20, -0.02, hB) * 0.8);
+                albedo = lerp(albedo, damp, smoothstep(0.04, 0.26, hC));
+                albedo = lerp(albedo, lowGrass, smoothstep(0.36, 0.62, hD - stoneBank * 0.5));
+                albedo = lerp(albedo, grass, smoothstep(1.00, 1.25, hE - stoneBank * 0.6));
+                // flecks of the layer above lie on the layer below: pebbles on the wet margin, tufts on the earth
+                float fleck = step(0.70, hash21(floor(w * 2.6))) * (1.0 - smoothstep(0.18, 0.22, length(frac(w * 2.6) - 0.5)));
+                albedo = lerp(albedo, lerp(_StoneLight.rgb, _StoneDark.rgb, hash21(floor(w * 2.6) + 7.0)) * 0.9, fleck * smoothstep(-0.5, -0.2, hA) * (1.0 - smoothstep(0.2, 0.5, hC)) * 0.8);
+                albedo = lerp(albedo, lowGrass * 1.08, fleck * smoothstep(0.15, 0.3, hC) * (1.0 - smoothstep(0.5, 0.7, hD)) * 0.7);
 
                 // light: the cast shadow of the roof and the shore's own turn from the sun, soft
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);

@@ -26,6 +26,7 @@ namespace Lulu
         float stuckT, checkT; Vector3 lastPos; string targetName = "";
         int shot;
         float nextShot = 5f;
+        float shotEvery = 40f;          // -autopilot-shots <seconds of game time>: closer together, to look at one stretch
         StreamWriter log;
         float wPulse;
         float started;
@@ -42,6 +43,7 @@ namespace Lulu
             var a = go.AddComponent<Autopilot>();
             a.folder = f;
             if (float.TryParse(Arg("-autopilot-speed") ?? "", out float s)) a.speed = s;
+            if (float.TryParse(Arg("-autopilot-shots") ?? "", out float se) && se > 0.5f) a.shotEvery = se;
         }
 
         static string Arg(string name)
@@ -137,7 +139,7 @@ namespace Lulu
                 StartCoroutine(Shot("ch" + (int)G.chapter));
             }
             // one every 40 s of game time, whatever the speed: enough to lay a chapter out as a contact sheet
-            if (Time.time > nextShot) { nextShot = Time.time + 40f; StartCoroutine(Shot($"c{(int)G.chapter}_t{(int)Time.time:0000}")); }
+            if (Time.time > nextShot) { nextShot = Time.time + shotEvery; StartCoroutine(Shot($"c{(int)G.chapter}_t{(int)Time.time:0000}")); }
 
             // the only screens the game has, once each: pause and settings early on, the sound book once the hall has emptied a page
             if (!menusShot && !human && G.chapter == Chapter.Wasteland && G.swarm.Find(SoundKind.Hum) != null && !G.calibration.Busy && !LuluInput.Blocked)
