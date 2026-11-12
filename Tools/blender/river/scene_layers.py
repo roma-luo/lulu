@@ -66,7 +66,10 @@ PAD = [C(0.74, 0.86, 0.42), C(0.58, 0.80, 0.50), C(0.86, 0.88, 0.50), C(0.46, 0.
 LOW = [C(0.08, 0.44, 0.46), C(0.12, 0.52, 0.50), C(0.06, 0.36, 0.42), C(0.10, 0.48, 0.38)]
 MID = [C(0.20, 0.66, 0.54), C(0.30, 0.76, 0.62), C(0.34, 0.72, 0.38), C(0.16, 0.60, 0.60)]
 TALL = [C(0.66, 0.86, 0.30), C(0.80, 0.90, 0.36), C(0.48, 0.84, 0.44), C(0.56, 0.88, 0.62)]
-FAR = [C(0.12, 0.44, 0.48), C(0.16, 0.42, 0.56), C(0.26, 0.42, 0.64), C(0.34, 0.40, 0.66)]
+# (the far wall is where the light is: it was deep blue, a dark lid behind everything. In the light reference the
+# furthest things are the palest and warmest, and the darks are in front.)
+FAR = [C(0.52, 0.80, 0.42), C(0.66, 0.86, 0.46), C(0.44, 0.78, 0.56), C(0.74, 0.88, 0.52)]
+NEAR = [C(0.04, 0.40, 0.34), C(0.08, 0.44, 0.26), C(0.03, 0.34, 0.36)]      # deep, but green: a step darker they went to a muddy olive-black in the shade
 OLD = [C(0.78, 0.46, 0.20), C(0.66, 0.36, 0.16), C(0.84, 0.60, 0.26)]
 RUST = C(0.74, 0.44, 0.20)
 STEM = [C(0.58, 0.64, 0.24), C(0.32, 0.54, 0.32), C(0.22, 0.42, 0.40), C(0.70, 0.58, 0.24), C(0.50, 0.36, 0.20)]
@@ -415,7 +418,49 @@ def base_material(name, emit, rough=1.0):
     return m, bsdf, Nodes(m.node_tree)
 
 
-def plain_material(name, emit=0.3, patches=0.0, layer="Col"):
+def let_light_through(m, bsdf, colour, amount, tint=None):
+    """The light comes through it (Roma's light reference, 2026-11-12: flowers seen against the sun; a petal
+    alone glows, two petals over each other go deep, and what stands in front of the light is dark).
+    Part of the surface is a translucent sheet: the sun on its far side shows on this side, and the shadow of
+    whatever lies behind or above it shows through as a darker shape."""
+    # How: the light that falls on the far side of the sheet is worked out as if the surface were turned round
+    # (a diffuse surface with its normal reversed, read back as a colour: it has the sun, the sky and the
+    # shadows in it), tinted with the sheet's own colour, and given off on this side.
+    # (A translucent BSDF was tried first, run light1: in EEVEE it gave almost nothing, and every leaf seen
+    # against the sun was a dull olive.)
+    t = m.node_tree
+    n = Nodes(t)
+    geo = t.nodes.new("ShaderNodeNewGeometry")
+    flip = t.nodes.new("ShaderNodeVectorMath")
+    flip.operation = "SCALE"
+    flip.inputs["Scale"].default_value = -1.0
+    t.links.new(geo.outputs["Normal"], flip.inputs[0])
+    far_side = t.nodes.new("ShaderNodeBsdfDiffuse")
+    far_side.inputs["Color"].default_value = (1, 1, 1, 1)
+    t.links.new(flip.outputs["Vector"], far_side.inputs["Normal"])
+    seen = t.nodes.new("ShaderNodeShaderToRGB")
+    t.links.new(far_side.outputs[0], seen.inputs[0])
+    glow = t.nodes.new("ShaderNodeMix")
+    glow.data_type = "RGBA"
+    glow.blend_type = "MULTIPLY"
+    glow.inputs[0].default_value = 1.0
+    n.link(n.mix(0.30, colour, tint or C(1.0, 0.98, 0.42)), glow.inputs[6])
+    t.links.new(seen.outputs["Color"], glow.inputs[7])
+    # its own small light (the fill) plus what comes through
+    fill = bsdf.inputs["Emission Strength"].default_value
+    total = t.nodes.new("ShaderNodeMix")
+    total.data_type = "RGBA"
+    total.blend_type = "ADD"
+    total.inputs[0].default_value = 1.0
+    n.link(n.mix(1.0 - fill, colour, BLACK), total.inputs[6])
+    n.link(n.mix(1.0 - amount, glow.outputs[2], BLACK), total.inputs[7])
+    for link in list(bsdf.inputs["Emission Color"].links):
+        t.links.remove(link)
+    t.links.new(total.outputs[2], bsdf.inputs["Emission Color"])
+    bsdf.inputs["Emission Strength"].default_value = 1.0
+
+
+def plain_material(name, emit=0.3, patches=0.0, layer="Col", through=0.0, tint=None):
     """Vertex colour, broken into brush patches if asked."""
     m, bsdf, n = base_material(name, emit)
     vc = m.node_tree.nodes.new("ShaderNodeVertexColor")
@@ -429,10 +474,12 @@ def plain_material(name, emit=0.3, patches=0.0, layer="Col"):
         colour = n.mix(n.math("MULTIPLY", spot2, patches), colour, n.mix(0.2, colour, C(0.02, 0.10, 0.20)))
     m.node_tree.links.new(colour, bsdf.inputs["Base Color"])
     m.node_tree.links.new(colour, bsdf.inputs["Emission Color"])
+    if through > 0:
+        let_light_through(m, bsdf, colour, through, tint)
     return m
 
 
-def leaf_material(name, emit=0.32, back=RUST, back_amount=0.35, vein=0.6):
+def leaf_material(name, emit=0.07, back=RUST, back_amount=0.35, vein=0.6, through=0.5):
     """A painted leaf: the vertex colour is its tone; over it veins, a pale navel, a pale rim, brush patches and
     radial streaks. The underside goes towards `back` and its veins are darker instead of lighter."""
     m, bsdf, n = base_material(name, emit)
@@ -480,6 +527,8 @@ def leaf_material(name, emit=0.32, back=RUST, back_amount=0.35, vein=0.6):
     out = n.mix(geo.outputs["Backfacing"], front, under)
     t.links.new(out, bsdf.inputs["Base Color"])
     t.links.new(out, bsdf.inputs["Emission Color"])
+    if through > 0:
+        let_light_through(m, bsdf, out, through)
     return m
 
 
@@ -533,6 +582,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
 pads, low, mid_, tall, far, old_leaves = Batch("pads"), Batch("leaves_low"), Batch("leaves_mid"), Batch("leaves_tall"), Batch("leaves_far"), Batch("leaves_old")
+near_ = Batch("leaves_near")
 stems, flowers, balls, details = Batch("stems"), Batch("flowers"), Batch("balls"), Batch("details")
 float_bits, rings, fish, strokes, shafts, lights = Batch("on_the_water"), Batch("water_rings"), Batch("fish"), Batch("strokes"), Batch("light_shafts"), Batch("lights")
 
@@ -552,6 +602,12 @@ while y < Y1:
         # ---- reeds in clumps where the water opens
         if rnd.random() < 0.22:
             reeds(edge + side * R(-0.4, 3.5), y, rnd.randint(5, 14), R(0.9, 2.6))
+        # ---- the darks in front (the light reference: what stands nearest, between the eye and the light, is
+        # the deepest thing in the picture: dark leaves and dark buds, with the glow behind them)
+        if rnd.random() < 0.2:
+            standing_leaf(near_, edge + side * R(-0.4, 1.6), y, R(1.3, 2.9), R(1.0, 2.0), NEAR, tilt=0.5)
+        if rnd.random() < 0.035:
+            flower(edge + side * R(-0.3, 1.2), y, R(1.2, 2.6), R(0.4, 0.6), PETAL[3], bud=True)
         # ---- low leaves, a metre or so up: the deep blue-green skirt
         if rnd.random() < 0.6:
             standing_leaf(low, edge + side * R(0.4, 5.0), y, R(0.5, 1.7), R(0.7, 1.5), LOW, tilt=0.45, old=0.14)
@@ -600,8 +656,13 @@ while y < Y1:
     # ---- shafts of light across the stream, and points of light in the air
     if rnd.random() < 0.05 and y > 8:
         sx, w = cx + R(-5, 5), R(0.6, 1.6)
-        vs = [shafts.bm.verts.new(p) for p in ((sx - w, y, 0.02), (sx + w, y, 0.02), (sx + w * 2 + 5, y - 2, 16), (sx - w * 2 + 5, y - 2, 16))]
-        shafts.face(vs, [WHITE] * 4)
+        # soft at both edges and fading out towards the water (the vertex colour is how much of it there is):
+        # as plain quads they were hard-edged panes of glass standing in the stream, run light3
+        cols_ = [(-1.0, 0.0), (-0.35, 1.0), (0.35, 1.0), (1.0, 0.0)]
+        for k in range(3):
+            (a0, s0), (a1, s1) = cols_[k], cols_[k + 1]
+            vs = [shafts.bm.verts.new(p) for p in ((sx + a0 * w, y, 0.02), (sx + a1 * w, y, 0.02), (sx + a1 * w * 2 + 5, y - 2, 16), (sx + a0 * w * 2 + 5, y - 2, 16))]
+            shafts.face(vs, [C(0, 0, 0), C(0, 0, 0), C(s1, s1, s1), C(s0, s0, s0)])
     for _ in range(3):
         p = Vector((cx + R(-9, 9), y + R(-0.4, 0.4), R(0.3, 5.0)))
         s = R(0.012, 0.03)
@@ -610,20 +671,31 @@ while y < Y1:
         vs = [lights.bm.verts.new(p + Vector(o) * s) for o in ((0, 1, 0), (0, 0, 1), (0, -1, 0), (0, 0, -1))]
         lights.face(vs, [WHITE] * 4)
 
-near_leaf = leaf_material("leaf")
-for b in (pads, low, mid_, tall):
-    b.finish(near_leaf)
-far.finish(leaf_material("leaf_far", emit=0.20, back=C(0.16, 0.26, 0.40), back_amount=0.6, vein=0.35))
-old_leaves.finish(leaf_material("leaf_old", emit=0.30, back=C(0.50, 0.26, 0.12), back_amount=0.4, vein=0.5))
-stems.finish(plain_material("stem", emit=0.25))
-flowers.finish(plain_material("flower", emit=0.55))
-balls.finish(plain_material("ball", emit=0.30, patches=0.35))
-details.finish(plain_material("detail", emit=0.3), smooth=False)
-float_bits.finish(plain_material("on_the_water", emit=0.35), smooth=False)
+# each layer lets through as much light as its place in the picture asks: the darks in front almost none, the
+# tall leaves at the back most of it
+near_.finish(leaf_material("leaf_near", emit=0.03, through=0.12, vein=0.3, back=C(0.05, 0.20, 0.16), back_amount=0.5))
+low.finish(leaf_material("leaf_low", emit=0.04, through=0.22, vein=0.45))
+pads.finish(leaf_material("leaf_pad", emit=0.06, through=0.45))
+mid_.finish(leaf_material("leaf_mid", emit=0.05, through=0.5))
+tall.finish(leaf_material("leaf_tall", emit=0.06, through=0.65))
+# (the light, second pass: almost nothing shines by itself any more. The first two versions gave every leaf a
+# third of its colour as its own light, which is why nothing had a lit side and a shaded side.)
+far.finish(leaf_material("leaf_far", emit=0.10, back=C(0.60, 0.80, 0.40), back_amount=0.3, vein=0.35, through=0.6))
+old_leaves.finish(leaf_material("leaf_old", emit=0.06, back=C(0.50, 0.26, 0.12), back_amount=0.4, vein=0.5, through=0.45))
+stems.finish(plain_material("stem", emit=0.05))
+flowers.finish(plain_material("flower", emit=0.10, through=0.6, tint=C(1.0, 0.62, 0.66)))
+balls.finish(plain_material("ball", emit=0.06, patches=0.35))
+details.finish(plain_material("detail", emit=0.06, through=0.3), smooth=False)
+float_bits.finish(plain_material("on_the_water", emit=0.12), smooth=False)
 rings.finish(glow_material("water_ring", C(0.92, 0.99, 0.97), 0.9), smooth=False)
 fish.finish(plain_material("fish", emit=0.3), smooth=False)
 strokes.finish(plain_material("stroke", emit=0.5, patches=0.6), smooth=False)
-shafts.finish(glow_material("light_shaft", C(1.0, 0.98, 0.82), 1.2, alpha=0.10), smooth=False)
+shaft_mat = glow_material("light_shaft", C(1.0, 0.98, 0.82), 1.2, alpha=0.09)
+_vc = shaft_mat.node_tree.nodes.new("ShaderNodeVertexColor")
+_vc.layer_name = "Col"
+_amount = Nodes(shaft_mat.node_tree).math("MULTIPLY", _vc.outputs["Color"], 0.09)
+shaft_mat.node_tree.links.new(_amount, next(nd for nd in shaft_mat.node_tree.nodes if nd.type == "BSDF_PRINCIPLED").inputs["Alpha"])
+shafts.finish(shaft_mat, smooth=True)
 lights.finish(glow_material("light_point", C(1.0, 0.78, 0.40), 9.0), smooth=False)
 
 # the water: one sheet under everything (there is no land)
@@ -696,23 +768,36 @@ except Exception as e:                                                          
     print("[scene_layers] props:", e)
 
 # ---------------------------------------------------------------- light and air
+# The light (Roma's light reference): the sun stands ahead of the boat and fairly low, so everything is seen
+# against it. What it passes through glows (leaves, petals); what faces us is in shade, lit only by the sky,
+# cool and deep; shadows of the leaves above lie across the leaves below. The sky is a clear blue with soft
+# cloud, and the distance is pale warm light.
 world = bpy.data.worlds.new("air")
 world.use_nodes = True
-bg = world.node_tree.nodes["Background"]
-bg.inputs["Color"].default_value = C(0.80, 0.93, 0.90)
-bg.inputs["Strength"].default_value = 0.9
+wt = world.node_tree
+wn = Nodes(wt)
+bg = wt.nodes["Background"]
+tc = wt.nodes.new("ShaderNodeTexCoord")
+sepw = wt.nodes.new("ShaderNodeSeparateXYZ")
+wt.links.new(tc.outputs["Generated"], sepw.inputs[0])
+up = wn.ramp(sepw.outputs[2], 0.0, 0.7)
+sky = wn.mix(up, C(0.78, 0.92, 0.94), C(0.36, 0.66, 0.92))
+cloud = wn.ramp(wn.noise(wn.xyz(sepw.outputs[0], wn.math("MULTIPLY", sepw.outputs[1], 1.0), wn.math("MULTIPLY", sepw.outputs[2], 3.0)), 2.6, 4.0), 0.52, 0.62)
+sky = wn.mix(wn.math("MULTIPLY", cloud, 0.8), sky, C(0.98, 0.99, 1.0))
+wt.links.new(sky, bg.inputs["Color"])
+bg.inputs["Strength"].default_value = 0.5           # (0.75 filled the shade in: the leaves in front were a milky grey-green, run light2)
 scene.world = world
-world.mist_settings.start = 8.0
-world.mist_settings.depth = 85.0
+world.mist_settings.start = 10.0
+world.mist_settings.depth = 90.0
 world.mist_settings.falloff = "QUADRATIC"
 
 sun = bpy.data.lights.new("sun", "SUN")
-sun.energy = 3.4
-sun.color = (1.0, 0.96, 0.82)
-sun.angle = math.radians(2)
+sun.energy = 6.5
+sun.color = (1.0, 0.93, 0.74)
+sun.angle = math.radians(1.5)
 so = bpy.data.objects.new("sun", sun)
 scene.collection.objects.link(so)
-so.rotation_euler = (math.radians(52), 0, math.radians(200))        # high, from ahead and a little to the right
+so.rotation_euler = (math.radians(62), 0, math.radians(192))        # ahead of the boat, a little to the right, 28 degrees up
 
 cam = bpy.data.cameras.new("boat_cam")
 cam.sensor_fit = "VERTICAL"
@@ -747,11 +832,21 @@ rl.scene = scene
 # the air: with distance everything goes to one pale blue-green
 air = g.nodes.new("ShaderNodeMix")
 air.data_type = "RGBA"
-air.inputs[7].default_value = C(0.74, 0.90, 0.90)
+air.inputs[7].default_value = C(0.88, 0.95, 0.70)          # pale warm light, not a cool mist
 scale = g.nodes.new("ShaderNodeMath")
 scale.operation = "MULTIPLY"
 scale.inputs[1].default_value = 0.80
-g.links.new(rl.outputs["Mist"], scale.inputs[0])
+# (not the sky: the air's colour laid over it turned the blue sky yellow-green, run light1)
+bpy.context.view_layer.use_pass_z = True
+near = g.nodes.new("ShaderNodeMath")
+near.operation = "LESS_THAN"
+near.inputs[1].default_value = 380.0
+g.links.new(rl.outputs["Depth"], near.inputs[0])
+solid = g.nodes.new("ShaderNodeMath")
+solid.operation = "MULTIPLY"
+g.links.new(rl.outputs["Mist"], solid.inputs[0])
+g.links.new(near.outputs[0], solid.inputs[1])
+g.links.new(solid.outputs[0], scale.inputs[0])
 g.links.new(scale.outputs[0], air.inputs[0])
 g.links.new(rl.outputs["Image"], air.inputs[6])
 last = air.outputs[2]
