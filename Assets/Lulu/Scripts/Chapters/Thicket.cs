@@ -45,7 +45,7 @@ namespace Lulu
             new Color(1.22f, 1.22f, 0.62f),     // yellow-green, the sun in it
         };
 
-        int grass0, cattail0, leaf0, leafCount;
+        int grass0, cattail0, leaf0, leafCount, flower0, flowerCount;
 
         void Awake()
         {
@@ -54,21 +54,43 @@ namespace Lulu
             leaf0 = kinds.Count;
             foreach (var id in new[] { "plant_lotus_leaf", "plant_lotus_leaf_b", "plant_lotus_leaf_c", "plant_lotus_leaf_d", "plant_lotus_leaf_e" }) Add(id);
             leafCount = kinds.Count - leaf0;
+            flower0 = kinds.Count; Add("plant_lotus_flower", true); Add("plant_lotus_bud", true);
+            flowerCount = kinds.Count - flower0;
             if (kinds.Count == 0) { enabled = false; return; }
             lists = new List<Matrix4x4>[kinds.Count];
             for (int i = 0; i < lists.Length; i++) lists[i] = new List<Matrix4x4>(256);
             Generate();
         }
 
+        // The flowers among them (Roma's colour reference, 2026-11-12: red and pink flowers seen from below with the
+        // light coming through the petals, dark buds in front): the low ones a deep crimson, the middle ones rose,
+        // the tall ones a pale pink full of light.
+        static readonly Color[] FlowerTones =
+        {
+            // (the model's own colour is peach: the blue is needed or they come out orange and scarlet, run riv4)
+            new Color(0.60f, 0.12f, 0.36f),
+            new Color(1.00f, 0.40f, 0.80f),
+            new Color(1.05f, 0.70f, 1.02f),
+        };
+
         // every asset comes in three tones: kinds are stored tone by tone, three in a row
-        void Add(string id)
+        void Add(string id, bool flower = false)
         {
             if (!AssetLibrary.Mesh(id, out var mesh, out var mat, out var toRoot)) return;
             Color baseCol = mat.HasProperty("_BaseColor") ? mat.GetColor("_BaseColor") : Color.white;
             for (int t = 0; t < 3; t++)
             {
                 var m = new Material(mat) { enableInstancing = true };
-                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(baseCol.r * Tones[t].r, baseCol.g * Tones[t].g, baseCol.b * Tones[t].b, baseCol.a));
+                Color tone = flower ? FlowerTones[t] : Tones[t];
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(baseCol.r * tone.r, baseCol.g * tone.g, baseCol.b * tone.b, baseCol.a));
+                if (flower)
+                {
+                    if (m.HasProperty("_Translucency")) m.SetFloat("_Translucency", t == 0 ? 0.3f : 1.4f);
+                    if (m.HasProperty("_TransTint")) m.SetColor("_TransTint", new Color(1f, 0.55f, 0.78f));
+                    if (m.HasProperty("_ShadeTint")) m.SetColor("_ShadeTint", t == 0 ? new Color(1.0f, 0.9f, 1.0f) : new Color(1.6f, 1.4f, 1.6f));
+                    kinds.Add(new Kind { mesh = mesh, mat = m, toRoot = toRoot });
+                    continue;
+                }
                 // the tall ones glow with the sun behind them; the low ones stay deep
                 if (m.HasProperty("_Translucency")) m.SetFloat("_Translucency", t == 2 ? 1.2f : t == 1 ? 0.4f : 0f);
                 if (m.HasProperty("_Patch")) m.SetFloat("_Patch", 0.3f);
@@ -106,7 +128,18 @@ namespace Lulu
                 double pick = rnd.NextDouble();
                 var p = new Plant { root = new Vector3(x, y - 0.06f, z), yaw = R(0f, 360f), phase = R(0f, 6.28f) };
                 int tone;
-                if (hasLeaf && pick < 0.24)
+                if (flowerCount > 0 && pick > 0.80)
+                {
+                    // flowers on stems two to four times his height: he looks up at them from underneath
+                    float tall = R(1.4f, 4.6f);
+                    tone = tall > 3.3f ? 2 : tall > 2.2f ? 1 : 0;
+                    int which = rnd.Next(flowerCount / 3);
+                    var k = kinds[flower0 + which * 3]; float h = Mathf.Max(k.mesh.bounds.size.y, 0.1f);
+                    float s = tall / h;
+                    p.scale = new Vector3(s * 1.5f, s, s * 1.5f);            // wider than the model: a bigger head for its height
+                    p.kind = flower0 + which * 3 + tone;
+                }
+                else if (hasLeaf && pick < 0.24)
                 {
                     // a lotus leaf on its stem: the model is 4.9 m tall with a leaf 2.5 m in radius
                     float tall = R(1.5f, 4.2f), wide = R(0.5f, 1.15f);

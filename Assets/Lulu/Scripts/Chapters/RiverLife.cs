@@ -57,12 +57,19 @@ namespace Lulu
             // copy of the material: the shade on them is lifted, and it keeps their hue without deepening it.
             if (hasFlower) flowerMat = Pale(flowerMat);
             if (hasBud) budMat = Pale(budMat);
-            // flowers in drifts of colour: cream, coral, violet-pink, and now and then yellow
+            // flowers in drifts of colour: pale pink, rose, crimson, and now and then cream
             flowerMats = new Material[FlowerTone.Length]; budMats = new Material[FlowerTone.Length];
             for (int i = 0; i < FlowerTone.Length; i++)
             {
                 if (hasFlower) flowerMats[i] = Tinted(flowerMat, FlowerTone[i]);
                 if (hasBud) budMats[i] = Tinted(budMat, FlowerTone[i]);
+                // the light comes through the petals
+                foreach (var fm in new[] { flowerMats[i], budMats[i] })
+                {
+                    if (fm == null || i == 3) continue;
+                    if (fm.HasProperty("_Translucency")) fm.SetFloat("_Translucency", 1.2f);
+                    if (fm.HasProperty("_TransTint")) fm.SetColor("_TransTint", new Color(1f, 0.55f, 0.78f));
+                }
             }
             leafMats = new Material[leafModels.Count * LeafTones];
             leafLists = new List<Matrix4x4>[leafModels.Count * LeafTones];
@@ -118,7 +125,10 @@ namespace Lulu
         };
         Material[] leafMats;                    // [model * LeafTones + tone]
         List<Matrix4x4>[] leafLists;
-        static readonly Color[] FlowerTone = { Color.white, new Color(1.0f, 0.56f, 0.50f), new Color(0.96f, 0.58f, 1.0f), new Color(1.0f, 0.86f, 0.42f) };
+        // (Roma's colour reference, 2026-11-12: red and pink flowers with the light through their petals. They were
+        // cream, coral, violet-pink and yellow for an hour: four hues. Now one family: pale pink, rose, crimson,
+        // and now and then the old cream.)
+        static readonly Color[] FlowerTone = { new Color(1.0f, 0.74f, 1.05f), new Color(1.0f, 0.42f, 0.82f), new Color(0.78f, 0.15f, 0.46f), Color.white };      // (the model's own colour is peach: without the blue these came out orange and scarlet, run riv4)
         Material[] flowerMats, budMats;
         readonly List<Matrix4x4>[] flowerLists = { new List<Matrix4x4>(512), new List<Matrix4x4>(512), new List<Matrix4x4>(512), new List<Matrix4x4>(512) };
         readonly List<Matrix4x4>[] budLists = { new List<Matrix4x4>(512), new List<Matrix4x4>(512), new List<Matrix4x4>(512), new List<Matrix4x4>(512) };
@@ -685,7 +695,7 @@ namespace Lulu
                 if (bud ? hasBud : hasFlower)
                 {
                     Quaternion turned = rot * Quaternion.Euler(0f, i * 73f, 0f);
-                    // the colour comes in drifts along the banks: a reach of coral, a reach of violet, cream between
+                    // the colour comes in drifts along the banks: a reach of rose, a reach of crimson, pale pink between
                     float drift = Mathf.PerlinNoise(p.z * 0.021f + 5f, p.x * 0.03f + 2f);
                     int tone = drift < 0.40f ? 1 : drift > 0.60f ? 2 : 0;
                     if (i % 11 == 0) tone = 3; else if (i % 5 == 0) tone = 0;
