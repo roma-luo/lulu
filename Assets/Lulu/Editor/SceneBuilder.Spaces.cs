@@ -814,6 +814,7 @@ namespace Lulu.EditorTools
                 GB.Box(boatGo.transform, "Hull", boatGo.transform.position + Vector3.up * 0.1f, new Vector3(1.3f, 0.4f, 3f), GB.Wood, null, false);
                 GB.Box(boatGo.transform, "Bench", boatGo.transform.position + new Vector3(0, 0.3f, -0.3f), new Vector3(1.1f, 0.06f, 0.35f), new Color(0.55f, 0.4f, 0.28f), null, false);
             }
+            // (0.08: on the floorboards, which lie at 0.235 in the model, 0.075 here; see boat.py FLOOR)
             var seat = new GameObject("Seat").transform; seat.SetParent(boatGo.transform, false); seat.position = boatGo.transform.position + new Vector3(0, 0.08f, -0.35f);
             var bow = new GameObject("Bow").transform; bow.SetParent(boatGo.transform, false); bow.position = boatGo.transform.position + new Vector3(0, 0.3f, 1.2f);
             var boat = boatGo.AddComponent<Boat>();

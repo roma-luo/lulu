@@ -35,6 +35,12 @@ MonoBehaviour:
     prefab: {fileID: 8467187524734261702, guid: 2d75124e619381649864ee404faa397a, type: 3}
   - id: env_puddle_b
     prefab: {fileID: 4272937181939086515, guid: 8285e029e74632b4388c5c52bc3feed1, type: 3}
+  - id: env_river_stone
+    prefab: {fileID: 6860255705846052516, guid: 78b599c6bf913144c9d838166da5d510, type: 3}
+  - id: env_river_stone_b
+    prefab: {fileID: 183261361674598185, guid: ca8776a463eca3547a8336c4a3b72893, type: 3}
+  - id: env_river_stone_c
+    prefab: {fileID: 2576538098057093188, guid: 7db59c1eb9d92a047b9402ce16252dec, type: 3}
   - id: env_rock
     prefab: {fileID: 8763961879494295291, guid: 1ea3f3c3da9f76840b56238c8de7f0ac, type: 3}
   - id: env_rock_b
@@ -47,6 +53,10 @@ MonoBehaviour:
     prefab: {fileID: 4024047600888625370, guid: 2aa96910b7abe64409385dbf05a3cffd, type: 3}
   - id: fx_light_shaft
     prefab: {fileID: 2821979549656698229, guid: bf1e4c21e4fc0ec43a35e157d2d3bfc0, type: 3}
+  - id: plant_bed_moss
+    prefab: {fileID: 349497097127499109, guid: 0da2e566ef969b942a89bf1b75a56156, type: 3}
+  - id: plant_bed_moss_b
+    prefab: {fileID: 4410332257270552081, guid: aefeba1070ba3284f896b9f563934f7e, type: 3}
   - id: plant_cattail
     prefab: {fileID: 3288967771919012010, guid: 8838421a8a6ef8448af325fcf876c500, type: 3}
   - id: plant_cattail_b
@@ -91,6 +101,12 @@ MonoBehaviour:
     prefab: {fileID: 4994206898505312699, guid: e578ee314bbb97c49b47df0e73f98ea6, type: 3}
   - id: plant_vine_b
     prefab: {fileID: 5001343592364579247, guid: 714919ea24372a645aebb2245411991c, type: 3}
+  - id: plant_water_weed
+    prefab: {fileID: 450490846655256447, guid: 1d1b7dd515b548b47b9d322f5050923a, type: 3}
+  - id: plant_water_weed_b
+    prefab: {fileID: 4772946803548540304, guid: e470ee4000d7bb347b1bdccba310525f, type: 3}
+  - id: plant_water_weed_c
+    prefab: {fileID: 3536016270588655461, guid: 65fe2adbe2c1d414ca393e4c1a4928d4, type: 3}
   - id: prop_boat
     prefab: {fileID: 6632002397418122939, guid: d23441b6f8b66ff4ca0d789353f947fb, type: 3}
   - id: prop_book_open

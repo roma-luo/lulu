@@ -31,12 +31,17 @@
 | env_library_rotunda | env | `Assets/Lulu/Prefabs/env/env_library_rotunda.prefab` | `Assets/Art/Generated/env/env_library_rotunda_v1.fbx` | v1 | `Tools/blender/library/rotunda.py` | 5352 |
 | env_puddle | env | `Assets/Lulu/Prefabs/env/env_puddle.prefab` | `Assets/Art/Generated/env/env_puddle_v1.fbx` | v1 | `Tools/blender/hall/puddle.py` | 120 |
 | env_puddle_b | env | `Assets/Lulu/Prefabs/env/env_puddle_b.prefab` | `Assets/Art/Generated/env/env_puddle_b_v1.fbx` | v1 | `Tools/blender/hall/puddle.py` | 120 |
+| env_river_stone | env | `Assets/Lulu/Prefabs/env/env_river_stone.prefab` | `Assets/Art/Generated/env/env_river_stone_v1.fbx` | v1 | `Tools/blender/river/river_stone.py` | 142 |
+| env_river_stone_b | env | `Assets/Lulu/Prefabs/env/env_river_stone_b.prefab` | `Assets/Art/Generated/env/env_river_stone_b_v1.fbx` | v1 | `Tools/blender/river/river_stone.py` | 124 |
+| env_river_stone_c | env | `Assets/Lulu/Prefabs/env/env_river_stone_c.prefab` | `Assets/Art/Generated/env/env_river_stone_c_v1.fbx` | v1 | `Tools/blender/river/river_stone.py` | 138 |
 | env_rock | env | `Assets/Lulu/Prefabs/env/env_rock.prefab` | `Assets/Art/Generated/env/env_rock_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 172 |
 | env_rock_b | env | `Assets/Lulu/Prefabs/env/env_rock_b.prefab` | `Assets/Art/Generated/env/env_rock_b_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 158 |
 | env_rock_c | env | `Assets/Lulu/Prefabs/env/env_rock_c.prefab` | `Assets/Art/Generated/env/env_rock_c_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 150 |
 | env_tower | env | `Assets/Lulu/Prefabs/env/env_tower.prefab` | `Assets/Art/Generated/env/env_tower_v1.fbx` | v1 | `Tools/blender/tower/tower.py` | 7774 |
 | fx_light_pool | fx | `Assets/Lulu/Prefabs/fx/fx_light_pool.prefab` | `Assets/Art/Generated/fx/fx_light_pool_v1.fbx` | v1 | `Tools/blender/common/light_pool.py` | 140 |
 | fx_light_shaft | fx | `Assets/Lulu/Prefabs/fx/fx_light_shaft.prefab` | `Assets/Art/Generated/fx/fx_light_shaft_v1.fbx` | v1 | `Tools/blender/common/light_shaft.py` | 60 |
+| plant_bed_moss | plant | `Assets/Lulu/Prefabs/plant/plant_bed_moss.prefab` | `Assets/Art/Generated/plant/plant_bed_moss_v1.fbx` | v1 | `Tools/blender/river/water_weed.py` | 66 |
+| plant_bed_moss_b | plant | `Assets/Lulu/Prefabs/plant/plant_bed_moss_b.prefab` | `Assets/Art/Generated/plant/plant_bed_moss_b_v1.fbx` | v1 | `Tools/blender/river/water_weed.py` | 66 |
 | plant_cattail | plant | `Assets/Lulu/Prefabs/plant/plant_cattail.prefab` | `Assets/Art/Generated/plant/plant_cattail_v1.fbx` | v1 | `Tools/blender/river/cattail.py` | 227 |
 | plant_cattail_b | plant | `Assets/Lulu/Prefabs/plant/plant_cattail_b.prefab` | `Assets/Art/Generated/plant/plant_cattail_b_v1.fbx` | v1 | `Tools/blender/river/cattail.py` | 266 |
 | plant_cypress | plant | `Assets/Lulu/Prefabs/plant/plant_cypress.prefab` | `Assets/Art/Generated/plant/plant_cypress_v1.fbx` | v1 | `Tools/blender/library/cypress.py` | 984 |
@@ -59,7 +64,10 @@
 | plant_moss_mound_b | plant | `Assets/Lulu/Prefabs/plant/plant_moss_mound_b.prefab` | `Assets/Art/Generated/plant/plant_moss_mound_b_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 320 |
 | plant_vine | plant | `Assets/Lulu/Prefabs/plant/plant_vine.prefab` | `Assets/Art/Generated/plant/plant_vine_v1.fbx` | v1 | `Tools/blender/library/vine.py` | 668 |
 | plant_vine_b | plant | `Assets/Lulu/Prefabs/plant/plant_vine_b.prefab` | `Assets/Art/Generated/plant/plant_vine_b_v1.fbx` | v1 | `Tools/blender/library/vine.py` | 954 |
-| prop_boat | prop | `Assets/Lulu/Prefabs/prop/prop_boat.prefab` | `Assets/Art/Generated/prop/prop_boat_v1.fbx` | v1 | `Tools/blender/river/boat.py` | 876 |
+| plant_water_weed | plant | `Assets/Lulu/Prefabs/plant/plant_water_weed.prefab` | `Assets/Art/Generated/plant/plant_water_weed_v1.fbx` | v1 | `Tools/blender/river/water_weed.py` | 112 |
+| plant_water_weed_b | plant | `Assets/Lulu/Prefabs/plant/plant_water_weed_b.prefab` | `Assets/Art/Generated/plant/plant_water_weed_b_v1.fbx` | v1 | `Tools/blender/river/water_weed.py` | 154 |
+| plant_water_weed_c | plant | `Assets/Lulu/Prefabs/plant/plant_water_weed_c.prefab` | `Assets/Art/Generated/plant/plant_water_weed_c_v1.fbx` | v1 | `Tools/blender/river/water_weed.py` | 44 |
+| prop_boat | prop | `Assets/Lulu/Prefabs/prop/prop_boat.prefab` | `Assets/Art/Generated/prop/prop_boat_v1.fbx` | v1 | `Tools/blender/river/boat.py` | 1044 |
 | prop_book_open | prop | `Assets/Lulu/Prefabs/prop/prop_book_open.prefab` | `Assets/Art/Generated/prop/prop_book_open_v1.fbx` | v1 | `Tools/blender/library/table.py` | 32 |
 | prop_fish | prop | `Assets/Lulu/Prefabs/prop/prop_fish.prefab` | `Assets/Art/Generated/prop/prop_fish_v1.fbx` | v1 | `Tools/blender/river/fish.py` | 125 |
 | prop_oar | prop | `Assets/Lulu/Prefabs/prop/prop_oar.prefab` | `Assets/Art/Generated/prop/prop_oar_v1.fbx` | v1 | `Tools/blender/river/oar.py` | 132 |
@@ -74,7 +82,13 @@
 | --- | --- | --- | --- |
 | plant_lotus_leaf、_b、_c | 30_River：荷叶顶和岸边立叶（`RiverLife` 按 ID 实例化） | 约 2000 | 草模：三种变体，已接进游戏 |
 | plant_lotus_flower、plant_lotus_bud | 30_River：两岸（`RiverLife` 按 ID 实例化） | 约 3000 | 草模：已接进游戏 |
-| prop_boat | 30_River：小木船（`SceneBuilder.BuildRiver` 放的 Prefab 实例） | 1 | 草模：已接进游戏 |
+| plant_lotus_leaf_d、_e | 30_River：同上，第三版荷叶新增的两种变体 | 同上 | 草模：已接进游戏 |
+| plant_lily_pad、_b | 30_River：水面的浮叶，沿两岸成片（`RiverLife`） | 约 3000 | 草模：已接进游戏 |
+| env_river_stone、_b、_c | 30_River：河床上的石子和岸边露出水面的大石（`RiverLife`）；`_c` 顶上有苔 | 约 4000 | 草模：已接进游戏 |
+| plant_water_weed、_b、_c | 30_River：河床上的水草丛，随水流摆（`RiverLife`）；`_c` 是宽叶 | 约 1000 | 草模：已接进游戏 |
+| plant_bed_moss、_b | 30_River：河床上的苔藓片（`RiverLife`） | 约 1000 | 草模：已接进游戏 |
+| prop_fish | 30_River：鱼群（`RiverLife`，深色和少量浅色两种材质）；跃出水面的那条（`FishLeap`） | 约 1300 | 草模：已接进游戏 |
+| prop_boat | 30_River：小木船（`SceneBuilder.BuildRiver` 放的 Prefab 实例）；船底有一层底板，高过水面 | 1 | 草模：已接进游戏 |
 | prop_oar | 30_River：船两边的桨（`BuildRiver` 放的 Prefab 实例，`Boat.Oars` 摆动）。轴心在搁在船舷上的那一点，不在底面 | 2 | 草模：已接进游戏 |
 | plant_cypress、_b | 20_Library：图书馆两侧和场地两边的柏树排、草地上零散几棵（`BuildLibrary`） | 约 150 | 草模：已接进游戏 |
 | char_lulu | 00_Boot | 1 | Eva 的 `Assets/Art/Incoming/char_lulu_v02.fbx` 在用（走 ArtSlots）；按 STYLE §6 重做是 M3-5 |

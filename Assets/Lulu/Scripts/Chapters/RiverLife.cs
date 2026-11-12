@@ -74,10 +74,29 @@ namespace Lulu
         readonly List<Vector4> shaftFeet = new List<Vector4>();          // xyz = where it lands on the water, w = its width
         Mesh flowerMesh, budMesh; Material flowerMat, budMat; Matrix4x4 flowerRoot, budRoot; bool hasFlower, hasBud;
 
-        readonly Mesh[] stoneMesh = new Mesh[2];
-        readonly Matrix4x4[] stoneRoot = new Matrix4x4[2];
+        readonly Mesh[] stoneMesh = new Mesh[3];
+        readonly Matrix4x4[] stoneRoot = new Matrix4x4[3];
         Material stoneMat; bool hasStone;
-        readonly List<Matrix4x4>[] stoneLists = { new List<Matrix4x4>(2048), new List<Matrix4x4>(2048) };
+        readonly List<Matrix4x4>[] stoneLists = { new List<Matrix4x4>(2048), new List<Matrix4x4>(2048), new List<Matrix4x4>(2048) };
+
+        // under the water (Roma, 2026-11-11: "能看到下面的鱼群和下面这些石子和一些隐隐约约的海草"): weed that leans with the
+        // current, patches of moss on the bed, fish in schools
+        struct Weed { public Vector3 pos; public float yaw; public Vector3 scale; public int v; }
+        readonly List<Weed> weeds = new List<Weed>();
+        readonly Mesh[] weedMesh = new Mesh[3];
+        readonly Matrix4x4[] weedRoot = new Matrix4x4[3];
+        readonly List<Matrix4x4>[] weedLists = { new List<Matrix4x4>(512), new List<Matrix4x4>(512), new List<Matrix4x4>(512) };
+        Material weedMat; bool hasWeed;
+        readonly Mesh[] bedMossMesh = new Mesh[2];
+        readonly Matrix4x4[] bedMossRoot = new Matrix4x4[2];
+        readonly List<Matrix4x4>[] bedMossLists = { new List<Matrix4x4>(2048), new List<Matrix4x4>(2048) };
+        Material bedMossMat; bool hasBedMoss;
+
+        struct School { public float z, across, speed, phase; public int first, count; }
+        struct Swimmer { public Vector3 off; public float size, depth; public bool pale; }
+        School[] schools; Swimmer[] swimmers;
+        Mesh fishMesh; Matrix4x4 fishRoot; Material fishDarkMat, fishPaleMat; bool hasFish;
+        Boat boat;
         readonly Mesh[] mossMesh = new Mesh[2], grassMesh = new Mesh[2];
         readonly Matrix4x4[] mossRoot = new Matrix4x4[2], grassRoot = new Matrix4x4[2];
         Material mossMat, grassMat; bool hasMoss, hasGrass;
@@ -92,6 +111,17 @@ namespace Lulu
             if (m.HasProperty("_ShadeTint")) m.SetColor("_ShadeTint", new Color(2.6f, 2.3f, 2.2f));
             if (m.HasProperty("_ShadeDeepen")) m.SetFloat("_ShadeDeepen", 0.15f);
             if (m.HasProperty("_Patch")) m.SetFloat("_Patch", 0.12f);
+            return m;
+        }
+
+        /// <summary>A copy of a model's material for things that live under the roof's shade and under water:
+        /// the shade on them is lifted so they stay readable against the pale bed.</summary>
+        static Material UnderWater(Material source)
+        {
+            var m = new Material(source) { enableInstancing = true };
+            if (m.HasProperty("_ShadeTint")) m.SetColor("_ShadeTint", new Color(1.5f, 1.55f, 1.35f));
+            if (m.HasProperty("_ShadeDeepen")) m.SetFloat("_ShadeDeepen", 0.1f);
+            if (m.HasProperty("_AirMax")) m.SetFloat("_AirMax", 0.5f);
             return m;
         }
 
@@ -296,34 +326,125 @@ namespace Lulu
             // The water is clear (Roma, 2026-11-11): what lies under it is half the picture. Pebbles scattered over
             // the pale sand, thicker towards the banks, with here and there a few bigger stones together. They are
             // the things the eye measures the water's depth by.
-            hasStone = AssetLibrary.Mesh("env_rock", out stoneMesh[0], out var stoneShared, out stoneRoot[0]) & AssetLibrary.Mesh("env_rock_b", out stoneMesh[1], out _, out stoneRoot[1]);
+            // (env_river_stone: pale flat-topped stones of a few planes, made to be seen from above through the
+            // water. The wasteland's env_rock, tinted dark, was a scatter of dark blobs.)
+            hasStone = AssetLibrary.Mesh("env_river_stone", out stoneMesh[0], out var stoneShared, out stoneRoot[0]) & AssetLibrary.Mesh("env_river_stone_b", out stoneMesh[1], out _, out stoneRoot[1]) & AssetLibrary.Mesh("env_river_stone_c", out stoneMesh[2], out _, out stoneRoot[2]);
             if (hasStone)
             {
-                // their own copy of the material: under the roof's shade they stay readable, a step darker than the sand
+                // their own copy of the material: under the roof's shade they stay readable
                 stoneMat = new Material(stoneShared) { enableInstancing = true };
-                stoneMat.SetColor("_BaseColor", new Color(0.62f, 0.70f, 0.58f));
                 if (stoneMat.HasProperty("_ShadeTint")) stoneMat.SetColor("_ShadeTint", new Color(1.5f, 1.5f, 1.35f));
                 if (stoneMat.HasProperty("_ShadeDeepen")) stoneMat.SetFloat("_ShadeDeepen", 0.1f);
                 if (stoneMat.HasProperty("_AirMax")) stoneMat.SetFloat("_AirMax", 0.5f);
-                for (float z = z0; z < z1; z += 0.55f)
+                for (float z = z0; z < z1; z += 0.4f)
                 {
                     float hw = RiverCourse.HalfWidth(z);
                     Vector3 t = RiverCourse.Tangent(z), right = new Vector3(t.z, 0f, -t.x);
                     float u = R(-1f, 1f);
                     u = Mathf.Sign(u) * Mathf.Pow(Mathf.Abs(u), 0.6f);                 // more of them towards the banks
-                    Vector3 p = RiverCourse.Center(z + R(0f, 0.55f)) + right * (u * hw);
-                    bool cluster = rnd.NextDouble() < 0.07;
+                    Vector3 p = RiverCourse.Center(z + R(0f, 0.4f)) + right * (u * hw);
+                    bool cluster = rnd.NextDouble() < 0.12;
                     int count = cluster ? rnd.Next(3, 6) : 1;
                     for (int k = 0; k < count; k++)
                     {
                         Vector3 q = p + (k == 0 ? Vector3.zero : new Vector3(R(-1.1f, 1.1f), 0f, R(-1.1f, 1.1f)));
-                        float s = cluster && k < 2 ? R(0.5f, 1.1f) : R(0.10f, 0.34f);
+                        float s = cluster && k < 2 ? R(0.6f, 1.2f) : R(0.14f, 0.5f);
                         q.y = RiverCourse.GroundHeight(q.x, q.z) - 0.05f * s;
                         if (q.y > RiverCourse.WaterY - 0.1f) continue;                  // only under water
-                        int v = rnd.Next(2);
-                        stoneLists[v].Add(Matrix4x4.TRS(q, Quaternion.Euler(R(-12f, 12f), R(0f, 360f), R(-12f, 12f)), new Vector3(s, s * R(0.5f, 0.9f), s)) * stoneRoot[v]);
+                        int v = rnd.Next(3);
+                        stoneLists[v].Add(Matrix4x4.TRS(q, Quaternion.Euler(R(-12f, 12f), R(0f, 360f), R(-12f, 12f)), new Vector3(s, s * R(0.6f, 1.0f), s)) * stoneRoot[v]);
                     }
                 }
+                // now and then a few boulders at the water's edge, standing out of it: the stones of the target
+                // picture that the lily pads gather round. Never in the channel.
+                var rs = new System.Random(23);
+                float S(float lo, float hi) => lo + (float)rs.NextDouble() * (hi - lo);
+                for (float z = z0 + 6f; z < z1; z += S(14f, 30f))
+                {
+                    int side = rs.Next(2) * 2 - 1;
+                    int n = rs.Next(2, 5);
+                    for (int k = 0; k < n; k++)
+                    {
+                        Vector3 q = RiverCourse.Edge(z + S(-2.2f, 2.2f), side, S(-0.6f, 0.9f));
+                        float s = k == 0 ? S(1.7f, 2.6f) : S(0.7f, 1.5f);
+                        q.y = RiverCourse.GroundHeight(q.x, q.z) - 0.08f * s;
+                        int v = rs.Next(3);
+                        stoneLists[v].Add(Matrix4x4.TRS(q, Quaternion.Euler(S(-8f, 8f), S(0f, 360f), S(-8f, 8f)), new Vector3(s, s * S(0.8f, 1.2f), s)) * stoneRoot[v]);
+                    }
+                }
+            }
+
+            // ---- weed and moss on the bed ----
+            // Faint, in patches, never a lawn: where a slow noise says so, clumps of ribbon weed stand on the bed
+            // and lean with the current, their tips well under the surface; elsewhere flat patches of moss break
+            // the sand's one colour. The same green family as everything else here.
+            {
+                var rw = new System.Random(31);
+                float W(float lo, float hi) => lo + (float)rw.NextDouble() * (hi - lo);
+                hasWeed = AssetLibrary.Mesh("plant_water_weed", out weedMesh[0], out weedMat, out weedRoot[0]) & AssetLibrary.Mesh("plant_water_weed_b", out weedMesh[1], out _, out weedRoot[1]) & AssetLibrary.Mesh("plant_water_weed_c", out weedMesh[2], out _, out weedRoot[2]);
+                hasBedMoss = AssetLibrary.Mesh("plant_bed_moss", out bedMossMesh[0], out bedMossMat, out bedMossRoot[0]) & AssetLibrary.Mesh("plant_bed_moss_b", out bedMossMesh[1], out _, out bedMossRoot[1]);
+                if (hasWeed) weedMat = UnderWater(weedMat);
+                if (hasBedMoss) bedMossMat = UnderWater(bedMossMat);
+                for (float z = z0 + 2f; z < z1; z += 0.8f)
+                {
+                    float hw = RiverCourse.HalfWidth(z);
+                    Vector3 t = RiverCourse.Tangent(z), right = new Vector3(t.z, 0f, -t.x);
+                    for (int k = 0; k < 2; k++)
+                    {
+                        Vector3 p = RiverCourse.Center(z + W(0f, 0.8f)) + right * (W(-1f, 1f) * hw);
+                        float depth = RiverCourse.WaterY - RiverCourse.GroundHeight(p.x, p.z);
+                        if (depth < 0.3f) continue;
+                        float patch = Mathf.PerlinNoise(p.x * 0.11f + 40f, p.z * 0.11f);
+                        float mossPatch = Mathf.PerlinNoise(p.x * 0.07f + 90f, p.z * 0.07f + 17f);
+                        if (hasWeed && patch > 0.5f && depth > 0.6f && rw.NextDouble() < 0.75)
+                        {
+                            float tall = Mathf.Min(W(0.6f, 1.6f), depth - 0.3f);
+                            float wide = W(0.8f, 1.5f);
+                            weeds.Add(new Weed { pos = new Vector3(p.x, RiverCourse.WaterY - depth - 0.03f, p.z), yaw = RiverCourse.Yaw(z) + W(-30f, 30f), scale = new Vector3(wide, tall, wide), v = rw.Next(3) });
+                        }
+                        else if (hasBedMoss && mossPatch > 0.5f && rw.NextDouble() < 0.6)
+                        {
+                            float s = W(0.5f, 2.2f);
+                            // lying on the bed's own slope
+                            float e = 0.4f;
+                            var n = new Vector3(RiverCourse.GroundHeight(p.x - e, p.z) - RiverCourse.GroundHeight(p.x + e, p.z), 2f * e, RiverCourse.GroundHeight(p.x, p.z - e) - RiverCourse.GroundHeight(p.x, p.z + e)).normalized;
+                            int v = rw.Next(2);
+                            bedMossLists[v].Add(Matrix4x4.TRS(new Vector3(p.x, RiverCourse.WaterY - depth + 0.07f, p.z)      /* the bed's sand skin lies 4 cm over the ground */, Quaternion.FromToRotation(Vector3.up, n) * Quaternion.Euler(0f, W(0f, 360f), 0f), new Vector3(s, 1f, s * W(0.7f, 1.3f))) * bedMossRoot[v]);
+                        }
+                    }
+                }
+            }
+
+            // ---- fish, in schools ----
+            // A school keeps together and goes the way the river goes, towards the tower, wandering from side to
+            // side; each fish weaves a little in its place. Mostly dark backs over the pale bed, each with its
+            // shadow under it; one in nine is pale. A few big slow ones go alone in the deep of the channel.
+            hasFish = AssetLibrary.Mesh("prop_fish", out fishMesh, out var fishShared, out fishRoot);
+            if (hasFish)
+            {
+                fishDarkMat = UnderWater(fishShared);
+                fishDarkMat.SetColor("_BaseColor", new Color(0.30f, 0.44f, 0.46f));
+                fishPaleMat = Pale(fishShared);
+                fishPaleMat.SetColor("_BaseColor", new Color(1f, 0.86f, 0.74f));
+                var rf = new System.Random(47);
+                float F(float lo, float hi) => lo + (float)rf.NextDouble() * (hi - lo);
+                var sc = new List<School>(); var sw = new List<Swimmer>();
+                for (int i = 0; i < 110; i++)
+                {
+                    bool big = i % 8 == 7;
+                    int n = big ? 1 : rf.Next(7, 19);
+                    sc.Add(new School { z = Mathf.Lerp(z0, z1, (i + F(0f, 0.8f)) / 110f), across = big ? F(-0.25f, 0.25f) : F(-0.8f, 0.8f), speed = big ? F(0.4f, 0.7f) : F(0.8f, 1.5f), phase = F(0f, 6.28f), first = sw.Count, count = n });
+                    float spread = 0.5f + n * 0.06f;
+                    for (int k = 0; k < n; k++)
+                        sw.Add(new Swimmer
+                        {
+                            off = big ? Vector3.zero : new Vector3(F(-1f, 1f) * spread, 0f, F(-1f, 1f) * spread * 1.8f),
+                            size = big ? F(2.4f, 3.2f) : F(0.85f, 1.5f),
+                            depth = big ? F(0.2f, 0.4f) : F(0.25f, 0.8f),
+                            pale = !big && rf.Next(9) == 0,
+                        });
+                }
+                schools = sc.ToArray(); swimmers = sw.ToArray();
             }
 
             spheres = new Vector3[300]; sphereSpeed = new float[300];
@@ -333,7 +454,7 @@ namespace Lulu
                 spheres[i] = new Vector3(RiverCourse.CenterX(z) + R(-1f, 1f) * (RiverCourse.HalfWidth(z) + 10f), RiverCourse.BankY + R(0f, 30f), z);
                 sphereSpeed[i] = R(0.2f, 0.6f);
             }
-            fish = new Vector3[260];
+            fish = new Vector3[hasFish ? 0 : 260];          // the greybox capsules, only if the model is missing
             for (int i = 0; i < fish.Length; i++)
                 fish[i] = new Vector3(R(-1f, 1f), RiverCourse.WaterY - R(0.3f, 0.9f), Mathf.Lerp(z0, z1, (float)rnd.NextDouble()));
         }
@@ -381,8 +502,59 @@ namespace Lulu
             {
                 if (hasMoss) DrawNear(mossMesh[v], mossMat, mossLists[v], cz, 170f);
                 if (hasGrass) DrawNear(grassMesh[v], grassMat, grassLists[v], cz, 110f);
-                if (hasStone) DrawNear(stoneMesh[v], stoneMat, stoneLists[v], cz, 80f);
                 if (hasPad) DrawNear(padMesh[v], padMat, padLists[v], cz, 130f, true);
+                if (hasBedMoss) DrawNear(bedMossMesh[v], bedMossMat, bedMossLists[v], cz, 70f);
+            }
+            if (hasStone) for (int v = 0; v < 3; v++) DrawNear(stoneMesh[v], stoneMat, stoneLists[v], cz, 80f, true);
+
+            // weed: every clump rocks slowly on its root, a wave of it passing down the stream
+            if (hasWeed)
+            {
+                foreach (var list in weedLists) list.Clear();
+                for (int i = 0; i < weeds.Count; i++)
+                {
+                    var w = weeds[i];
+                    if (Mathf.Abs(w.pos.z - cz) > 60f) continue;
+                    float rock = Mathf.Sin(t * 0.8f - w.pos.z * 0.35f + w.pos.x * 0.2f);
+                    Quaternion rot = Quaternion.Euler(4f + rock * 7f, w.yaw + rock * 5f, Mathf.Sin(t * 0.55f + i) * 4f);
+                    weedLists[w.v].Add(Matrix4x4.TRS(w.pos, rot, w.scale) * weedRoot[w.v]);
+                }
+                for (int v = 0; v < 3; v++) Draw(weedMesh[v], weedMat, weedLists[v]);
+            }
+
+            if (hasFish)
+            {
+                if (boat == null) boat = FindFirstObjectByType<Boat>();
+                Vector3 bp = boat != null ? boat.transform.position : new Vector3(0f, -999f, -9999f);
+                a.Clear(); b.Clear();
+                for (int s = 0; s < schools.Length; s++)
+                {
+                    schools[s].z += schools[s].speed * dt;
+                    if (schools[s].z > z1) schools[s].z = z0;
+                    var sch = schools[s];
+                    if (Mathf.Abs(sch.z - cz) > 70f) continue;
+                    Vector3 tan = RiverCourse.Tangent(sch.z), right = new Vector3(tan.z, 0f, -tan.x);
+                    float wander = Mathf.Clamp(sch.across + Mathf.Sin(t * 0.17f + sch.phase) * 0.35f, -0.9f, 0.9f);
+                    Vector3 centre = RiverCourse.Center(sch.z) + right * (wander * (RiverCourse.HalfWidth(sch.z) - 1f));
+                    float turn = Mathf.Cos(t * 0.17f + sch.phase) * 14f;               // the school turns as it wanders
+                    for (int k = sch.first; k < sch.first + sch.count; k++)
+                    {
+                        var f = swimmers[k];
+                        Vector3 p = centre + right * (f.off.x + Mathf.Sin(t * 0.7f + k * 1.9f) * 0.12f) + tan * (f.off.z + Mathf.Sin(t * 0.5f + k * 1.3f) * 0.22f);
+                        // they keep clear of the boat: the school parts round it and closes again behind
+                        Vector2 away = new Vector2(p.x - bp.x, p.z - bp.z);
+                        float dist = away.magnitude;
+                        if (dist < 2.4f) { away = dist > 0.01f ? away / dist : Vector2.right; p += new Vector3(away.x, 0f, away.y) * (2.4f - dist) * 0.8f; }
+                        float bed = RiverCourse.GroundHeight(p.x, p.z);
+                        float room = RiverCourse.WaterY - bed;
+                        if (room < 0.4f) continue;
+                        p.y = Mathf.Lerp(bed + 0.14f, RiverCourse.WaterY - 0.2f, f.depth);
+                        float wag = Mathf.Sin(t * (9f / f.size + 2f) + k * 2.3f) * 9f;
+                        (f.pale ? b : a).Add(Matrix4x4.TRS(p, Quaternion.LookRotation(tan) * Quaternion.Euler(0f, turn + wag, 0f), Vector3.one * f.size) * fishRoot);
+                    }
+                }
+                Draw(fishMesh, fishDarkMat, a, true);
+                Draw(fishMesh, fishPaleMat, b, true);
             }
             if (hasShaft && Game.I != null && Game.I.timeOfDay != null && Game.I.timeOfDay.sun != null)
             {

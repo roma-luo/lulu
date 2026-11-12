@@ -78,6 +78,34 @@ def colour_hull(ob):
             attr.data[li].color = c
 
 
+FLOOR = 0.235      # the boat draws 0.16 m and bobs 0.04: the boards lie just over the highest the water comes
+
+
+def floorboards(stations=14, strips=6):
+    """Boards laid along the bottom, above the waterline. Without them the water's sheet, which is drawn at one
+    height everywhere, showed inside the hull as a grey strip (the hull's bottom is under the surface)."""
+    bm = bmesh.new()
+    layer = bm.loops.layers.color.new("Col")
+    wood = lb.PALETTE["boat_wood"]
+    tones = [0.60, 0.70, 0.64, 0.74, 0.62, 0.68]
+    for i in range(stations):
+        t0, t1 = 0.02 + 0.88 * i / stations, 0.02 + 0.88 * (i + 1) / stations
+        for j in range(strips):
+            quad = []
+            for t, u in ((t0, j), (t1, j), (t1, j + 1), (t0, j + 1)):
+                w = half_beam(t) * 0.87
+                quad.append(bm.verts.new((w * (u / strips * 2 - 1), (0.5 - t) * LENGTH, FLOOR)))
+            f = bm.faces.new(quad)
+            if f.normal.z < 0:
+                f.normal_flip()
+            c = lb.col_bmesh(tuple(v * tones[j % len(tones)] for v in wood))
+            for loop in f.loops:
+                loop[layer] = c
+    ob = lb.new_object("floorboards", bm)
+    ob.data.color_attributes.active_color = ob.data.color_attributes["Col"]
+    return ob
+
+
 def box(name, size, at, colour):
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
@@ -108,8 +136,11 @@ def main():
         parts.append(box("bench", (w, 0.26, 0.04), (0, y, z), bench_wood))
     # a small foredeck for the dog to stand on
     parts.append(box("foredeck", (half_beam(0.86) * 2 * 0.9, 0.42, 0.035), (0, (0.5 - 0.86) * LENGTH, sheer(0.86) - 0.06), bench_wood))
+    boards = floorboards()
     for p in parts:
         lb.finish(p, bevel=0.012 if p is not h else 0.0, smooth=p is h)
+    lb.finish(boards, bevel=0.0, smooth=False)
+    parts.append(boards)
     ob = lb.join(parts, "prop_boat")
     lb.export(args.out)
 
