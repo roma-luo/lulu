@@ -90,6 +90,9 @@ namespace Lulu.EditorTools
             duneMat.SetFloat("_RippleStrength", 0.2f);
             duneMat.SetFloat("_RippleScale", 7f);
             duneMat.SetFloat("_Cull", 0f);
+            duneMat.SetFloat("_Paint", 0.45f);                                      // brush strokes in the land (0.22 could not be seen, run dawn1)
+            duneMat.SetFloat("_Glint", 0.5f);                                       // gouache does not sparkle: a few grains, in sunlight only
+            duneMat.SetFloat("_RippleStrength", 0.1f);
             duneMat.enableInstancing = true;
             EditorUtility.SetDirty(duneMat);
             ground.GetComponent<Renderer>().sharedMaterial = duneMat;

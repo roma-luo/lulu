@@ -28,12 +28,13 @@ Material:
     - _Contrast: 3
     - _Cull: 0
     - _Flatten: 0.3
-    - _Glint: 1.8
+    - _Glint: 0.5
     - _GlintScale: 70
     - _Graze: 0.35
+    - _Paint: 0.45
     - _RippleFar: 45
     - _RippleScale: 7
-    - _RippleStrength: 0.2
+    - _RippleStrength: 0.1
     - _Sheen: 0.9
     - _VertexColor: 0
     m_Colors:

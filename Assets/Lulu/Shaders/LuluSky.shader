@@ -16,6 +16,9 @@ Shader "Lulu/Sky"
         _Streaks ("Morning bands and wisps (0 none)", Range(0, 1)) = 0
         _SunBoost ("Sun disc brightness (above 1 it blooms)", Range(0, 12)) = 1.6
         _Halo ("Wide veil of light round a low sun", Range(0, 1)) = 0
+        _Paint ("Painted cloud patches (0 none)", Range(0, 1)) = 0
+        _Hills ("Far ranges of hills on the horizon (0 none)", Range(0, 1)) = 0
+        _HillColor ("The nearest range", Color) = (0.2, 0.3, 0.4, 1)
         _CloudColor ("Cloud, lit", Color) = (1, 1, 1, 1)
         _CloudShade ("Cloud, shaded", Color) = (0.78, 0.84, 0.94, 1)
     }
@@ -32,8 +35,8 @@ Shader "Lulu/Sky"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
-                float4 _Horizon, _Zenith, _SunColor, _CloudColor, _CloudShade;
-                float _Curve, _SunSize, _SunGlow, _Clouds, _CloudSoft, _Streaks, _SunBoost, _Halo;
+                float4 _Horizon, _Zenith, _SunColor, _CloudColor, _CloudShade, _HillColor;
+                float _Curve, _SunSize, _SunGlow, _Clouds, _CloudSoft, _Streaks, _SunBoost, _Halo, _Paint, _Hills;
             CBUFFER_END
 
             float hash21(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
@@ -105,11 +108,62 @@ Shader "Lulu/Sky"
                     float wisp = smoothstep(0.60, 0.82, noise2(q * float2(1.0, 3.5)) * 0.7 + noise2(q * float2(2.3, 9.0) + 4.0) * 0.3);
                     col = lerp(col, _CloudColor.rgb, wisp * smoothstep(0.22, 0.45, d.y) * (1.0 - smoothstep(0.75, 0.95, d.y)) * seam * 0.28 * _Streaks);
                 }
+                // Painted cloud (Roma's brief for scene 1, 2026-11-12: gouache, picture-book; reference dessert/1.jpg).
+                // Not vapour: flat patches of three tones laid over the sky with a loaded brush. Big shapes from a
+                // warped noise, cut into tones with nearly hard edges, and the edges broken by a fine streaky noise
+                // so they look dragged, not sprayed. Lying in bands across the way to the tower, smaller and closer
+                // together towards the horizon.
+                if (_Paint > 0.01)
+                {
+                    float2 cp = d.xz * 1.5 / (0.2 + max(d.y, 0.0)) + float2(_Time.y * 0.0035, 0.0);
+                    float2 w = cp + (float2(noise2(cp * 0.6 + 3.1), noise2(cp * 0.6 + 11.7)) - 0.5) * 1.6;
+                    float v = heap(w * float2(0.5, 1.3));
+                    float drag = (noise2(cp * float2(5.0, 24.0)) - 0.5) * 0.09 + (noise2(cp * float2(2.2, 8.0) + 5.0) - 0.5) * 0.07;
+                    v += drag;
+                    float deep = smoothstep(0.455, 0.44, v);                    // the slate masses
+                    float pale = smoothstep(0.54, 0.555, v);                    // lighter than the sky
+                    float white = smoothstep(0.63, 0.645, v);                   // the brightest bodies of cloud
+                    float3 c = col;
+                    c = lerp(c, _CloudShade.rgb, deep * 0.9);
+                    c = lerp(c, lerp(col, _CloudColor.rgb, 0.55), pale);
+                    c = lerp(c, _CloudColor.rgb, white);
+                    col = lerp(col, c, smoothstep(0.0, 0.05, d.y) * _Paint);
+                }
+                // The far land (same brief: "远景要展现山丘"): three ranges of hills standing behind one another on the
+                // horizon all round, each nearer one lower and deeper in colour, with mist lying at its foot. They
+                // open towards the tower, so the tower stands in the gap. Painted here, in the sky, because they are
+                // further than anything he can reach: they do not move as he walks.
+                float hillMask = 0.0;
+                if (_Hills > 0.01 && d.y > -0.02)
+                {
+                    float2 hd = normalize(d.xz + 1e-5);
+                    float haz = atan2(d.x, d.z);
+                    float gap = lerp(0.36, 1.0, smoothstep(0.06, 0.45, abs(haz)));
+                    float jit = (noise2(hd * 70.0) - 0.5) * 0.005 + (noise2(hd * 23.0 + 4.0) - 0.5) * 0.008;
+                    float3 hc = col;
+                    for (int k = 0; k < 3; k++)
+                    {
+                        float fk = k * 0.5;
+                        float n = noise2(hd * (2.2 + k * 1.7) + 17.0 * k + 3.0) * 0.65 + noise2(hd * (6.0 + k * 4.0) + 31.0 * k) * 0.35;
+                        float top = (lerp(0.075, 0.03, fk) + lerp(0.11, 0.045, fk) * n) * gap;
+                        float m = smoothstep(top + 0.002, top - 0.002, d.y + jit);
+                        float3 c = lerp(_Horizon.rgb, _HillColor.rgb, lerp(0.32, 0.9, fk));
+                        // two tones on each range: slopes turned to the light and slopes turned away, as flat patches
+                        float tone = smoothstep(0.48, 0.52, noise2(float2(haz * (7.0 + k * 3.0) + d.y * 30.0, d.y * 60.0 + k * 9.0)));
+                        c *= 1.0 + (tone - 0.5) * 0.10;
+                        c = lerp(c, _Horizon.rgb, saturate(1.0 - d.y / max(top, 1e-3)) * 0.4);
+                        hc = lerp(hc, c, m);
+                        hillMask = max(hillMask, m);
+                    }
+                    col = lerp(col, hc, _Hills);
+                    hillMask *= _Hills;
+                }
                 // the disc and its glow
-                float disc = smoothstep(_SunSize, _SunSize * 0.82, ang);
+                float disc = smoothstep(_SunSize, _SunSize * 0.82, ang) * (1.0 - hillMask);
                 float glow = exp(-ang * 9.0) * _SunGlow * 0.55 + exp(-ang * 38.0) * _SunGlow;
                 // a low sun looked at through dust: a very wide veil of light round it that bleaches a third of the sky
                 glow += (exp(-ang * 2.4) * 0.30 + exp(-ang * 5.5) * 0.45) * _Halo;
+                glow *= 1.0 - 0.5 * hillMask;
                 col += _SunColor.rgb * (disc * _SunBoost + glow) * _LuluSunDir.w * step(-0.02, d.y);
                 return half4(col, 1);
             }

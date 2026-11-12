@@ -30,7 +30,19 @@ namespace Lulu
             // top of the sky. The sky overhead is the same gold a step deeper, not blue; shadows are the same gold
             // deeper and warmer, not violet; the air is thick, so a dune three hundred metres off is nearly sky.
             // (It was gold below and light blue above with violet-grey shadows: three colour families in one frame.)
-            new Key { t = 0.00f, elev = 10f, azim = 184f, sunI = 1.15f, fogD = 0.0042f, disc = 1f, sun = C(1.00f, 0.95f, 0.80f), shade = C(0.66f, 0.54f, 0.38f), hor = C(0.97f, 0.92f, 0.74f), zen = C(0.93f, 0.86f, 0.64f) },
+            // Before sunrise (Roma's brief for scene 1, 2026-11-12, reference dessert/1.jpg): no sun and no sunlight
+            // yet, the whole sky still blue. The light is the sky's own, cool and low; the land is deep blue-teal
+            // under a pale sky with slate cloud. This is what the player walks into.
+            // (first try, run dawn1: light 0.75 of (0.50, 0.74, 0.95) and air at 0.0034 made the land a pale grey-teal;
+            // the reference's land is the darkest, most saturated thing in the frame.)
+            new Key { t = 0.00f, elev = 7f, azim = 184f, sunI = 0.6f, fogD = 0.0020f, disc = 0f, sun = C(0.30f, 0.52f, 0.74f), shade = C(0.15f, 0.25f, 0.40f), hor = C(0.70f, 0.79f, 0.89f), zen = C(0.40f, 0.52f, 0.72f) },
+            // First light: between the blue and the peach the land goes through violet, not through grey (run dawn4:
+            // blue light fading straight into peach light made the far sand a dull grey-beige half way).
+            new Key { t = 0.018f, elev = 6f, azim = 184f, sunI = 0.8f, fogD = 0.0024f, disc = 0.35f, sun = C(0.72f, 0.52f, 0.76f), shade = C(0.22f, 0.24f, 0.46f), hor = C(0.88f, 0.76f, 0.82f), zen = C(0.42f, 0.50f, 0.76f) },
+            // The sun comes up behind the tower: the horizon turns peach while the sky overhead is still blue.
+            new Key { t = 0.035f, elev = 6f, azim = 184f, sunI = 1.15f, fogD = 0.0030f, disc = 1f, sun = C(1.00f, 0.70f, 0.50f), shade = C(0.34f, 0.34f, 0.54f), hor = C(0.98f, 0.78f, 0.66f), zen = C(0.48f, 0.57f, 0.82f) },
+            // And by the crest it is the gold morning (the look Roma passed on 2026-11-11).
+            new Key { t = 0.07f, elev = 10f, azim = 184f, sunI = 1.15f, fogD = 0.0042f, disc = 1f, sun = C(1.00f, 0.95f, 0.80f), shade = C(0.66f, 0.54f, 0.38f), hor = C(0.97f, 0.92f, 0.74f), zen = C(0.93f, 0.86f, 0.64f) },
             // morning at the library: warm white walls, a light blue outside the dome, shadows a pale cyan
             new Key { t = 0.25f, elev = 34f, azim = 152f, sunI = 1.15f, fogD = 0.0022f, disc = 1f, sun = C(1.00f, 0.96f, 0.86f), shade = C(0.60f, 0.72f, 0.78f), hor = C(0.86f, 0.92f, 0.95f), zen = C(0.44f, 0.68f, 0.93f) },
             // noon on the river: yellow-green leaves, blue-green water, shadows a deep teal
@@ -158,7 +170,20 @@ namespace Lulu
                 sun.transform.rotation = light;
                 sun.color = sunC;
                 sun.intensity = Mathf.Lerp(a.sunI, b.sunI, u) * Mathf.Lerp(1f, hallSun, indoors);
+                // before the sun is up nothing throws a shadow: the light is the whole sky's
+                sun.shadowStrength = progress < 0.035f ? Mathf.SmoothStep(0f, 1f, progress / 0.035f) : 1f;
             }
+            // How blue the hour is: 1 before sunrise, 0 once the land is gold. The sand's shaded side is tinted
+            // by it (the sand material's own shade colour is the gold morning's), and so is the painted sky.
+            float blue = Mathf.Clamp01(1f - progress / 0.07f);
+            Color groundTint = progress <= 0.018f ? Color.Lerp(groundBlue, groundFirst, progress / 0.018f)
+                : progress <= 0.035f ? Color.Lerp(groundFirst, groundRise, (progress - 0.018f) / 0.017f)
+                : Color.Lerp(groundRise, Color.white, Mathf.Clamp01((progress - 0.035f) / 0.035f));
+            Shader.SetGlobalColor(GroundTintId, groundTint);
+            // (run dawn3: seen at a shallow angle the sand went a quarter of the way to the pale sky colour, as it
+            // should in the gold haze; before sunrise that turned the deep blue land grey)
+            Shader.SetGlobalFloat(GroundHazeId, Mathf.Lerp(1f, 0.15f, blue));
+            Shader.SetGlobalFloat(PainterlyId, painterly);
             // the old PBR models (Eva's characters) are lit by the ambient; give them the same shadow colour
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = shade;
@@ -217,7 +242,9 @@ namespace Lulu
                 Color glare = Color.Lerp(canopyAir, Color.white, 0.45f);
                 sky.SetColor("_Horizon", Color.Lerp(hor, glare, underCanopy));
                 sky.SetColor("_Zenith", Color.Lerp(zen, glare, underCanopy * 0.9f));
-                sky.SetColor("_SunColor", sunC);
+                // the disc and its glow are warm from the first moment they show: the light before sunrise is the
+                // sky's blue, and a disc in that colour was a pale blue ball on the horizon (run dawn4)
+                sky.SetColor("_SunColor", progress < 0.035f ? keys[2].sun : sunC);
                 // clouds: a few at dawn, heaped high round the white disc at noon (LULU-tower.jpg), gone by night.
                 // Lit side: white warmed by the sun; shaded side: between the horizon and the shadow colour.
                 float clouds = Mathf.Max(0f, CloudCurve(progress));
@@ -234,12 +261,26 @@ namespace Lulu
                 if (sky.HasProperty("_Streaks")) sky.SetFloat("_Streaks", dawn);
                 if (sky.HasProperty("_SunBoost")) sky.SetFloat("_SunBoost", Mathf.Lerp(1.6f, 7f, dawn));
                 if (sky.HasProperty("_Halo")) sky.SetFloat("_Halo", dawn);
+                // The painted sky of scene 1: flat patches of cloud in three tones, and the far ranges of hills.
+                // Before sunrise the cloud is slate against a pale sky; in the gold morning its tones are the
+                // sky's own gold a step lighter and a step deeper. The hills are the shadow colour seen through
+                // a lot of air. Both belong to the wasteland and are gone by the library.
+                float wasteland = Mathf.Clamp01(1f - (progress - 0.09f) / 0.1f) + Mathf.Clamp01((progress - 1.0f) / 0.1f);
+                if (sky.HasProperty("_Paint")) sky.SetFloat("_Paint", wasteland * (1f - underCanopy));
+                if (sky.HasProperty("_Hills")) sky.SetFloat("_Hills", wasteland * (1f - underCanopy));
+                if (sky.HasProperty("_HillColor")) sky.SetColor("_HillColor", Color.Lerp(shade, hor, Mathf.Lerp(0.5f, 0.12f, blue)));
+                if (blue > 0f)
+                {
+                    sky.SetColor("_CloudShade", Color.Lerp(sky.GetColor("_CloudShade"), Color.Lerp(zen, shade, 0.4f), blue));
+                    sky.SetColor("_CloudColor", Color.Lerp(sky.GetColor("_CloudColor"), Color.Lerp(hor, Color.white, 0.82f), blue));
+                    if (sky.HasProperty("_Streaks")) sky.SetFloat("_Streaks", dawn * (1f - blue));
+                }
             }
             var cam = Camera.main;
             if (cam != null) cam.backgroundColor = hor;
             // stars: none by day, all of them at night
             if (starMat != null && starMat.HasProperty("_Intensity"))
-                starMat.SetFloat("_Intensity", 1.8f * Mathf.SmoothStep(0f, 1f, 1f - disc));
+                starMat.SetFloat("_Intensity", 1.8f * Mathf.SmoothStep(0f, 1f, 1f - disc) * Mathf.Clamp01((progress - 0.6f) / 0.1f));   // the blue hour before sunrise has no sun either, and no stars
         }
 
         /// <summary>How much cloud stands on the horizon at each moment of the day (0..1).</summary>
@@ -254,6 +295,15 @@ namespace Lulu
         static readonly float[] CloudT = { 0f, 0.25f, 0.45f, 0.52f, 0.7f, 0.9f, 1.0f, 1.1f };
         static readonly float[] CloudC = { 0.18f, 0.3f, 0.35f, 0.85f, 0.5f, 0.1f, 0.12f, 0.18f };
 
+        static readonly int GroundTintId = Shader.PropertyToID("_LuluGroundTint"), PainterlyId = Shader.PropertyToID("_LuluPainterly"), GroundHazeId = Shader.PropertyToID("_LuluGroundHaze");
+        [Tooltip("Before sunrise the sand's shaded side is multiplied by this (a deep blue-teal land).")]
+        public Color groundBlue = new Color(0.10f, 0.22f, 0.40f);
+        [Tooltip("At first light: violet.")]
+        public Color groundFirst = new Color(0.34f, 0.30f, 0.62f);
+        [Tooltip("At sunrise: the shaded sand is violet under a peach light.")]
+        public Color groundRise = new Color(0.86f, 0.66f, 0.86f);      // (0.46, 0.44, 0.70) under a peach light mixed to a dull brown (run dawn2)
+        [Tooltip("How strongly the whole picture is repainted as flat brush marks (Lulu/Painterly). 0 = off.")]
+        [Range(0, 1)] public float painterly = 1f;
         [Tooltip("How thick the mist lying on the ground is (0 = none).")]
         [Range(0, 1)] public float mistStrength = 0.28f;
         [Tooltip("The air thickens with distance this many times faster than Unity's own fog (which stays thin).")]

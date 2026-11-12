@@ -27,6 +27,7 @@ Shader "Lulu/Sand"
         _Glint ("Grain glitter", Range(0, 3)) = 1.2
         _GlintScale ("Grains per metre", Float) = 70
         _Graze ("Lightens at grazing angles", Range(0, 1)) = 0.35
+        _Paint ("Brush strokes (lighter and deeper patches)", Range(0, 0.6)) = 0.22
         _VertexColor ("Vertex colour tints the sand (0 = ignored)", Range(0, 1)) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
     }
@@ -38,9 +39,10 @@ Shader "Lulu/Sand"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseColor, _ShadeColor;
-            float _Contrast, _Flatten, _RippleScale, _RippleStrength, _RippleFar, _Sheen, _Glint, _GlintScale, _Graze, _Cull, _VertexColor;
+            float _Contrast, _Flatten, _RippleScale, _RippleStrength, _RippleFar, _Sheen, _Glint, _GlintScale, _Graze, _Cull, _VertexColor, _Paint;
         CBUFFER_END
-        float4 _LuluMist, _LuluAerial, _LuluAerialSun, _LuluSunDir;
+        float4 _LuluMist, _LuluAerial, _LuluAerialSun, _LuluSunDir, _LuluGroundTint, _LuluWind;
+        float _LuluGroundHaze;      // 1 in the gold morning; low before sunrise, when the land is the dark thing under a pale sky
 
         float3 LuluAerial(float3 col, float3 positionWS)
         {
@@ -130,6 +132,18 @@ Shader "Lulu/Sand"
                 float3 albedo = _BaseColor.rgb * lerp(float3(1, 1, 1), SRGBToLinear(i.color.rgb), _VertexColor);
                 // a slow drift of lighter and deeper sand, so no slope is one flat tint
                 albedo *= 1.0 + (noise2(i.positionWS.xz * 0.045) - 0.5) * 0.06;
+                // Painted, not rendered (Roma's brief, 2026-11-12: gouache, picture-book): the land is laid in with
+                // long flat strokes, each a step lighter or deeper than the next, lying across the way he walks.
+                // Broad strokes everywhere; short ones only near the eye.
+                {
+                    float2 q = i.positionWS.xz;
+                    float2 wq = q + (float2(noise2(q * 0.02 + 5.0), noise2(q * 0.02 + 13.0)) - 0.5) * 30.0;
+                    float s = noise2(wq * float2(0.028, 0.10)) * 4.0;
+                    float broad = (floor(s) + smoothstep(0.4, 0.6, frac(s))) * 0.25;
+                    float f = noise2(wq * float2(0.22, 0.8) + 40.0) * 3.0;
+                    float fine = (floor(f) + smoothstep(0.35, 0.65, frac(f))) / 3.0;
+                    albedo *= 1.0 + ((broad - 0.5) + (fine - 0.5) * 0.5 * saturate(1.0 - dist / 70.0)) * _Paint;
+                }
 
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 Light light = GetMainLight(shadowCoord);
@@ -139,7 +153,9 @@ Shader "Lulu/Sand"
                 lit *= lerp(0.0, 1.0, light.shadowAttenuation);
 
                 float3 lightCol = light.color.rgb * light.distanceAttenuation;
-                float3 col = albedo * lerp(_ShadeColor.rgb, lightCol, lit);
+                // the hour tints the shaded sand: deep blue-teal before sunrise, the material's own gold after (TimeOfDay)
+                float3 shadeCol = _ShadeColor.rgb * lerp(float3(1, 1, 1), _LuluGroundTint.rgb, _LuluGroundTint.a);
+                float3 col = albedo * lerp(shadeCol, lightCol, lit);
 
                 // the sheen: a broad soft brightening where the surface throws the low sun towards the eye
                 float3 h = normalize(light.direction + view);
@@ -154,18 +170,32 @@ Shader "Lulu/Sand"
                     float r = hash21(cell);
                     float3 gn = normalize(n + (float3(hash21(cell + 3.1), 0.0, hash21(cell + 7.7)) - 0.5) * 1.6);
                     float spark = pow(saturate(dot(gn, h)), 220.0) * step(0.82, r);
-                    col += lightCol * spark * _Glint * lit * saturate(1.0 - dist / 55.0);
+                    col += lightCol * spark * _Glint * lit * saturate(1.0 - dist / 55.0) * _LuluSunDir.w;      // no sun, no sparks
+                }
+
+                // Blown sand as colour, not as grains (Roma: "用色团/氛围感去展现，而不是用点状"): long pale shapes
+                // sliding over the ground with the wind, the air's colour, thicker in a gust (SandWind sets _LuluWind).
+                if (_LuluWind.w > 0.001)
+                {
+                    float2 wd = _LuluWind.xy;
+                    float2 dp = i.positionWS.xz - wd * _Time.y * _LuluWind.z;
+                    float al = dot(dp, wd), ac = dot(dp, float2(-wd.y, wd.x));
+                    float b = noise2(float2(al * 0.045, ac * 0.20)) * 0.6 + noise2(float2(al * 0.11 + 7.0, ac * 0.55)) * 0.4;
+                    float big = noise2(float2(al * 0.012 + 3.0, ac * 0.04));
+                    float band = smoothstep(0.50, 0.62, b) * smoothstep(0.35, 0.6, big);
+                    float3 pale = lerp(_LuluAerial.rgb, float3(1, 1, 1), 0.25);
+                    col = lerp(col, pale, band * _LuluWind.w * saturate(n.y));
                 }
 
                 // at grazing angles sand goes pale: towards the horizon the ground lifts into the haze's own value
                 float graze = pow(1.0 - saturate(dot(n, view)), 4.0);
-                col = lerp(col, max(col, _LuluAerial.rgb), graze * _Graze);
+                col = lerp(col, max(col, _LuluAerial.rgb), graze * _Graze * _LuluGroundHaze);
 
                 // dust lies in the hollows: ground below the eye, some way off, sinks into the air's colour sooner
                 // than ground level with it, so the valleys between the dunes are pools of haze and the crests
                 // stand out of them
                 float sink = saturate((_WorldSpaceCameraPos.y - i.positionWS.y) * 0.04) * saturate((dist - 25.0) / 110.0);
-                col = lerp(col, _LuluAerial.rgb, sink * 0.55);
+                col = lerp(col, _LuluAerial.rgb, sink * 0.55 * _LuluGroundHaze);
                 col = LuluAerial(col, i.positionWS);
                 col = MixFog(col, i.fog);
                 return half4(col, 1);

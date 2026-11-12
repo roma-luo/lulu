@@ -32,6 +32,8 @@ Material:
     - _Curve: 1.2
     - _Exposure: 1.1
     - _Halo: 0
+    - _Hills: 0
+    - _Paint: 0
     - _Streaks: 0
     - _SunBoost: 1.6
     - _SunDisk: 2
@@ -42,6 +44,7 @@ Material:
     - _CloudColor: {r: 1, g: 1, b: 1, a: 1}
     - _CloudShade: {r: 0.78, g: 0.8399999, b: 0.94, a: 1}
     - _GroundColor: {r: 0.36899996, g: 0.34899998, b: 0.34099993, a: 1}
+    - _HillColor: {r: 0.19999996, g: 0.29999998, b: 0.39999998, a: 1}
     - _Horizon: {r: 0.85, g: 0.8, b: 0.7, a: 1}
     - _SkyTint: {r: 0.5, g: 0.5, b: 0.5, a: 1}
     - _SunColor: {r: 1, g: 0.9, b: 0.7, a: 1}

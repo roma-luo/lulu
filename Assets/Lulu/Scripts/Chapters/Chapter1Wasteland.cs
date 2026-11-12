@@ -109,8 +109,9 @@ namespace Lulu
             // ---- the first wind of the game; the tumbleweed ----
             if (windStill != null) LuluAudio.SetVolume(windStill, 0.15f);
             windDir = LuluAudio.Loop(Synth.WindLoop(true), null, 0.55f, Bus.World, false);
-            if (windDust == null) windDust = MakeWindDust();
-            windDust.Play();
+            // (it was a stream of small stretched specks round him; Roma, 2026-11-12: the wind is masses of colour,
+            // not grains. The first wind is now a gust of the wasteland's own air: SandWind.)
+            if (SandWind.I != null) SandWind.I.Blow();
             StartCoroutine(Tween(3f, u => Wind.Strength = u));      // the dry stalks move for the first time
             yield return SendTumbleweed();
             float lostTimer = 0f;
@@ -261,9 +262,10 @@ namespace Lulu
         {
             if (!Running || Done) return;
             float z = Lulu.transform.position.z;
-            // the whole chapter is dawn: one warm colour from the first step to the crest (STYLE §1, §4). The morning
-            // comes inside the library.
-            G.timeOfDay.goal = Mathf.Lerp(0f, 0.07f, Mathf.Clamp01(z / 400f));
+            // He starts before sunrise, in the blue hour (Roma's brief, 2026-11-12). The sun comes up as he walks
+            // towards it: the opening and the first sounds are all blue, the sky turns on the long climb, and at
+            // the crest it is the gold morning. The library's own morning comes inside the library.
+            G.timeOfDay.goal = Mathf.Lerp(0f, 0.07f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(70f, 285f, z)));
             var first = Swarm.First;
             if (guiding && first != null)
             {

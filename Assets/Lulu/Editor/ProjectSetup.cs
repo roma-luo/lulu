@@ -36,6 +36,7 @@ namespace Lulu.EditorTools
             // nothing and stayed opaque through three tries (runs river1 to river3) while I adjusted colours.
             rd.copyDepthMode = CopyDepthMode.AfterOpaques;
             EditorUtility.SetDirty(rd);
+            Painterly(rd);
             var urpPath = Settings + "/LuluURP.asset";
             var urp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(urpPath);
             if (urp == null)
@@ -106,6 +107,52 @@ namespace Lulu.EditorTools
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("[Lulu] project setup done");
+        }
+
+        /// <summary>
+        /// The painterly pass (Lulu/Painterly; Roma's brief of 2026-11-12): URP's own full-screen pass feature on the
+        /// renderer, after the sky and before the transparent things. Safe to run again: it finds its feature by name.
+        /// To take it out: delete the "Painterly" feature from LuluRenderer.asset, or set TimeOfDay.painterly to 0.
+        /// </summary>
+        static void Painterly(UniversalRendererData rd)
+        {
+            var shader = Shader.Find("Lulu/Painterly");
+            if (shader == null) { Debug.LogWarning("[Lulu] Lulu/Painterly not found: no painterly pass"); return; }
+            const string matPath = Settings + "/Painterly.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null) { mat = new Material(shader); AssetDatabase.CreateAsset(mat, matPath); }
+            mat.shader = shader;
+            EditorUtility.SetDirty(mat);
+
+            FullScreenPassRendererFeature feature = null;
+            foreach (var f in rd.rendererFeatures)
+                if (f is FullScreenPassRendererFeature fs && fs.name == "Painterly") feature = fs;
+            if (feature == null)
+            {
+                feature = ScriptableObject.CreateInstance<FullScreenPassRendererFeature>();
+                feature.name = "Painterly";
+                AssetDatabase.AddObjectToAsset(feature, rd);
+                rd.rendererFeatures.Add(feature);
+                EditorUtility.SetDirty(rd);
+                AssetDatabase.SaveAssets();
+                // the renderer keeps a second list, of the features' file ids; without it the feature is dropped on load
+                if (AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out string _, out long id))
+                {
+                    var so = new SerializedObject(rd);
+                    var map = so.FindProperty("m_RendererFeatureMap");
+                    map.arraySize = rd.rendererFeatures.Count;
+                    map.GetArrayElementAtIndex(map.arraySize - 1).longValue = id;
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                }
+            }
+            feature.passMaterial = mat;
+            feature.passIndex = 0;
+            feature.injectionPoint = FullScreenPassRendererFeature.InjectionPoint.BeforeRenderingTransparents;
+            feature.fetchColorBuffer = true;
+            feature.requirements = ScriptableRenderPassInput.None;
+            feature.SetActive(true);
+            EditorUtility.SetDirty(feature);
+            EditorUtility.SetDirty(rd);
         }
 
         static Material Mat(string name, Shader sh, System.Action<Material> init)
