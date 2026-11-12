@@ -3,12 +3,18 @@ using UnityEngine;
 namespace Lulu
 {
     /// <summary>
-    /// The shape of the river, in one place (DECISIONS 2026-11-11, Docs/art/reference/LULU-river.jpg; DECISIONS_LOG 1).
+    /// The shape of the river, in one place (DECISIONS 2026-11-11, Docs/art/reference/LULU-river.jpg; DECISIONS_LOG 1, 43).
     /// The Z range is the one in TECH_PLAN §3 and does not change. Inside it:
     ///   · rowing stretch (z 476 → 970): a narrow stream that winds from side to side under a roof of great lotus
     ///     leaves. The bends and the leaves hide the tower: here, and only here, it cannot be seen.
-    ///   · opening stretch (z 970 → 1150): the bends die out, the stream widens, the leaves thin, the tower appears.
-    ///   · the ride and the rush (z 1150 → 1670): straight and wide, open sky, the tower filling the frame.
+    ///   · the roof thins (z 850 → 1230) and the tower shows.
+    ///   · the garden stretch (z 970 → 1620): the stream goes on winding, a little wider, under open sky, between
+    ///     banks that come and go. It was a straight 25 m canal to the tower; Roma, 2026-11-11: "应该是像你到了一个
+    ///     后花园，就弯弯延延，结果你摸索到了一个后花园的感觉".
+    ///   · the pool (z 1620 → 1672): it straightens and opens into the wide water at the tower's foot.
+    /// Nothing here is even (Roma, same day: the banks were "很等距"): each bank has its own line, with narrows,
+    /// coves and small wobbles; the shore rises steeply in one place and shelves away for metres in another; the
+    /// land behind it rolls.
     /// The scene builder (banks, water), the boat (staying in the channel), the river's life (leaves, flowers, fish)
     /// and the automated run-through all read the course from here, so they cannot disagree.
     /// </summary>
@@ -16,34 +22,64 @@ namespace Lulu
     {
         public const float StartZ = 468f, EndZ = 1672f;
         public const float RowEndZ = 970f;          // the end of the rowing stretch (Chapter3River.slowEndZ)
-        public const float OpenEndZ = 1150f;        // from here it is straight and wide
+        public const float OpenEndZ = 1150f;        // by here the roof has mostly gone
+        public const float PoolZ = 1620f;           // from here it straightens and widens into the pool
         public const float WaterY = 4.95f, BankY = 6f, BedY = 3.6f;
 
-        const float BendLength = 118f;              // metres of z for one full left-right swing
-        const float BendAmplitude = 13f;            // metres to each side (the stream turns up to about 35° off the tower)
-        const float NarrowHalf = 4.6f;              // rowing stretch: about 9 m of water
-        const float WideHalf = 12.5f;               // the ride: about 25 m (the narrative's width)
+        const float NarrowHalf = 4.6f;              // rowing stretch: about 9 m of water where both banks keep to their line
+        const float GardenHalf = 6.2f;              // the garden stretch
+        const float WideHalf = 12.5f;               // the pool: about 25 m (the narrative's width)
 
-        /// <summary>0 in the winding stretch, 1 once the river has straightened and opened.</summary>
+        /// <summary>0 in the winding stretch under the roof, 1 once the roof has gone.</summary>
         public static float Openness(float z) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(RowEndZ - 60f, OpenEndZ, z));
 
         /// <summary>How much of the sky the lotus roof covers at z: 1 over the rowing stretch, 0 on the open river.</summary>
         public static float Canopy(float z) => 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(RowEndZ - 120f, OpenEndZ + 80f, z));
 
+        /// <summary>0 along the stream, 1 in the pool at the tower's foot.</summary>
+        public static float Pool(float z) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(PoolZ - 20f, PoolZ + 30f, z));
+
+        /// <summary>How irregular the banks are allowed to be at z: nothing at the dock and in the pool (the gates,
+        /// the jetty and the white disc were built to the plain shape).</summary>
+        static float Wild(float z) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(500f, 530f, z)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(PoolZ - 40f, PoolZ, z)));
+
         /// <summary>X of the middle of the stream at z.</summary>
         public static float CenterX(float z)
         {
-            // straight for the first metres (the dock) and again at the end (the run at the tower)
-            float ease = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(482f, 520f, z)) * (1f - Openness(z));
-            return Mathf.Sin((z - 482f) / BendLength * Mathf.PI * 2f) * BendAmplitude * ease;
+            // straight for the first metres (the dock) and again at the end (into the pool, into the white disc)
+            float ease = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(482f, 520f, z)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(PoolZ - 70f, PoolZ, z)));
+            // under the roof: one long swing and a smaller one across it, so no two bends are alike
+            // (the sizes keep the stream within about 35° of the way to the tower: the boat's clamp, the test)
+            float row = Mathf.Sin((z - 482f) / 118f * Mathf.PI * 2f) * 11f + Mathf.Sin((z - 482f) / 73f * Mathf.PI * 2f + 1.3f) * 1.2f;
+            // the garden: longer, wider wanderings
+            float garden = Mathf.Sin((z - 482f) / 163f * Mathf.PI * 2f + 0.9f) * 13.5f + Mathf.Sin((z - 482f) / 79f * Mathf.PI * 2f + 2.1f) * 1.6f;
+            return Mathf.Lerp(row, garden, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(RowEndZ - 40f, OpenEndZ + 40f, z))) * ease;
         }
 
-        /// <summary>Half the width of the water at z.</summary>
-        public static float HalfWidth(float z)
+        /// <summary>Half the width of the water at z if both banks kept to their line (no coves, no narrows).</summary>
+        static float BaseHalf(float z)
         {
             float dock = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(470f, 500f, z));      // a small pool at the dock
-            return Mathf.Lerp(NarrowHalf, WideHalf, Openness(z)) + dock * 3f;
+            return Mathf.Lerp(Mathf.Lerp(NarrowHalf, GardenHalf, Openness(z)), WideHalf, Pool(z)) + dock * 3f;
         }
+
+        /// <summary>How far the water reaches from the middle of the stream on one side at z (side −1 = left, +1 = right).
+        /// Each bank has its own line: it draws in and out by a metre or two all the time, opens now and then into
+        /// a cove several metres deep, and its edge is never straight for more than a couple of metres.</summary>
+        public static float SideWidth(float z, int side)
+        {
+            float b = BaseHalf(z);
+            float wild = Wild(z);
+            if (wild <= 0f) return b;
+            float s = side < 0 ? 13.7f : 71.3f;
+            float slow = (Mathf.PerlinNoise(z * 0.043f, s) - 0.5f) * 4.4f;                        // narrows and widenings
+            float cove = Mathf.Max(0f, Mathf.PerlinNoise(z * 0.019f + 7f, s + 40f) - 0.58f) * 17f;  // now and then a cove, up to 5 or 6 m
+            float fine = (Mathf.PerlinNoise(z * 0.31f, s + 80f) - 0.5f) * 1.1f;                    // the edge itself wobbles
+            return Mathf.Max(3.7f, b + (slow + cove + fine) * wild);
+        }
+
+        /// <summary>Half the width of the water the boat can count on at z: the nearer of the two banks.</summary>
+        public static float HalfWidth(float z) => Mathf.Min(SideWidth(z, -1), SideWidth(z, 1));
 
         public static Vector3 Center(float z) => new Vector3(CenterX(z), WaterY, z);
 
@@ -64,15 +100,25 @@ namespace Lulu
         public static Vector3 Edge(float z, int side, float inset = 0f)
         {
             Vector3 t = Tangent(z), right = new Vector3(t.z, 0f, -t.x);
-            return Center(z) + right * side * (HalfWidth(z) - inset);
+            return Center(z) + right * side * (SideWidth(z, side) - inset);
+        }
+
+        /// <summary>A point across the stream at z: u = −1 is the left bank's waterline, 0 the middle, +1 the right
+        /// bank's (so u spread evenly fills the coves as well as the channel).</summary>
+        public static Vector3 At(float z, float u)
+        {
+            Vector3 t = Tangent(z), right = new Vector3(t.z, 0f, -t.x);
+            return Center(z) + right * (u * SideWidth(z, u < 0f ? -1 : 1));
         }
 
         /// <summary>Ground height of the valley at (x, z): the bed under the water, banks to each side.</summary>
         public static float GroundHeight(float x, float z)
         {
-            float d = Mathf.Abs(x - CenterX(z)) * Tangent(z).z;          // distance from the middle, across the stream
-            float hw = HalfWidth(z);
-            // the bank rises over about 1.5 m of shore, so it can be climbed on foot (explore mode)
+            float across = (x - CenterX(z)) * Tangent(z).z;               // distance from the middle, across the stream
+            float d = Mathf.Abs(across);
+            int side = across < 0f ? -1 : 1;
+            float hw = SideWidth(z, side);
+            float wild = Wild(z);
             // The bed is not a flat floor (it was, 1.35 m down everywhere): the water is clear now and its depth is
             // what colours it. Shallow by the banks, a channel up to 2.8 m deep down the middle, humps and hollows
             // all along, so the stream goes from glass over pale sand to deep green and back.
@@ -81,7 +127,14 @@ namespace Lulu
                         + (Mathf.PerlinNoise(x * 0.11f + 31f, z * 0.07f) - 0.5f) * 0.9f
                         + (Mathf.PerlinNoise(x * 0.37f, z * 0.31f + 17f) - 0.5f) * 0.3f;
             bed = Mathf.Min(bed, WaterY - 0.35f);
-            return Mathf.Lerp(bed, BankY, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(hw - 0.4f, hw + 1.6f, d)));
+            // The shore: in one place it rises over a metre and a half (it can still be climbed on foot, explore
+            // mode), in another it shelves away for six or seven metres, wet ground and shallows with no clear
+            // line between them. The land behind rolls a little, and in places stays low.
+            float s = side < 0 ? 23.1f : 57.9f;
+            float shelf = Mathf.Lerp(1.6f, Mathf.Lerp(1.3f, 7.5f, Mathf.SmoothStep(0.25f, 0.8f, Mathf.PerlinNoise(z * 0.027f, s))), wild);
+            float top = BankY + ((Mathf.PerlinNoise(x * 0.06f + 11f, z * 0.05f) - 0.5f) * 1.5f - 0.25f) * wild
+                        + Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(hw + 10f, hw + 45f, d)) * 3.5f * wild;      // and climbs towards the valley's edge
+            return Mathf.Lerp(bed, top, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(hw - 0.4f, hw + shelf, d)));
         }
     }
 }

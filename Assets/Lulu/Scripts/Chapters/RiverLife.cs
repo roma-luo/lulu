@@ -140,14 +140,13 @@ namespace Lulu
 
             // ---- the lotus roof, and the standing leaves that wall the banks ----
             // (spaced for leaves 6–9 m across: at the old spacing the bigger leaves brought a thicket of stems)
-            for (float z = z0; z < RiverCourse.OpenEndZ + 80f; z += 3.6f)
+            for (float z = z0; z < RiverCourse.PoolZ + 20f; z += 3.6f)
             {
                 float cover = RiverCourse.Canopy(z);
-                if (cover <= 0.01f) break;
                 Vector3 t = RiverCourse.Tangent(z), right = new Vector3(t.z, 0f, -t.x);
                 float hw = RiverCourse.HalfWidth(z);
                 float reach = hw + 13f;
-                for (float across = -reach; across <= reach; across += 4.6f)
+                for (float across = -reach; across <= reach && cover > 0.01f; across += 4.6f)
                 {
                     // one in seven is missing even at full cover: the gaps the light falls through
                     if (rnd.NextDouble() > cover * 0.86f) continue;
@@ -190,15 +189,17 @@ namespace Lulu
                 for (int side = -1; side <= 1; side += 2)
                     for (int row = 0; row < 6; row++)
                     {
-                        if (rnd.NextDouble() > cover) continue;
+                        // (past the roof, in the garden, they stand on in ones and twos: Roma, 2026-11-11, the banks
+                        // must not be the same all along)
+                        if (rnd.NextDouble() > Mathf.Max(cover, 0.22f + 0.2f * Mathf.PerlinNoise(z * 0.05f, side * 9f + 3f))) continue;
                         // set back from the water, low, tipped this way and that: a bank of leaves that frames the
                         // stream and closes the view under the roof, without hanging into the water. The last two
                         // rows stand far back and tall: with the air between, they are the pale wall that shuts
                         // out the sky and the valley's edge (run look2b: sky and a bare hill showed at the sides).
                         float setBack = row < 4 ? 1.8f + row * 2.6f : 13f + (row - 4) * 6.5f;
                         Vector3 p = RiverCourse.Edge(z + R(-1f, 1f), side, -(setBack + R(0f, 1.2f)));
-                        Vector3 foot = new Vector3(p.x, RiverCourse.BankY - 0.1f, p.z);
-                        p.y = RiverCourse.BankY + R(1.4f, 2.6f) + row * 1.6f;
+                        Vector3 foot = new Vector3(p.x, RiverCourse.GroundHeight(p.x, p.z) - 0.1f, p.z);      // the banks roll now
+                        p.y = foot.y + 0.1f + R(1.4f, 2.6f) + row * 1.6f;
                         float tip = row == 0 ? -R(25f, 45f) * side : R(-50f, 50f);      // the front row leans away from the water
                         // a wall of big leaves at four depths behind each bank (the reference scene's "outer_wall" is
                         // three hundred of them): the further rows are larger, so the wall rises as it goes back
@@ -225,7 +226,7 @@ namespace Lulu
                     Vector3 p = RiverCourse.Center(z) + right * (side * R(3.8f, 5.4f));
                     p.y = RiverCourse.WaterY + R(4.0f, 4.9f);
                     Vector3 foot = RiverCourse.Edge(z + R(-1f, 1f), side, -R(0.2f, 1.2f));
-                    foot.y = RiverCourse.BankY - 0.1f;
+                    foot.y = RiverCourse.GroundHeight(foot.x, foot.z) - 0.1f;
                     leaves.Add(new Leaf { pos = p, stemBase = foot, radius = R(2.0f, 2.9f), tilt = R(-18f, 18f), yaw = R(0f, 360f), dark = true });
                 }
             }
@@ -253,7 +254,9 @@ namespace Lulu
                 float thick = Mathf.Lerp(0.35f, 1f, RiverCourse.Canopy(z));              // thinner along the open river
                 for (int side = -1; side <= 1; side += 2)
                 {
-                    if (hasMoss && rnd.NextDouble() < 0.8 * thick)
+                    // (in runs along the bank, with gaps: where a slow noise says so. They were everywhere, at even
+                    // spacing, and hid what the bank is made of.)
+                    if (hasMoss && rnd.NextDouble() < 0.85 * thick * Mathf.SmoothStep(0.35f, 0.65f, Mathf.PerlinNoise(z * 0.06f + 3f, side * 21f + 50f)))
                     {
                         Vector3 p = RiverCourse.Edge(z + R(0f, 1.5f), side, -R(-0.2f, 7f));
                         p.y = Mathf.Max(RiverCourse.GroundHeight(p.x, p.z), RiverCourse.WaterY - 0.25f) - 0.12f;
@@ -264,8 +267,11 @@ namespace Lulu
                     for (int k = 0; k < 2; k++)
                     {
                         if (!hasGrass || rnd.NextDouble() > thick) continue;
-                        Vector3 p = RiverCourse.Edge(z + R(0f, 1.5f), side, -R(0.1f, 6f));
+                        // from out in the shallows to well up the bank: grass in the water is what takes the line
+                        // out of the shore (target_river_5_bank.png)
+                        Vector3 p = RiverCourse.Edge(z + R(0f, 1.5f), side, R(-6f, 1.3f));
                         p.y = RiverCourse.GroundHeight(p.x, p.z) - 0.03f;
+                        if (p.y < RiverCourse.WaterY - 0.5f) continue;
                         float s = R(0.9f, 2.2f);
                         int v = rnd.Next(2);
                         grassLists[v].Add(Matrix4x4.TRS(p, Quaternion.Euler(R(-8f, 8f), R(0f, 360f), 0f), Vector3.one * s) * grassRoot[v]);
@@ -279,29 +285,28 @@ namespace Lulu
             // shows how deep the water is (target_river_4_clear_water.png).
             hasPad = AssetLibrary.Mesh("plant_lily_pad", out padMesh[0], out padMat, out padRoot[0]) & AssetLibrary.Mesh("plant_lily_pad_b", out padMesh[1], out _, out padRoot[1]);
             if (hasPad)
-                for (float z = z0 + 4f; z < z1; z += 2.2f)
-                {
-                    float hw = RiverCourse.HalfWidth(z);
-                    Vector3 t = RiverCourse.Tangent(z), right = new Vector3(t.z, 0f, -t.x);
-                    for (int side = -1; side <= 1; side++)
+            {
+                // Spread over the whole water, bank to bank and into the coves, not in clumps (Roma, 2026-11-11:
+                // "要有 populated 一点，而不是让它团聚在一起"; the target's pads are small and everywhere, a little
+                // thicker here, a little thinner there). Mostly small; thinner down the boat's own line.
+                var rp = new System.Random(61);
+                float P(float lo, float hi) => lo + (float)rp.NextDouble() * (hi - lo);
+                int count = 0;
+                for (float z = z0 + 4f; z < z1; z += 0.45f)
+                    for (int k = 0; k < 4; k++)
                     {
-                        // side 0 is the open stream: rare there, and never under the boat's own line
-                        if (rnd.NextDouble() > (side == 0 ? 0.07 : 0.5)) continue;
-                        float ac = side == 0 ? R(1.6f, 2.6f) * (rnd.Next(2) * 2 - 1) : side * (hw - R(0.4f, 2.4f));
-                        Vector3 c = RiverCourse.Center(z + R(0f, 2.2f)) + right * ac;
-                        int n = rnd.Next(3, 10);
-                        for (int k = 0; k < n; k++)
-                        {
-                            Vector2 o = new Vector2(R(-1f, 1f), R(-1f, 1f)) * R(0.3f, 1.7f);
-                            Vector3 p = c + new Vector3(o.x, 0f, o.y);
-                            if (RiverCourse.GroundHeight(p.x, p.z) > RiverCourse.WaterY - 0.15f) continue;      // on the water, not the bank
-                            p.y = RiverCourse.WaterY + 0.058f + k * 0.0004f;
-                            float s = R(0.34f, 1.05f);
-                            int v = rnd.Next(2);
-                            padLists[v].Add(Matrix4x4.TRS(p, Quaternion.Euler(0f, R(0f, 360f), 0f), new Vector3(s, 1f, s)) * padRoot[v]);
-                        }
+                        float u = P(-1f, 1f);
+                        Vector3 p = RiverCourse.At(z + P(0f, 0.45f), u);
+                        float thick = Mathf.Lerp(0.3f, 1f, Mathf.PerlinNoise(p.x * 0.09f + 13f, p.z * 0.09f));
+                        if (Mathf.Abs(RiverCourse.Across(p)) < 1.5f) thick *= 0.4f;
+                        if (rp.NextDouble() > thick) continue;
+                        if (RiverCourse.GroundHeight(p.x, p.z) > RiverCourse.WaterY - 0.06f) continue;      // on the water, not the bank
+                        p.y = RiverCourse.WaterY + 0.058f + (count++ % 16) * 0.0004f;
+                        float s = rp.NextDouble() < 0.12 ? P(0.7f, 1.05f) : P(0.22f, 0.6f);
+                        int v = rp.Next(2);
+                        padLists[v].Add(Matrix4x4.TRS(p, Quaternion.Euler(0f, P(0f, 360f), 0f), new Vector3(s, 1f, s)) * padRoot[v]);
                     }
-                }
+            }
 
             // ---- shafts of sun through the gaps ----
             // Where the roof is open over the middle of the stream the light comes down in a shaft you can see
@@ -336,24 +341,16 @@ namespace Lulu
                 if (stoneMat.HasProperty("_ShadeTint")) stoneMat.SetColor("_ShadeTint", new Color(1.5f, 1.5f, 1.35f));
                 if (stoneMat.HasProperty("_ShadeDeepen")) stoneMat.SetFloat("_ShadeDeepen", 0.1f);
                 if (stoneMat.HasProperty("_AirMax")) stoneMat.SetFloat("_AirMax", 0.5f);
-                for (float z = z0; z < z1; z += 0.4f)
+                // (The pebbles and the flat stones are painted on the bed now, Lulu/RiverGround. Models only for the
+                // stones big enough to stand up off it: one every couple of metres, anywhere across the stream.)
+                for (float z = z0; z < z1; z += 1.5f)
                 {
-                    float hw = RiverCourse.HalfWidth(z);
-                    Vector3 t = RiverCourse.Tangent(z), right = new Vector3(t.z, 0f, -t.x);
-                    float u = R(-1f, 1f);
-                    u = Mathf.Sign(u) * Mathf.Pow(Mathf.Abs(u), 0.6f);                 // more of them towards the banks
-                    Vector3 p = RiverCourse.Center(z + R(0f, 0.4f)) + right * (u * hw);
-                    bool cluster = rnd.NextDouble() < 0.12;
-                    int count = cluster ? rnd.Next(3, 6) : 1;
-                    for (int k = 0; k < count; k++)
-                    {
-                        Vector3 q = p + (k == 0 ? Vector3.zero : new Vector3(R(-1.1f, 1.1f), 0f, R(-1.1f, 1.1f)));
-                        float s = cluster && k < 2 ? R(0.6f, 1.2f) : R(0.14f, 0.5f);
-                        q.y = RiverCourse.GroundHeight(q.x, q.z) - 0.05f * s;
-                        if (q.y > RiverCourse.WaterY - 0.1f) continue;                  // only under water
-                        int v = rnd.Next(3);
-                        stoneLists[v].Add(Matrix4x4.TRS(q, Quaternion.Euler(R(-12f, 12f), R(0f, 360f), R(-12f, 12f)), new Vector3(s, s * R(0.6f, 1.0f), s)) * stoneRoot[v]);
-                    }
+                    Vector3 q = RiverCourse.At(z + R(0f, 1.5f), R(-1f, 1f));
+                    float s = R(0.4f, 1.0f);
+                    q.y = RiverCourse.GroundHeight(q.x, q.z) - 0.05f * s;
+                    if (q.y > RiverCourse.WaterY - 0.1f) continue;                  // only under water
+                    int v = rnd.Next(3);
+                    stoneLists[v].Add(Matrix4x4.TRS(q, Quaternion.Euler(R(-12f, 12f), R(0f, 360f), R(-12f, 12f)), new Vector3(s, s * R(0.6f, 1.0f), s)) * stoneRoot[v]);
                 }
                 // now and then a few boulders at the water's edge, standing out of it: the stones of the target
                 // picture that the lily pads gather round. Never in the channel.
@@ -385,18 +382,18 @@ namespace Lulu
                 hasBedMoss = AssetLibrary.Mesh("plant_bed_moss", out bedMossMesh[0], out bedMossMat, out bedMossRoot[0]) & AssetLibrary.Mesh("plant_bed_moss_b", out bedMossMesh[1], out _, out bedMossRoot[1]);
                 if (hasWeed) weedMat = UnderWater(weedMat);
                 if (hasBedMoss) bedMossMat = UnderWater(bedMossMat);
+                hasBedMoss = false;        // the moss on the bed is painted now (Lulu/RiverGround); the model is kept, unused
                 for (float z = z0 + 2f; z < z1; z += 0.8f)
                 {
-                    float hw = RiverCourse.HalfWidth(z);
-                    Vector3 t = RiverCourse.Tangent(z), right = new Vector3(t.z, 0f, -t.x);
                     for (int k = 0; k < 2; k++)
                     {
-                        Vector3 p = RiverCourse.Center(z + W(0f, 0.8f)) + right * (W(-1f, 1f) * hw);
+                        Vector3 p = RiverCourse.At(z + W(0f, 0.8f), W(-1f, 1f));
                         float depth = RiverCourse.WaterY - RiverCourse.GroundHeight(p.x, p.z);
                         if (depth < 0.3f) continue;
-                        float patch = Mathf.PerlinNoise(p.x * 0.11f + 40f, p.z * 0.11f);
+                        // everywhere, thinner here and thicker there; not in separate clumps
+                        float patch = Mathf.Lerp(0.12f, 0.6f, Mathf.PerlinNoise(p.x * 0.11f + 40f, p.z * 0.11f));
                         float mossPatch = Mathf.PerlinNoise(p.x * 0.07f + 90f, p.z * 0.07f + 17f);
-                        if (hasWeed && patch > 0.5f && depth > 0.6f && rw.NextDouble() < 0.75)
+                        if (hasWeed && depth > 0.6f && rw.NextDouble() < patch)
                         {
                             float tall = Mathf.Min(W(0.6f, 1.6f), depth - 0.3f);
                             float wide = W(0.8f, 1.5f);
@@ -429,12 +426,14 @@ namespace Lulu
                 var rf = new System.Random(47);
                 float F(float lo, float hi) => lo + (float)rf.NextDouble() * (hi - lo);
                 var sc = new List<School>(); var sw = new List<Swimmer>();
-                for (int i = 0; i < 110; i++)
+                // (Roma, 2026-11-11: spread out, not bunched. They were 110 tight schools of 7 to 18. Now 560 loose
+                // groups of one to four, each fish metres from the next, so there are fish everywhere he looks.)
+                for (int i = 0; i < 560; i++)
                 {
-                    bool big = i % 8 == 7;
-                    int n = big ? 1 : rf.Next(7, 19);
-                    sc.Add(new School { z = Mathf.Lerp(z0, z1, (i + F(0f, 0.8f)) / 110f), across = big ? F(-0.25f, 0.25f) : F(-0.8f, 0.8f), speed = big ? F(0.4f, 0.7f) : F(0.8f, 1.5f), phase = F(0f, 6.28f), first = sw.Count, count = n });
-                    float spread = 0.5f + n * 0.06f;
+                    bool big = i % 14 == 13;
+                    int n = big ? 1 : rf.Next(1, 5);
+                    sc.Add(new School { z = Mathf.Lerp(z0, z1, (i + F(0f, 1f)) / 560f), across = big ? F(-0.25f, 0.25f) : F(-0.85f, 0.85f), speed = big ? F(0.4f, 0.7f) : F(0.6f, 1.5f), phase = F(0f, 6.28f), first = sw.Count, count = n });
+                    float spread = 1.6f;
                     for (int k = 0; k < n; k++)
                         sw.Add(new Swimmer
                         {
@@ -502,7 +501,7 @@ namespace Lulu
             {
                 if (hasMoss) DrawNear(mossMesh[v], mossMat, mossLists[v], cz, 170f);
                 if (hasGrass) DrawNear(grassMesh[v], grassMat, grassLists[v], cz, 110f);
-                if (hasPad) DrawNear(padMesh[v], padMat, padLists[v], cz, 130f, true);
+                if (hasPad) DrawNear(padMesh[v], padMat, padLists[v], cz, 100f, true);
                 if (hasBedMoss) DrawNear(bedMossMesh[v], bedMossMat, bedMossLists[v], cz, 70f);
             }
             if (hasStone) for (int v = 0; v < 3; v++) DrawNear(stoneMesh[v], stoneMat, stoneLists[v], cz, 80f, true);

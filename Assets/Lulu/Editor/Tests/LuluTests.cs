@@ -135,9 +135,18 @@ namespace Lulu.Tests
             }
             Assert.Greater(swing, 8f, "the rowing stretch winds (the bends are what hide the tower)");
             Assert.LessOrEqual(steepest, 36f, "never turned further off the tower than the boat can follow");
-            Assert.AreEqual(12.5f, widest, 0.01f, "the ride is the narrative's 25 m river");
-            Assert.AreEqual(0f, RiverCourse.CenterX(1330f), 0.01f, "straight where the wind comes");
-            Assert.AreEqual(0f, RiverCourse.CenterX(1670f), 0.01f, "and straight into the white disc");
+            Assert.AreEqual(12.5f, widest, 0.01f, "the pool at the tower's foot is the narrative's 25 m of water");
+            Assert.AreEqual(12.5f, RiverCourse.HalfWidth(1670f), 0.01f, "and it is widest where it meets the white disc");
+            // Roma, 2026-11-11 (DECISIONS_LOG 43): the last stretch winds like the way into a back garden; it was a
+            // straight canal from z 1150
+            float gardenSwing = 0f;
+            for (float z = RiverCourse.OpenEndZ; z < RiverCourse.PoolZ - 80f; z += 1f) gardenSwing = Mathf.Max(gardenSwing, Mathf.Abs(RiverCourse.CenterX(z)));
+            Assert.Greater(gardenSwing, 8f, "the garden stretch winds too");
+            Assert.AreEqual(0f, RiverCourse.CenterX(1670f), 0.01f, "straight into the white disc");
+            // the two banks are not mirror images of each other
+            float uneven = 0f;
+            for (float z = 540f; z < 1500f; z += 1f) uneven = Mathf.Max(uneven, Mathf.Abs(RiverCourse.SideWidth(z, -1) - RiverCourse.SideWidth(z, 1)));
+            Assert.Greater(uneven, 3f, "each bank has its own line");
             Assert.AreEqual(1f, RiverCourse.Canopy(600f), 0.01f, "the lotus roof covers the rowing stretch");
             Assert.AreEqual(0f, RiverCourse.Canopy(1300f), 0.01f, "open sky for the ride: the tower is in view again");
         }

@@ -90,8 +90,8 @@ namespace Lulu
             Vector3 tangent = RiverCourse.Tangent(p.z), right = new Vector3(tangent.z, 0f, -tangent.x);
             if (state == State.Riding) p += right * lean * 4f * dt;
             // stay in the channel: slide along the bank, losing a little way
-            float room = RiverCourse.HalfWidth(p.z) - 0.9f;
             float across = RiverCourse.Across(p);
+            float room = RiverCourse.SideWidth(p.z, across < 0f ? -1 : 1) - 0.9f;      // each bank has its own line: he can row into a cove
             if (Mathf.Abs(across) > room)
             {
                 p -= right * (across - Mathf.Sign(across) * room);

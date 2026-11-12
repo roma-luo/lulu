@@ -86,7 +86,7 @@
 | plant_lily_pad、_b | 30_River：水面的浮叶，沿两岸成片（`RiverLife`） | 约 3000 | 草模：已接进游戏 |
 | env_river_stone、_b、_c | 30_River：河床上的石子和岸边露出水面的大石（`RiverLife`）；`_c` 顶上有苔 | 约 4000 | 草模：已接进游戏 |
 | plant_water_weed、_b、_c | 30_River：河床上的水草丛，随水流摆（`RiverLife`）；`_c` 是宽叶 | 约 1000 | 草模：已接进游戏 |
-| plant_bed_moss、_b | 30_River：河床上的苔藓片（`RiverLife`） | 约 1000 | 草模：已接进游戏 |
+| plant_bed_moss、_b | 现在没在用：河床的苔藓改成画在地面上了（`Lulu/RiverGround`，DECISIONS_LOG 43） | 0 | 草模：闲置 |
 | prop_fish | 30_River：鱼群（`RiverLife`，深色和少量浅色两种材质）；跃出水面的那条（`FishLeap`） | 约 1300 | 草模：已接进游戏 |
 | prop_boat | 30_River：小木船（`SceneBuilder.BuildRiver` 放的 Prefab 实例）；船底有一层底板，高过水面 | 1 | 草模：已接进游戏 |
 | prop_oar | 30_River：船两边的桨（`BuildRiver` 放的 Prefab 实例，`Boat.Oars` 摆动）。轴心在搁在船舷上的那一点，不在底面 | 2 | 草模：已接进游戏 |

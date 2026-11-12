@@ -762,34 +762,23 @@ namespace Lulu.EditorTools
             if (waterMat.HasProperty("_Clarity")) { waterMat.SetFloat("_Clarity", 3.2f); waterMat.SetFloat("_Caustics", 1.1f); waterMat.SetFloat("_RippleAmount", 0.3f); EditorUtility.SetDirty(waterMat); }
             // one valley floor: the bed where the stream runs, banks everywhere else, a shore that can be walked up
             // moss: a purer, deeper green than the grey-green it was, so its shade goes dark and its lit patches glow
-            GB.Ground(root, "river_valley", RiverCourse.GroundHeight, -80, 80, z0, z1, 1.5f, new Color(0.36f, 0.58f, 0.20f));
-            // The bed under the water is pale sand, not the banks' moss: seen through clear water it is the light
-            // ground everything else shows against (fish, stones, weed, the shadows of the leaves). A skin laid a
-            // few centimetres over the valley floor where the water is; under the banks it drops out of sight.
-            var bed = GB.Ground(root, "river_bed", (x, z) =>
+            var valley = GB.Ground(root, "river_valley", RiverCourse.GroundHeight, -80, 80, z0, z1, 1f, new Color(0.36f, 0.58f, 0.20f));
+            // The bed and the banks are one painted picture (Lulu/RiverGround; Roma, 2026-11-11: a texture under the
+            // water rather than a model for every stone, and banks of stone, earth and grass with no clear line
+            // between land and water). It replaces the plain green valley and the sand skin that lay over the bed.
+            // Its shade is lifted (_ShadeTint 1.7): a clear stream reads as clear because its bed is light, also
+            // under the roof (runs river1 to river4).
+            if (Shader.Find("Lulu/RiverGround") != null)
             {
-                float d = Mathf.Abs(x - RiverCourse.CenterX(z)) * RiverCourse.Tangent(z).z;
-                return d < RiverCourse.HalfWidth(z) + 0.5f ? RiverCourse.GroundHeight(x, z) + 0.04f : RiverCourse.GroundHeight(x, z) - 3f;
-            }, -80, 80, z0, z1, 1.5f, new Color(0.90f, 0.88f, 0.66f));
-            var bedMat = bed.GetComponent<Renderer>().sharedMaterial;
-            if (bedMat.HasProperty("_Patch"))
-            {
-                bedMat.SetFloat("_Patch", 0.25f); bedMat.SetFloat("_BandSoftness", 0.3f);
-                // under the roof's shade the bed must stay a light ground (it went a dull dark green-grey, run
-                // river1): its shade is lifted and keeps its own sandy hue; the sun's dapples are lighter still
-                // (2.3 was not nearly enough: run river2's water WAS clear, the pale patches in it are sunlit sand, but
-                // everywhere else the bed under the roof was as dark and as green as the water over it and nothing
-                // showed. A clear stream reads as clear because its bed is light.)
-                // Wrong diagnosis: the water was opaque because the depth texture was not ready (ProjectSetup,
-                // copyDepthMode), not because the bed was dark. With the water really clear, 5.4 burned the bed out
-                // to white (run river4). A modest lift is all it needs.
-                bedMat.SetColor("_ShadeTint", new Color(1.7f, 1.7f, 1.45f));
-                bedMat.SetFloat("_ShadeDeepen", 0.1f);
-                bedMat.SetFloat("_AirMax", 0.5f);            // and the air does not grey it out: clear water stays clear into the distance
-                EditorUtility.SetDirty(bedMat);
+                GB.Dir("Assets/Lulu/Art/Materials");
+                const string groundPath = "Assets/Lulu/Art/Materials/river_ground.mat";
+                var groundMat = AssetDatabase.LoadAssetAtPath<Material>(groundPath);
+                if (groundMat == null) { groundMat = new Material(Shader.Find("Lulu/RiverGround")); AssetDatabase.CreateAsset(groundMat, groundPath); }
+                groundMat.shader = Shader.Find("Lulu/RiverGround");
+                groundMat.SetFloat("_WaterY", RiverCourse.WaterY);
+                EditorUtility.SetDirty(groundMat);
+                valley.GetComponent<Renderer>().sharedMaterial = groundMat;
             }
-            var bedCol = bed.GetComponent<Collider>();
-            if (bedCol != null) Object.DestroyImmediate(bedCol);
             // the water is one sheet under the whole valley; it only shows where the bed is lower than it.
             // Walkable at its surface: only reachable from the dock (the gates below) or in explore mode
             var waterGo = GB.Prim(PrimitiveType.Cube, root, "Water", new Vector3(0, RiverCourse.WaterY, zc), new Vector3(160f, 0.1f, len), GB.Water, null, true, waterMat);
@@ -876,7 +865,7 @@ namespace Lulu.EditorTools
                 s.special = CalSpecial.Join;
                 ch.sources.Add(s);
             }
-            ch.wind = GB.Source(root, "Wind", new Vector3(0, 6f, 1330f), SoundKind.Wind, FireflySwarm.White, 1.5f, 0.15f, 0.4f, 262f);
+            ch.wind = GB.Source(root, "Wind", new Vector3(RiverCourse.CenterX(1330f), 6f, 1330f), SoundKind.Wind, FireflySwarm.White, 1.5f, 0.15f, 0.4f, 262f);
             ch.wind.available = false; ch.wind.special = CalSpecial.Wind; ch.wind.radius = 4f;
 
             var lifeGo = new GameObject("RiverLife");
@@ -920,7 +909,40 @@ namespace Lulu.EditorTools
             GB.Ridge(root, "StoryGate_BankE", new Vector2(gateHalf, 474), new Vector2(80, 474), 5, 6, GB.Vine, true, 1.2f);
             GB.Ridge(root, "StoryGate_Water", new Vector2(-gateHalf, 482), new Vector2(gateHalf, 482), 4, 30, GB.Water, false, 1f);
             // the valley's walls
-            var bank = new Color(0.36f, 0.48f, 0.34f);
+            // The garden (Roma, 2026-11-11: the last stretch should feel like finding your way into a back garden,
+            // not a canal to the tower). Past the lotus roof the stream winds on between cypresses: single trees
+            // near the water, and further back rows of them, tall and close, that hide the valley's walls and let
+            // the tower show only over their tops and down the reaches that point at it.
+            var garden = GB.Group("GardenTrees", root);
+            var grnd = new System.Random(19);
+            System.Func<float, float, float> GR = (a, b) => a + (float)grnd.NextDouble() * (b - a);
+            for (float z = RiverCourse.RowEndZ + 30f; z < 1660f; z += GR(3.5f, 7f))
+            {
+                float there = 1f - RiverCourse.Canopy(z);              // they come in as the roof goes
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    if (GR(0f, 1f) < there * 0.55f)
+                    {
+                        // near the water, one here, three there
+                        int n = grnd.Next(1, 4);
+                        Vector3 c = RiverCourse.Edge(z, side, -GR(3f, 11f));
+                        for (int k = 0; k < n; k++)
+                        {
+                            Vector3 p = c + new Vector3(GR(-1.6f, 1.6f), 0f, GR(-1.6f, 1.6f));
+                            p.y = RiverCourse.GroundHeight(p.x, p.z) - 0.1f;
+                            Prop(garden, grnd.Next(2) == 0 ? "plant_cypress" : "plant_cypress_b", p, GR(0f, 360f), GR(0.55f, 1.15f));
+                        }
+                    }
+                    if (GR(0f, 1f) < there)
+                    {
+                        // the far rows: the garden's wall
+                        Vector3 p = RiverCourse.Edge(z, side, -GR(16f, 30f));
+                        p.y = RiverCourse.GroundHeight(p.x, p.z) - 0.1f;
+                        Prop(garden, grnd.Next(2) == 0 ? "plant_cypress" : "plant_cypress_b", p, GR(0f, 360f), GR(1.3f, 2.1f));
+                    }
+                }
+            }
+            var bank = new Color(0.20f, 0.38f, 0.22f);
             GB.Ridge(root, "edgeW", new Vector2(-80, 468), new Vector2(-80, 1672), 4, 16, bank);
             GB.Ridge(root, "edgeE", new Vector2(80, 468), new Vector2(80, 1672), 4, 16, bank);
             GB.Ridge(root, "edgeSW", new Vector2(-80, 468), new Vector2(-70, 468), 4, 14, bank);
