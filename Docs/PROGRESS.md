@@ -1,10 +1,21 @@
-IN_PROGRESS · 接手先读 `Docs/HANDOVER.md`。2026-11-12：第一幕按新美术说明做了第一步，Roma 看过，剩下的问题他说先搁置；接着按河的新说明做了第一步（高草、配色、鱼群、岸），**等 Roma 看**（截图 `Docs/shots/river/k_painted_*`）；仓库设了 `core.compression 0` 规避 git 写坏对象
+IN_PROGRESS · 接手先读 `Docs/HANDOVER.md`。2026-11-12：第一幕按新美术说明做了第一步，Roma 看过，剩下的问题他说先搁置；河按新说明在游戏里做的一版 Roma 否了，改成先在 Blender 里定画面（`Docs/shots/river/m_blender_layers_*`），**等 Roma 看**；叙事改了（第三章撞船、水下、圣水池），代码还没跟；仓库设了 `core.compression 0` 规避 git 写坏对象
 
 # PROGRESS
 
 第一行是给 `Tools/cli/run_overnight.ps1` 看的：写上 `ROUND_DONE` 这一轮就结束。
 
 ## 接力段（下一次会话从这里读）
+
+**2026-11-12 · 河：Roma 否了游戏里的那一版，改成先在 Blender 里定画面；叙事改了（撞船、水下、圣水池）（等 Roma 看 Blender 的图）**
+
+- Roma 的话：做的不好，岸边都是圆形的；要通过 Blender 做场景；喜欢 `target_river2_1_layers.jpg`、`target_river2_4_palette.jpg` 的层次感。DECISIONS_LOG 46。
+- Blender 场景：`Tools/blender/river/scene_layers.py`（命令在文件头）。渲出的三张在 `Docs/shots/river/m_blender_layers_boat.png`、`_low.png`、`_side.png`；场景文件存在仓库外 `../blender_river/river_layers.blend`，Roma 可以直接打开。
+- **游戏里的河没有动**，还是下面一段那一版（圆包、岸坡都在）。Roma 认可 Blender 的画面以后才搬：叶子做成资产、按层摆放、去掉岸和苔藓包。
+- 叙事：`Docs/source/Lulu_Final_Narrative.md` 第三章结尾、第四章开头、0.10 的表、附录 C。**代码一行没改**：撞船、水下游泳、圆盘下的水道、圣水池、第四章反过来走，都还没做。`Docs/COVERAGE.md` 也没更新（J06 变了意思，J07 到 J10、K08 是新的）。
+- 三张图我都看了。没验证的：这个画面搬进 Unity 以后是不是还是这样（光、雾、厚涂滤镜都不是同一套）。
+- 我看到的问题：叶面是平涂的，没有叶脉和笔触；绿色偏多，参考图 1 的青色不够；天空是一片空的淡青；船和人是占位的方块。
+- 我丢在仓库外的文件：`C:\Logs\previews\river_layers_boat.png`、`_low.png`、`_side.png`（第一次渲图路径写错）。按规则我不删仓库外的文件。
+- 下一步：等 Roma 看 Blender 的图。
 
 **2026-11-12 · 河，按新美术说明做的第一步：拨开的高草、丰富的配色、小鱼群、岸的过渡（等 Roma 看）**
 
