@@ -1,4 +1,4 @@
-IN_PROGRESS · M1、M2 做完（tag m1、m2），M3 画面做了十三批；第十一批起按 Roma 的反馈换了做法（先读 `Docs/art/LOOK_STUDY.md`），河、荒原、图书馆重做了光影，Roma 看后仍不认可，画面改成「先出概念图、他认可后再建模」：12 张概念图在 `Docs/art/concepts/round1/`，**等 Roma 看**；git 写坏对象的原因查了一半，仓库已设 `core.compression 0` 规避
+IN_PROGRESS · 接手先读 `Docs/HANDOVER.md`。M1、M2 做完（tag m1、m2）；画面改成一次一个场景、对着 Roma 给的目标图做：荒漠已通过，河按他第三次意见重做了（提交 03534e0），**等 Roma 看**；其余场景没开始；仓库设了 `core.compression 0` 规避 git 写坏对象
 
 # PROGRESS
 
