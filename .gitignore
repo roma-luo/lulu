@@ -111,3 +111,6 @@ InitTestScene*.unity*
 # Python bytecode from Tools/
 __pycache__/
 *.pyc
+
+# API keys (see .env.example)
+.env

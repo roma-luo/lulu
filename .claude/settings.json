@@ -6,6 +6,7 @@
       "Write",
       "Glob",
       "Grep",
+      "mcp__claude-in-chrome",
       "Bash(bash Tools/cli/unity.sh:*)",
       "Bash(bash Tools/cli/blender.sh:*)",
       "Bash(Builds/Lulu/Lulu.exe:*)",

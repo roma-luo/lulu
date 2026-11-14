@@ -1,8 +1,41 @@
-IN_PROGRESS · 接手先读 `Docs/HANDOVER.md`。2026-11-12：第一幕按新美术说明做了第一步，Roma 看过，剩下的问题他说先搁置；河按新说明在游戏里做的一版 Roma 否了，改成先在 Blender 里定画面（`Docs/shots/river/m_blender_layers_*`），**等 Roma 看**；叙事改了（第三章撞船、水下、圣水池），代码还没跟；仓库设了 `core.compression 0` 规避 git 写坏对象
+IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12：第一幕按新美术说明做了第一步，Roma 看过，剩下的问题他说先搁置；河按新说明在游戏里做的一版 Roma 否了，改成先在 Blender 里定画面（`Docs/shots/river/m_blender_layers_*`），**等 Roma 看**；叙事改了（第三章撞船、水下、圣水池），代码还没跟；仓库设了 `core.compression 0` 规避 git 写坏对象
 
 # PROGRESS
 
 第一行是给 `Tools/cli/run_overnight.ps1` 看的：写上 `ROUND_DONE` 这一轮就结束。
+
+## 现状（会过期的事实都写在这里，每次收工更新；`CLAUDE.md` 里不写这些）
+
+更新于 2026-11-14。
+
+**规则刚换过，还没有按新流程做过任何一个场景。** 2026-11-12 到 14 把项目规则重写了（`CLAUDE.md`：角色、权限表、一个场景四步走；新增 `Docs/art/TASTE.md`、`PAINTERLY_RECIPE.md`、`PROMPT_KIT.md`；旧文档进了 `Docs/archive/`）。这几天只动了文档和 `Tools/tripo.py`，游戏代码没动。
+
+| 项 | 现在的情况 |
+| --- | --- |
+| 分支和 PR | `cli/build`，PR #6（到 `main`）开着，正文过时（截至 11-11 的交接文档） |
+| 没提交的改动 | 11-12 到 14 的全部文档改动、`Tools/tripo.py`、`.env.example`、`.gitignore`、`Docs/archive/` 的移动。**等 Roma 说提交** |
+| Tripo | API 余额 0；Studio 网页 15200 点（11-14 Roma 的截图）。**现在走 Studio 网页。** `Tools/tripo.py` 只验证过查余额和报价；Studio 里有没有关 PBR 的开关还没看 |
+| Gemini 出图 | `Tools/gemini_image.py` 能用（11-11 出过 12 张）。`PROMPT_KIT.md` 的新写法还没出过图 |
+| Suno | Pro，每月 20 次下载，11 月已用 6 次（截至 11-04）。这一阶段不做音乐 |
+| 锚点图 | 没有任何场景有 `target_<场景>_final.png` |
+
+| 场景 | 状态 |
+| --- | --- |
+| 荒原（第一章） | 坡顶的淡金色版 Roma 11-11 通过。11-12 按新说明加了日出前的蓝色进场、远山、色团风沙、全屏厚涂滤镜，Roma 看过，剩下的问题他说先搁置（见下面接力段） |
+| 图书馆（第二章） | 没按新做法做过 |
+| 河（第三章） | 游戏里那一版 Roma 否了。Blender 里的画面做到第四版（`Docs/shots/river/current_*.png`；你说「非常可爱」的第二版是 `approved_20261112_boat.png`），**等 Roma 看**。叙事改了（撞船、水下、圣水池），代码没跟 |
+| 塔脚、音乐厅（第四章） | 没按新做法做过 |
+| 塔（第五章）、尾声 | 没按新做法做过 |
+
+**2026-11-14 清过一次文件。** `Logs/` 只留了 `run_20261112_riv5`、`run_20261112_dawn5`、`run_20261111_river7`，其余自动通关的文件夹都删了；`Docs/shots/` 只留当前版和通过版（河的 a 到 n、荒漠的 a、b、d 删了，o 改名 `current_*`，e_dawn 改名 `current_*`），各章联系表和 `keyframes/` 移到了 `Docs/archive/shots_2026-11-11/`。**下面旧段落里提到的这些路径大多已经不存在**，要看旧图从 Git 历史里取。
+
+**等 Roma 的：**
+2. 河的 Blender 第四版看了没有、怎么样。
+3. `TASTE.md` 第 4 节两处「我的理解」对不对（细节指什么、丰富指什么）。
+4. 新流程从哪个场景开始。
+5. 旧的事：时长（自动通关约 24 分钟，目标 38）、片尾名单、`Docs/PLAYTEST_ASKS.md`、仓库外两个留下的文件（`C:\Logs\previews\` 下）删不删。
+
+**下一步（Roma 定了场景以后）：** 按 `CLAUDE.md` §8.3 第 1 步审视这个场景的现状，给出保留、局部改还是推翻重做的结论。
 
 ## 接力段（下一次会话从这里读）
 

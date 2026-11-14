@@ -1,10 +1,13 @@
 # ASSETS · 资产表
 
-规则见 CLAUDE.md §5：一种物体 = 一个 FBX（`Assets/Art/Generated/<类别>/<类别>_<名字>_vN.fbx`）+ 一个同名 Prefab（`Assets/Lulu/Prefabs/<类别>/<类别>_<名字>.prefab`，不带版本号）。生成脚本是源文件，FBX 是产物。场景里只放 Prefab 的实例。
+规则见 CLAUDE.md §5：一种物体 = 一个 FBX（`Assets/Art/Generated/<类别>/<类别>_<名字>_vN.fbx`）+ 一个同名 Prefab（`Assets/Lulu/Prefabs/<类别>/<类别>_<名字>.prefab`，不带版本号）。场景里只放 Prefab 的实例。**新资产用生成工具出（设定图 → Tripo 图生 3D → FBX），来源记在文末的「来源登记」；表里「生成脚本」一列是旧流程的草模才有的。**
 
 所有资产：1 单位 = 1 米；轴心在底面中心（角色在两脚之间）；正面朝 Unity 的 +Z（Blender 里是 −Y）；名字只用小写英文和下划线；颜色用顶点色（调色板在 `Tools/blender/lulu_bl.py`，对应 STYLE.md §4）。
 
-**怎么做一个资产**
+**怎么做一个资产（新流程，CLAUDE.md §5）**
+0. 先找免费素材；没有就 `Tools/gemini_image.py` 出设定图（单个物体、纯色背景、无特效），`Tools/tripo.py image` 图生 3D，`Tools/tripo.py convert --pivot-bottom` 转 FBX 放进 `Assets/Art/Generated/<类别>/`，然后从第 3 步起：看、接进游戏、登记来源。
+
+**旧流程（只用于已有的草模，不再新增）**
 1. 写 `Tools/blender/<空间>/<名字>.py`（照 `Tools/blender/river/lotus_leaf.py` 的样子，公共函数在 `Tools/blender/lulu_bl.py`）。
 2. 生成：`bash Tools/cli/blender.sh --python Tools/blender/<空间>/<名字>.py -- --out Assets/Art/Generated/<类别>/<类别>_<名字>_v1.fbx`
 3. 看：`bash Tools/cli/blender.sh --python Tools/blender/render_preview.py -- --fbx <那个 fbx>`，然后打开 `Logs/previews/<名字>_sheet.png`（正面、侧面、45°，旁边的灰柱子是 1.1 米的 Lulu）。
@@ -12,7 +15,7 @@
 4. 接进游戏：Unity 菜单 `Lulu/Art/Sync Generated Assets`（或者重建场景时自动跑）：给每个 FBX 建好同名 Prefab，登记进 `Resources/AssetLibrary.asset`，并重写下面那张表。代码里用 `AssetLibrary.Spawn("资产 ID", …)` 放一个，或者 `AssetLibrary.Mesh("资产 ID", …)` 拿去做 GPU 实例化。
 5. 换模型：菜单 `Lulu/Art/Replace Asset…`，选资产 ID 和新的 FBX。所有用到它的地方一起变，受影响的场景列在 `Logs/replace_<ID>.log`。命令行：`bash Tools/cli/unity.sh -quit -executeMethod Lulu.EditorTools.AssetTool.ReplaceFromArgs -assetId <ID> -fbx <Assets/…fbx>`。
 
-**状态**：占位 = 灰盒几何体（代码里拼的方块、胶囊）；草模 = 有 Blender 脚本和 FBX，还没接进游戏或还要改；正式 = 接进游戏、截图对过参考图。
+**状态**：占位 = 灰盒几何体（代码里拼的方块、胶囊）；草模 = 旧流程做的（Blender 脚本和 FBX），等生成的版本来替换；正式 = 接进游戏、截图对过参考图。
 
 ### 已经生成的资产（这一块由 `Lulu/Art/Sync Generated Assets` 自动重写，不要手改）
 
@@ -103,3 +106,10 @@
 - 河：河谷地形、小木船、荷花、香蒲、蓝紫圆球、鱼、6 种声源各自的东西。
 - 塔脚和塔：盘面和下沉的音乐厅、16 根柱、穹顶、塔身、螺旋阶梯、天线、云。
 - 萤火虫的光、光轨、消音波纹是着色器和粒子，不是模型。
+
+### 来源登记（手写）
+
+每个生成或下载来的资产一行。设定图、GLB 和 `.task.json` 存在 `../../01_source/generated/assets/<资产 ID>/`（仓库外）。
+
+| 资产 ID | 来源 | 设定图 | Tripo 任务号 | 花费 | 许可证 |
+| --- | --- | --- | --- | --- | --- |
