@@ -39,6 +39,7 @@ Shader "Lulu/Flat"
         _Toward ("Pulled towards this colour", Color) = (0.78, 0.93, 0.89, 1)
         _TowardAmount ("How far", Range(0, 1)) = 0
         _AirMax ("The most the air can take of it", Range(0, 1)) = 1
+        _NearFade ("Dissolves nearer than x metres to the eye, solid beyond y (0, 0 = never)", Vector) = (0.8, 2.2, 0, 0)
         _ScreenMatch ("Undo the Neutral tonemapper here (0: PostFX switches it off on the river instead)", Range(0, 1)) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 0
     }
@@ -49,7 +50,7 @@ Shader "Lulu/Flat"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            float4 _BaseColor, _Tone0, _Tone1, _Tone2, _Tone3, _KeyA, _KeyB, _KeyC, _OutA, _OutB, _OutC, _TipColour, _Toward;
+            float4 _BaseColor, _Tone0, _Tone1, _Tone2, _Tone3, _KeyA, _KeyB, _KeyC, _OutA, _OutB, _OutC, _TipColour, _Toward, _NearFade;
             float _VColour, _ToneCount, _Remap, _TipAmount, _TipFrom, _TipTo, _TipLen, _Bow, _Bow2, _TowardAmount, _AirMax, _ScreenMatch, _Cull;
         CBUFFER_END
         float4 _LuluMist, _LuluAerial, _LuluAerialSun, _LuluSunDir;
@@ -106,6 +107,7 @@ Shader "Lulu/Flat"
 
             half4 frag (Varyings i) : SV_Target
             {
+                LRNearFade(i.positionWS, i.positionCS, _NearFade.x, _NearFade.y);
                 float3 vc = SRGBToLinear(i.color.rgb);
                 float3 col;
                 if (_Remap > 0.5)

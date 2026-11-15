@@ -719,18 +719,22 @@ namespace Lulu.EditorTools
         /// </summary>
         static void LotusOnStem(Transform root, string id, Vector3 foot, float yaw, float scale)
         {
-            bool bud = id == "plant_lotus_bud";
-            float height = (bud ? 2.42f : 2.7f) * scale;
+            bool bud = id == "plant_lotus_bud", seed = id == "plant_lotus_seed_head";
+            // the head stands this high over the WATER (the foot may be on a bed metres down: in the 5.5 m river the sounds'
+            // spots are over the deeper channel, and measured from the bed the seed head stood under the water)
+            float above = (seed ? 1.0f : bud ? 2.42f : 2.7f) * scale;
+            float height = Mathf.Max(0.5f, RiverCourse.WaterY - 0.05f + above - foot.y);
             // one parent for both, so a WindSway on the group moves the plant as one (it turns its children)
-            var plant = new GameObject(bud ? "lotus_bud" : "lotus_flower").transform;
+            var plant = new GameObject(seed ? "lotus_seed_head" : bud ? "lotus_bud" : "lotus_flower").transform;
             plant.SetParent(root, false);
             plant.SetPositionAndRotation(foot, Quaternion.Euler(0f, yaw, 0f));
             var stem = Prop(plant, "plant_lotus_stem", foot, yaw, 1f);
             var head = Prop(plant, id, foot + Vector3.up * height, yaw, 1f);
             if (head == null) { Object.DestroyImmediate(plant.gameObject); return; }
             // the head is 1 m across (the bud 0.85): a flower a little wider than the stem is tall is too big; about half
-            head.transform.localScale = Vector3.one * (bud ? 0.75f : 1.15f) * scale * 1.2f;
-            string matPath = RiverLook.Dir + "/" + (bud ? "bud" : "flower") + ".mat";
+            // (the seed head: about half a metre across the top, as big as the river's seed heads near the boat)
+            head.transform.localScale = Vector3.one * (seed ? 0.6f : bud ? 0.75f : 1.15f) * scale * 1.2f;
+            string matPath = RiverLook.Dir + "/" + (seed ? "seed" : bud ? "bud" : "flower") + ".mat";
             if (AssetDatabase.LoadAssetAtPath<Material>(matPath) == null) RiverLook.Setup();
             var headMat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
             if (headMat != null) foreach (var r in head.GetComponentsInChildren<Renderer>()) r.sharedMaterial = headMat;
@@ -817,7 +821,14 @@ namespace Lulu.EditorTools
                 waterMat.SetFloat("_Cloud", 0.2f); waterMat.SetFloat("_CloudSize", 9f); waterMat.SetFloat("_CloudFar", 40f);
                 waterMat.SetFloat("_ShoreDeep", 0.2f); waterMat.SetFloat("_ShoreDepth", 1.2f);
                 waterMat.SetFloat("_Streaks", 0.25f); waterMat.SetFloat("_StreakThr", 0.62f); waterMat.SetVector("_StreakLen", new Vector4(8f, 0.6f, 0f, 0f));
-                waterMat.SetFloat("_DarkThrough", 0.6f); waterMat.SetColor("_DarkColour", new Color(0.05f, 0.24f, 0.18f)); waterMat.SetFloat("_DarkFade", 1.2f);
+                // the painted reflection (stage 2; scene_layers.py LOOK block REFL_*; RiverReflection renders it)
+                waterMat.SetFloat("_Refl", 0.9f); waterMat.SetFloat("_ReflToward", 0.1f); waterMat.SetFloat("_ReflMono", 0.65f);
+                waterMat.SetColor("_ReflDark", new Color(0.05f, 0.24f, 0.18f)); waterMat.SetColor("_ReflLight", new Color(0.86f, 0.96f, 0.93f));
+                waterMat.SetVector("_ReflMonoRange", new Vector4(0.42f, 0.9f, 0f, 0f)); waterMat.SetVector("_ReflBlur", new Vector4(1.0f, 2.5f, 0f, 0f));
+                waterMat.SetFloat("_ReflDrag", 40f); waterMat.SetFloat("_ReflDragFade", 1.5f);
+                waterMat.SetFloat("_ReflWobble", 8f); waterMat.SetVector("_ReflWobbleLen", new Vector4(5f, 1.2f, 0f, 0f)); waterMat.SetFloat("_ReflWobbleSpeed", 0.15f);
+                waterMat.SetVector("_ReflNear", new Vector4(2f, 8f, 0f, 0f)); waterMat.SetFloat("_ReflNearFade", 0.5f); waterMat.SetFloat("_ReflOpenFade", 0.55f);
+                waterMat.SetFloat("_DarkThrough", 0.35f);         // (0.6 without the reflection; the reflection carries the stems now) waterMat.SetColor("_DarkColour", new Color(0.05f, 0.24f, 0.18f)); waterMat.SetFloat("_DarkFade", 1.2f);
                 waterMat.SetFloat("_ScreenMatch", 0f);         // (PostFX switches the tonemapper off on the river instead)
                 // into the pool it goes back to the clear water, so it meets the disc's water without a line
                 waterMat.SetVector("_PaintFadeZ", new Vector4(RiverCourse.PoolZ + 5f, RiverCourse.EndZ - 2f, 0f, 0f));
@@ -888,6 +899,7 @@ namespace Lulu.EditorTools
             // the water is one sheet under the whole valley; it only shows where the bed is lower than it.
             // Walkable at its surface: only reachable from the dock (the gates below) or in explore mode
             var waterGo = GB.Prim(PrimitiveType.Cube, root, "Water", new Vector3(0, RiverCourse.WaterY, zc), new Vector3(160f, 0.1f, len), GB.Water, null, true, waterMat);
+            waterGo.layer = RiverReflection.HiddenLayer;       // the water is not in its own reflection (RiverReflection)
 
             var ch = new GameObject("Chapter3").AddComponent<Chapter3River>();
             ch.waterSheet = waterGo.transform;
@@ -932,7 +944,9 @@ namespace Lulu.EditorTools
 
             // sounds in the water and the flowers, about six on each bank, within 2 m of the bank
             var kinds = new[] { SoundKind.RiverPetal, SoundKind.RiverSphere, SoundKind.RiverFish, SoundKind.RiverWave, SoundKind.RiverReed, SoundKind.RiverFlower };
-            var names = new[] { "Petals", "Rising Sphere", "Leaping Fish", "Lapping Water", "Reeds", "Opening Flower" };
+            // (2026-11-14: the rising sphere is gone, Roma "去掉"; the narrative's sound there is now the seeds in a lotus
+            // seed head. Same place, same interaction, same cue SoundKind.RiverSphere until the sound itself is replaced.)
+            var names = new[] { "Petals", "Seed Head", "Leaping Fish", "Lapping Water", "Reeds", "Opening Flower" };
             for (int i = 0; i < 12; i++)
             {
                 float z = 500f + i * 38f;
@@ -942,13 +956,14 @@ namespace Lulu.EditorTools
                 s.special = CalSpecial.Join;
                 ch.sources.Add(s);
                 // Something to see where each sound is (§10: a new thing shows itself). Until now the six sounds
-                // of the stream were points in the air with nothing there. Petals: a lotus in flower. The rising
-                // sphere has the violet spheres RiverLife already sends up. The fish leaps. Lapping water: a stone
+                // of the stream were points in the air with nothing there. Petals: a lotus in flower. The seed
+                // head: a lotus seed head on its stem (it was the rising sphere). The fish leaps. Lapping water: a stone
                 // the water laps at. Reeds: cattails. The opening flower: a bud.
                 Vector3 inWater = new Vector3(at.x, Mathf.Min(RiverCourse.WaterY - 0.2f, RiverCourse.GroundHeight(at.x, at.z)), at.z);     // standing on the bed: the water is clear
                 switch (i % 6)
                 {
                     case 0: LotusOnStem(root, "plant_lotus_flower", inWater, i * 47f, 0.75f); break;
+                    case 1: LotusOnStem(root, "plant_lotus_seed_head", inWater, i * 39f, 0.8f); break;   // the seeds in a seed head
                     case 2:
                         var fish = Prop(root, "prop_fish", new Vector3(at.x, RiverCourse.WaterY, at.z), i * 60f, 1f);
                         if (fish != null) fish.AddComponent<FishLeap>();

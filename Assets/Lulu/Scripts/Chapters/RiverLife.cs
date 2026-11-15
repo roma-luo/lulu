@@ -16,7 +16,7 @@ namespace Lulu
     /// exported discs (plant_lotus_disc*, navel at the origin) on its own stem (plant_lotus_stem, bent into an S by
     /// Lulu/Flat), in its layer's flat-paint material (Resources/Materials/River, made by RiverLook.Setup). All of it
     /// thins out with RiverCourse.Canopy along the open river.
-    /// Also here, from before: the rising blue-violet spheres (the narrative's), the fish (now in the goldfish colours,
+    /// Also here, from before: the rising blue-violet spheres (off since 2026-11-14: Roma "去掉"), the fish (now in the goldfish colours,
     /// drawn over the painted water), the grass on the banks; the flowers bow together when the wind comes (J05) and
     /// ripple when fireflies sweep past.
     /// </summary>
@@ -46,6 +46,13 @@ namespace Lulu
         public bool shafts = false;
         [Tooltip("Weed under the water: hidden by the painted water anyway, so not drawn.")]
         public bool underwater = false;
+        [Tooltip("The rising blue-violet spheres. Off: Roma, 2026-11-14, \"去掉\" (the narrative no longer has them).")]
+        public bool risingSpheres = false;
+        [Tooltip("No pad reaches nearer than this many metres to the middle of the stream (the boat goes over it).")]
+        public float padLane = 0.6f;
+        [Tooltip("The water's painted reflection (RiverReflection: a second camera mirrored in the water, rendering to a texture; Roma 2026-11-14, \"可以\").")]
+        public bool reflection = true;
+        RiverReflection refl;
 
         Mesh sphere, capsule;
         readonly Matrix4x4[] buf = new Matrix4x4[1023];
@@ -91,6 +98,21 @@ namespace Lulu
         readonly List<Matrix4x4>[] stemLists = { new List<Matrix4x4>(4096), new List<Matrix4x4>(1024), new List<Matrix4x4>(512) };
         readonly List<Matrix4x4>[] headLists = { new List<Matrix4x4>(1024), new List<Matrix4x4>(1024), new List<Matrix4x4>(512) };
         bool painted;
+        readonly List<Vector2> sourceSpots = new List<Vector2>();
+        [Tooltip("No low leaf (under 3.4 m) or flower stands within this many metres of a sound of the stream.")]
+        public float sourceClear = 2.0f;
+        [Tooltip("A standing leaf whose tipped disc comes lower than this over the water is kept out of the boat's lane (the camera rides about 2.2 m up).")]
+        public float laneClearHeight = 3.2f;
+        bool NearSource(Vector3 p)
+        {
+            return NearSourceR(p, 0f);
+        }
+        bool NearSourceR(Vector3 p, float extra)
+        {
+            float r = sourceClear + extra;
+            foreach (var s in sourceSpots) if ((new Vector2(p.x, p.z) - s).sqrMagnitude < r * r) return true;
+            return false;
+        }
         Vector3[] bentTop; int[] bentFrame;               // this frame's top of each flower's stem (bowed by the wind)
 
         public int LeafCount => leaves.Count;
@@ -194,6 +216,11 @@ namespace Lulu
             // a second sequence decides which pads are kept (as the Blender scene's `aux`)
             var aux = new System.Random(5);
 
+            // the sounds of the stream: no low leaf or flower stands right at one (what is there to be seen, the seed
+            // head, the bud, the flower of the sound, must be seen; 2026-11-14 the seed head was inside a low leaf)
+            sourceSpots.Clear();
+            foreach (var s in FindObjectsByType<SoundSource>(FindObjectsSortMode.None))
+                if (s.transform.position.z > z0 - 10f && s.transform.position.z < z1) sourceSpots.Add(new Vector2(s.transform.position.x, s.transform.position.z));
             if (painted)
             {
                 float zStart = 476f, zEnd = RiverCourse.PoolZ + 20f;
@@ -208,7 +235,7 @@ namespace Lulu
                             Vector3 p = RiverCourse.Edge(z + R(-0.4f, 0.4f), side, R(-0.3f, 2.6f));
                             float r = rnd.NextDouble() < 0.8 ? R(0.35f, 1.0f) : R(1.1f, 1.8f);
                             float spin = R(0f, 360f), lift = R(0f, 0.02f);
-                            if (RiverCourse.GroundHeight(p.x, p.z) < RiverCourse.WaterY - 0.05f && aux.NextDouble() < 0.5)
+                            if (RiverCourse.GroundHeight(p.x, p.z) < RiverCourse.WaterY - 0.05f && aux.NextDouble() < 0.5 && Mathf.Abs(RiverCourse.Across(p)) - r * 0.9f > padLane)
                             {
                                 p.y = RiverCourse.WaterY + 0.045f + lift;
                                 leaves.Add(new Leaf { pos = p, rot = Quaternion.Euler(0f, spin, 0f), radius = r, mesh = 4, mat = MPad, phase = R(0f, 6.28f) });
@@ -252,7 +279,10 @@ namespace Lulu
                         top.y = RiverCourse.WaterY + R(4.4f, 7.0f);
                         // its face turns towards the way the boat comes from (Blender: heading -90 degrees, +-0.5 rad)
                         Vector3 face = Quaternion.Euler(0f, R(-0.5f, 0.5f) * Mathf.Rad2Deg, 0f) * -t;
-                        AddLeaf(rnd, top, R(2.4f, 3.6f), face, R(0.1f, 0.4f), rnd.Next(2) == 0 ? MLow : MMid, true);
+                        float rr = R(2.4f, 3.6f), tl = R(0.1f, 0.4f);
+                        // (its tipped rim stays above the camera, which rides ~2.2 m up behind the boat)
+                        top.y = Mathf.Max(top.y, RiverCourse.WaterY + laneClearHeight + rr * Mathf.Sin(tl));
+                        AddLeaf(rnd, top, rr, face, tl, rnd.Next(2) == 0 ? MLow : MMid, true);
                         stems.Add(new Stem { foot = foot, top = top + Vector3.down * 0.04f, width = 0.11f, mat = 0 });
                     }
                     // ---- the lid: great leaves high over the stream, so the tower stays hidden under the roof
@@ -430,11 +460,15 @@ namespace Lulu
             float landUp = Mathf.Max(0f, RiverCourse.GroundHeight(foot.x, foot.z) - RiverCourse.WaterY) * 0.7f;
             Vector3 off = new Vector3(R(-1f, 1f), 0f, R(-1f, 1f)) * 0.5f * height * 0.25f;
             Vector3 top = new Vector3(foot.x, RiverCourse.WaterY + height + landUp, foot.z) + off;
-            // the boat's lane stays open: a leaf below the roof's height does not hang into the middle of the stream
-            if (height < 3.4f)
+            float tiltA = L.tilt * R(0.5f, 1.2f);
+            // the boat's lane stays open: a leaf below the roof's height does not hang into the middle of the stream.
+            // (2026-11-14, the 5.5 m river: also a higher leaf whose tipped disc dips to the camera's height, ~2.2 m over
+            // the water, 5 m behind the boat: those put the camera inside a leaf for whole seconds)
+            float lowest = height + landUp - radius * Mathf.Sin(tiltA);
+            if (height < 3.4f || lowest < laneClearHeight)
             {
                 float acr = RiverCourse.Across(top);
-                float need = radius * 0.9f + 1.9f;
+                float need = height < 3.4f ? radius * 0.9f + 1.9f : radius * Mathf.Cos(tiltA) * 0.95f + 1.4f;
                 if (Mathf.Abs(acr) < need)
                 {
                     Vector3 push = right * ((need - Mathf.Abs(acr)) * Mathf.Sign(acr == 0f ? side : acr));
@@ -442,6 +476,7 @@ namespace Lulu
                 }
             }
             foot.y = Ground(foot) - 0.3f;
+            if (height < 3.6f && NearSourceR(top, radius)) return;
             // its face turns to the stream and back towards the boat (Blender: atan2(-6, centre_x - x) +- 0.7 rad)
             Vector3 toStream = new Vector3(RiverCourse.CenterX(top.z) - top.x, 0f, 0f);
             Vector3 face = (toStream + (-t) * 6f).normalized;
@@ -453,7 +488,7 @@ namespace Lulu
                 stems.Add(new Stem { foot = foot, top = top, width = L.stemW * 0.8f, mat = 2 });
                 return;
             }
-            AddLeaf(rnd, top, radius, face, L.tilt * R(0.5f, 1.2f), L.mat, L.mat == MMid || L.mat == MTall);
+            AddLeaf(rnd, top, radius, face, tiltA, L.mat, L.mat == MMid || L.mat == MTall);
             stems.Add(new Stem { foot = foot, top = top + Vector3.down * 0.04f, width = L.stemW * (0.7f + radius * 0.25f), mat = 0 });
         }
 
@@ -490,6 +525,17 @@ namespace Lulu
                         : kind == KBud ? size * 1.1f * 1.2f / headHeight[KBud]                   // its height
                         : size * 2f * 1.4f / 0.91f;                                              // the pod's top, metres (asset 0.91 across)
             if (kind == KSeed) up = Vector3.up;
+            // the boat's lane (and the camera's, 5 m behind it) stays open: a head below the roof does not stand over
+            // the middle of the narrow stream (2026-11-14: in the 5.5 m river a flower filled the camera's view)
+            float half = (kind == KFlower ? size * 1.5f * 1.15f : 0.5f) * 0.5f;
+            float acr = RiverCourse.Across(top);
+            if (height < 3.4f && Mathf.Abs(acr) < half + 1.3f)
+            {
+                Vector3 tn = RiverCourse.Tangent(top.z), rt = new Vector3(tn.z, 0f, -tn.x);
+                Vector3 push = rt * ((half + 1.3f - Mathf.Abs(acr)) * (acr < 0f ? -1f : 1f));
+                top += push; foot += push;
+            }
+            if (NearSource(top)) return;
             stems.Add(new Stem { foot = foot, top = top, width = kind == KSeed ? 0.03f : 0.03f + size * 0.015f, mat = 1 });
             heads.Add(new Head { kind = kind, stem = stems.Count - 1, up = up, turn = R(0f, 360f), scale = scale });
         }
@@ -610,7 +656,8 @@ namespace Lulu
                         fishLists[sch.tone].Add(Matrix4x4.TRS(p, Quaternion.LookRotation(heading) * Quaternion.Euler(0f, wag, 0f), Vector3.one * f.size) * fishRoot);
                     }
                 }
-                for (int k = 0; k < fishLists.Length; k++) Draw(fishMesh, fishMats[k], fishLists[k]);
+                // (on the Water layer: they lie on the surface and are not in its reflection)
+                for (int k = 0; k < fishLists.Length; k++) Draw(fishMesh, fishMats[k], fishLists[k], false, RiverReflection.HiddenLayer);
             }
             if (hasShaft && Game.I != null && Game.I.timeOfDay != null && Game.I.timeOfDay.sun != null)
             {
@@ -635,7 +682,7 @@ namespace Lulu
             if (PostFX.I != null) PostFX.I.riverPaint = painted ? Mathf.InverseLerp(462f, 478f, cz) * (1f - Mathf.InverseLerp(RiverCourse.EndZ - 4f, RiverCourse.EndZ + 6f, cz)) : 0f;
 
             foreach (var list in sphereLists) list.Clear();
-            for (int i = 0; i < spheres.Length; i++)
+            for (int i = 0; i < spheres.Length && risingSpheres; i++)
             {
                 spheres[i].y += sphereSpeed[i] * dt;
                 float ceiling = Mathf.Lerp(RiverCourse.BankY + 40f, RiverCourse.WaterY + 7.5f, RiverCourse.Canopy(spheres[i].z));
@@ -677,12 +724,24 @@ namespace Lulu
         {
             if (Game.I != null && Game.I.timeOfDay != null) Game.I.timeOfDay.underCanopy = 0f;      // the river is unloaded: open air again
             if (PostFX.I != null) PostFX.I.riverPaint = 0f;
+            if (refl != null) { Destroy(refl.gameObject); refl = null; }
         }
 
-        void Draw(Mesh mesh, Material mat, List<Matrix4x4> m, bool shadows = false)
+        void OnEnable()
+        {
+            // the water's reflection: only while the river is loaded (its camera goes with it)
+            if (reflection && refl == null && Application.isPlaying)
+            {
+                var go = new GameObject("RiverReflection");
+                go.transform.SetParent(transform, false);
+                refl = go.AddComponent<RiverReflection>();
+            }
+        }
+
+        void Draw(Mesh mesh, Material mat, List<Matrix4x4> m, bool shadows = false, int layer = 0)
         {
             if (m.Count == 0 || mesh == null || mat == null) return;
-            var rp = new RenderParams(mat) { shadowCastingMode = shadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off, receiveShadows = true, worldBounds = new Bounds(new Vector3(0, 10, (z0 + z1) * 0.5f), new Vector3(240, 120, z1 - z0 + 100)) };
+            var rp = new RenderParams(mat) { layer = layer, shadowCastingMode = shadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off, receiveShadows = true, worldBounds = new Bounds(new Vector3(0, 10, (z0 + z1) * 0.5f), new Vector3(240, 120, z1 - z0 + 100)) };
             for (int s = 0; s < m.Count; s += 1023)
             {
                 int n = Mathf.Min(1023, m.Count - s);

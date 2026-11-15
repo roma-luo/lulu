@@ -93,6 +93,19 @@ float3 LRNeutralInverse(float3 y)
     return max(u, 0.0) / ws;
 }
 
+// Near the eye a leaf or a flower dissolves (an ordered dither, clip()), so the camera riding behind the boat through
+// the narrow stream looks past what it passes through instead of into a wall of green (2026-11-14). `a`..`b` metres.
+void LRNearFade(float3 positionWS, float4 positionCS, float a, float b)
+{
+    if (b <= 0.0) return;
+    float d = distance(positionWS, _WorldSpaceCameraPos);
+    float k = saturate((d - a) / max(b - a, 1e-3));
+    if (k >= 1.0) return;
+    const float bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+    uint2 p = uint2(positionCS.xy) % 4u;
+    clip(k - (bayer[p.y * 4u + p.x] + 0.5) / 16.0);
+}
+
 // The air (same as LuluToon's LuluAerial) and the screen match, as the last two steps of every river shader.
 // Globals set by TimeOfDay: _LuluAerial, _LuluAerialSun, _LuluSunDir, _LuluMist (declared by the including shader).
 float3 LRFinish(float3 col, float3 positionWS, float airMax, float screenMatch)

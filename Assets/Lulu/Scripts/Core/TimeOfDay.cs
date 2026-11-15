@@ -77,7 +77,7 @@ namespace Lulu
                 if (a[i] == "-canopy-sky")
                 {
                     string v = a[i + 1].ToUpperInvariant();
-                    canopySky = v == "B" ? 1 : v == "C" ? 2 : 0;
+                    if (v == "A") canopySky = 0; else if (v == "B") canopySky = 1; else if (v == "C") canopySky = 2;
                     canopySkyAll = v == "ABC";          // the autopilot shoots every frame with all three (Autopilot.Shot)
                 }
             MakeStars(); Apply();
@@ -366,8 +366,8 @@ namespace Lulu
         public Color canopyGlare = new Color(0.08f, 0.30f, 0.23f);     // (was a pale warm pink 1.0, 0.90, 0.88: light through the gaps)
         [Tooltip("The sky seen under the lotus, overhead (SKY_CAM[1]).")]
         public Color canopyZenith = new Color(0.10f, 0.35f, 0.28f);
-        [Tooltip("Which sky shows under the lotus: 0 = A, the deep green above; 1 = B, pale blue-green white; 2 = C, the open sky muted. Set by -canopy-sky A|B|C (test only).")]
-        public int canopySky = 0;
+        [Tooltip("Which sky shows under the lotus: 0 = A, the deep green above; 1 = B, pale blue-green white; 2 = C, the open sky muted (the default, Roma's choice). -canopy-sky A|B|C overrides it (test only).")]
+        public int canopySky = 2;           // C, Roma 2026-11-14 (of the three-sky comparison); -canopy-sky A gives the deep green back
         [System.NonSerialized] public bool canopySkyAll;      // -canopy-sky ABC: the autopilot shoots each frame with A, B and C
         [Tooltip("B: the sky under the lotus at the horizon (the Blender sky before it was darkened).")]
         public Color canopySkyPaleHorizon = new Color(0.80f, 0.93f, 0.91f);

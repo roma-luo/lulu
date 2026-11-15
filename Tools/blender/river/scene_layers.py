@@ -182,6 +182,22 @@ Fifteenth step, closer to the leaves of the colour reference (Roma, of the fourt
   * WASH_TEXTURE: a low noise on the value, streaky from the navel out, a few per cent (not specks);
   * every one of them 0 is the fourteenth step exactly (1/255).
 
+Sixteenth step, the sunlight that gets in (Roma, 2026-11-14: "似乎现在没有阳光（没有光线打进来）对吗？" then "光斑和被照透的叶子要做，
+我要看效果"; LOOK block SUN_*; Docs/art/PAINTERLY_RECIPE.md section 8). Painted light on the flat paint, no shading:
+  * build_sun_map(): every leaf of LEAVES as a disc (SUN_OCC_SHRINK of its radius) projected along SUN_DIR onto z = 0 and
+    rasterised (numpy) into a 0.1 m map; the gaps inside the canopy, not too small, cut into spot-sized pieces by a value
+    noise of its own (numpy, SUN_SEED: rnd and aux are never touched) and blurred soft, are the patches; the highest leaf
+    over each spot is kept too. Saved as <out>_sunmap.exr (and <out>_sunmap.png to look at) and sampled by the water, the
+    pads, the bank and the low and middle leaves at their world position projected the same way;
+  * a lit-through leaf (TALL, some MID): seen against the sun or in its direction (SUN_THROUGH_STRICT), facing it enough,
+    nothing higher over its navel towards the sun, picked by its hash; it goes to SUN_THROUGH_COLOUR keeping a little of its
+    wash, its veins turn darker, and a higher leaf's shade shows through softly. leaf() writes the leaf's normal (LeafE,
+    LeafD.y) for this;
+  * true gaps only (SUN_SPOTS 0 is the default): with discs at full size almost nothing is open along a 45-degree sun and the
+    patches fell where no camera sees them; painted spots where nothing is directly overhead (SUN_SPOTS) gave nothing either,
+    the stream is roofed over seen from straight above;
+  * SUN_PATCH 0 and SUN_THROUGH 0 build nothing: the fifteenth step exactly (1/255).
+
     bash Tools/cli/blender.sh --background --python Tools/blender/river/scene_layers.py -- --out <abs>/Logs/previews/river_flat --size 1920 --blend <abs>/blender_river/river_layers.blend
     --flat 0         the fourth version's shading (content switches and the lower bank still apply; add
                       --set BANK_LIFT=1.0 --set PAD_KEEP=1.0 --set "PAD_CLEAR=(0,0,0)" --set SHOW_STONES=True ... for v4 whole)
@@ -388,18 +404,69 @@ PAD_K = 1.0             # opacity of the pads' patches (replaces WASH x WASH_LAY
 # 5. the paint's own unevenness inside a patch: a low, radial streaky noise on the value. Not specks
 WASH_TEXTURE = 0.05     # amplitude, as a share of the value (0.03..0.06 asked; 0 = off)
 WASH_TEXTURE_SCALE = (5.0, 1.2)     # its frequency round the leaf and along the radius (round >> along = streaks from the navel)
+# -- the sunlight that gets in (sixteenth step; Roma, 2026-11-14: "似乎现在没有阳光（没有光线打进来）对吗？" then "光斑和被照透
+# 的叶子要做，我要看效果"). Painted light, not shading: the picture stays flat. Both come from one map worked out in Python
+# from the leaves themselves (LEAVES: each leaf as a disc): every leaf above SUN_OCC_Z is projected along SUN_DIR onto the
+# ground plane, so a pixel of the map says whether the sun reaches that spot (and how high the highest leaf over it is).
+# Every one of these 0 builds nothing: the fifteenth step exactly.
+SUN_DIR = None          # world direction towards the light (None = LEAF_LIGHT_DIR: up and ahead of the boat)
+SUN_MAP_RES = 0.1       # metres per pixel of the map
+SUN_MAP_BOX = (-55.0, 55.0, -50.0, 145.0)   # x0, x1, y0, y1 of the map in metres (after projection)
+# 1. patches of sun through the gaps: on the water, the pads, the bank and the low and middle leaves
+SUN_PATCH = 1.0         # overall strength (0 = off)
+SUN_OCC_Z = 2.6         # metres: leaves whose navel is above this cast the patches' shade (lower ones, the darks in front,
+                        # the low skirt, do not: the low leaves would shade themselves)
+SUN_OCC_SHRINK = 0.8    # each leaf casts shade as a disc this much of its radius (cupped, waved and folded, it covers less than
+                        # its flat disc; up = fewer, smaller gaps)
+SUN_GAP_MIN = 0.3       # metres: gaps narrower than about twice this give no patch (up = only the bigger holes, fewer patches)
+SUN_CANOPY = 3.5        # metres: radius over which "is this under the canopy" is judged (a gap counts only inside the
+                        # canopy: out in the open the whole stream is in sun, which in flat paint is just its colour)
+SUN_CANOPY_RANGE = (0.3, 0.6)       # canopy cover (0..1 within SUN_CANOPY) from which a gap starts to count, and fully counts
+SUN_PATCH_SOFT = 0.15   # metres: blur of the finished patches (their soft edge; 0.1 = crisp, 0.6 = melting)
+SUN_PATCH_COVER = 0.45  # share of the candidate patches kept, by a slow blob noise of its own (down = fewer patches)
+SUN_PATCH_BLOB = 1.8    # metres: size of that blob noise
+SUN_GAPS = 1.0          # (a) weight of the true gaps (projected along the sun; few, and mostly where no camera sees them)
+SUN_SPOTS = 0.0         # (b) weight of the painted spots, wherever no leaf is directly overhead (in this canopy, seen along a
+                        # 45-degree sun, almost everything is shaded: the true gaps alone are hardly seen from any camera)
+SUN_SPOT_SIZE = 1.6     # metres: size of a painted spot (the noise cell; spots come out ~0.5..2.5 m)
+SUN_SPOT_THR = 0.66     # noise threshold for a spot (up = fewer, smaller spots)
+SUN_SPOT_ZONE = (0.15, 0.5) # leaf cover directly overhead (within ~0.6 m) from which a spot fades, and is gone
+SUN_SEED = 4242         # its own random sequence (numpy), never rnd or aux
+SUN_PATCH_WATER = 0.8   # how far a patch on the water goes to SUN_PATCH_WATER_COLOUR (the reflection fades under it with it)
+SUN_PATCH_WATER_COLOUR = (1.0, 0.96, 0.70)
+SUN_PATCH_LEAF = 0.8    # how far a patch on a leaf goes to its colour, half the layer's lightest, half SUN_PATCH_LEAF_COLOUR
+SUN_PATCH_LEAF_COLOUR = (0.98, 0.98, 0.55)
+SUN_PATCH_LEAF_LAYERS = ("LOW", "MID", "PAD")
+SUN_PATCH_BANK = 0.7    # how far a patch on the bank goes to SUN_PATCH_BANK_COLOUR
+SUN_PATCH_BANK_COLOUR = (0.95, 0.84, 0.50)
+# 2. leaves lit through from behind (seen against the sun, nothing higher over them)
+SUN_THROUGH = 0.9       # overall strength (0 = off)
+SUN_THROUGH_SHARE = {"TALL": 0.75, "MID": 0.35}     # share of the leaves that qualify which are lit through, per layer
+SUN_THROUGH_COLOUR = (0.84, 0.96, 0.32)
+SUN_THROUGH_KEEP = 0.25 # how much of the leaf's own wash stays (0 = one flat lit colour; 1 = no change)
+SUN_THROUGH_FACING = (0.08, 0.35)   # |leaf normal . sun| from which a leaf can be lit through, and fully (edge-on ones are not)
+SUN_THROUGH_OCC = (0.4, 1.5)        # metres a higher leaf must be above to start / fully stop the light (or shade a part of it)
+SUN_THROUGH_STRICT = 0.3  # 1 = only leaves truly seen against the sun (the camera and the sun on opposite sides of the leaf);
+                          # lower = also leaves seen in the direction of the sun, at (1 - this) strength (from the boat these are
+                          # most of the high leaves; strictly lit through, only two or three)
+SUN_THROUGH_DECIDE = (0.3, 0.55)   # the lit-through reading is cut here into lit / not lit, with a soft step (wider = more half-lit,
+                                    # olive-grey leaves; (0, 1) = no cut)
+SUN_THROUGH_VEIN = 0.5  # the veins on a lit-through leaf turned darker than the leaf (0 = pale as elsewhere)
+SUN_THROUGH_SHADOW = 0.3            # the soft shade of a higher leaf seen through a lit leaf (0 = none)
+SUN_THROUGH_SHADOW_COLOUR = (0.36, 0.70, 0.28)
+SUN_DEBUG = False       # True = the receivers show the patch map in red, lit-through leaves in yellow
 AIR_COLOUR = (0.10, 0.34, 0.27)     # the air the distance goes into (as on screen). The eleventh step's was a pale warm
                                     # yellow (0.88, 0.95, 0.70); this is the target's pale blue-green white. (The reflection
                                     # keeps the old one: the water is not changed by this)
 # -- the sky (thirteenth step: with the far wall deep forest green, the pale sky above the boat and low cameras read as a
 # hole; the target has no sky, only deeper green behind the leaves). Only what the camera sees changes: the sky that lights
 # the scene is the old pale one at 0.5 (so no colour in the picture moves), and the reflection render sees REFL_SKY.
-SKY_CAM = ((0.08, 0.30, 0.23), (0.10, 0.35, 0.28))  # (at the horizon, overhead) as on screen. None = the old pale sky, seen at
+SKY_CAM = ((0.74, 0.88, 0.96), (0.38, 0.64, 0.92))  # (at the horizon, overhead) as on screen. None = the old pale sky, seen at
                                     # SKY_SEEN (the twelfth step exactly). Near AIR_COLOUR at the horizon, so the far leaves melt
                                     # into it; overhead a little lighter and bluer ((0.12, 0.39, 0.31) read as a flat lit wall)
-SKY_MOTTLE = 0.6        # soft lighter masses in that sky (0 = one flat gradient, which reads as a painted wall; 1 = clear blobs)
-SKY_MOTTLE_COLOUR = (0.13, 0.42, 0.33)  # what the masses go to (as on screen)
-SKY_MOTTLE_SCALE = 7.0  # size of the masses: noise cells per unit of direction (up = smaller, more of them)
+SKY_MOTTLE = 0.5        # soft lighter masses in that sky (0 = one flat gradient, which reads as a painted wall; 1 = clear blobs)
+SKY_MOTTLE_COLOUR = (0.97, 0.98, 1.0)  # what the masses go to (as on screen)
+SKY_MOTTLE_SCALE = 4.0  # size of the masses: noise cells per unit of direction (up = smaller, more of them)
 REFL_SKY = ((0.92, 0.98, 0.95), (0.80, 0.93, 0.91))  # the sky the reflection render sees (the old one, with its faint cloud, at
                                     # SKY_SEEN): what makes the open water milky (REFL_LIGHT). Darker = darker water mid-stream
 # -- the bank (flat-paint blocks; the old vertex-colour gradient is used at FLAT 0)
@@ -866,8 +933,10 @@ def leaf(batch, at, radius, colour, tilt=0.0, heading=0.0, cup=0.10, wave=0.03, 
     # (fifteenth step) LeafD.x: where round this leaf (its own u, 0..1) WASH_MAIN_DIR points, for the main deep fan
     _loc = rot.to_3x3().inverted() @ Vector(WASH_MAIN_DIR).normalized()
     phi_main = (math.atan2(_loc.y, _loc.x) / math.tau) % 1.0
-    leaf_info = ((at[0], at[1]), (at[2], radius), (hx - math.floor(hx), hy - math.floor(hy)), (phi_main, 0.0))
-    info_layers = [batch.bm.loops.layers.uv.get(nm) or batch.bm.loops.layers.uv.new(nm) for nm in ("LeafA", "LeafB", "LeafC", "LeafD")]
+    # (sixteenth step) LeafD.y and LeafE: the leaf's own normal (for "seen against the sun")
+    _nrm = (rot @ Vector((0, 0, 1, 0))).to_3d().normalized()
+    leaf_info = ((at[0], at[1]), (at[2], radius), (hx - math.floor(hx), hy - math.floor(hy)), (phi_main, _nrm.z), (_nrm.x, _nrm.y))
+    info_layers = [batch.bm.loops.layers.uv.get(nm) or batch.bm.loops.layers.uv.new(nm) for nm in ("LeafA", "LeafB", "LeafC", "LeafD", "LeafE")]
     centre = batch.bm.verts.new(Vector(at) + rot @ Vector((0, 0, -cup * radius * 0.5)))
     prev, prev_c = None, None
     for k in range(1, rings + 1):
@@ -1649,6 +1718,162 @@ def wash(n, t, own, px, py, h1, h2, h3, pal, k, layer=None, phi=None):
     return colour
 
 
+SUN_IMG = None              # (sixteenth step) along the sun: R = true gaps (water, pads, bank), G = highest leaf, B = true gaps (leaves)
+SUN_IMG_V = None            # straight down: R = painted spots (water, pads, bank), G = painted spots (low and middle leaves)
+SUN_L = Vector(SUN_DIR or LEAF_LIGHT_DIR).normalized()
+
+
+def build_sun_map(out_prefix):
+    """The sixteenth step's two maps, from LEAVES (each leaf a disc). (a) Every leaf projected along SUN_L onto z = 0:
+    where the sun really gets through a gap inside the canopy (not too small, soft), and the height of the highest leaf
+    over each spot. (b) Every leaf projected straight down: painted spots (a value noise of its own cut into a few
+    blobs) wherever no leaf is directly overhead. Saved as EXRs and loaded back. Returns (along the sun, straight down)."""
+    import numpy as np
+    x0, x1, y0, y1 = SUN_MAP_BOX
+    res = SUN_MAP_RES
+    W, H = int(round((x1 - x0) / res)), int(round((y1 - y0) / res))
+
+    def rasterise(kx, ky):
+        occ_all = np.zeros((H, W), np.float32)      # every leaf but the pads (over the water, the pads and the bank)
+        occ_hi = np.zeros((H, W), np.float32)       # leaves above SUN_OCC_Z (over the low and middle leaves)
+        top = np.zeros((H, W), np.float32)
+        for c, r, nrm, name in LEAVES:
+            if name == "pads":
+                continue
+            a_ = nrm.orthogonal().normalized()
+            b_ = nrm.cross(a_).normalized()
+            # the projected disc: centre + r (cos t Pa + sin t Pb), Pa/Pb the linear part of the projection of a, b
+            pa = Vector((a_.x - kx * a_.z, a_.y - ky * a_.z)) * r * SUN_OCC_SHRINK
+            pb = Vector((b_.x - kx * b_.z, b_.y - ky * b_.z)) * r * SUN_OCC_SHRINK
+            det = pa.x * pb.y - pa.y * pb.x
+            if abs(det) < 1e-4:
+                continue
+            cx, cy = c.x - kx * c.z, c.y - ky * c.z
+            ext_x, ext_y = abs(pa.x) + abs(pb.x), abs(pa.y) + abs(pb.y)
+            i0, i1 = max(0, int((cx - ext_x - x0) / res)), min(W, int((cx + ext_x - x0) / res) + 2)
+            j0, j1 = max(0, int((cy - ext_y - y0) / res)), min(H, int((cy + ext_y - y0) / res) + 2)
+            if i0 >= i1 or j0 >= j1:
+                continue
+            X, Y = np.meshgrid(x0 + (np.arange(i0, i1) + 0.5) * res - cx, y0 + (np.arange(j0, j1) + 0.5) * res - cy)
+            uu = (pb.y * X - pb.x * Y) / det
+            vv = (-pa.y * X + pa.x * Y) / det
+            inside = (uu * uu + vv * vv) <= 1.0
+            tsub = top[j0:j1, i0:i1]
+            tsub[inside] = np.maximum(tsub[inside], c.z)
+            occ_all[j0:j1, i0:i1][inside] = 1.0
+            if c.z > SUN_OCC_Z:
+                occ_hi[j0:j1, i0:i1][inside] = 1.0
+        return occ_all, occ_hi, top
+
+    def blur(img, radius_m):
+        rpx = max(1, int(round(radius_m / res)))
+        out = img
+        for _ in range(3):                      # three box blurs ~ a gaussian
+            for axis in (0, 1):
+                pad = [(rpx + 1, rpx), (0, 0)] if axis == 0 else [(0, 0), (rpx + 1, rpx)]
+                cs = np.cumsum(np.pad(out, pad, mode="edge"), axis=axis)
+                if axis == 0:
+                    out = (cs[2 * rpx + 1:] - cs[:-2 * rpx - 1]) / (2 * rpx + 1)
+                else:
+                    out = (cs[:, 2 * rpx + 1:] - cs[:, :-2 * rpx - 1]) / (2 * rpx + 1)
+        return out.astype(np.float32)
+
+    def smooth(e0, e1, x):
+        t_ = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
+        return t_ * t_ * (3 - 2 * t_)
+
+    def vnoise(rng, cell_m):
+        """Value noise of its own random sequence (numpy), cells cell_m across, smoothly interpolated, 0..1."""
+        cell = max(1, int(round(cell_m / res)))
+        coarse = rng.random((H // cell + 3, W // cell + 3)).astype(np.float32)
+        jj, ii = np.arange(H) / cell, np.arange(W) / cell
+        j0_, i0_ = jj.astype(int), ii.astype(int)
+        fj, fi = smooth(0, 1, jj - j0_)[:, None], smooth(0, 1, ii - i0_)[None, :]
+        return ((coarse[j0_][:, i0_] * (1 - fi) + coarse[j0_][:, i0_ + 1] * fi) * (1 - fj)
+                + (coarse[j0_ + 1][:, i0_] * (1 - fi) + coarse[j0_ + 1][:, i0_ + 1] * fi) * fj)
+
+    blob = 1.0
+    if SUN_PATCH_COVER < 1.0:
+        thr = 1.0 - SUN_PATCH_COVER
+        blob = smooth(thr - 0.08, thr + 0.08, vnoise(np.random.default_rng(SUN_SEED), SUN_PATCH_BLOB))
+
+    def finish(pt):
+        return blur(smooth(0.35, 0.6, pt * blob), SUN_PATCH_SOFT)
+
+    # (a) along the sun: true gaps inside the canopy
+    o_all, o_hi, top = rasterise(SUN_L.x / SUN_L.z, SUN_L.y / SUN_L.z)
+
+    def gaps_of(o):
+        gap = smooth(0.4, 0.7, blur(1.0 - o, SUN_GAP_MIN))           # holes, the smallest closed
+        canopy = smooth(SUN_CANOPY_RANGE[0], SUN_CANOPY_RANGE[1], blur(o, SUN_CANOPY))
+        return finish(gap * canopy) * SUN_GAPS
+
+    gap_all, gap_hi = gaps_of(o_all), gaps_of(o_hi)
+    # (b) straight down: painted spots where no leaf is overhead
+    v_all, v_hi, _ = rasterise(0.0, 0.0)
+    if SUN_SPOTS > 0:
+        g2 = np.random.default_rng(SUN_SEED + 1)
+        nz_ = 0.65 * vnoise(g2, SUN_SPOT_SIZE) + 0.35 * vnoise(g2, SUN_SPOT_SIZE * 0.45)
+        spots = smooth(SUN_SPOT_THR, SUN_SPOT_THR + 0.04, nz_)
+
+        def spotted(o):
+            zone = 1.0 - smooth(SUN_SPOT_ZONE[0], SUN_SPOT_ZONE[1], blur(o, 0.6))   # nothing overhead
+            return finish(spots * zone) * SUN_SPOTS
+        sp_all, sp_hi = spotted(v_all), spotted(v_hi)
+    else:
+        sp_all = sp_hi = np.zeros((H, W), np.float32)
+    one = np.ones((H, W), np.float32)
+    zero = np.zeros((H, W), np.float32)
+    out = []
+    for tag, chans in (("sunmap", (gap_all, blur(top, 0.35), gap_hi)), ("sunmap_down", (sp_all, sp_hi, zero))):
+        img = bpy.data.images.new(tag, W, H, alpha=True, float_buffer=True, is_data=True)
+        # (setting the colour space after foreach_set wiped the buffer: is_data above instead)
+        img.pixels.foreach_set(np.stack(list(chans) + [one], -1).astype(np.float32).ravel())
+        img.update()
+        path = f"{out_prefix}_{tag}.exr"
+        img.filepath_raw = path
+        img.file_format = "OPEN_EXR"
+        img.save()
+        loaded = bpy.data.images.load(path)          # (a generated image's buffer is not what the render sees)
+        loaded.colorspace_settings.name = "Non-Color"
+        out.append(loaded)
+    # a preview to look at, straight down: leaves overhead grey, painted spots yellow, true gaps (along the sun) orange
+    pv = bpy.data.images.new("sun_map_preview", W, H, alpha=True)
+    grey = 0.15 + 0.35 * v_all
+    lit_ = np.maximum(sp_all, gap_all)
+    pv.pixels.foreach_set(np.stack([np.maximum(grey, lit_), np.maximum(grey, sp_all * 0.9 + gap_all * 0.5),
+                                    grey * (1 - lit_), one], -1).astype(np.float32).ravel())
+    pv.filepath_raw = out_prefix + "_sunmap.png"
+    pv.file_format = "PNG"
+    pv.save()
+    print(f"[scene_layers] sun maps {W}x{H}: true gaps {100.0 * float((gap_all > 0.5).mean()):.2f} %, painted spots "
+          f"{100.0 * float((sp_all > 0.5).mean()):.2f} % of the map")
+    return out[0], out[1]
+
+
+def sun_sample(n, t, pos):
+    """The sun maps at a world position (a Vector socket): returns sockets (patch for the water, pads and bank; highest
+    leaf above; patch for the low and middle leaves). A patch is the larger of the true gap and the painted spot."""
+    sp = t.nodes.new("ShaderNodeSeparateXYZ")
+    n.link(pos, sp.inputs[0])
+    x0, x1, y0, y1 = SUN_MAP_BOX
+    res_ = []
+    for img, (kx, ky) in ((SUN_IMG, (SUN_L.x / SUN_L.z, SUN_L.y / SUN_L.z)), (SUN_IMG_V, (0.0, 0.0))):
+        u = n.math("DIVIDE", n.math("SUBTRACT", n.math("SUBTRACT", sp.outputs[0], n.math("MULTIPLY", sp.outputs[2], kx)), x0), x1 - x0)
+        v = n.math("DIVIDE", n.math("SUBTRACT", n.math("SUBTRACT", sp.outputs[1], n.math("MULTIPLY", sp.outputs[2], ky)), y0), y1 - y0)
+        tex = t.nodes.new("ShaderNodeTexImage")
+        tex.image = img
+        tex.interpolation = "Linear"
+        tex.extension = "CLIP"
+        t.links.new(n.xyz(u, v, 0.0), tex.inputs["Vector"])
+        ch = t.nodes.new("ShaderNodeSeparateColor")
+        t.links.new(tex.outputs["Color"], ch.inputs[0])
+        res_.append(ch)
+    a_, d_ = res_
+    return (n.math("MAXIMUM", a_.outputs[0], d_.outputs[0]), a_.outputs[1],
+            n.math("MAXIMUM", a_.outputs[2], d_.outputs[1]))
+
+
 def leaf_material(name, emit=0.07, back=RUST, back_amount=0.35, vein=0.6, through=0.5, layer=None):
     """A painted leaf: the vertex colour is its tone; over it veins, a pale navel, a pale rim, brush patches and
     radial streaks. The underside goes towards `back` and its veins are darker instead of lighter.
@@ -1796,6 +2021,65 @@ def leaf_material(name, emit=0.07, back=RUST, back_amount=0.35, vein=0.6, throug
                        n.mix(0.35, C(*WASH_PALETTES[layer][0]), colour))
         if SHADE_DEBUG:
             colour = n.xyz(sv, sv, sv)
+    lit = None
+    if graded and SUN_IMG is not None:
+        # (sixteenth step) the sunlight that gets in
+        if SUN_PATCH > 0 and layer in SUN_PATCH_LEAF_LAYERS:
+            p_all, _, p_hi = sun_sample(n, t, geo.outputs["Position"])
+            patch = p_all if layer == "PAD" else p_hi
+            pal_ = WASH_PALETTES.get(layer) or [LEAF_TONES[layer][1]]
+            pc = tuple(lerp(pal_[-1][i], SUN_PATCH_LEAF_COLOUR[i], 0.5) for i in range(3))
+            colour = n.mix(n.math("MINIMUM", n.math("MULTIPLY", patch, SUN_PATCH * SUN_PATCH_LEAF), 1.0), colour, C(*pc))
+            if SUN_DEBUG:
+                colour = n.mix(patch, colour, C(1, 0, 0))
+        share = SUN_THROUGH_SHARE.get(layer, 0.0)
+        if SUN_THROUGH > 0 and share > 0:
+            # lit through: seen against the sun (the camera and the sun on opposite sides of the leaf's plane), facing
+            # the sun enough, nothing higher over its navel towards the sun, and picked by its hash
+            def info2(name_):
+                node = t.nodes.new("ShaderNodeUVMap")
+                node.uv_map = name_
+                s_ = t.nodes.new("ShaderNodeSeparateXYZ")
+                t.links.new(node.outputs["UV"], s_.inputs[0])
+                return s_.outputs[0], s_.outputs[1]
+            (lnx, lny), (_, lnz) = info2("LeafE"), info2("LeafD")
+            nvec = n.xyz(lnx, lny, lnz)
+            dl = t.nodes.new("ShaderNodeVectorMath")
+            dl.operation = "DOT_PRODUCT"
+            t.links.new(nvec, dl.inputs[0])
+            dl.inputs[1].default_value = tuple(SUN_L)
+            di = t.nodes.new("ShaderNodeVectorMath")
+            di.operation = "DOT_PRODUCT"
+            t.links.new(nvec, di.inputs[0])
+            t.links.new(geo.outputs["Incoming"], di.inputs[1])
+            strict = n.ramp(n.math("MULTIPLY", dl.outputs["Value"], di.outputs["Value"]), 0.0, -0.08)
+            # (from the boat most high leaves show their upper face, which is towards the sun too: strictly they are lit,
+            # not lit through. SUN_THROUGH_STRICT below 1 also takes leaves seen in the direction of the sun)
+            vs = t.nodes.new("ShaderNodeVectorMath")
+            vs.operation = "DOT_PRODUCT"
+            t.links.new(geo.outputs["Incoming"], vs.inputs[0])
+            vs.inputs[1].default_value = tuple(SUN_L)
+            towards = n.ramp(vs.outputs["Value"], 0.0, -0.35)
+            against = n.math("MAXIMUM", strict, n.math("MULTIPLY", towards, 1.0 - SUN_THROUGH_STRICT))
+            facing_ = n.ramp(n.math("ABSOLUTE", dl.outputs["Value"]), SUN_THROUGH_FACING[0], SUN_THROUGH_FACING[1])
+            _, top_navel, _ = sun_sample(n, t, n.xyz(nx, ny, nz))
+            open_ = n.ramp(n.math("SUBTRACT", top_navel, nz), SUN_THROUGH_OCC[1], SUN_THROUGH_OCC[0])
+            pick = n.math("LESS_THAN", n.math("FRACT", n.math("ADD", n.math("MULTIPLY", h2, 7.31), n.math("MULTIPLY", h1, 3.17))), share)
+            lit = n.math("MULTIPLY", n.math("MULTIPLY", against, facing_), n.math("MULTIPLY", open_, pick))
+            # (decided, not graded: a half-lit leaf, teal half-way to lemon, read as a grey olive)
+            lit = n.ramp(lit, SUN_THROUGH_DECIDE[0], SUN_THROUGH_DECIDE[1])
+            k_lit = n.math("MULTIPLY", lit, min(1.0, SUN_THROUGH))
+            colour = n.mix(k_lit, colour, n.mix(SUN_THROUGH_KEEP, C(*SUN_THROUGH_COLOUR), colour))
+            if SUN_THROUGH_SHADOW > 0:
+                # a higher leaf's shade seen through it: where the map's highest leaf is well above this spot
+                sp_ = t.nodes.new("ShaderNodeSeparateXYZ")
+                t.links.new(geo.outputs["Position"], sp_.inputs[0])
+                _, top_here, _ = sun_sample(n, t, geo.outputs["Position"])
+                over = n.ramp(n.math("SUBTRACT", top_here, sp_.outputs[2]), SUN_THROUGH_OCC[0], SUN_THROUGH_OCC[1])
+                colour = n.mix(n.math("MULTIPLY", n.math("MULTIPLY", over, k_lit), SUN_THROUGH_SHADOW), colour,
+                               C(*SUN_THROUGH_SHADOW_COLOUR))
+            if SUN_DEBUG:
+                colour = n.mix(lit, colour, C(1, 1, 0))
     if graded:
         # the veins a paler line of the colour they cross; the navel a small dark (or pale) dot; a faint pale rim
         front = n.mix(n.math("MINIMUM", n.math("MULTIPLY", vein_mask, vein * k_vein), 1.0), colour, n.mix(0.6, colour, C(0.96, 1.0, 0.78)))
@@ -1839,6 +2123,11 @@ def leaf_material(name, emit=0.07, back=RUST, back_amount=0.35, vein=0.6, throug
             # ochre on the lower rim of the underside (the side away from the light)
             och = n.math("MULTIPLY", n.ramp(v, 0.6, 0.95), n.ramp(side, 0.1, -0.5))
             under = n.mix(n.math("MULTIPLY", och, LEAF_OCHRE), under, C(*LEAF_OCHRE_COLOUR))
+        if lit is not None and SUN_THROUGH_VEIN > 0:
+            # (sixteenth step) seen against the light the veins are darker than the leaf, not paler
+            vk = n.math("MINIMUM", n.math("MULTIPLY", n.math("MULTIPLY", vein_mask, lit), SUN_THROUGH_VEIN * min(1.0, SUN_THROUGH)), 1.0)
+            front = n.mix(vk, front, n.mix(0.45, colour, C(0.20, 0.45, 0.22)))
+            under = n.mix(vk, under, n.mix(0.45, colour, C(0.20, 0.45, 0.22)))
     else:
         front = n.mix(n.math("MINIMUM", n.math("MULTIPLY", vein_mask, vein * k_vein), 1.0), colour, n.mix(0.6, base, C(0.96, 1.0, 0.78)))
         front = n.mix(n.math("MULTIPLY", navel, 0.8), front, n.mix(0.7, base, C(0.98, 1.0, 0.80)))
@@ -1992,6 +2281,12 @@ def water_material():
         if REFL > 0 or REFL_DEBUG or WATER_CLOUD > 0 or WATER_SHORE_DEEP > 0 or WATER_STREAKS > 0 or \
                 (GRAIN > 0 and GRAIN_STAGE == "material"):
             flat_col = paint_water(n, geo, sep, flat_col)
+        if SUN_IMG is not None and SUN_PATCH > 0 and SUN_PATCH_WATER > 0:
+            # (sixteenth step) a patch of sun on the water: paler and warmer, the reflection fading under it
+            patch, _, _ = sun_sample(n, t, geo.outputs["Position"])
+            flat_col = n.mix(n.math("MINIMUM", n.math("MULTIPLY", patch, SUN_PATCH * SUN_PATCH_WATER), 1.0), flat_col, C(*SUN_PATCH_WATER_COLOUR))
+            if SUN_DEBUG:
+                flat_col = n.mix(patch, flat_col, C(1, 0, 0))
         matte = t.nodes.new("ShaderNodeBsdfPrincipled")
         t.links.new(flat_col, matte.inputs["Base Color"])
         t.links.new(flat_col, matte.inputs["Emission Color"])
@@ -2038,6 +2333,12 @@ def ground_material():
         blocks = n.mix(n.math("MAXIMUM", earth, bare), blocks, C(*BANK_EARTH))
         blocks = n.mix(mud, blocks, C(*BANK_MUD))
         colour = n.mix(FLAT, colour, blocks)
+        if SUN_IMG is not None and SUN_PATCH > 0 and SUN_PATCH_BANK > 0:
+            # (sixteenth step) a patch of sun on the bank: the earth brighter and yellower
+            patch, _, _ = sun_sample(n, t, pos)
+            colour = n.mix(n.math("MINIMUM", n.math("MULTIPLY", patch, SUN_PATCH * SUN_PATCH_BANK), 1.0), colour, C(*SUN_PATCH_BANK_COLOUR))
+            if SUN_DEBUG:
+                colour = n.mix(patch, colour, C(1, 0, 0))
     t.links.new(colour, bsdf.inputs["Base Color"])
     t.links.new(colour, bsdf.inputs["Emission Color"])
     flatten(m, colour)
@@ -2223,6 +2524,8 @@ if BUD_ASSET:
 
 # each layer lets through as much light as its place in the picture asks: the darks in front almost none, the
 # tall leaves at the back most of it
+if FLAT > 0 and (SUN_PATCH > 0 or SUN_THROUGH > 0):
+    SUN_IMG, SUN_IMG_V = build_sun_map(os.path.abspath(args.out))
 near_.finish(leaf_material("leaf_near", emit=0.03, through=0.12, vein=0.3, back=C(0.05, 0.20, 0.16), back_amount=0.5, layer="NEAR"))
 low.finish(leaf_material("leaf_low", emit=0.04, through=0.22, vein=0.45, layer="LOW"))
 pads.finish(leaf_material("leaf_pad", emit=0.06, through=0.45, layer="PAD"))

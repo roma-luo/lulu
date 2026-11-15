@@ -127,7 +127,9 @@ namespace Lulu.Tests
             for (float z = RiverCourse.StartZ; z <= RiverCourse.EndZ; z += 1f)
             {
                 float hw = RiverCourse.HalfWidth(z);
-                Assert.Greater(hw, 3.5f, $"the boat (1.3 m wide) needs room at z={z}");
+                // (2026-11-14: the rowing stretch is about 5.5 m of water now, Roma's "可以", Docs/RIVER_PORT_PLAN.md §6.1;
+                // it was > 3.5 for the 9 m stream. Boat keeps 0.9 m off each bank and is 1.3 m wide.)
+                Assert.Greater(hw, 2.3f, $"the boat (1.3 m wide, 0.9 m off each bank) needs room at z={z}");
                 widest = Mathf.Max(widest, hw);
                 steepest = Mathf.Max(steepest, Mathf.Abs(RiverCourse.Yaw(z)));
                 if (z < RiverCourse.RowEndZ - 80f) swing = Mathf.Max(swing, Mathf.Abs(RiverCourse.CenterX(z)));

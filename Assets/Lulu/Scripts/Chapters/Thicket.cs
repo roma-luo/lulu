@@ -93,6 +93,10 @@ namespace Lulu
             for (int t = 0; t < 3; t++)
             {
                 if (river != null) { kinds.Add(new Kind { mesh = mesh, mat = river, toRoot = toRoot }); continue; }
+                // (2026-11-14) the grass, cattails and old leaves in the river's flat paint too: the low, middle and tall
+                // tones are the river's LOW, MID and TALL leaf tones (RiverLook, thicket_*); the shapes are unchanged
+                var flat = Resources.Load<Material>("Materials/River/" + (id.StartsWith("plant_cattail") ? "thicket_cattail" : "thicket_" + t));
+                if (flat != null) { kinds.Add(new Kind { mesh = mesh, mat = flat, toRoot = toRoot }); continue; }
                 var m = new Material(mat) { enableInstancing = true };
                 Color tone = flower ? FlowerTones[t] : Tones[t];
                 if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(baseCol.r * tone.r, baseCol.g * tone.g, baseCol.b * tone.b, baseCol.a));

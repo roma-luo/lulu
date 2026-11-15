@@ -67,6 +67,7 @@ namespace Lulu
             // (C11), and the river can be finished without collecting anything (J03)
             withOptional = System.Array.IndexOf(args, "-autopilot-optional") >= 0;
             noRiverSounds = System.Array.IndexOf(args, "-autopilot-nocollect") >= 0;
+            compareRefl = Arg("-autopilot-compare") == "refl";
             // for measuring (M4-2): without vertical sync the per-chapter fps lines show the real headroom, not the
             // display's refresh rate
             if (System.Array.IndexOf(args, "-autopilot-novsync") >= 0)
@@ -122,6 +123,7 @@ namespace Lulu
         }
         int frames; float ftSum, ftMax;
         bool freezing;                  // time stopped while one frame is shot with each test sky (Shot, -canopy-sky ABC)
+        bool compareRefl;               // -autopilot-compare refl: each river frame shot with the reflection off and on
 
         void Update()
         {
@@ -178,6 +180,12 @@ namespace Lulu
                 StartCoroutine(Shot("c5_summit"));
                 Log("shot: summit");
             }
+            // the seed head sound (it replaced the rising sphere): shot while he holds it, a second in (the close-up)
+            if (!seedShot && G.chapter == Chapter.River && G.calibration.Busy && G.calibration.Active != null && G.calibration.Active.name.Contains("Seed Head"))
+            {
+                if (seedSince < 0f) seedSince = Time.time;
+                if (Time.time - seedSince > 1.5f) { seedShot = true; StartCoroutine(Shot("seed_head")); }
+            }
             bool free = G.cam.FocusWeight <= 0.01f && !Game.Paused && PostFX.I.black < 0.05f;
             if (!free) return;
             void Take(int i, string name) { keyDone[i] = true; StartCoroutine(Shot("key" + (i + 1) + "_" + name)); Log("keyframe " + (i + 1) + " " + name); }
@@ -193,8 +201,8 @@ namespace Lulu
             if (!keyDone[4] && G.chapter == Chapter.Tower && G.lulu.mode == MoveMode.Climb && l.y > World.DiscY + 9f) Take(4, "climb");
         }
 
-        bool summitShot;
-        float summitSince = -1f;
+        bool summitShot, seedShot;
+        float summitSince = -1f, seedSince = -1f;
 
         bool menusShot, bookShot;
 
@@ -228,6 +236,7 @@ namespace Lulu
                 freezing = true;
                 Time.timeScale = 0f;
                 int index = shot++;
+                int keepSky = tod.canopySky;
                 string[] letters = { "A", "B", "C" };
                 for (int k = 0; k < 3; k++)
                 {
@@ -237,7 +246,28 @@ namespace Lulu
                     ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{index:00}_{name}_{letters[k]}.png"));
                 }
                 yield return null;
-                tod.canopySky = 0;
+                tod.canopySky = keepSky;
+                Time.timeScale = ts;
+                freezing = false;
+                yield break;
+            }
+            // -autopilot-compare refl: the same frame with the river's reflection off and on (test only)
+            if (compareRefl && RiverReflection.I != null && G != null && G.chapter == Chapter.River)
+            {
+                float ts = Time.timeScale;
+                freezing = true;
+                Time.timeScale = 0f;
+                int index = shot++;
+                for (int k = 0; k < 2; k++)
+                {
+                    RiverReflection.scale = k;
+                    yield return null;
+                    yield return null;                         // the reflection camera has rendered with it
+                    yield return new WaitForEndOfFrame();
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{index:00}_{name}_{(k == 0 ? "off" : "on")}.png"));
+                }
+                yield return null;
+                RiverReflection.scale = 1f;
                 Time.timeScale = ts;
                 freezing = false;
                 yield break;

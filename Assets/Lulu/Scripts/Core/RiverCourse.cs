@@ -26,7 +26,16 @@ namespace Lulu
         public const float PoolZ = 1620f;           // from here it straightens and widens into the pool
         public const float WaterY = 4.95f, BankY = 6f, BedY = 3.6f;
 
-        const float NarrowHalf = 4.6f;              // rowing stretch: about 9 m of water where both banks keep to their line
+        // Rowing stretch: about 5.5 m of water where both banks keep to their line (Roma, 2026-11-14: "可以", the Blender
+        // river's HALF 2.7; it was 4.6, about 9 m). Docs/RIVER_PORT_PLAN.md §6.1 lists everything that depends on it.
+        public const float RowHalf = 2.75f;
+        // the banks' wandering (narrows, coves, wobble) under the roof, as a share of the garden's (the Blender river:
+        // ±0.8 m and ±0.45 m and coves of up to 3.2 m on a 2.7 m half width)
+        public const float RowIrregular = 0.45f;
+        // the narrowest half width allowed under the roof (a soft floor: the bank never runs along it as a straight line);
+        // the boat is 1.3 m wide and Boat keeps it 0.9 m off each bank
+        public const float RowMinHalf = 2.4f;
+        const float NarrowHalf = RowHalf;
         const float GardenHalf = 6.2f;              // the garden stretch
         const float WideHalf = 12.5f;               // the pool: about 25 m (the narrative's width)
 
@@ -75,7 +84,13 @@ namespace Lulu
             float slow = (Mathf.PerlinNoise(z * 0.043f, s) - 0.5f) * 4.4f;                        // narrows and widenings
             float cove = Mathf.Max(0f, Mathf.PerlinNoise(z * 0.019f + 7f, s + 40f) - 0.58f) * 17f;  // now and then a cove, up to 5 or 6 m
             float fine = (Mathf.PerlinNoise(z * 0.31f, s + 80f) - 0.5f) * 1.1f;                    // the edge itself wobbles
-            return Mathf.Max(3.7f, b + (slow + cove + fine) * wild);
+            float open = Openness(z);
+            float irregular = Mathf.Lerp(RowIrregular, 1f, open);
+            float w = b + (slow + cove + fine) * wild * irregular;
+            // a soft floor (smooth maximum), so a narrow reach still wanders instead of running dead straight along it
+            float floor = Mathf.Lerp(RowMinHalf, 3.7f, open), k = Mathf.Lerp(0.8f, 0.01f, open);
+            float h = Mathf.Clamp01(0.5f + 0.5f * (w - floor) / k);
+            return Mathf.Lerp(floor, w, h) + k * h * (1f - h);
         }
 
         /// <summary>Half the width of the water the boat can count on at z: the nearer of the two banks.</summary>

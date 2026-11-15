@@ -114,6 +114,7 @@ namespace Lulu
         {
             var go = new GameObject(name);
             go.transform.SetParent(transform, false);
+            go.layer = RiverReflection.FxLayer;       // not in the river's reflection (TransparentFX; every other camera draws it)
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;

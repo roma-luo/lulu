@@ -130,7 +130,7 @@
 | 3-01 | 456 | 后门外短石阶，岸边停着小木船 | — | 已做 | `SceneBuilder.BuildLibrary/BuildRiver` | 截图 |
 | 3-02 | 460 | 走到船上就上船，自动坐下，小狗跳上船头；镜头换到船上 | — | 已做 | `Chapter3River.Run` 第 52–60 行 | 截图 ch3 |
 | 3-03 | 464 | 划船段约 3.5 分钟、前 500 m：W 划、A/D 转；船速 = 基础 + 收集加速；鱼都朝塔游 | J01 | 已做：河道按 DECISIONS 重建（`RiverCourse`：弯溪 → 打开 → 直河），船沿河道走、贴岸会滑开；鱼沿河道朝塔游 | `Boat.cs`，`RiverLife`，`SceneBuilder.BuildRiver` | 联系表 `Logs/run_20261111_river/sheet_c3.jpg` 02–06 格对 `LULU-river.jpg`；AP 划船段无 STUCK |
-| 3-04 | 468 | 声源两岸各约 6 个共约 12 个，离岸 2 m 内发光；船靠近约 3 m 减速；右键捧起 | — | 部分：12 + 6 个声源跟着新河岸摆好了；仍只有一个发光小球，没有对应的花瓣、圆球、鱼、芦苇（M3 模型） | `BuildRiver`，`Chapter3River.Update` `slowNear` | 截图 |
+| 3-04 | 468 | 声源两岸各约 6 个共约 12 个，离岸 2 m 内发光；船靠近约 3 m 减速；右键捧起 | — | 部分：12 + 6 个声源跟着新河岸摆好了；每个声源旁边有对应的东西：花（生成的花头配茎）、莲蓬（2026-11-14 替换原来的「圆球升起」，叙事已改成「莲蓬里莲子的轻响」，音效 cue 仍是 `RiverSphere`）、跃出的鱼、石头、香蒲、花苞 | `BuildRiver`，`Chapter3River.Update` `slowNear` | 截图 |
 | 3-05 | 470 | 顺着接：没有标准没有失败，接在前一个后面；不响叮咚，响一个乐句 | J02 F03 | 已做。永不砍相关 | `OnJoined`、`Join`，各 `Method*` 的 `Join` | AP `-> Success` + 无 dingdong |
 | 3-06 | 472 | 小狗在船头朝最近的声源转耳朵、叫 | A08 | 已做 | `Update` 第 264–270 行 | 截图 |
 | 3-07 | 474 | 收多少没有下限：越多越快越亮，少收也能到 | J03 | 已做 | `Boat.bonusPerSound`，`Join` | AP（不收也到终点，待跑一次） |

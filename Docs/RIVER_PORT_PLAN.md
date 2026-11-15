@@ -110,6 +110,8 @@ LOOK 块里的颜色都是「屏幕上的颜色」。原计划是新着色器最
 3. **水下的鱼和清水**：叙事写「水里的鱼都朝着同一个方向游」、叙事第四章开头写「清澈的绿和青」的水下段（那是圆盘下面的水道，不是这条河）；Blender 的水是不透明的乳青白。这一趟水是平涂的，鱼画在水上面。推荐：按 Blender，鱼换成金鱼剪影（阶段 3），但鱼「朝同一个方向」和 Roma 11-12 说的「不同方向游」冲突，叙事要不要跟着改问他一句。
 4. 划船镜头的俯角（主管自己定的事，不用问 Roma，只是列在这里）。
 
+**Roma 的回答（2026-11-14，主管转达）**：1 可以（第二台相机做平面反射，玩家看到的镜头仍只有 `LuluCamera`）；2 去掉（叙事已改，声源「圆球升起」换成「莲蓬里莲子的轻响」）；河收窄到约 5.5 米可以。俯角主管定 5°。见 §6。
+
 不碰的：`RiverCourse` 的中心线和 Z 范围、船的玩法、码头、声源的位置、叙事的交互点、§4 的其他几条、没有新 package。
 
 ---
@@ -145,3 +147,64 @@ LOOK 块里的颜色都是「屏幕上的颜色」。原计划是新着色器最
 
 **和 Blender 画面比，最明显的差别**（`Logs/previews/port/sheet.jpg`）：见交回报告，按重要程度：镜头俯角、水上没有倒影、河太宽看不到岸、主角花太少太小、边缘没有干笔触。
 
+---
+
+## 6. 第二阶段（2026-11-14）：去掉蓝紫球、河收窄、水的倒影
+
+### 6.1 河收窄到约 5.5 米：先查的影响清单
+
+宽度只在 `RiverCourse` 里定（`BaseHalf` → `SideWidth` → `HalfWidth`、`Edge`、`At`、`GroundHeight`），中心线 `CenterX` 和 Z 范围不动。划船段的基准半宽从 `NarrowHalf 4.6` 改成集中的参数 `RowHalf = 2.75`；岸线的起伏（慢的收放、小湾、细抖）在划船段按 `RowIrregular` 缩小，到花园段恢复原来的幅度；最窄处用软的下限（`RowMinHalf 2.4`），不会被硬切成一段等宽的直岸。码头的小水池（`dock * 3`）、花园段 `GardenHalf 6.2`、水池 `WideHalf 12.5` 都不动。
+
+| 依赖它的地方 | 收窄以后会怎样 | 处理 |
+| --- | --- | --- |
+| `Boat.Update`：`room = SideWidth − 0.9` | 船能横着走的范围从约 ±3.7 m 变成约 ±1.85 m（最窄处 ±1.5 m）。船 1.3 m 宽，桨伸出去更宽，桨会伸进岸上的叶子（桨不碰撞，只是画面） | 不改逻辑。手感写进 `PLAYTEST_ASKS.md` |
+| 船头 ±35° 的夹持、`Autopilot.River` 往河心前方 7 m 瞄、往声源瞄 75% | 河心线不变，所以瞄准点不变；声源离岸 1.2 m，现在离河心约 1.55 m，在船能到的范围里 | 自动通关验证 |
+| 声源 `Edge(z, side, 1.2)`（离岸 2 m 以内）、船靠近约 3 m 减速 `NearestUncollected(…, 3.5)` | 声源跟着岸线往河心收，仍是离岸 1.2 m；船离它更近，减速更早开始 | 不改 |
+| 飞驰段的 6 个声源 `Center ± min(6, HalfWidth − 1.5)` | 在花园段（z ≥ 1010），宽度不变 | 不改 |
+| `RiverLife`：五层叶子、浮叶、花丛、莲蓬按 `Edge(…, −离岸)` 摆 | 自动跟着新岸线往里收；低层叶「给船让道」（`need = 半径×0.9 + 1.9`）在窄河里会把一些贴水的叶推上岸，和 Blender（`HALF 2.7`，同一条规则）一样 | 浮叶加一条：离河心 0.9 m 以内不放（船从上面过） |
+| 鱼群 `room = HalfWidth − 0.8` | 鱼群的游动范围变窄（最少 1 m） | 不改 |
+| `GroundHeight`：河床深度按 `d / hw`，岸坡从 `hw − 0.4` 开始 | 河床跟着变窄；岸的台地从新的岸线开始 | 重建 `river_valley`（BuildAll） |
+| `river_valley` 的 `uv2.x`（离岸米数，画岸的色块） | 按新 `SideWidth` 重算 | BuildAll |
+| 码头的拦水门 `gateHalf = HalfWidth(474) + 1.6` | 码头处变窄 1.85 m，门跟着收 | BuildAll |
+| `Thicket` 的地面 `GroundHeight`（z ≥ 468） | 码头小池子变窄，草丛里能站的地面多一点 | 不改 |
+| 河面回忆 `ReflectionMemory`：画面放在船右侧 2.6 m | 在 70% 处触发（约 z 1222），已经在花园段，宽度不变 | 不改 |
+| 测试 `River_KeepsItsZRange_WindsThenOpens`：`HalfWidth > 3.5`（「船 1.3 m 宽要有地方」） | 划船段现在约 2.4–2.9 | 改成 `> 2.3`（船 1.3 m 宽 + 每边 0.9 m 的夹持余量要大于 0），其余断言（Z 范围、蜿蜒、水池 12.5、两岸不对称 > 3）不变 |
+
+### 6.2 去掉蓝紫色的球
+
+只有一处画它：`RiverLife` 的 560 个上升的球（`risingSpheres`，默认关，代码留着）。声源「圆球升起」（`SoundKind.RiverSphere`，两处：z 538、z 766）的位置、交互、音效 cue 不动，名字改成 `Seed Head`，旁边放一个带茎的莲蓬（`plant_lotus_seed_head` + `plant_lotus_stem`，和花一样立在水里）。`SceneBuilder` 和粒子里没有别的球。
+
+### 6.3 水的倒影（平面反射）
+
+`RiverReflection`（`RiverLife` 在河这一章里建、卸载时一起没）：一台不带 `MainCamera` 标签的相机，沿水面镜像（位置和朝向都镜像，按 Blender 的做法让它仍是一台正常的相机，画面左右反过来，水在采样时把 u 翻回去），斜裁剪矩阵切掉水面 0.07 m 以下，渲到一张低分辨率的 `ARGBHalf` 线性 RT（全局 `_LuluReflTex`）。只渲 `Default` 层（叶、茎、花、岸、船、Lulu、小狗），水和鱼在 `Water` 层、萤火虫在 `TransparentFX` 层，不渲；清成 Blender `REFL_SKY` 的亮色；不做阴影和后处理（全屏厚涂滤镜仍会在它上面跑一遍，正好是 Blender 的 `REFL_SIMPLIFY`）。叶子在这台相机里走便宜的路（`_LuluReflPass`：不算晕染和肌理）。水的 `_Painted` 模式里按 Blender `paint_water()` 3 的顺序：涟漪带横推、竖向比横向长的模糊、往下拖、按亮度重画成两种水色、往底色拉、离相机近和河心处淡出（河心用一张 `RiverCourse` 的 1D 贴图 `_LuluRiverCourse` 算离岸比例），混合在 sRGB 值上做。数值取自 `scene_layers.py` LOOK 块 `REFL*`。
+
+
+
+### 6.4 参数（第二阶段新增）
+
+| 在哪 | 参数 | 默认 | 管什么 |
+| --- | --- | --- | --- |
+| `RiverCourse` | `RowHalf` | 2.75 | 划船段的基准半宽（米）。原来是 4.6 |
+| `RiverCourse` | `RowIrregular` | 0.45 | 划船段岸线起伏（收放、小湾、细抖）是花园段的多少倍 |
+| `RiverCourse` | `RowMinHalf` | 2.4 | 划船段最窄的半宽（软下限，平滑过渡 0.8 米） |
+| `RiverLife` | `risingSpheres` | false | 蓝紫色的上升的球（Roma：去掉） |
+| `RiverLife` | `padLane` | 0.6 | 浮叶的边离河心至少多远（米）；船从中间过 |
+| `RiverLife` | `reflection` | true | 建不建倒影的相机 |
+| `RiverReflection` | `resolution` | 0.5 | RT 相对屏幕的大小（每边） |
+| `RiverReflection` | `updateEvery` | 1 | 每几帧渲一次（2 = 隔帧） |
+| `RiverReflection` | `drawDistance` | 120 | 倒影相机看多远（米） |
+| `RiverReflection` | `clipAbove` | 0.07 | 水面以上多高以下的东西不进倒影（浮叶在 +0.045..0.065） |
+| `RiverReflection` | `sky` | (0.86, 0.955, 0.93) | 倒影里的天（REFL_SKY），开阔水面因此是乳白的 |
+| `RiverReflection` | `strength` | 1 | 总量（乘水的 `_Refl`） |
+| `Lulu/Water` | `_Refl`、`_ReflToward`、`_ReflMono`、`_ReflDark`、`_ReflLight`、`_ReflMonoRange`、`_ReflBlur`、`_ReflDrag`、`_ReflDragFade`、`_ReflWobble`、`_ReflWobbleLen`、`_ReflNear`、`_ReflNearFade`、`_ReflOpenFade` | 0.9、0.1、0.65、…（`SceneBuilder.BuildRiver` 里，全照 LOOK 块 `REFL*`） | 见着色器属性的说明；另加 `_ReflWobbleSpeed` 0.15（涟漪带顺流漂） |
+| `Lulu/Water` | `_DarkThrough` | 0.35（原 0.6） | 水下的茎透出来的深色；倒影接手了茎的倒影，调淡 |
+| `Chapter3River` | `rowPitch` | 5 | 划船镜头的俯角（原 12） |
+| 命令行（测试用） | `-river-refl off` | — | 不要倒影（量帧率） |
+| 命令行（测试用） | `-autopilot-compare refl` | — | 自动通关每张河的截图同一帧拍「倒影关 / 开」两张 |
+
+### 6.5 第二阶段做完以后的记录（2026-11-14）
+
+- 检查：编译 0 error、无新 warning；Sync 61；BuildAll；测试 15/15（河道那条测试的半宽下限 3.5 → 2.3，见 6.1）；出包 0 errors；`run_20261114_stage2_river`、`run_20261114_stage2_full` 都没有 STUCK/ERROR/Exception/Fail，有 `route complete`。莲蓬声源（`Seed Head`）自动通关照样接上。
+- 河的时长 4.69 分钟（281.4 秒；收窄前 281.9 秒）。叙事 0.10 第三章 9.5 分钟（含还没做的水下 1.5 分钟），自动通关一直只有一半左右，这一趟没变。
+- 帧率（2560×1440）：完整五章里的河 70；倒影开 75、倒影关 75（同一个包、第三章起，`run_20261114_stage2_river6` 对 `run_20261114_stage2_reflOff`）。倒影相机在这台机器上测不出代价，瓶颈在 CPU（每帧重算叶子和茎的矩阵）。收窄前的河 103–109，掉的这一截来自 5° 的镜头（视野里叶子多了一倍、水少了）、窄河里叶子离镜头更近、叶子近处的抖动消隐（`clip`，关掉了 early-Z），没有逐项拆开量。`run_20261114_stage2_river` 那次河只有 27 帧、音乐厅 80：那段时间机器上另有重负载（同时在跑 Blender 的子 agent），这次的帧率不算数。
+- 后来加的：`RiverLife.sourceClear`（声源 2 米内不放低叶和花，让声源的东西看得见）、`laneClearHeight`（倾斜的叶面低于 3.2 米的不进船道，屋顶叶的边抬到 3.2 米以上）、花头不站在船道上；`Lulu/Leaf`、`Lulu/Flat` 的 `_NearFade`（离眼睛 0.8–2.2 米抖动消隐，花头 0.2–0.6 米）：窄河的弯道上镜头会穿过叶子。

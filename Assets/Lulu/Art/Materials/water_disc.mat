@@ -34,6 +34,15 @@ Material:
     - _DarkFade: 1.2
     - _DarkThrough: 0.6
     - _Painted: 0
+    - _Refl: 0
+    - _ReflDrag: 40
+    - _ReflDragFade: 1.5
+    - _ReflMono: 0.65
+    - _ReflNearFade: 0.5
+    - _ReflOpenFade: 0.55
+    - _ReflToward: 0.1
+    - _ReflWobble: 8
+    - _ReflWobbleSpeed: 0.15
     - _Refraction: 0.025
     - _RippleAmount: 0.4
     - _RippleScale: 0.1
@@ -57,6 +66,12 @@ Material:
     - _PaintDeep: {r: 0.41999996, g: 0.72, b: 0.65999997, a: 1}
     - _PaintFadeZ: {r: 100000, g: 100001, b: 0, a: 0}
     - _PaintStroke: {r: 0.88, g: 0.96999997, b: 0.95, a: 1}
+    - _ReflBlur: {r: 1, g: 2.5, b: 0, a: 0}
+    - _ReflDark: {r: 0.049999982, g: 0.23999995, b: 0.17999998, a: 1}
+    - _ReflLight: {r: 0.86, g: 0.96, b: 0.93, a: 1}
+    - _ReflMonoRange: {r: 0.42, g: 0.9, b: 0, a: 0}
+    - _ReflNear: {r: 2, g: 8, b: 0, a: 0}
+    - _ReflWobbleLen: {r: 5, g: 1.2, b: 0, a: 0}
     - _StreakLen: {r: 8, g: 0.6, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -51,6 +51,25 @@ Shader "Lulu/Water"
         _DarkFade ("How fast they fade with depth (per metre)", Float) = 1.2
         _ScreenMatch ("Undo the Neutral tonemapper on the painted water (0: PostFX switches it off on the river instead)", Range(0, 1)) = 0
         _PaintFadeZ ("The painted water fades back to the clear water between these world z (x to y)", Vector) = (100000, 100001, 0, 0)
+
+        // ---- the painted reflection (scene_layers.py paint_water() step 3; the texture is RiverReflection's mirrored
+        // camera, global _LuluReflTex, only there on the river: _LuluReflOn). Lengths in px are pixels of a 1920-wide picture.
+        [Header(Reflection REFL)]
+        _Refl ("REFL: how much of the reflection is laid on (0 = none)", Range(0, 1)) = 0
+        _ReflToward ("REFL_TOWARD: pulled to the water's own colour", Range(0, 1)) = 0.1
+        _ReflMono ("REFL_MONO: repainted in two colours of the water by its brightness", Range(0, 1)) = 0.65
+        _ReflDark ("REFL_DARK", Color) = (0.05, 0.24, 0.18, 1)
+        _ReflLight ("REFL_LIGHT", Color) = (0.86, 0.96, 0.93, 1)
+        _ReflMonoRange ("REFL_MONO_RANGE (x dark, y light; brightness as on screen)", Vector) = (0.42, 0.9, 0, 0)
+        _ReflBlur ("REFL_BLUR (x across, y down), px", Vector) = (1.0, 2.5, 0, 0)
+        _ReflDrag ("REFL_DRAG: how far down each reflection is dragged, px", Float) = 40
+        _ReflDragFade ("REFL_DRAG_FADE", Float) = 1.5
+        _ReflWobble ("REFL_WOBBLE: ripples push it sideways, px", Float) = 8
+        _ReflWobbleLen ("REFL_WOBBLE_LEN (x across the stream, y along it), metres", Vector) = (5, 1.2, 0, 0)
+        _ReflWobbleSpeed ("How fast the ripple bands drift (m/s, along the stream)", Float) = 0.15
+        _ReflNear ("REFL_NEAR (x, y): fainter nearer than x metres, full beyond y", Vector) = (2, 8, 0, 0)
+        _ReflNearFade ("REFL_NEAR_FADE", Range(0, 1)) = 0.5
+        _ReflOpenFade ("REFL_OPEN_FADE: fainter in the middle of the stream than at the bank", Range(0, 1)) = 0.55
     }
     SubShader
     {
@@ -85,7 +104,13 @@ Shader "Lulu/Water"
                 float4 _PaintBase, _PaintStroke, _PaintDeep, _StreakLen, _DarkColour, _PaintFadeZ;
                 float _Painted, _Strokes, _StrokeThr, _StrokeStretch, _Cloud, _CloudSize, _CloudFar, _ShoreDeep, _ShoreDepth;
                 float _Streaks, _StreakThr, _DarkThrough, _DarkFade, _ScreenMatch;
+                float4 _ReflDark, _ReflLight, _ReflMonoRange, _ReflBlur, _ReflWobbleLen, _ReflNear;
+                float _Refl, _ReflToward, _ReflMono, _ReflDrag, _ReflDragFade, _ReflWobble, _ReflWobbleSpeed, _ReflNearFade, _ReflOpenFade;
             CBUFFER_END
+            TEXTURE2D(_LuluReflTex); SAMPLER(sampler_LuluReflTex);
+            TEXTURE2D(_LuluRiverCourse); SAMPLER(sampler_LuluRiverCourse);
+            float _LuluReflOn;
+            float4 _LuluRiverCourseZ;       // x = z of the first texel, z = texels
             // set every frame by TimeOfDay for the whole world
             float4 _LuluShadeColor;
             float4 _LuluSkyColor;
@@ -220,6 +245,44 @@ Shader "Lulu/Water"
                     float lw = dot(paint, float3(0.2126, 0.7152, 0.0722)), lb = dot(below, float3(0.2126, 0.7152, 0.0722));
                     float dk = saturate((lw - lb) / max(lw, 1e-3)) * exp(-through * _DarkFade);
                     paint = lerp(paint, _DarkColour.rgb, saturate(dk * 1.4) * _DarkThrough);
+                    // the painted reflection: the mirrored camera's picture at this place on screen (u mirrored), pushed
+                    // sideways by ripple bands, softened more down than across, dragged down, repainted in the water's
+                    // two colours by brightness, pulled to the water, fainter near the camera and in the middle of the
+                    // stream. Mixed as on screen (gamma 2.2), not in linear light, or the darks hardly show.
+                    float reflK = _Refl * _LuluReflOn;
+                    if (reflK > 0.001)
+                    {
+                        float4 sp = ComputeScreenPos(TransformWorldToHClip(i.positionWS));
+                        float2 suv = sp.xy / sp.w;
+                        float2 px = float2(1.0 / 1920.0, 1.0 / 1080.0);
+                        float rip = LRnoise(float3(xz.x / max(_ReflWobbleLen.x, 0.01), (xz.y + _Time.y * _ReflWobbleSpeed) / max(_ReflWobbleLen.y, 0.01), 3.1), 1.0);
+                        float2 ruv = float2(1.0 - suv.x + (rip - 0.5) * 4.0 * _ReflWobble * px.x, suv.y);
+                        #define REFL_AT(o) SAMPLE_TEXTURE2D_LOD(_LuluReflTex, sampler_LuluReflTex, ruv + (o), 0).rgb
+                        float3 r0 = (REFL_AT(0) * 2.0 + REFL_AT(float2(_ReflBlur.x * px.x, 0)) + REFL_AT(float2(-_ReflBlur.x * px.x, 0))
+                                   + REFL_AT(float2(0, _ReflBlur.y * px.y)) * 1.5 + REFL_AT(float2(0, -_ReflBlur.y * px.y)) * 1.5) / 7.0;
+                        r0 = pow(max(r0, 0.0), 1.0 / 2.2);
+                        float3 refl = r0;
+                        // dragged down: what is above this point on screen runs down into it, fading over _ReflDrag
+                        [unroll] for (int k = 1; k <= 6; k++)
+                        {
+                            float3 s = pow(max(REFL_AT(float2(0, _ReflDrag * px.y * k / 6.0)), 0.0), 1.0 / 2.2);
+                            float wgt = pow(saturate(1.0 - k / 7.0), _ReflDragFade);
+                            refl = min(refl, lerp(r0, s, wgt));
+                        }
+                        #undef REFL_AT
+                        float3 water_g = pow(max(paint, 0.0), 1.0 / 2.2);
+                        float bw = dot(refl, float3(0.2126, 0.7152, 0.0722));
+                        float3 mono = lerp(pow(max(_ReflDark.rgb, 0.0), 1.0 / 2.2), pow(max(_ReflLight.rgb, 0.0), 1.0 / 2.2), LRramp(bw, _ReflMonoRange.x, _ReflMonoRange.y));
+                        refl = lerp(refl, mono, _ReflMono);
+                        refl = lerp(refl, water_g, _ReflToward);
+                        // how far across the stream: 0 in its middle, 1 at the bank (RiverCourse, as a strip of texels)
+                        float4 rc = SAMPLE_TEXTURE2D_LOD(_LuluRiverCourse, sampler_LuluRiverCourse, float2((xz.y - _LuluRiverCourseZ.x + 0.5) / max(_LuluRiverCourseZ.z, 1.0), 0.5), 0);
+                        float acr = (xz.x - rc.r) * rc.a;
+                        float across01 = saturate(abs(acr) / max(acr < 0.0 ? rc.g : rc.b, 0.5));
+                        float nearK = LRramp(dist, _ReflNear.x, _ReflNear.y, 1.0 - _ReflNearFade, 1.0);
+                        float openK = LRramp(across01, 0.25, 1.0, 1.0 - _ReflOpenFade, 1.0);
+                        paint = pow(max(lerp(water_g, refl, saturate(nearK * openK * reflK)), 0.0), 2.2);
+                    }
                     // pale horizontal streaks over it all, laid along world x (across the stream: they stay put when the
                     // camera turns, unlike the Blender picture's camera-axis streaks)
                     float stn = LRnoise(float3(xz.x / max(_StreakLen.x, 0.01), xz.y / max(_StreakLen.y, 0.01), 7.3), 1.0);

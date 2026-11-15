@@ -375,6 +375,25 @@
 
 ---
 
+## 8. 漏进来的阳光（2026-11-14）
+
+问题：Roma：「似乎现在没有阳光（没有光线打进来）对吗？」「光斑和被照透的叶子要做，我要看效果。」光柱不做。前提：画面仍是平涂，不把明暗台阶和叶面上碎的投影加回来（它们被否过），光是画上去的几块。
+
+**做法（`scene_layers.py` 第十六步，LOOK 块 `SUN_*`）**：不用 EEVEE 的阴影，在 Python 里自己算一张「阳光图」。
+- 每片叶当一个圆盘（`LEAVES`），沿光的方向（`SUN_DIR`，默认 `LEAF_LIGHT_DIR`，上方偏船的前方）投到地面上，栅格化成一张 0.1 米一格的遮挡图（numpy，椭圆内点测试）。同时记下每格上方最高那片叶的高度。
+- 光斑 = 遮挡图里的洞：先把太小的洞闭掉（模糊再阈值），只要被叶子围着的洞（局部覆盖率在 `SUN_CANOPY_RANGE` 里；开阔处整片都在阳光里，平涂里就是本色），再乘一张自己的随机数（numpy，不碰主随机数）生成的块状噪声，把大的洞切成半米到两米多的几块，最后模糊出软边。存成 EXR，水、浮叶、岸、LOW 和 MID 叶的材质按「世界坐标沿光投到地面」取样，往暖的奶黄、柠檬黄推。
+- 被照透的叶子：叶子的法线（新的 UV 层 LeafE、LeafD.y）、视线和光的方向决定「是不是迎着光看」；叶脐沿光的方向看过去有没有更高的叶子（阳光图的高度通道）；再用每叶哈希挑一部分。整片往透光色推、晕染对比减弱、叶脉变成深线；更高的叶子的影子透过来是一块软的深绿（高度通道模糊过，所以是软的）。
+
+**试过、没用的**：
+- 只用真实的洞（(a) 原样）：这片荷叶林沿 45° 的光看几乎全被遮住，真实的洞大多在相机看不到的地方，四个机位几乎看不到光斑（`Logs/previews/sun/dbg*`）。叶盘按 0.8 倍半径投影（`SUN_OCC_SHRINK`，卷边、波浪、折起的叶子实际挡得比平圆盘少）以后才有足够的洞。
+- 竖直往下判断「头顶有没有叶子」再撒噪声斑（(b)）：河面上方从正上看也几乎全被屋顶叶盖着，斑只出现在场景外面，没用（`SUN_SPOTS` 默认 0，代码留着）。
+- 严格的「迎着光」判断：从船上看，高处的叶子大多露出的是朝光的正面，严格算只有两三片被照透。`SUN_THROUGH_STRICT` 0.3：朝着太阳方向看过去的叶子也算，强度打七折。
+- 一个坑：Blender 5.2 里新建的浮点图片，先 `foreach_set` 再改色彩空间，缓冲区会被清空；渲染也不读生成图片的缓冲区。改成 `is_data=True` 新建、存 EXR、再载入。
+
+**搬进 Unity**：同一张图离线烘好（或在编辑器脚本里按同样的办法算），作为全局纹理加一个「沿光投到地面」的矩阵；水、岸、叶子的着色器各取一次。被照透的判断全在着色器里（叶子的法线用物体旋转，视线用相机方向）。
+
+---
+
 ## 来源
 
 1. 水粉的特性（不透明、快干、平、哑光、硬边；用色片塑形；有限调色板）：[Introduction to Gouache](https://athanart.deviantart.com/journal/Introduction-to-Gouache-606752873)、[Gouache landscape painting](https://finearttutorials.com/?p=10133)、[How to paint with gouache](https://www.gathered.how/arts-crafts/art/how-to-paint-with-gouache)、[Getting started with watercolor and gouache](https://site.creativelive.com/class/getting-started-with-watercolor-gouache-paints-mary-jane-begin/lessons/demo-gouache-and-watercolor-ball-and-cube)。这几篇是教程级的二手资料，不是权威出处。

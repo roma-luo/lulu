@@ -167,6 +167,22 @@ namespace Lulu.EditorTools
                 m.SetFloat("_ToneCount", 0f); m.SetFloat("_Bow", 0f); m.SetFloat("_Bow2", 0f);
                 Finish(m);
             }
+            // the thicket at the dock (Thicket): grass and old leaves by height in the river's LOW, MID and TALL tones,
+            // a little of their own vertex colour kept; cattails keep their brown heads, a little quieter
+            Color[] thicketTones = { C(0.16f, 0.60f, 0.53f), C(0.27f, 0.76f, 0.56f), C(0.44f, 0.84f, 0.34f) };
+            for (int t = 0; t < 3; t++)
+            {
+                var m = Mat("thicket_" + t, flat);
+                m.SetColor("_BaseColor", thicketTones[t]); m.SetFloat("_VColour", 0.35f); m.SetFloat("_Remap", 0f);
+                m.SetFloat("_ToneCount", 0f); m.SetFloat("_Bow", 0f); m.SetFloat("_Bow2", 0f);
+                Finish(m);
+            }
+            {
+                var m = Mat("thicket_cattail", flat);
+                m.SetColor("_BaseColor", C(0.82f, 0.92f, 0.80f)); m.SetFloat("_VColour", 1f); m.SetFloat("_Remap", 0f);
+                m.SetFloat("_ToneCount", 0f); m.SetFloat("_Bow", 0f); m.SetFloat("_Bow2", 0f);
+                Finish(m);
+            }
             for (int i = 0; i < FishColours.Length; i++)
             {
                 // drawn after the water (queue 3001): the painted water hides what is under it, the fish show through
@@ -197,6 +213,11 @@ namespace Lulu.EditorTools
             // 0: the tonemapper is switched off on the river instead (PostFX.riverNoTonemap); undoing it here overshot
             m.SetFloat("_ScreenMatch", 0f);
             m.SetFloat("_Cull", 0f);
+            // what the camera passes through dissolves (0.8..2.2 m from the eye): the boat camera rides through the leaves
+            // of the narrow stream at the bends
+            // (the heads only very near: a sound's close-up looks at the seed head or the flower from about 2 m)
+            bool head = m.name == "flower" || m.name == "bud" || m.name == "seed";
+            m.SetVector("_NearFade", head ? new Vector4(0.2f, 0.6f, 0f, 0f) : new Vector4(0.8f, 2.2f, 0f, 0f));
             m.enableInstancing = true;
             EditorUtility.SetDirty(m);
         }

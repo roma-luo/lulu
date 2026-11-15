@@ -97,6 +97,7 @@ Shader "Lulu/Leaf"
 
         [Header(Finish)]
         _AirMax ("The most the air can take of it", Range(0, 1)) = 1
+        _NearFade ("Dissolves nearer than x metres to the eye, solid beyond y (0, 0 = never)", Vector) = (0.8, 2.2, 0, 0)
         _ScreenMatch ("Undo the Neutral tonemapper here (0: PostFX switches it off on the river instead)", Range(0, 1)) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 0
     }
@@ -108,7 +109,7 @@ Shader "Lulu/Leaf"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
             float4 _Own0, _Own1, _Own2, _Own3, _Deep, _Light, _LightDir, _Warm;
-            float4 _Pal0, _Pal1, _Pal2, _Pal3, _Pal4, _Pal5, _FanReach, _MainDir, _TextureScale, _RimColour;
+            float4 _Pal0, _Pal1, _Pal2, _Pal3, _Pal4, _Pal5, _FanReach, _MainDir, _TextureScale, _RimColour, _NearFade;
             float _OwnCount, _Grade, _Soft, _Radial, _Side, _SideVary, _DirJitter, _Noise, _NoiseScale, _Shift, _DarkAt, _LightAt;
             float _Wash, _Replace, _Warp, _WarpScale, _Hard, _Bleed, _Fans, _FanFill, _Ring, _RingR, _Stroke, _StrokeW, _Ragged;
             float _Hue, _HueGreen, _WarmShare, _PalCount;
@@ -117,6 +118,7 @@ Shader "Lulu/Leaf"
             float _RimLight, _RimW, _RimFrom, _RimGaps, _RimUnder, _AirMax, _ScreenMatch, _Cull;
         CBUFFER_END
         float4 _LuluMist, _LuluAerial, _LuluAerialSun, _LuluSunDir;
+        float _LuluReflPass;        // 1 while the river's reflection camera renders (RiverReflection): the cheap leaf
         ENDHLSL
 
         Pass
@@ -247,6 +249,7 @@ Shader "Lulu/Leaf"
 
             half4 frag (Varyings i, bool front : SV_IsFrontFace) : SV_Target
             {
+                LRNearFade(i.positionWS, i.positionCS, _NearFade.x, _NearFade.y);
                 float3 origin = i.leafA.xyz; float radius = i.leafA.w;
                 float h1 = i.leafB.x, h2 = i.leafB.y, h3 = i.leafB.z;
                 float v = saturate(i.uv.y);
@@ -267,7 +270,13 @@ Shader "Lulu/Leaf"
 
                 float3 own = base, deep = base;
                 float side = 0.0;
-                if (_Grade > 0.0)
+                bool cheap = _LuluReflPass > 0.5;       // the reflection is blurred to two tones: no wash, no lumps
+                if (_Grade > 0.0 && cheap)
+                {
+                    deep = lerp(base, _Deep.rgb, _Grade);
+                    own = lerp(base, deep, LRramp(saturate(i.uv.y), _DarkAt + 0.3, _DarkAt - 0.3) * 0.5);
+                }
+                else if (_Grade > 0.0)
                 {
                     float3 d = (i.positionWS - origin) / radius;
                     float a1 = h1 * TAU;
@@ -301,7 +310,7 @@ Shader "Lulu/Leaf"
                 col = lerp(col, light, rimThin * _RimThin);
                 // the underside: the same colour, the veins a little darker
                 float3 under = lerp(own, lerp(own, SRGBToLinear(float3(0.10, 0.16, 0.12)), 0.5), veinMask * _UnderVein);
-                if (_RimLight > 0.0 && _Grade > 0.0)
+                if (_RimLight > 0.0 && _Grade > 0.0 && !cheap)
                 {
                     float wob = LRnoise(float3(ca * 1.6, sa * 1.6, h1 * 13.0), 1.0);
                     float width = _RimW * (0.4 + LRramp(wob, 0.3, 0.7) * 1.2);

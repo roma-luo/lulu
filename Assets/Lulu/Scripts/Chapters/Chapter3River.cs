@@ -21,6 +21,8 @@ namespace Lulu
         public Transform waterSheet;     // the river's water, which drains when it meets the white disc (J06)
         public float slowEndZ = 970f, windZ = 1330f, endZ = 1670.5f;
         public Vector3 dock = new Vector3(0, 6, 468);
+        [Tooltip("How far the rowing camera looks down, degrees (was 12).")]
+        public float rowPitch = 5f;
 
         int joined;
         bool riding, windDone, memoryDone;
@@ -67,7 +69,9 @@ namespace Lulu
             // view of flat water.
             // (pitch 12, was 5: the water is clear now and is half of what there is to look at; from 5 degrees the
             // surface was seen edge-on and nothing under it showed. The roof still fills the top of the frame.)
-            Cam.SetProfile(new CamProfile { distance = 5.4f, shoulder = 0.25f, pivotHeight = 1.35f, pitch = 12f, fov = 44f, minPitch = -20f, maxPitch = 70f }, 1.5f);
+            // (2026-11-14: pitch 12 -> rowPitch 5, nearer the Blender river's level boat camera; the leaves are the
+            // picture now, not the water. Docs/RIVER_PORT_PLAN.md)
+            Cam.SetProfile(new CamProfile { distance = 5.4f, shoulder = 0.25f, pivotHeight = 1.35f, pitch = rowPitch, fov = 44f, minPitch = -20f, maxPitch = 70f }, 1.5f);
             boat.state = Boat.State.Rowing;
             Swarm.cloudTarget = (i, t) => boat.transform.position + Quaternion.Euler(0, t * 30f + i * 13f, 0) * new Vector3(0, 1f + (i % 9) * 0.25f, 1.5f + (i % 7) * 0.6f);
             bool libraryUnloaded = false;
