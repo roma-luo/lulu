@@ -90,6 +90,7 @@ namespace Lulu.EditorTools
                 m.SetFloat("_Noise", 0.33f); m.SetFloat("_NoiseScale", 1.6f); m.SetFloat("_Shift", 0.3f);
                 m.SetFloat("_DarkAt", 0.35f); m.SetFloat("_LightAt", 0.85f);
                 bool pad = L.layer == "pad";
+                m.SetFloat("_Sway", pad ? 0f : 1.5f);       // (the leaves breathe in the shader now; the pads lie still)
                 m.SetFloat("_Wash", pad ? 1f : WASH * L.washLayer);
                 m.SetFloat("_Replace", Mathf.Min(1f, WASH_REPLACE * L.washLayer));
                 m.SetFloat("_Warp", pad ? 0.3f : 0.18f); m.SetFloat("_WarpScale", 1.5f);
@@ -119,6 +120,7 @@ namespace Lulu.EditorTools
                 for (int i = 0; i < 4; i++) m.SetColor("_Own" + i, OldTones[Mathf.Min(i, OldTones.Length - 1)]);
                 m.SetFloat("_OwnCount", OldTones.Length);
                 m.SetFloat("_Grade", 0f); m.SetFloat("_Wash", 0f); m.SetFloat("_Texture", 0f); m.SetFloat("_RimLight", 0f);
+                m.SetFloat("_Sway", 1.5f);
                 m.SetFloat("_Vein", 0.5f * VEIN); m.SetFloat("_VeinFine", 0.2f); m.SetFloat("_UnderVein", 0.7f);
                 m.SetFloat("_Navel", 0.8f); m.SetFloat("_RimThin", 0.5f);
                 Finish(m);
@@ -193,6 +195,26 @@ namespace Lulu.EditorTools
                 Finish(m);
                 m.renderQueue = 3001;
             }
+            // ripples (RIPPLE*, WAKE*): rings at stems in the water, the oars and the open water; the boat's wake
+            var ripple = Shader.Find("Lulu/Ripple");
+            if (ripple != null)
+            {
+                foreach (var nm in new[] { "ripple", "wake" })
+                {
+                    var m = Mat(nm, ripple);
+                    m.SetFloat("_Mode", nm == "wake" ? 1f : 0f);
+                    m.SetColor("_Colour", C(0.93f, 0.99f, 0.97f)); m.SetColor("_Dark", C(0.22f, 0.46f, 0.40f));
+                    // (alpha 0.8 in Blender; the game's water is paler behind them, so the milky rings read stronger: 0.6)
+                    // (3b: wider, softer-edged strokes that taper to nothing, broken more: Blender's ring from the low
+                    // camera read as hairlines drawn with compasses at 0.016 / 0.3)
+                    m.SetFloat("_DarkAlpha", 0.35f); m.SetFloat("_Alpha", 0.5f); m.SetFloat("_Fade", 0.55f);
+                    m.SetFloat("_Width", 0.028f); m.SetFloat("_Gap", 0.65f); m.SetFloat("_Rings", 3f); m.SetFloat("_Break", 0.4f);
+                    m.SetFloat("_Period", 3.2f); m.SetFloat("_Grow", 1.3f);
+                    m.SetFloat("_WakeAngle", 17f); m.SetFloat("_WakeAlpha", 0.45f); m.SetFloat("_WakeSpeed", 1.2f);
+                    m.enableInstancing = true;
+                    EditorUtility.SetDirty(m);
+                }
+            }
             AssetDatabase.SaveAssets();
             Debug.Log("[Lulu] river look: materials written to " + Dir);
         }
@@ -217,7 +239,8 @@ namespace Lulu.EditorTools
             // of the narrow stream at the bends
             // (the heads only very near: a sound's close-up looks at the seed head or the flower from about 2 m)
             bool head = m.name == "flower" || m.name == "bud" || m.name == "seed";
-            m.SetVector("_NearFade", head ? new Vector4(0.2f, 0.6f, 0f, 0f) : new Vector4(0.8f, 2.2f, 0f, 0f));
+            m.SetVector("_NearFade", head ? new Vector4(0.2f, 0.6f, 0f, 0f) : new Vector4(0.9f, 1.15f, 0f, 0f));  // (3b: was 0.8..2.2 m: a leaf dissolved long before the camera reached it,
+                                                                                              //  and a wide dissolve on a leaf filling the frame was a sheet of grain; now a short ragged edge)
             m.enableInstancing = true;
             EditorUtility.SetDirty(m);
         }

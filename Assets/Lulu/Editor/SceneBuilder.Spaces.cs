@@ -722,7 +722,7 @@ namespace Lulu.EditorTools
             bool bud = id == "plant_lotus_bud", seed = id == "plant_lotus_seed_head";
             // the head stands this high over the WATER (the foot may be on a bed metres down: in the 5.5 m river the sounds'
             // spots are over the deeper channel, and measured from the bed the seed head stood under the water)
-            float above = (seed ? 1.0f : bud ? 2.42f : 2.7f) * scale;
+            float above = (seed ? 1.6f : bud ? 2.42f : 2.7f) * scale;     // (stage 3a: the seed head higher, to be seen from the boat)
             float height = Mathf.Max(0.5f, RiverCourse.WaterY - 0.05f + above - foot.y);
             // one parent for both, so a WindSway on the group moves the plant as one (it turns its children)
             var plant = new GameObject(seed ? "lotus_seed_head" : bud ? "lotus_bud" : "lotus_flower").transform;
@@ -733,7 +733,7 @@ namespace Lulu.EditorTools
             if (head == null) { Object.DestroyImmediate(plant.gameObject); return; }
             // the head is 1 m across (the bud 0.85): a flower a little wider than the stem is tall is too big; about half
             // (the seed head: about half a metre across the top, as big as the river's seed heads near the boat)
-            head.transform.localScale = Vector3.one * (seed ? 0.6f : bud ? 0.75f : 1.15f) * scale * 1.2f;
+            head.transform.localScale = Vector3.one * (seed ? 1.0f : bud ? 0.75f : 1.15f) * scale * 1.2f;
             string matPath = RiverLook.Dir + "/" + (seed ? "seed" : bud ? "bud" : "flower") + ".mat";
             if (AssetDatabase.LoadAssetAtPath<Material>(matPath) == null) RiverLook.Setup();
             var headMat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
@@ -826,7 +826,23 @@ namespace Lulu.EditorTools
                 waterMat.SetColor("_ReflDark", new Color(0.05f, 0.24f, 0.18f)); waterMat.SetColor("_ReflLight", new Color(0.86f, 0.96f, 0.93f));
                 waterMat.SetVector("_ReflMonoRange", new Vector4(0.42f, 0.9f, 0f, 0f)); waterMat.SetVector("_ReflBlur", new Vector4(1.0f, 2.5f, 0f, 0f));
                 waterMat.SetFloat("_ReflDrag", 40f); waterMat.SetFloat("_ReflDragFade", 1.5f);
-                waterMat.SetFloat("_ReflWobble", 8f); waterMat.SetVector("_ReflWobbleLen", new Vector4(5f, 1.2f, 0f, 0f)); waterMat.SetFloat("_ReflWobbleSpeed", 0.15f);
+                // (stage 3a: softer. The push smaller and changing slowly along the stream, a second finer layer, more blur
+                // down and a longer drag, so a stem's reflection is one bending line, not steps; it was 8 px over 5 x 1.2 m)
+                waterMat.SetFloat("_ReflWobble", 4f); waterMat.SetVector("_ReflWobbleLen", new Vector4(5f, 3.5f, 0f, 0f)); waterMat.SetFloat("_ReflWobbleSpeed", 0.15f);
+                waterMat.SetFloat("_ReflWobble2", 1.5f); waterMat.SetVector("_ReflWobbleLen2", new Vector4(2.2f, 1.4f, 0f, 0f));
+                waterMat.SetVector("_ReflBlur", new Vector4(1.5f, 3.5f, 0f, 0f)); waterMat.SetFloat("_ReflDrag", 60f);
+                // (stage 3b: the reflection still showed blocks with straight sides and flat bottoms: wider across, and the
+                // drag's length varying along the water so the lower ends are ragged strokes)
+                waterMat.SetVector("_ReflBlur", new Vector4(3.5f, 3.5f, 0f, 0f)); waterMat.SetFloat("_ReflDragVary", 0.5f);
+                // the grain (GRAIN*, Roma's mock-up F). Pinned to the water's surface (1), not the screen (0): with the camera
+                // moving the screen specks stay put while the water slides under them, a dirty pane in front of the picture
+                waterMat.SetFloat("_Grain", 1f); waterMat.SetFloat("_GrainWhere", 1f); waterMat.SetFloat("_GrainDot", 0.9f);
+                waterMat.SetFloat("_GrainDensity", 0.45f); waterMat.SetFloat("_GrainWhite", 0.38f);
+                waterMat.SetVector("_GrainBand", new Vector4(450f, 18f, 0f, 0f)); waterMat.SetVector("_GrainBandM", new Vector4(2.7f, 0.4f, 0f, 0f));
+                waterMat.SetFloat("_GrainBandGain", 2.2f); waterMat.SetFloat("_GrainBandThr", 0.48f); waterMat.SetFloat("_GrainBandSoft", 0.14f);
+                // (stage 3b: the bands came out as bricks with square ends: the band field warped, two octaves, a wide
+                // soft edge; the band thins the specks out instead of greying them)
+                waterMat.SetFloat("_GrainBandSoft", 0.4f); waterMat.SetFloat("_GrainBandThr", 0.36f); waterMat.SetFloat("_GrainBandWarp", 1.6f);
                 waterMat.SetVector("_ReflNear", new Vector4(2f, 8f, 0f, 0f)); waterMat.SetFloat("_ReflNearFade", 0.5f); waterMat.SetFloat("_ReflOpenFade", 0.55f);
                 waterMat.SetFloat("_DarkThrough", 0.35f);         // (0.6 without the reflection; the reflection carries the stems now) waterMat.SetColor("_DarkColour", new Color(0.05f, 0.24f, 0.18f)); waterMat.SetFloat("_DarkFade", 1.2f);
                 waterMat.SetFloat("_ScreenMatch", 0f);         // (PostFX switches the tonemapper off on the river instead)

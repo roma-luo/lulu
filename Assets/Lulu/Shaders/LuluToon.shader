@@ -27,6 +27,7 @@ Shader "Lulu/Toon"
         _TransTint ("Colour of that light", Color) = (1.0, 0.95, 0.55, 1)
         _AirMax ("The most the air can take of it (1 = like everything; the tower: less)", Range(0, 1)) = 1
         [HDR] _EmissionColor ("Emission", Color) = (0, 0, 0, 1)
+        _Hero ("Hero (set per renderer by RiverLife: the boat, oars, Lulu, the dog; acts only while _LuluHero.x > 0)", Range(0, 1)) = 0
         _Smoothness ("(unused, kept so old materials load)", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
     }
@@ -43,8 +44,11 @@ Shader "Lulu/Toon"
             float4 _EmissionColor;
             float _Bands, _BandSoftness, _Wrap, _BrushStrength, _BrushScale, _Glint, _GlintScale, _Rim, _Smoothness, _Cull;
             float4 _TransTint;
-            float _ShadeDeepen, _Translucency, _SandContrast, _Patch, _AirMax;
+            float _ShadeDeepen, _Translucency, _SandContrast, _Patch, _AirMax, _Hero;
         CBUFFER_END
+        // x: how far the heroes are painted flat instead of lit (RiverLife sets it on the river, 0 everywhere else);
+        // y: their shaded side as a share of their own colour (the Blender river paints them flat, a little form only)
+        float4 _LuluHero;
         // set every frame by TimeOfDay for the whole world
         float4 _LuluShadeColor;      // what a shadow looks like right now: the sky, towards blue-violet
         float4 _LuluSkyColor;        // the sky overhead (rim light)
@@ -203,6 +207,17 @@ Shader "Lulu/Toon"
                 // the sky on the edges facing away from the eye: keeps silhouettes readable against dark ground
                 float rim = pow(1.0 - saturate(dot(n, view)), 3.0) * saturate(n.y * 0.5 + 0.5);
                 col += albedo * _LuluSkyColor.rgb * rim * _Rim;
+
+                // The heroes on the river (stage 3b): the Blender river paints the boat, Lulu and the dog flat in their
+                // own colours, so under the lotus roof they are the brightest warm thing in the picture; lit, the
+                // leaves' shadow took the hull to a dark brown. Their own colour, a soft form from the light's
+                // direction, no cast shadow.
+                float heroK = _Hero * _LuluHero.x;
+                if (heroK > 0.001)
+                {
+                    float formLit = bands(saturate((dot(n, light.direction) + _Wrap) / (1.0 + _Wrap)));
+                    col = lerp(col, albedo * lerp(_LuluHero.y, 1.0, formLit), heroK);
+                }
 
                 #if defined(_ADDITIONAL_LIGHTS)
                     uint count = GetAdditionalLightsCount();

@@ -15,11 +15,16 @@ ap.add_argument("--cols", type=int, default=3)
 ap.add_argument("--labels", default="")
 ap.add_argument("--rows", default="")
 ap.add_argument("--width", type=int, default=640)
+ap.add_argument("--crop", default="", help="x,y,w,h as fractions of each picture, cut before laying out")
 a = ap.parse_args()
 
 labels = [s for s in a.labels.split(",") if s]
 rows = [s for s in a.rows.split(",") if s]
 ims = [Image.open(p).convert("RGB") for p in a.images]
+if a.crop:
+    cx, cy, cw, ch = (float(v) for v in a.crop.split(","))
+    ims = [im.crop((round(cx * im.width), round(cy * im.height),
+                    round((cx + cw) * im.width), round((cy + ch) * im.height))) for im in ims]
 w = a.width
 h = round(ims[0].height * w / ims[0].width)
 nrows = (len(ims) + a.cols - 1) // a.cols

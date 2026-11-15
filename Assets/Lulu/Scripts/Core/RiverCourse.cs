@@ -151,7 +151,25 @@ namespace Lulu
             float shelf = Mathf.Lerp(1.6f, Mathf.Lerp(3.4f, 11f, Mathf.SmoothStep(0.25f, 0.8f, Mathf.PerlinNoise(z * 0.027f, s))), wild);
             float top = BankY + ((Mathf.PerlinNoise(x * 0.06f + 11f, z * 0.05f) - 0.5f) * 1.5f - 0.25f) * wild
                         + Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(hw + 10f, hw + 45f, d)) * 3.5f * wild;      // and climbs towards the valley's edge
-            return Mathf.Lerp(bed, top, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(hw - 0.4f, hw + shelf, d)));
+            float old = Mathf.Lerp(bed, top, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(hw - 0.4f, hw + shelf, d)));
+            // The lip (stage 3b, 2026-11-15): on a wide shelf the old profile only came out of the water 4 to 6 m past the
+            // shore line, so the painted mud and ochre earth (Lulu/RiverGround, measured from SideWidth) lay under the
+            // water and the water ran on under the leaves. Now the ground meets the water at the shore line and keeps a
+            // low wet flat a hand above it before rising to the bank as before: the warm band the Blender river has.
+            // Only where the banks are wild (not at the dock, not in the pool). BankLip 0 = the old profile.
+            if (BankLip <= 0f || wild <= 0f) return old;
+            float lip;
+            if (d < hw + LipWidth)
+                lip = Mathf.Lerp(bed, WaterY + LipHeight, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(hw - 0.6f, hw + LipWidth, d)));
+            else
+                lip = Mathf.Lerp(WaterY + LipHeight, Mathf.Max(top, WaterY + LipHeight), Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(hw + LipWidth, hw + LipWidth + shelf, d)));
+            return Mathf.Lerp(old, lip, BankLip * wild);
         }
+
+        /// <summary>1 = the ground meets the water at the shore line (SideWidth), 0 = the old wide drowned shelf.</summary>
+        public const float BankLip = 1f;
+        /// <summary>metres past the shore line where the ground is LipHeight over the water; it stays about that low across
+        /// the painted mud and earth bands (Lulu/RiverGround _MudW 0.9, _EarthW 1.7) and then rises over the shelf</summary>
+        public const float LipWidth = 0.5f, LipHeight = 0.13f;     // (the water's sheet is a 0.1 m slab: its top is WaterY + 0.05)
     }
 }

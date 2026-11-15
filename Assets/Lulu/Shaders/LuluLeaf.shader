@@ -97,7 +97,8 @@ Shader "Lulu/Leaf"
 
         [Header(Finish)]
         _AirMax ("The most the air can take of it", Range(0, 1)) = 1
-        _NearFade ("Dissolves nearer than x metres to the eye, solid beyond y (0, 0 = never)", Vector) = (0.8, 2.2, 0, 0)
+        _NearFade ("Dissolves nearer than x metres to the eye, solid beyond y (only with the _NEARFADE_ON keyword: RiverLife's near copies)", Vector) = (0.8, 2.2, 0, 0)
+        _Sway ("How far the leaf breathes, degrees (0 = still: the pads)", Float) = 1.5
         _ScreenMatch ("Undo the Neutral tonemapper here (0: PostFX switches it off on the river instead)", Range(0, 1)) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 0
     }
@@ -115,10 +116,11 @@ Shader "Lulu/Leaf"
             float _Hue, _HueGreen, _WarmShare, _PalCount;
             float _Main, _MainShare, _MainTurn, _MainW, _MainHard, _MainBleed, _MainReach, _MainFade, _MainDim;
             float _Texture, _Vein, _VeinFine, _UnderVein, _Navel, _RimThin;
-            float _RimLight, _RimW, _RimFrom, _RimGaps, _RimUnder, _AirMax, _ScreenMatch, _Cull;
+            float _RimLight, _RimW, _RimFrom, _RimGaps, _RimUnder, _AirMax, _ScreenMatch, _Cull, _Sway;
         CBUFFER_END
         float4 _LuluMist, _LuluAerial, _LuluAerialSun, _LuluSunDir;
         float _LuluReflPass;        // 1 while the river's reflection camera renders (RiverReflection): the cheap leaf
+        float _LuluLeafCheapFrom;   // metres from the eye beyond which the leaf takes its cheap path (0 = never; RiverLife sets it)
         ENDHLSL
 
         Pass
@@ -132,6 +134,7 @@ Shader "Lulu/Leaf"
             #pragma fragment frag
             #pragma multi_compile_instancing
             #pragma multi_compile_fog
+            #pragma multi_compile_local _ _NEARFADE_ON
             #include "LuluRiver.hlsl"
 
             #define TAU 6.2831853
@@ -153,11 +156,11 @@ Shader "Lulu/Leaf"
             {
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(v);
-                o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
+                float3 origin = TransformObjectToWorld(float3(0, 0, 0));
+                o.positionWS = LRSway(TransformObjectToWorld(v.positionOS.xyz), origin, _Sway);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.positionOS = v.positionOS.xyz;
                 o.uv = v.uv;
-                float3 origin = TransformObjectToWorld(float3(0, 0, 0));
                 float3x3 m = (float3x3)UNITY_MATRIX_M;
                 float radius = max(length(float3(m[0][0], m[1][0], m[2][0])), 1e-3);
                 float h1 = LRhash3(origin, 1u), h2 = LRhash3(origin, 2u);
@@ -249,8 +252,13 @@ Shader "Lulu/Leaf"
 
             half4 frag (Varyings i, bool front : SV_IsFrontFace) : SV_Target
             {
-                LRNearFade(i.positionWS, i.positionCS, _NearFade.x, _NearFade.y);
+                #if defined(_NEARFADE_ON)
+                    LRNearFade(i.positionWS, i.positionCS, _NearFade.x, _NearFade.y);
+                #endif
                 float3 origin = i.leafA.xyz; float radius = i.leafA.w;
+                // far off the leaf takes the cheap path: the grade without its lumps, no wash, no paint texture, no pale
+                // rim (the leaf is small there and half in the air; stage 3a, the frame rate)
+                bool far = _LuluLeafCheapFrom > 0.0 && distance(i.positionWS, _WorldSpaceCameraPos) > _LuluLeafCheapFrom;
                 float h1 = i.leafB.x, h2 = i.leafB.y, h3 = i.leafB.z;
                 float v = saturate(i.uv.y);
                 float ang = frac(atan2(i.positionOS.z, i.positionOS.x) / TAU);
@@ -283,19 +291,19 @@ Shader "Lulu/Leaf"
                     float3 L = normalize(normalize(_LightDir.xyz) + float3(cos(a1) * _DirJitter, 0.0, sin(a1) * _DirJitter));
                     side = dot(d, L);
                     float kSide = (1.0 - h3 * _SideVary) * _Side;
-                    float lump = (LRnoise(d * _NoiseScale + float3(h1 * 37.0, h2 * 53.0, h1 * 19.0), 1.0) - 0.5) * 3.0 * _Noise;
+                    float lump = far ? 0.0 : (LRnoise(d * _NoiseScale + float3(h1 * 37.0, h2 * 53.0, h1 * 19.0), 1.0) - 0.5) * 3.0 * _Noise;
                     float f = v * _Radial + side * kSide + lump + (h2 - 0.5) * _Shift;
                     deep = lerp(base, _Deep.rgb, _Grade);
                     float3 lite = lerp(base, _Light.rgb, _Grade);
                     own = lerp(base, deep, LRramp(f, _DarkAt - _Soft, _DarkAt + _Soft, 1.0, 0.0));
                     own = lerp(own, lite, LRramp(f, _LightAt - _Soft, _LightAt + _Soft));
                     float px = v * ca, py = v * sa;
-                    if (_Wash > 0.0)
+                    if (_Wash > 0.0 && !far)
                     {
                         own = lerp(own, base, saturate(_Replace));
                         own = Wash(own, px, py, h1, h2, h3, i.leafC);
                     }
-                    if (_Texture > 0.0)
+                    if (_Texture > 0.0 && !far)
                     {
                         float tex = LRnoise(float3(ca * _TextureScale.x, sa * _TextureScale.x, v * _TextureScale.y + h1 * 23.0), 2.0);
                         own *= 1.0 + (tex - 0.5) * 2.0 * _Texture;
@@ -310,7 +318,7 @@ Shader "Lulu/Leaf"
                 col = lerp(col, light, rimThin * _RimThin);
                 // the underside: the same colour, the veins a little darker
                 float3 under = lerp(own, lerp(own, SRGBToLinear(float3(0.10, 0.16, 0.12)), 0.5), veinMask * _UnderVein);
-                if (_RimLight > 0.0 && _Grade > 0.0 && !cheap)
+                if (_RimLight > 0.0 && _Grade > 0.0 && !cheap && !far)
                 {
                     float wob = LRnoise(float3(ca * 1.6, sa * 1.6, h1 * 13.0), 1.0);
                     float width = _RimW * (0.4 + LRramp(wob, 0.3, 0.7) * 1.2);
@@ -344,6 +352,7 @@ Shader "Lulu/Leaf"
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/CommonMaterial.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+            #include "LuluRiver.hlsl"
             float3 _LightDirection;
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; };
@@ -351,7 +360,7 @@ Shader "Lulu/Leaf"
             {
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(v);
-                float3 ws = TransformObjectToWorld(v.positionOS.xyz);
+                float3 ws = LRSway(TransformObjectToWorld(v.positionOS.xyz), TransformObjectToWorld(float3(0, 0, 0)), _Sway);
                 float3 nws = TransformObjectToWorldNormal(v.normalOS);
                 float4 cs = TransformWorldToHClip(ApplyShadowBias(ws, nws, _LightDirection));
                 #if UNITY_REVERSED_Z
@@ -377,13 +386,14 @@ Shader "Lulu/Leaf"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_instancing
+            #include "LuluRiver.hlsl"
             struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; };
             Varyings vert (Attributes v)
             {
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(v);
-                o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
+                o.positionCS = TransformWorldToHClip(LRSway(TransformObjectToWorld(v.positionOS.xyz), TransformObjectToWorld(float3(0, 0, 0)), _Sway));
                 return o;
             }
             half4 frag (Varyings i) : SV_Target { return 0; }

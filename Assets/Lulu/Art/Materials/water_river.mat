@@ -33,15 +33,26 @@ Material:
     - _Crest: 0.6
     - _DarkFade: 1.2
     - _DarkThrough: 0.35
+    - _Grain: 1
+    - _GrainBandGain: 2.2
+    - _GrainBandSoft: 0.4
+    - _GrainBandThr: 0.36
+    - _GrainBandWarp: 1.6
+    - _GrainDensity: 0.45
+    - _GrainDot: 0.9
+    - _GrainWhere: 1
+    - _GrainWhite: 0.38
     - _Painted: 1
     - _Refl: 0.9
-    - _ReflDrag: 40
+    - _ReflDrag: 60
     - _ReflDragFade: 1.5
+    - _ReflDragVary: 0.5
     - _ReflMono: 0.65
     - _ReflNearFade: 0.5
     - _ReflOpenFade: 0.55
     - _ReflToward: 0.1
-    - _ReflWobble: 8
+    - _ReflWobble: 4
+    - _ReflWobble2: 1.5
     - _ReflWobbleSpeed: 0.15
     - _Refraction: 0.025
     - _RippleAmount: 0.3
@@ -61,17 +72,20 @@ Material:
     - _CrestColor: {r: 0.9, g: 0.97999996, b: 0.96, a: 1}
     - _DarkColour: {r: 0.05, g: 0.24, b: 0.18, a: 1}
     - _DeepColor: {r: 0.04, g: 0.42, b: 0.6, a: 1}
+    - _GrainBand: {r: 450, g: 18, b: 0, a: 0}
+    - _GrainBandM: {r: 2.7, g: 0.4, b: 0, a: 0}
     - _InShadow: {r: 0.56, g: 0.74, b: 0.9, a: 1}
     - _PaintBase: {r: 0.78, g: 0.93, b: 0.89, a: 1}
     - _PaintDeep: {r: 0.42, g: 0.72, b: 0.66, a: 1}
     - _PaintFadeZ: {r: 1625, g: 1670, b: 0, a: 0}
     - _PaintStroke: {r: 0.88, g: 0.97, b: 0.95, a: 1}
-    - _ReflBlur: {r: 1, g: 2.5, b: 0, a: 0}
+    - _ReflBlur: {r: 3.5, g: 3.5, b: 0, a: 0}
     - _ReflDark: {r: 0.05, g: 0.24, b: 0.18, a: 1}
     - _ReflLight: {r: 0.86, g: 0.96, b: 0.93, a: 1}
     - _ReflMonoRange: {r: 0.42, g: 0.9, b: 0, a: 0}
     - _ReflNear: {r: 2, g: 8, b: 0, a: 0}
-    - _ReflWobbleLen: {r: 5, g: 1.2, b: 0, a: 0}
+    - _ReflWobbleLen: {r: 5, g: 3.5, b: 0, a: 0}
+    - _ReflWobbleLen2: {r: 2.2, g: 1.4, b: 0, a: 0}
     - _StreakLen: {r: 8, g: 0.6, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

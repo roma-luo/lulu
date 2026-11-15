@@ -84,6 +84,7 @@ Shader "Lulu/Flat"
             #pragma fragment frag
             #pragma multi_compile_instancing
             #pragma multi_compile_fog
+            #pragma multi_compile_local _ _NEARFADE_ON
 
             struct Attributes { float4 positionOS : POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings
@@ -107,7 +108,9 @@ Shader "Lulu/Flat"
 
             half4 frag (Varyings i) : SV_Target
             {
-                LRNearFade(i.positionWS, i.positionCS, _NearFade.x, _NearFade.y);
+                #if defined(_NEARFADE_ON)
+                    LRNearFade(i.positionWS, i.positionCS, _NearFade.x, _NearFade.y);
+                #endif
                 float3 vc = SRGBToLinear(i.color.rgb);
                 float3 col;
                 if (_Remap > 0.5)

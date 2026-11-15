@@ -67,6 +67,22 @@ Shader "Lulu/Water"
         _ReflWobble ("REFL_WOBBLE: ripples push it sideways, px", Float) = 8
         _ReflWobbleLen ("REFL_WOBBLE_LEN (x across the stream, y along it), metres", Vector) = (5, 1.2, 0, 0)
         _ReflWobbleSpeed ("How fast the ripple bands drift (m/s, along the stream)", Float) = 0.15
+        _ReflWobble2 ("A second, finer layer of the push, px", Float) = 1.5
+        _ReflDragVary ("How much the drag's length changes from one spot on the water to the next (0 = all the same; ragged lower ends)", Range(0, 0.9)) = 0
+        _ReflWobbleLen2 ("Its lengths (x across, y along), metres", Vector) = (2.2, 1.4, 0, 0)
+
+        [Header(Grain GRAIN)]
+        _Grain ("GRAIN: overall (0 = none)", Range(0, 2)) = 0
+        _GrainWhere ("GRAIN_WHERE: 0 = screen (as in Blender), 1 = on the water's surface", Range(0, 1)) = 0
+        _GrainDot ("GRAIN_DOT: px of a 1920-wide picture", Float) = 0.9
+        _GrainDensity ("GRAIN_DENSITY", Range(0, 1)) = 0.45
+        _GrainWhite ("GRAIN_WHITE: how far a speck lifts to white", Range(0, 1)) = 0.38
+        _GrainBand ("GRAIN_BAND (screen): a band's length and height, px", Vector) = (450, 18, 0, 0)
+        _GrainBandM ("GRAIN_BAND_M (surface): along world x and z, metres", Vector) = (2.7, 0.4, 0, 0)
+        _GrainBandGain ("GRAIN_BAND_GAIN", Float) = 2.2
+        _GrainBandThr ("GRAIN_BAND_THR", Range(0, 1)) = 0.48
+        _GrainBandSoft ("GRAIN_BAND_SOFT", Range(0.01, 0.8)) = 0.14
+        _GrainBandWarp ("How far the band field is pushed about by a slower noise (bands' ends and edges wander; 0 = none)", Range(0, 4)) = 0
         _ReflNear ("REFL_NEAR (x, y): fainter nearer than x metres, full beyond y", Vector) = (2, 8, 0, 0)
         _ReflNearFade ("REFL_NEAR_FADE", Range(0, 1)) = 0.5
         _ReflOpenFade ("REFL_OPEN_FADE: fainter in the middle of the stream than at the bank", Range(0, 1)) = 0.55
@@ -106,7 +122,11 @@ Shader "Lulu/Water"
                 float _Streaks, _StreakThr, _DarkThrough, _DarkFade, _ScreenMatch;
                 float4 _ReflDark, _ReflLight, _ReflMonoRange, _ReflBlur, _ReflWobbleLen, _ReflNear;
                 float _Refl, _ReflToward, _ReflMono, _ReflDrag, _ReflDragFade, _ReflWobble, _ReflWobbleSpeed, _ReflNearFade, _ReflOpenFade;
+                float4 _ReflWobbleLen2, _GrainBand, _GrainBandM;
+                float _ReflWobble2, _Grain, _GrainWhere, _GrainDot, _GrainDensity, _GrainWhite, _GrainBandGain, _GrainBandThr, _GrainBandSoft, _GrainBandWarp;
+                float _ReflDragVary;
             CBUFFER_END
+            float _LuluReflOld, _LuluGrainOverride;     // test only (Autopilot -autopilot-compare): the stage-2 reflection; the grain off / screen / surface
             TEXTURE2D(_LuluReflTex); SAMPLER(sampler_LuluReflTex);
             TEXTURE2D(_LuluRiverCourse); SAMPLER(sampler_LuluRiverCourse);
             float _LuluReflOn;
@@ -255,18 +275,61 @@ Shader "Lulu/Water"
                         float4 sp = ComputeScreenPos(TransformWorldToHClip(i.positionWS));
                         float2 suv = sp.xy / sp.w;
                         float2 px = float2(1.0 / 1920.0, 1.0 / 1080.0);
-                        float rip = LRnoise(float3(xz.x / max(_ReflWobbleLen.x, 0.01), (xz.y + _Time.y * _ReflWobbleSpeed) / max(_ReflWobbleLen.y, 0.01), 3.1), 1.0);
-                        float2 ruv = float2(1.0 - suv.x + (rip - 0.5) * 4.0 * _ReflWobble * px.x, suv.y);
+                        bool oldRefl = _LuluReflOld > 0.5;      // (test only: the stage-2 reflection, for side-by-side pictures)
+                        float2 ruv;
+                        float3 r0;
+                        // a per-pixel offset (interleaved gradient noise) for the blur's and the drag's taps: fixed taps
+                        // laid copies of a bright reflection in rows every few px (the "steps"); jittered, they melt
+                        float ign = oldRefl ? 0.0 : frac(52.9829189 * frac(dot(i.positionCS.xy, float2(0.06711056, 0.00583715))));
                         #define REFL_AT(o) SAMPLE_TEXTURE2D_LOD(_LuluReflTex, sampler_LuluReflTex, ruv + (o), 0).rgb
-                        float3 r0 = (REFL_AT(0) * 2.0 + REFL_AT(float2(_ReflBlur.x * px.x, 0)) + REFL_AT(float2(-_ReflBlur.x * px.x, 0))
-                                   + REFL_AT(float2(0, _ReflBlur.y * px.y)) * 1.5 + REFL_AT(float2(0, -_ReflBlur.y * px.y)) * 1.5) / 7.0;
+                        if (oldRefl)
+                        {
+                            float rip = LRnoise(float3(xz.x / 5.0, (xz.y + _Time.y * 0.15) / 1.2, 3.1), 1.0);
+                            ruv = float2(1.0 - suv.x + (rip - 0.5) * 4.0 * 8.0 * px.x, suv.y);
+                            r0 = (REFL_AT(0) * 2.0 + REFL_AT(float2(1.0 * px.x, 0)) + REFL_AT(float2(-1.0 * px.x, 0))
+                                + REFL_AT(float2(0, 2.5 * px.y)) * 1.5 + REFL_AT(float2(0, -2.5 * px.y)) * 1.5) / 7.0;
+                        }
+                        else
+                        {
+                            // two layers of ripple, long along the stream so the push changes slowly down the picture: a
+                            // stem's reflection bends as one line instead of breaking into steps (stage 3a)
+                            float rip1 = LRnoise(float3(xz.x / max(_ReflWobbleLen.x, 0.01), (xz.y + _Time.y * _ReflWobbleSpeed) / max(_ReflWobbleLen.y, 0.01), 3.1), 1.0);
+                            float rip2 = LRnoise(float3(xz.x / max(_ReflWobbleLen2.x, 0.01), (xz.y - _Time.y * _ReflWobbleSpeed * 1.3) / max(_ReflWobbleLen2.y, 0.01), 8.7), 1.0);
+                            ruv = float2(1.0 - suv.x + ((rip1 - 0.5) * _ReflWobble + (rip2 - 0.5) * _ReflWobble2) * 4.0 * px.x, suv.y);
+                            // softened more down than across: seven taps down, five across (stage 3b: two each side
+                            // across, so a leaf's straight side in the reflection is a soft edge, not a cut)
+                            float3 acc = REFL_AT(0) * 0.18;
+                            [unroll] for (int a = 1; a <= 2; a++)
+                            {
+                                float wa = a == 1 ? 0.12 : 0.07;
+                                float ao = _ReflBlur.x * (a - 0.5 + ign) * px.x;
+                                acc += (REFL_AT(float2(ao, 0)) + REFL_AT(float2(-ao, 0))) * wa;
+                            }
+                            [unroll] for (int b = 1; b <= 3; b++)
+                            {
+                                float wb = b == 1 ? 0.10 : b == 2 ? 0.07 : 0.04;
+                                float bo = _ReflBlur.y * (b - 0.5 + ign) * px.y;
+                                acc += (REFL_AT(float2(0, bo)) + REFL_AT(float2(0, -bo))) * wb;
+                            }
+                            r0 = acc / 0.98;
+                        }
                         r0 = pow(max(r0, 0.0), 1.0 / 2.2);
                         float3 refl = r0;
                         // dragged down: what is above this point on screen runs down into it, fading over _ReflDrag
+                        float drag = oldRefl ? 40.0 : _ReflDrag;
+                        // (stage 3b) its length changes along the water, so the lower ends of the dragged shapes are
+                        // ragged vertical strokes, not one straight cut; and each tap is a hair to one side or the other
+                        float dragSide = 0.0;
+                        if (!oldRefl)
+                        {
+                            drag *= lerp(1.0 - _ReflDragVary, 1.0 + _ReflDragVary, LRnoise(float3(xz.x * 2.3, xz.y * 0.35, 4.7), 1.0));
+                            dragSide = (ign - 0.5) * 2.0 * _ReflBlur.x * px.x;
+                        }
                         [unroll] for (int k = 1; k <= 6; k++)
                         {
-                            float3 s = pow(max(REFL_AT(float2(0, _ReflDrag * px.y * k / 6.0)), 0.0), 1.0 / 2.2);
-                            float wgt = pow(saturate(1.0 - k / 7.0), _ReflDragFade);
+                            float kk = k - ign;
+                            float3 s = pow(max(REFL_AT(float2(dragSide * ((k & 1) ? 1.0 : -1.0), drag * px.y * kk / 6.0)), 0.0), 1.0 / 2.2);
+                            float wgt = pow(saturate(1.0 - kk / 7.0), _ReflDragFade);
                             refl = min(refl, lerp(r0, s, wgt));
                         }
                         #undef REFL_AT
@@ -287,6 +350,66 @@ Shader "Lulu/Water"
                     // camera turns, unlike the Blender picture's camera-axis streaks)
                     float stn = LRnoise(float3(xz.x / max(_StreakLen.x, 0.01), xz.y / max(_StreakLen.y, 0.01), 7.3), 1.0);
                     paint = lerp(paint, _PaintStroke.rgb, LRramp(stn, _StreakThr, _StreakThr + 0.10, 0.0, _Streaks));
+                    // the grain (GRAIN*, water_grain()): fine pale specks in soft horizontal bands, only on the water. The
+                    // water is drawn after the painterly pass (it is transparent), so the specks are not smeared by it.
+                    float gMode = _LuluGrainOverride > 0.5 ? _LuluGrainOverride - 2.0 : _GrainWhere;    // -1 off, 0 screen, 1 surface
+                    if (_Grain > 0.001 && gMode > -0.5)
+                    {
+                        float speck = 0.0, band;
+                        float k = max(_ScreenParams.x / 1920.0, 1e-3);
+                        // the band field first (stage 3b): in band units (one band about 2 x 2 across), warped by a slower
+                        // noise so the ends and edges wander (unwarped, the gradient noise's lattice showed as bricks), two
+                        // octaves for a ragged edge, a wide soft threshold, and squared: most of a band is faint
+                        float2 bp = gMode < 0.5 ? (i.positionCS.xy / k) / (2.0 * _GrainBand.xy) : xz / (2.0 * _GrainBandM.xy);
+                        float2 warp = float2(LRnoise(float3(bp * 0.37, 11.3), 1.0), LRnoise(float3(bp * 0.37, 23.9), 1.0)) - 0.5;
+                        bp += warp * _GrainBandWarp;
+                        band = LRnoise(float3(bp, 5.0), 1.0);
+                        band = LRramp((band - 0.5) * _GrainBandGain + 0.5, _GrainBandThr, _GrainBandThr + _GrainBandSoft);
+                        band *= band;
+                        // a speck's cell holds one with chance density x band: the band thins out to its edge instead of
+                        // fading every speck to grey
+                        float dens = _GrainDensity * band;
+                        if (gMode < 0.5)
+                        {
+                            float2 refPx = i.positionCS.xy / k;
+                            [unroll] for (int sy = 0; sy < 3; sy++)
+                                [unroll] for (int sx = 0; sx < 3; sx++)
+                                {
+                                    float2 p = refPx + (float2(sx, sy) + 0.5 - 1.5) / (3.0 * k);
+                                    int2 c = int2(floor(p / max(_GrainDot, 0.05)));
+                                    float h = (LRpcg(asuint(c.x) * 1973u + LRpcg(asuint(c.y))) & 0xFFFFu) / 65535.0;
+                                    speck += step(1.0 - dens, h);
+                                }
+                            speck /= 9.0;
+                        }
+                        else
+                        {
+                            // pinned to the water: each axis's cell is one of the two powers of two around _GrainDot px of
+                            // that axis's reach on the water (one size for both axes drew dashes: the water is foreshortened
+                            // along z). Which of the two is picked per fine cell, by chance in proportion (not blended as
+                            // Blender does: blending the two left a faint haze instead of specks), so no seam where it changes
+                            float2 reach = max(fwidth(xz) * 0.7, 1e-5);
+                            float2 level = log2(max(reach * _GrainDot, 1e-5));
+                            float2 l0 = floor(level), f = level - l0;
+                            float2 cs0 = exp2(l0);
+                            float2 dx = ddx(xz), dy = ddy(xz);
+                            [unroll] for (int sy = 0; sy < 2; sy++)
+                                [unroll] for (int sx = 0; sx < 2; sx++)
+                                {
+                                    float2 p = xz + dx * (sx * 0.5 - 0.25) + dy * (sy * 0.5 - 0.25);
+                                    int2 c0 = int2(floor(p / cs0));
+                                    uint hd = LRpcg(asuint(c0.x) * 7919u + LRpcg(asuint(c0.y) + 977u));
+                                    float2 lv = step(float2(hd & 0xFFFFu, hd >> 16) / 65535.0, f);
+                                    int2 c = int2(floor(p / (cs0 * exp2(lv))));
+                                    uint salt = (uint)(l0.x + lv.x + 64.0) * 131u + (uint)(l0.y + lv.y + 64.0);
+                                    float h = (LRpcg(asuint(c.x) * 1973u + LRpcg(asuint(c.y) + salt)) & 0xFFFFu) / 65535.0;
+                                    speck += step(1.0 - dens, h) * 0.25;
+                                }
+                        }
+                        float3 g = pow(max(paint, 0.0), 1.0 / 2.2);
+                        g += (1.0 - g) * saturate(speck * _GrainWhite * _Grain);
+                        paint = pow(max(g, 0.0), 2.2);
+                    }
                     col = lerp(col, paint, painted);
                 }
 

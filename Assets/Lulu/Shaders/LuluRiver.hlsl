@@ -54,6 +54,7 @@ float LRperlin(float3 p)
 }
 float LRnoise(float3 p, float detail)
 {
+    if (detail < 0.5) return saturate(0.5 + 0.75 * LRperlin(p));
     float sum = 0.0, amp = 1.0, norm = 0.0;
     int oct = (int)detail + 1;
     for (int k = 0; k < 4; k++)
@@ -93,6 +94,21 @@ float3 LRNeutralInverse(float3 y)
     return max(u, 0.0) / ws;
 }
 
+// The leaves breathe (STYLE §5) and bend with the wind (J05), worked out here so the C# side can keep every leaf's
+// matrix fixed (RiverLife's static buckets, 2026-11-14 stage 3a). A small turn of the vertex about the leaf's own origin:
+// about world x by the sway, and 0.4 of it about world z. _LuluLeafSway (global) is 0 on the old per-frame path.
+float _LuluLeafSway, _LuluWindBend, _LuluTime;
+float3 LRSway(float3 positionWS, float3 originWS, float swayDeg)
+{
+    float k = swayDeg * _LuluLeafSway;
+    if (k <= 0.0) return positionWS;
+    float a = (sin(_LuluTime * 0.6 + originWS.z * 0.11 + originWS.x * 0.07) * k + _LuluWindBend * 10.0 * _LuluLeafSway) * 0.0174533;
+    float3 r = positionWS - originWS;
+    r = float3(r.x, r.y - a * r.z, r.z + a * r.y);                // about x
+    r = float3(r.x - 0.4 * a * r.y, r.y + 0.4 * a * r.x, r.z);    // about z
+    return originWS + r;
+}
+
 // Near the eye a leaf or a flower dissolves (an ordered dither, clip()), so the camera riding behind the boat through
 // the narrow stream looks past what it passes through instead of into a wall of green (2026-11-14). `a`..`b` metres.
 void LRNearFade(float3 positionWS, float4 positionCS, float a, float b)
@@ -101,9 +117,11 @@ void LRNearFade(float3 positionWS, float4 positionCS, float a, float b)
     float d = distance(positionWS, _WorldSpaceCameraPos);
     float k = saturate((d - a) / max(b - a, 1e-3));
     if (k >= 1.0) return;
-    const float bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
-    uint2 p = uint2(positionCS.xy) % 4u;
-    clip(k - (bayer[p.y * 4u + p.x] + 0.5) / 16.0);
+    // (stage 3b) a hash of the pixel, not the 4x4 Bayer matrix: at 1:1 the ordered dither was a fine regular net over
+    // the leaf; this is an unordered grain that the painterly pass and the eye take as a dissolve
+    uint2 p = uint2(positionCS.xy);
+    float h = (LRpcg(p.x * 1973u + LRpcg(p.y + 7919u)) & 0xFFFFu) / 65535.0;
+    clip(k - h);
 }
 
 // The air (same as LuluToon's LuluAerial) and the screen match, as the last two steps of every river shader.

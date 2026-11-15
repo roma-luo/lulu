@@ -136,6 +136,7 @@ namespace Lulu
         {
             if (target == null) return;
             float dt = Time.unscaledDeltaTime;
+            if (Time.captureDeltaTime > 0f) dt = Time.captureDeltaTime;   // (autopilot frame-by-frame shots only: not the real time a save took)
             if (Game.Paused || Time.timeScale == 0f) dt = 0f;     // (time stopped otherwise only by the autopilot's three-sky shots)
             if (!init) SnapBehind();
 

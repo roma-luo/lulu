@@ -207,4 +207,136 @@ LOOK 块里的颜色都是「屏幕上的颜色」。原计划是新着色器最
 - 检查：编译 0 error、无新 warning；Sync 61；BuildAll；测试 15/15（河道那条测试的半宽下限 3.5 → 2.3，见 6.1）；出包 0 errors；`run_20261114_stage2_river`、`run_20261114_stage2_full` 都没有 STUCK/ERROR/Exception/Fail，有 `route complete`。莲蓬声源（`Seed Head`）自动通关照样接上。
 - 河的时长 4.69 分钟（281.4 秒；收窄前 281.9 秒）。叙事 0.10 第三章 9.5 分钟（含还没做的水下 1.5 分钟），自动通关一直只有一半左右，这一趟没变。
 - 帧率（2560×1440）：完整五章里的河 70；倒影开 75、倒影关 75（同一个包、第三章起，`run_20261114_stage2_river6` 对 `run_20261114_stage2_reflOff`）。倒影相机在这台机器上测不出代价，瓶颈在 CPU（每帧重算叶子和茎的矩阵）。收窄前的河 103–109，掉的这一截来自 5° 的镜头（视野里叶子多了一倍、水少了）、窄河里叶子离镜头更近、叶子近处的抖动消隐（`clip`，关掉了 early-Z），没有逐项拆开量。`run_20261114_stage2_river` 那次河只有 27 帧、音乐厅 80：那段时间机器上另有重负载（同时在跑 Blender 的子 agent），这次的帧率不算数。
-- 后来加的：`RiverLife.sourceClear`（声源 2 米内不放低叶和花，让声源的东西看得见）、`laneClearHeight`（倾斜的叶面低于 3.2 米的不进船道，屋顶叶的边抬到 3.2 米以上）、花头不站在船道上；`Lulu/Leaf`、`Lulu/Flat` 的 `_NearFade`（离眼睛 0.8–2.2 米抖动消隐，花头 0.2–0.6 米）：窄河的弯道上镜头会穿过叶子。
+- 后来加的（第二阶段）：`RiverLife.sourceClear`（声源 2 米内不放低叶和花，让声源的东西看得见）、`laneClearHeight`（倾斜的叶面低于 3.2 米的不进船道，屋顶叶的边抬到 3.2 米以上）、花头不站在船道上；`Lulu/Leaf`、`Lulu/Flat` 的 `_NearFade`（离眼睛 0.8–2.2 米抖动消隐，花头 0.2–0.6 米）：窄河的弯道上镜头会穿过叶子。
+
+## 7. 阶段 3a（2026-11-14 / 15）：帧率、倒影变软、水的颗粒、涟漪
+
+### 7.1 帧率
+
+拆解表和最后的数在 `Logs/previews/port/stage3a_fps.md`（`Logs` 是草稿纸，结论抄在这里）：第二阶段河 75 → 本轮 107–111
+（同一条路线、同一个包、Blender 不在跑）。收益来自叶子和茎**分桶**（沿河 8 米一桶，矩阵只算一次，每桶带包围盒，整桶剔除）、
+摆动搬进顶点着色器、近处抖动消隐只给近处的桶、叶子 30 米外走简化着色。5° 的俯角约占 9 %、倒影约占 13 %，都留着。
+测试开关：`-perf-path old`、`-perf-nearfade all`、`-perf-shadows all|near|off`、`-perf-cull off`、`-perf-cheapfrom N`、
+`-perf-pitch N`、`-autopilot-stop river`（量完河就退出）。
+
+### 7.2 倒影变软
+
+- 横推变小（8 → 4 px），加第二层更细的横推（另一个尺度，两层方向相反地漂），带沿河拉长（1.2 → 3.5 米），一根茎的倒影弯成一条线。
+- 往下的模糊 7 个采样（原来 5 个），往下拖得更长（40 → 60 px）。
+- **台阶的真正来源**是拖影和模糊的固定采样点：亮的倒影每隔几像素叠一份，叠成一排排台阶。采样点按像素抖动（interleaved
+  gradient noise）以后台阶化开了，颗粒盖住了抖动的细噪。同帧对比 `stage3a_refl.jpg`、`stage3a_refl_crop.jpg`。
+- 测试开关：`-autopilot-compare reflsoft`（每张河的截图同一帧拍第二阶段的倒影和现在的倒影）。
+
+### 7.3 水的颗粒（GRAIN*）
+
+- 写在水的着色器里：水是透明的，画在 Painterly 全屏处理之后，所以颗粒不会被它抹掉，也只在水上。颜色在屏幕值（sRGB）上提亮。
+- 两种模式，`_GrainWhere`：0 = 贴在屏幕上（和 Blender 的 F 一样，3×3 子采样，1920 宽的 0.9 px 一格）；1 = 贴在水面上（世界 xz）。
+- **默认用 1（贴在水面）**。理由：镜头一动，贴在屏幕上的颗粒和颗粒带原地不动，水从它们下面滑过去，像镜头前一块脏玻璃
+  （`stage3a_grainmotion.jpg`：同一时刻两种模式各一张，连拍三个 1/30 秒）。贴在水面的随水走。
+- 贴在水面的做法和 Blender 的「surface」不完全一样：x、z 各按自己方向上的像素跨度选两档 2 的幂的格子（只用一档时，水沿 z 缩短，
+  x 方向的格子在屏幕上成了几个像素长的短划）；两档之间**按格子随机挑一档**，不是两档混合（混合以后颗粒成了一层淡淡的雾）。
+- 测试开关：`-autopilot-compare grain`（同一帧：没有 / 屏幕 / 水面）、`-autopilot-compare grainmotion`。
+
+### 7.4 涟漪
+
+- `Lulu/Ripple`（实例化的平面小方片，浮在水上 1 厘米）：茎脚的圈（两到三道断开的弧，乳白，越往外越淡，外侧一道深色细线；
+  长大、变淡、循环，每个有自己的相位）、开阔水面上零星几个、桨入水的地方（落桨时生一个，0.45 秒最多一个，最多 12 个同时）、
+  船尾的 V 形尾迹（船速 > 0.2 时）。
+- 只画镜头前 60 米、后 15 米的桶里的涟漪，跟着叶子的桶一起剔除；在最后的帧率里。
+- 和 Blender 的不同：Blender 的 `RIPPLE_STEM_SHARE` 0.8，但 Blender 的茎大多站在泥岸上；游戏里几乎都站在水里，0.8 满河都是圈，改 0.45。
+  圈的强度 0.8 → 0.6、尾迹 0.85 → 0.5（游戏的水更亮，白圈和白线更跳）。每个圈两道或三道（RIPPLE_RINGS），小圈的笔画更细（照 Blender）。
+
+### 7.5 两件小事
+
+- 莲蓬（`Seed Head` 声源）从划船的镜头看得见：立在水上 1.6 米、放大 1.2 倍（`SceneBuilder` 的 `LotusOnStem`）；近景镜头没动。
+  截图 `stage3a_4.png`（自动通关的 `seed_approach` 镜头）。
+- 河上荷叶底下的萤火虫：`FireflySwarm` 的 `canopyCloudBrightness` 0.45、`canopyCloudSize` 0.7、`canopyCloudColor` (1, 0.62, 0.28)、
+  `canopyWhiteBrightness` 0.55、`canopyWhiteSize` 0.75，只在 `TimeOfDay.underCanopy` 时生效，别的章不变，橙色的不动。
+
+### 7.6 参数（阶段 3a 新增或改动）
+
+| 在哪 | 参数 | 默认 | 管什么 |
+| --- | --- | --- | --- |
+| `RiverLife` | `nearBehind` / `nearAhead` | 7 / 12 | 镜头后 / 前多少米内的桶用带抖动消隐的材质 |
+| `RiverLife` | `shadowRange` | 35 | 多少米内的 MID/TALL 叶投影 |
+| `RiverLife` | `cheapFrom` | 30 | 叶子多少米外走简化着色（0 = 从不） |
+| `RiverLife` | `rippleStemShare` | 0.45 | 站在水里的茎有涟漪的比例 |
+| `RiverLife` | `ripplesOpenPerBucket` | 1 | 每 8 米开阔水面上的零星涟漪 |
+| `RiverLife` | `rippleAhead` | 60 | 涟漪画到镜头前多少米 |
+| `Lulu/Leaf` | `_Sway` | 1.5（浮叶 0） | 顶点着色器里的摆动幅度（度） |
+| `Lulu/Water` | `_ReflWobble` / `_ReflWobbleLen` | 4 / (5, 3.5) | 倒影第一层横推（px）和带的长度（米，横 / 沿河） |
+| `Lulu/Water` | `_ReflWobble2` / `_ReflWobbleLen2` | 1.5 / (2.2, 1.4) | 第二层横推，反方向漂 |
+| `Lulu/Water` | `_ReflBlur` / `_ReflDrag` | (1.5, 3.5) / 60 | 倒影横 / 竖模糊（px）、往下拖多长（px） |
+| `Lulu/Water` | `_Grain` | 1 | 颗粒总量（0 = 没有） |
+| `Lulu/Water` | `_GrainWhere` | 1 | 0 = 贴屏幕，1 = 贴水面 |
+| `Lulu/Water` | `_GrainDot` / `_GrainDensity` / `_GrainWhite` | 0.9 / 0.45 / 0.38 | 一格多大（1920 宽的 px）、有颗粒的格子占多少、最多提亮到白的多少 |
+| `Lulu/Water` | `_GrainBand` / `_GrainBandM` | (450, 18) px / (2.7, 0.4) 米 | 颗粒带的长和高：屏幕模式 / 水面模式 |
+| `Lulu/Water` | `_GrainBandGain` / `_GrainBandThr` / `_GrainBandSoft` | 2.2 / 0.48 / 0.14 | 带的对比、从哪开始、边多软 |
+| `Lulu/Ripple`（`ripple`、`wake` 两个材质） | `_Alpha` / `_Fade` / `_Width` / `_Gap` / `_Rings` / `_Break` | 0.6 / 0.55 / 0.016 / 0.65 / 3 / 0.3 | 圈的强度、每往外一道留多少、笔画宽（米）、圈距、最多几道、断开的比例 |
+| `Lulu/Ripple` | `_Colour` / `_Dark` / `_DarkAlpha` | 乳白 / 深青 / 0.35 | 圈的颜色、外侧深线的颜色和强度 |
+| `Lulu/Ripple` | `_Period` / `_Grow` | 3.2 秒 / 1.3 | 一个圈从生到灭多久、长大多少倍 |
+| `Lulu/Ripple` | `_WakeAngle` / `_WakeAlpha` / `_WakeSpeed` | 17° / 0.5 / 1.2 | 尾迹张角、强度、断口往后跑的速度 |
+| `FireflySwarm` | `canopy*`（见 7.5） | — | 河上荷叶底下的萤火虫 |
+| 命令行（测试用） | `-autopilot-compare perf|reflsoft|grain|grainmotion`、`-perf-*`、`-autopilot-stop river` | — | 见 7.1–7.3 |
+
+### 7.7 阶段 3a 做完以后的记录（2026-11-15）
+
+- 检查：BuildAll（`all scenes built`）；编译和出包 0 error，唯一的 shader warning 是原来就有的 `Lulu/Painterly` 的 pow；测试 15/15；
+  `run_20261114_stage3a_river`（第三章起）和 `run_20261114_stage3a_full`（五章）都没有 STUCK/ERROR/Exception/Fail，有 `route complete`。
+- 河 4.69–4.70 分钟（没变）。河的帧率 107–111（干净的两次）。别的章的帧率见 `stage3a_fps.md` 3b：荒原和图书馆那次被 Blender 拖了，没重量。
+- 看图发现、没在这一轮改的：近处抖动消隐（Bayer 4×4）在 2560 宽 1:1 看是一层细网格，离镜头最近的叶子半透明发虚；
+  倒影里远处叶子的低多边形块面还是硬的（开阔段最明显）；船在荷叶下是深棕，Blender 是亮橙。
+- 自动通关的 `grainmotion` 先跑 6 帧 1/60 秒让镜头跟上，`LuluCamera` 在 `Time.captureDeltaTime > 0` 时用它当步长
+  （不然存图那一帧的真实耗时让镜头一下跳很远）。正常游戏 `captureDeltaTime` 是 0，不受影响。
+
+## 8. 阶段 3b（2026-11-15）：把水修干净，船和人提亮，泥岸露出来
+
+主管看 `stage3a_3.png` 原尺寸：水比上一阶段更乱。逐条：
+
+- **颗粒的带像砖**：带的噪声场没有扭曲，梯度噪声的格子直接露成长方形；阈值窄（软边只有 0.14），带的两头齐。
+  改成：带场先被一个更慢的噪声推一推（`_GrainBandWarp` 1.6），两个八度，软边 0.4、阈值 0.42，再平方（大部分是淡的）；
+  带不再是把每个颗粒压淡（压淡的颗粒是灰的），而是**让颗粒变稀**：一个格子有颗粒的机会 = 密度 × 带。颗粒本身只往白提。
+  仍然贴在水面（`_GrainWhere` 1）：新的带在静帧里不脏，贴水面也就不需要退回屏幕。
+- **又长又直的白线**：是船尾的 V 形尾迹。5 米长的 V 从船后低低的镜头看，两臂一直伸到画面下角，断口是噪声做的，几乎不断。
+  改成照 Blender `wake_line()`：一段一段的短划（每段 0.45–0.9 个格、各自两头尖），宽度 0.02 → 0.065 米，往后按平方淡掉；
+  长度 3 米、强度 0.45。
+- **倒影里的方块**：往下拖（取上方几个采样的最小值）把叶子的直边拖成竖直的边和平的底，横向模糊只有 1.5 px。
+  改成：横向 5 个采样、3.5 px；拖的长度沿水面变化（`_ReflDragVary` 0.5），每个拖的采样左右错开一点。
+- **涟漪像圆规画的**：笔画两头不收尖（最细也有 35 %），每圈固定 3 段、每段一样长。改成照 Blender `ripple()`：每圈 2 或 3 段
+  （2、3、3 里挑），每段各占不同的弧长（权重 0.6–1.4），两头收到没有（sin^0.6），边是软的；宽 0.028、强度 0.5、断开 0.4。
+- **船在荷叶下是深棕**：船、桨、Lulu、小狗用的是受光的 `Lulu/Toon`，荷叶的影子压在它们身上。`Lulu/Toon` 加了 `_Hero`
+  （每个 renderer 用 MaterialPropertyBlock 设，`RiverLife.UpdateHeroes`）和全局 `_LuluHero`（只有第三章时为 1，别的章 0，
+  进出 1.5 秒渐变）：英雄画成自己的颜色，只留一点受光方向的形体（背光面是本色的 0.8），不受投影。别的章 `_LuluHero` 是 0，
+  这段分支不起作用。河上关色调映射，所以船在屏幕上就是它顶点色的橙。
+- **最近的叶子发虚、一层细网**：近处消隐的 4×4 Bayer 抖动换成按像素的哈希（不成网格），距离从 0.8–2.2 米收到 0.6–1.4 米。
+- **泥岸看不见**：不是叶子盖住，是**地形被水淹了**。泥和赭土是按离岸线（`SideWidth`）多远画的（0–0.9 米泥、到 1.7 米土），
+  可老的地面剖面在宽的岸滩上要到岸线外 4–6 米才出水，画好的泥和土全在水下，水一直铺到叶子底下。`RiverCourse.GroundHeight`
+  加了「唇」：在岸线外 0.5 米处地面高出水面 0.13 米（水是 0.1 米厚的板，顶在 +0.05），再照原来的岸滩升到岸上；只在岸线
+  「野」的地方（码头和水池不变），`BankLip` 0 = 原来的剖面。河道中心线、`SideWidth` 都没动；声源和码头的位置没动。
+  结果水面真的只有设计的约 5.5 米宽（以前看上去更宽，是因为水漫过了岸滩），站在水里的茎少了，站在泥上的多了，和 Blender 一样。
+
+### 8.1 参数（阶段 3b 新增或改动）
+
+| 在哪 | 参数 | 默认 | 管什么 |
+| --- | --- | --- | --- |
+| `Lulu/Water` | `_GrainBandWarp` | 1.6 | 带场被慢噪声推多远（带的两头和边乱一点；0 = 不推） |
+| `Lulu/Water` | `_GrainBandSoft` / `_GrainBandThr` | 0.4 / 0.36（原 0.14 / 0.48） | 带的软边、从哪开始 |
+| `Lulu/Water` | `_ReflBlur` | (3.5, 3.5)（原 1.5, 3.5） | 倒影横 / 竖模糊 px |
+| `Lulu/Water` | `_ReflDragVary` | 0.5 | 往下拖的长度沿水面变多少 |
+| `Lulu/Ripple` | `_Width` / `_Alpha` / `_Break` / `_WakeAlpha` | 0.028 / 0.5 / 0.4 / 0.45 | 圈的笔画宽、强度、断开的比例；尾迹强度 |
+| `RiverLife` | 尾迹 `len` / `width` | 3 / 2.8 米（原 5 / 4.2） | 尾迹的长和宽（代码常量） |
+| `RiverLife` | `heroFlat` / `heroShade` | 1 / 0.8 | 船、桨、Lulu、小狗在河上平涂的程度；背光面是本色的多少 |
+| `Lulu/Toon` | `_Hero`（每 renderer）、`_LuluHero`（全局） | 0 / 0 | 见上；别的章不受影响 |
+| `Lulu/Leaf`、`Lulu/Flat` | `_NearFade` | (0.9, 1.15)（原 0.8, 2.2） | 叶子消隐的距离；抖动换成哈希 |
+| `RiverCourse` | `BankLip` / `LipWidth` / `LipHeight` | 1 / 0.5 / 0.13 | 岸线的「唇」：0 = 原来的剖面 |
+
+### 8.2 阶段 3b 的记录（2026-11-15）
+
+- 检查：BuildAll、编译和出包 0 error、无新 warning（唯一的是原来就有的 Painterly pow）；测试 15/15；
+  `run_20261115_stage3b_river2`（第三章起，最终版）和 `run_20261115_stage3b_full`（五章，近处消隐和颗粒阈值最后一次微调之前的包）
+  都干净，有 `route complete`。
+- 帧率：河 113–118（Blender 不在跑），110（最终版第三章起那次，跑完时 Blender 起来了，河段 0 个 hitch）。别的章 190–310。
+- 别的章前后对比（`stage3b_other_chapters.jpg`，四个关键帧）：看不出差别，`Lulu/Toon` 的改动只在第三章生效。
+- 还差的（和 Blender 的水比）：颗粒比 Blender 淡、分布匀，Blender 是靠岸和远处几块明显的白霜；没有 Blender 的深色小鱼群和船边的大圈；
+  横向的浅色条纹比 Blender 多、规整；靠岸的浅水没有 Blender 的绿色深浅；近景低机位看不到 Blender close 那一大片泥滩。
+  离镜头 1–2 米的大叶子（不在消隐范围里）有时挡住半个画面，要靠镜头避让，不是消隐能解决的。

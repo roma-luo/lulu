@@ -82,6 +82,11 @@ namespace Lulu
         public float cloudFollow = 2.5f;
         public float cloudJitter = 0.6f;
         public Color cloudColor = new Color(1f, 0.55f, 0.18f);
+        [Tooltip("Under the lotus (the river): the cloud's brightness, size and colour, as far as TimeOfDay.underCanopy says.")]
+        public float canopyCloudBrightness = 0.45f, canopyCloudSize = 0.7f;
+        public Color canopyCloudColor = new Color(1f, 0.62f, 0.28f);
+        [Tooltip("Under the lotus: the white trailing lights (and the river column's white cores), brightness and size.")]
+        public float canopyWhiteBrightness = 0.55f, canopyWhiteSize = 0.75f;
 
         ParticleSystem psEntities, psCloud;
         ParticleSystem.Particle[] bufE, bufC;
@@ -446,7 +451,10 @@ namespace Lulu
         void LateUpdate()
         {
             int n = 0;
-            float bw = Blink(t) * whiteBrightness;
+            float canopy = Game.I != null && Game.I.timeOfDay != null ? Game.I.timeOfDay.underCanopy : 0f;
+            float bw = Blink(t) * whiteBrightness * Mathf.Lerp(1f, canopyWhiteBrightness, canopy);
+            float whiteSizeKept = whiteSize;
+            whiteSize *= Mathf.Lerp(1f, canopyWhiteSize, canopy);         // (restored at the end of this method)
             var caughtColumn = caughtCol >= 0 && caughtCol < columns.Count ? columns[caughtCol] : null;
             foreach (var c in columns)
             {
@@ -482,13 +490,18 @@ namespace Lulu
             }
             psEntities.SetParticles(bufE, n);
 
+            // under the lotus (TimeOfDay.underCanopy, the river only) the cloud of small lights is quieter: dimmer, smaller,
+            // warmer, so it does not speckle the painted leaves (stage 3a). The orange fireflies are not touched.
+            float cb = Mathf.Lerp(1f, canopyCloudBrightness, canopy), cs = Mathf.Lerp(1f, canopyCloudSize, canopy);
+            Color cc = Color.Lerp(cloudColor, canopyCloudColor, canopy);
             int m = 0;
             for (int i = 0; i < cloudCount && m < MaxCloud; i++)
             {
-                float b = Blink(t - (cloud[i].seed % 0.6f)) * cloud[i].bright * cloudBrightness;
-                Put(bufC, ref m, cloud[i].pos, cloudSize * (0.7f + (cloud[i].seed % 0.6f)), cloudColor * b);
+                float b = Blink(t - (cloud[i].seed % 0.6f)) * cloud[i].bright * cloudBrightness * cb;
+                Put(bufC, ref m, cloud[i].pos, cloudSize * cs * (0.7f + (cloud[i].seed % 0.6f)), cc * b);
             }
             psCloud.SetParticles(bufC, m);
+            whiteSize = whiteSizeKept;
         }
 
         static void Put(ParticleSystem.Particle[] buf, ref int n, Vector3 p, float size, Color c)

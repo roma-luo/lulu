@@ -100,7 +100,7 @@ namespace Lulu
         bool painted;
         readonly List<Vector2> sourceSpots = new List<Vector2>();
         [Tooltip("No low leaf (under 3.4 m) or flower stands within this many metres of a sound of the stream.")]
-        public float sourceClear = 2.0f;
+        public float sourceClear = 2.8f;
         [Tooltip("A standing leaf whose tipped disc comes lower than this over the water is kept out of the boat's lane (the camera rides about 2.2 m up).")]
         public float laneClearHeight = 3.2f;
         bool NearSource(Vector3 p)
@@ -184,6 +184,10 @@ namespace Lulu
             for (int k = 0; k < MatCount; k++) leafMats[k] = River(MatNames[k]);
             stemMats[0] = River("stem"); stemMats[1] = River("stem_dark"); stemMats[2] = River("stem_old");
             headMats[KFlower] = River("flower"); headMats[KBud] = River("bud"); headMats[KSeed] = River("seed");
+            for (int k = 0; k < MatCount; k++) leafMatsNear[k] = NearCopy(leafMats[k]);
+            for (int k = 0; k < 3; k++) { stemMatsNear[k] = NearCopy(stemMats[k]); headMatsNear[k] = NearCopy(headMats[k]); }
+            rippleMat = River("ripple"); wakeMat = River("wake"); quad = MakeQuad();
+            ReadPerfArgs();
             painted = discCount > 0 && hasPad && hasOld && hasStem && leafMats[MMid] != null && stemMats[0] != null;
             if (!painted) Debug.LogWarning("[Lulu] RiverLife: the Blender river's assets or materials are missing (run Lulu/Art/Sync Generated Assets and Lulu/Art/River Look); the river has no leaves");
             leafLists = new List<Matrix4x4>[6 * MatCount];
@@ -206,6 +210,7 @@ namespace Lulu
                 sphereMats[i] = bm;
             }
             Generate();
+            if (painted) BuildBuckets();
         }
 
         // ---------------------------------------------------------------- layout
@@ -547,7 +552,13 @@ namespace Lulu
             var cam = Camera.main; float cz = cam != null ? cam.transform.position.z : 0f;
             float zLo = cz - drawBehind, zHi = cz + drawAhead;
 
-            if (painted)
+            Shader.SetGlobalFloat(LeafSwayId, painted && !perfOld ? 1f : 0f);
+            Shader.SetGlobalFloat(WindBendId, windBend);
+            Shader.SetGlobalFloat(LuluTimeId, t);
+            Shader.SetGlobalFloat(CheapFromId, perfOld ? 0f : perfCheapFrom);
+            UpdateHeroes();
+            if (painted && !perfOld) FastDraw(cz, t);
+            if (painted && perfOld)
             {
                 foreach (var list in leafLists) list.Clear();
                 for (int i = 0; i < leaves.Count; i++)
@@ -564,7 +575,7 @@ namespace Lulu
                 {
                     int mesh = s / MatCount, mat = s % MatCount;
                     Mesh m = mesh < 4 ? discMesh[mesh] : mesh == 4 ? padMesh : oldMesh;
-                    Draw(m, leafMats[mat], leafLists[s], leafShadows && (mat == MMid || mat == MTall));
+                    Draw(m, leafMatsNear[mat], leafLists[s], leafShadows && (mat == MMid || mat == MTall));
                 }
 
                 // stems (and the flowers on theirs, which bow in the wind together, J05, and ripple as fireflies pass)
@@ -596,8 +607,8 @@ namespace Lulu
                     if (len < 0.05f) continue;
                     stemLists[st.mat].Add(Matrix4x4.TRS(st.foot, Quaternion.FromToRotation(Vector3.up, span / len), new Vector3(st.width, len, st.width)) * stemRoot);
                 }
-                for (int k = 0; k < 3; k++) Draw(stemMesh, stemMats[k], stemLists[k]);
-                for (int k = 0; k < 3; k++) Draw(headMesh[k], headMats[k], headLists[k]);
+                for (int k = 0; k < 3; k++) Draw(stemMesh, stemMatsNear[k], stemLists[k]);
+                for (int k = 0; k < 3; k++) Draw(headMesh[k], headMatsNear[k], headLists[k]);
             }
 
             for (int v = 0; v < 2; v++)
@@ -711,6 +722,241 @@ namespace Lulu
             Draw(capsule, fishMat, a);
         }
 
+        // ---------------------------------------------------------------- the fast path (stage 3a: the frame rate)
+        // Every leaf and every stem that does not move with a flower is fixed: its matrix is made once, into buckets of
+        // BucketLength metres along the river, each with its own bounds (so whole buckets are culled off screen and out
+        // of the shadow cascades). The breathing and the wind are in the leaf shader (LRSway). Only the buckets near the
+        // camera use the near-fade copies of the materials (their clip() turns off early depth rejection); only buckets
+        // within shadowRange cast shadows. The flowers, buds and seed heads (and their stems) stay on the per-frame path:
+        // they bow in the wind (J05) and ripple when the fireflies pass.
+        public const float BucketLength = 8f;
+        [Header("Fast path (stage 3a)")]
+        [Tooltip("Buckets this near the camera (metres along the river, behind / ahead) use the near-fade materials.")]
+        public float nearBehind = 7f, nearAhead = 12f;
+        [Tooltip("Only buckets within this many metres of the camera cast shadows (MID and TALL leaves).")]
+        public float shadowRange = 35f;
+        [Tooltip("Metres from the eye beyond which a leaf takes its cheap path (no wash, no lumps; 0 = never).")]
+        public float cheapFrom = 30f;      // (measured: 45 m gains nothing, 25 m +13 fps; Logs/previews/port/stage3a_fps.md)
+        [Tooltip("Ripples where stems stand in the water (share of them), and lone ones on open water per bucket.")]
+        // (Blender 0.8, but most of its stems stand on the mud; here nearly all stand in the water, so 0.8 crowded it)
+        [Range(0, 1)] public float rippleStemShare = 0.45f;
+        public int ripplesOpenPerBucket = 1;
+        [Tooltip("Ripples are drawn this far ahead of the camera, metres along the river.")]
+        public float rippleAhead = 60f;
+
+        class Bucket
+        {
+            public float z0, z1; public Bounds bounds; public bool any;
+            public Matrix4x4[][] leaf = new Matrix4x4[6 * MatCount][];
+            public Matrix4x4[][] stem = new Matrix4x4[3][];
+            public Matrix4x4[] ripples;
+        }
+        Bucket[] buckets;
+        Material[] leafMatsNear = new Material[MatCount], stemMatsNear = new Material[3], headMatsNear = new Material[3];
+        Material rippleMat, wakeMat; Mesh quad;
+        readonly List<Matrix4x4> oarRings = new List<Matrix4x4>(16);
+        float nextOarRing;
+
+        // test only (like -chapter): parts of the fast path switched off, to measure them (Logs/previews/port/stage3a_fps.md)
+        public static bool perfOld;
+        static bool perfClipAll, perfNoBuckets;
+        static string perfShadows = "near";
+        static float perfCheapFrom = -1f;
+        static readonly int LeafSwayId = Shader.PropertyToID("_LuluLeafSway"), WindBendId = Shader.PropertyToID("_LuluWindBend"),
+            LuluTimeId = Shader.PropertyToID("_LuluTime"), CheapFromId = Shader.PropertyToID("_LuluLeafCheapFrom");
+
+        static string ArgOf(string name)
+        {
+            var a = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < a.Length - 1; i++) if (a[i] == name) return a[i + 1];
+            return null;
+        }
+
+        void ReadPerfArgs()
+        {
+            perfOld = ArgOf("-perf-path") == "old";
+            perfClipAll = ArgOf("-perf-nearfade") == "all";
+            perfShadows = ArgOf("-perf-shadows") ?? "near";
+            perfNoBuckets = ArgOf("-perf-cull") == "off";
+            perfCheapFrom = float.TryParse(ArgOf("-perf-cheapfrom") ?? "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float cf) ? cf : cheapFrom;
+            if (perfOld) perfShadows = ArgOf("-perf-shadows") ?? "all";
+        }
+
+        static Material NearCopy(Material m)
+        {
+            if (m == null) return null;
+            var c = new Material(m) { enableInstancing = true, name = m.name + "_near" };
+            c.EnableKeyword("_NEARFADE_ON");
+            return c;
+        }
+
+        static Mesh MakeQuad()
+        {
+            var m = new Mesh { name = "ripple_quad" };
+            m.vertices = new[] { new Vector3(-0.5f, 0f, -0.5f), new Vector3(0.5f, 0f, -0.5f), new Vector3(0.5f, 0f, 0.5f), new Vector3(-0.5f, 0f, 0.5f) };
+            m.uv = new[] { new Vector2(-1f, -1f), new Vector2(1f, -1f), new Vector2(1f, 1f), new Vector2(-1f, 1f) };
+            m.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+            m.RecalculateBounds();
+            m.bounds = new Bounds(Vector3.zero, new Vector3(1f, 0.1f, 1f));
+            return m;
+        }
+
+        void BuildBuckets()
+        {
+            int n = Mathf.CeilToInt((z1 + 30f - 460f) / BucketLength) + 1;
+            buckets = new Bucket[n];
+            var lists = new List<Matrix4x4>[n, 6 * MatCount];
+            var stemL = new List<Matrix4x4>[n, 3];
+            var ripL = new List<Matrix4x4>[n];
+            var mins = new Vector3[n]; var maxs = new Vector3[n];
+            for (int b = 0; b < n; b++) { mins[b] = Vector3.one * 1e9f; maxs[b] = Vector3.one * -1e9f; ripL[b] = new List<Matrix4x4>(); }
+            int Index(float z) => Mathf.Clamp(Mathf.FloorToInt((z - 460f) / BucketLength), 0, n - 1);
+            void Grow(int b, Vector3 p, float r) { mins[b] = Vector3.Min(mins[b], p - Vector3.one * r); maxs[b] = Vector3.Max(maxs[b], p + Vector3.one * r); }
+            foreach (var l in leaves)
+            {
+                int b = Index(l.pos.z), s = l.mesh * MatCount + l.mat;
+                (lists[b, s] ??= new List<Matrix4x4>()).Add(Matrix4x4.TRS(l.pos, l.rot, Vector3.one * l.radius) * (l.mesh < 4 ? discRoot[l.mesh] : l.mesh == 4 ? padRoot : oldRoot));
+                Grow(b, l.pos, l.radius + 0.5f);
+            }
+            var headStem = new HashSet<int>();
+            foreach (var h in heads) headStem.Add(h.stem);
+            var rr = new System.Random(7331);
+            for (int i = 0; i < stems.Count; i++)
+            {
+                var st = stems[i];
+                // the ripple where it stands in the water (any stem, flowers' too: the foot does not move)
+                if (st.foot.y < RiverCourse.WaterY && st.top.y > RiverCourse.WaterY && rr.NextDouble() < rippleStemShare)
+                {
+                    float k = (RiverCourse.WaterY - st.foot.y) / Mathf.Max(st.top.y - st.foot.y, 0.01f);
+                    Vector3 at = Vector3.Lerp(st.foot, st.top, k);
+                    if (RiverCourse.GroundHeight(at.x, at.z) < RiverCourse.WaterY - 0.03f)
+                    {
+                        float r0 = 0.09f + 2.5f * st.width;                       // RIPPLE_STEM_R
+                        float diameter = 2f * r0 * (1f + 0.65f * 2f) * (1f + 1.3f) + 0.1f;
+                        at.y = RiverCourse.WaterY + 0.012f;
+                        ripL[Index(at.z)].Add(Matrix4x4.TRS(at, Quaternion.Euler(0f, (float)rr.NextDouble() * 360f, 0f), new Vector3(diameter, (float)rr.NextDouble() * 3.2f, diameter)));
+                    }
+                }
+                if (headStem.Contains(i)) continue;
+                Vector3 span = st.top - st.foot;
+                float len = span.magnitude;
+                if (len < 0.05f) continue;
+                int b = Index(st.foot.z);
+                (stemL[b, st.mat] ??= new List<Matrix4x4>()).Add(Matrix4x4.TRS(st.foot, Quaternion.FromToRotation(Vector3.up, span / len), new Vector3(st.width, len, st.width)) * stemRoot);
+                Grow(b, st.foot, 0.3f); Grow(b, st.top, 0.3f + len * 0.1f);
+            }
+            // a few lone ripples on the open water (as if something just fell)
+            for (int b = 0; b < n; b++)
+                for (int k = 0; k < ripplesOpenPerBucket; k++)
+                {
+                    float z = 460f + (b + (float)rr.NextDouble()) * BucketLength;
+                    if (z < 478f || z > RiverCourse.PoolZ) continue;
+                    Vector3 at = RiverCourse.At(z, (float)rr.NextDouble() * 1.6f - 0.8f);
+                    at.y = RiverCourse.WaterY + 0.012f;
+                    float d = (0.2f + (float)rr.NextDouble() * 0.25f) * 2f * (1f + 0.65f * 2f) * (1f + 1.3f);
+                    ripL[b].Add(Matrix4x4.TRS(at, Quaternion.Euler(0f, (float)rr.NextDouble() * 360f, 0f), new Vector3(d, (float)rr.NextDouble() * 3.2f, d)));
+                }
+            for (int b = 0; b < n; b++)
+            {
+                var bk = new Bucket { z0 = 460f + b * BucketLength, z1 = 460f + (b + 1) * BucketLength };
+                for (int s = 0; s < 6 * MatCount; s++) if (lists[b, s] != null) { bk.leaf[s] = lists[b, s].ToArray(); bk.any = true; }
+                for (int s = 0; s < 3; s++) if (stemL[b, s] != null) { bk.stem[s] = stemL[b, s].ToArray(); bk.any = true; }
+                bk.ripples = ripL[b].ToArray();
+                if (bk.any) bk.bounds = new Bounds((mins[b] + maxs[b]) * 0.5f, maxs[b] - mins[b]);
+                buckets[b] = bk;
+            }
+        }
+
+        void DrawArray(Mesh mesh, Material mat, Matrix4x4[] m, Bounds bounds, bool shadows)
+        {
+            if (m == null || m.Length == 0 || mesh == null || mat == null) return;
+            var rp = new RenderParams(mat) { shadowCastingMode = shadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off, receiveShadows = true, worldBounds = bounds };
+            for (int s = 0; s < m.Length; s += 1023)
+                Graphics.RenderMeshInstanced(rp, mesh, 0, m, Mathf.Min(1023, m.Length - s), s);
+        }
+
+        void FastDraw(float cz, float t)
+        {
+            float zLo = cz - drawBehind, zHi = cz + drawAhead;
+            var big = new Bounds(new Vector3(0, 10, (z0 + z1) * 0.5f), new Vector3(240, 120, z1 - z0 + 100));
+            foreach (var bk in buckets)
+            {
+                if (!bk.any || bk.z1 < zLo || bk.z0 > zHi) continue;
+                bool near = perfClipAll || (bk.z1 > cz - nearBehind && bk.z0 < cz + nearAhead);
+                bool shadowsHere = perfShadows == "all" || (perfShadows == "near" && bk.z1 > cz - shadowRange && bk.z0 < cz + shadowRange);
+                Bounds bounds = perfNoBuckets ? big : bk.bounds;
+                for (int s = 0; s < 6 * MatCount; s++)
+                {
+                    if (bk.leaf[s] == null) continue;
+                    int mesh = s / MatCount, mat = s % MatCount;
+                    Mesh m = mesh < 4 ? discMesh[mesh] : mesh == 4 ? padMesh : oldMesh;
+                    DrawArray(m, near ? leafMatsNear[mat] : leafMats[mat], bk.leaf[s], bounds, leafShadows && shadowsHere && (mat == MMid || mat == MTall));
+                }
+                for (int s = 0; s < 3; s++) DrawArray(stemMesh, near ? stemMatsNear[s] : stemMats[s], bk.stem[s], bounds, false);
+                if (bk.z0 < cz + rippleAhead && bk.z1 > cz - 15f && rippleMat != null)
+                    DrawArray(quad, rippleMat, bk.ripples, new Bounds(bounds.center, bounds.size + Vector3.one * 4f), false);
+            }
+
+            // the flowers, buds and seed heads and their stems: per frame (they bow in the wind, J05)
+            foreach (var list in stemLists) list.Clear();
+            foreach (var list in headLists) list.Clear();
+            for (int h = 0; h < heads.Count; h++)
+            {
+                var hd = heads[h];
+                var st = stems[hd.stem];
+                if (st.foot.z < zLo || st.foot.z > zHi) continue;
+                float sway = Mathf.Sin(t * 0.9f + st.foot.z * 0.2f) * 4f;
+                float bendDeg = windBend * 55f + Mathf.Sin(t * 6f + h) * windBend * 6f;
+                float ripple = Mathf.Exp(-Mathf.Abs(st.foot.z - rippleZ) * 0.08f) * 20f * Mathf.Sin(t * 4f - st.foot.z * 0.4f);
+                Quaternion bend = Quaternion.Euler(-(bendDeg + ripple * 0.3f) * 0.6f, 0f, sway * 0.5f * Mathf.Sign(st.foot.x - RiverCourse.CenterX(st.foot.z)));
+                Vector3 top = st.foot + bend * (st.top - st.foot);
+                Quaternion rot = bend * Quaternion.FromToRotation(Vector3.up, hd.up) * Quaternion.Euler(0f, hd.turn, 0f);
+                headLists[hd.kind].Add(Matrix4x4.TRS(top, rot, Vector3.one * hd.scale) * headRoot[hd.kind]);
+                Vector3 span = top - st.foot;
+                float len = span.magnitude;
+                if (len > 0.05f) stemLists[st.mat].Add(Matrix4x4.TRS(st.foot, Quaternion.FromToRotation(Vector3.up, span / len), new Vector3(st.width, len, st.width)) * stemRoot);
+            }
+            bool nearAll = perfClipAll;
+            for (int k = 0; k < 3; k++) Draw(stemMesh, nearAll ? stemMatsNear[k] : stemMats[k], stemLists[k]);
+            for (int k = 0; k < 3; k++) Draw(headMesh[k], headMatsNear[k], headLists[k]);
+
+            // the boat: a ring where an oar's blade meets the water, and the faint V it trails
+            if (boat == null) boat = FindFirstObjectByType<Boat>();
+            if (boat != null && rippleMat != null)
+            {
+                oarRings.RemoveAll(m => t - (m.lossyScale.y - 1000f) > 3.4f);
+                foreach (var oar in new[] { boat.oarLeft, boat.oarRight })
+                {
+                    if (oar == null) continue;
+                    Vector3 blade = oar.position + oar.forward * 1.25f;          // the oar's local +z runs out to the blade
+                    if (blade.y < RiverCourse.WaterY + 0.03f && t > nextOarRing && oarRings.Count < 12)
+                    {
+                        nextOarRing = t + 0.45f;
+                        Vector3 at = new Vector3(blade.x, RiverCourse.WaterY + 0.013f, blade.z);
+                        float d = 0.16f * 2f * (1f + 0.65f * 2f) * (1f + 1.3f);
+                        oarRings.Add(Matrix4x4.TRS(at, Quaternion.identity, new Vector3(d, 1000f + t, d)));
+                    }
+                }
+                if (oarRings.Count > 0)
+                {
+                    var arr = oarRings.ToArray();
+                    DrawArray(quad, rippleMat, arr, new Bounds(boat.transform.position, Vector3.one * 12f), false);
+                }
+                if (wakeMat != null && boat.Speed > 0.2f)
+                {
+                    Vector3 fwd = boat.transform.forward; fwd.y = 0f; fwd.Normalize();
+                    // (Blender WAKE_LEN 5, seen from above; from the low camera behind the boat 5 m of V reached the bottom
+                    // corners of the picture as long straight lines: 3 m)
+                    const float len = 3f, width = 2.8f;
+                    Vector3 c = boat.transform.position - fwd * (1.3f + len * 0.5f);
+                    c.y = RiverCourse.WaterY + 0.011f;
+                    var wm = Matrix4x4.TRS(c, Quaternion.LookRotation(-fwd), new Vector3(width, 1f, len));
+                    var rp = new RenderParams(wakeMat) { shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off, worldBounds = new Bounds(c, new Vector3(8f, 1f, 8f)) };
+                    Graphics.RenderMesh(rp, quad, 0, wm);
+                }
+            }
+        }
+
         /// <summary>Draws the part of a fixed list that lies within `range` metres of the camera along the river.</summary>
         void DrawNear(Mesh mesh, Material mat, List<Matrix4x4> all, float cz, float range, bool shadows = false)
         {
@@ -720,8 +966,47 @@ namespace Lulu
             Draw(mesh, mat, d, shadows);
         }
 
+        // ---------------------------------------------------------------- the heroes painted flat (stage 3b)
+        [Header("Heroes (stage 3b)")]
+        [Tooltip("On the river the boat, oars, Lulu and the dog are painted in their own colours, as the Blender river paints them, instead of lit and shaded by the leaves (Lulu/Toon _Hero). 0 = lit as everywhere else.")]
+        [Range(0, 1)] public float heroFlat = 1f;
+        [Tooltip("Their side away from the light, as a share of their own colour (a little form).")]
+        [Range(0, 1)] public float heroShade = 0.8f;
+        float heroNow, heroRetag;
+        static readonly int HeroId = Shader.PropertyToID("_LuluHero"), HeroPropId = Shader.PropertyToID("_Hero");
+        MaterialPropertyBlock heroBlock;
+
+        void UpdateHeroes()
+        {
+            // only in the river chapter (the river scene is also loaded during the library's end)
+            float target = Game.I != null && Game.I.chapter == Chapter.River ? heroFlat : 0f;
+            heroNow = Mathf.MoveTowards(heroNow, target, Time.unscaledDeltaTime * 1.5f);
+            Shader.SetGlobalVector(HeroId, new Vector4(heroNow, heroShade, 0f, 0f));
+            if (heroNow <= 0f || Time.unscaledTime < heroRetag) return;
+            heroRetag = Time.unscaledTime + 2f;         // look again now and then: the models can be swapped (ArtSlots)
+            heroBlock ??= new MaterialPropertyBlock();
+            if (boat == null) boat = FindFirstObjectByType<Boat>();
+            TagHero(boat != null ? boat.gameObject : null);
+            TagHero(Game.I != null && Game.I.lulu != null ? Game.I.lulu.gameObject : null);
+            var dog = FindFirstObjectByType<MechDog>();
+            TagHero(dog != null ? dog.gameObject : null);
+        }
+
+        void TagHero(GameObject go)
+        {
+            if (go == null) return;
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r is ParticleSystemRenderer) continue;
+                r.GetPropertyBlock(heroBlock);             // keep what ArtSlots / MechDog put there (tint, glow)
+                if (heroBlock.GetFloat(HeroPropId) < 0.5f) { heroBlock.SetFloat(HeroPropId, 1f); r.SetPropertyBlock(heroBlock); }
+            }
+        }
+
         void OnDisable()
         {
+            Shader.SetGlobalVector(HeroId, Vector4.zero);
+            heroNow = 0f;
             if (Game.I != null && Game.I.timeOfDay != null) Game.I.timeOfDay.underCanopy = 0f;      // the river is unloaded: open air again
             if (PostFX.I != null) PostFX.I.riverPaint = 0f;
             if (refl != null) { Destroy(refl.gameObject); refl = null; }

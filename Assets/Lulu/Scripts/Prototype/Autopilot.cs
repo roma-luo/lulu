@@ -67,7 +67,7 @@ namespace Lulu
             // (C11), and the river can be finished without collecting anything (J03)
             withOptional = System.Array.IndexOf(args, "-autopilot-optional") >= 0;
             noRiverSounds = System.Array.IndexOf(args, "-autopilot-nocollect") >= 0;
-            compareRefl = Arg("-autopilot-compare") == "refl";
+            compareMode = Arg("-autopilot-compare");
             // for measuring (M4-2): without vertical sync the per-chapter fps lines show the real headroom, not the
             // display's refresh rate
             if (System.Array.IndexOf(args, "-autopilot-novsync") >= 0)
@@ -123,7 +123,7 @@ namespace Lulu
         }
         int frames; float ftSum, ftMax;
         bool freezing;                  // time stopped while one frame is shot with each test sky (Shot, -canopy-sky ABC)
-        bool compareRefl;               // -autopilot-compare refl: each river frame shot with the reflection off and on
+        string compareMode;             // -autopilot-compare refl | reflsoft | grain | perf | grainmotion (see Shot)
 
         void Update()
         {
@@ -136,6 +136,8 @@ namespace Lulu
             if (G.chapter != lastChapter)
             {
                 if (frames > 0) Log($"fps {lastChapter}: avg {frames / Mathf.Max(0.001f, ftSum):F0}, worst frame {ftMax * 1000f:F0} ms, fireflies {G.swarm.EntityCount} + cloud {G.swarm.cloudCount}");
+                // test only: -autopilot-stop river ends the run once the river's frame rate is logged (for measuring)
+                if (lastChapter == Chapter.River && Arg("-autopilot-stop") == "river") { Log("stopped after the river"); log.Flush(); Application.Quit(); }
                 frames = 0; ftSum = 0f; ftMax = 0f;
                 lastChapter = G.chapter;
                 Log($"chapter {G.chapter}");
@@ -187,6 +189,9 @@ namespace Lulu
                 if (Time.time - seedSince > 1.5f) { seedShot = true; StartCoroutine(Shot("seed_head")); }
             }
             bool free = G.cam.FocusWeight <= 0.01f && !Game.Paused && PostFX.I.black < 0.05f;
+            // the seed head seen from the boat as it comes up to it (the sound at z 539)
+            if (!seedApproachShot && free && G.chapter == Chapter.River && G.lulu.mode == MoveMode.Boat && l.z > 530.5f && !G.calibration.Busy)
+            { seedApproachShot = true; StartCoroutine(Shot("seed_approach")); }
             if (!free) return;
             void Take(int i, string name) { keyDone[i] = true; StartCoroutine(Shot("key" + (i + 1) + "_" + name)); Log("keyframe " + (i + 1) + " " + name); }
             // 1 · the crest: the library's dome comes into view, the tower beyond it, LULU in the sky
@@ -201,7 +206,7 @@ namespace Lulu
             if (!keyDone[4] && G.chapter == Chapter.Tower && G.lulu.mode == MoveMode.Climb && l.y > World.DiscY + 9f) Take(4, "climb");
         }
 
-        bool summitShot, seedShot;
+        bool summitShot, seedShot, seedApproachShot;
         float summitSince = -1f, seedSince = -1f;
 
         bool menusShot, bookShot;
@@ -251,23 +256,67 @@ namespace Lulu
                 freezing = false;
                 yield break;
             }
-            // -autopilot-compare refl: the same frame with the river's reflection off and on (test only)
-            if (compareRefl && RiverReflection.I != null && G != null && G.chapter == Chapter.River)
+            // -autopilot-compare refl | reflsoft | grain | perf: the same river frame several ways, time stopped (test only)
+            //   refl: the reflection off / on; reflsoft: the stage-2 reflection / now; grain: none / screen / surface;
+            //   perf: the old per-frame path (everything as in stage 2) / the fast path
+            // -autopilot-compare grainmotion: three moments 1/30 s apart, each shot with the grain on the screen and on the
+            //   surface: how far the specks slide against the water when the camera moves
+            if (compareMode != null && G != null && G.chapter == Chapter.River && RiverReflection.I != null)
             {
+                int index = shot++;
+                if (compareMode == "grainmotion")
+                {
+                    // three moments 1/30 s apart (two 1/60 s frames each, whatever the real frame time while saving), and at
+                    // each, time stopped, the same frame with the grain on the screen and on the surface
+                    float ts0 = Time.timeScale;
+                    freezing = true;
+                    // first a few 1/60 s frames, so the camera has settled from the 4x autopilot speed (without them the
+                    // first moment jumped well away from the next two)
+                    Time.captureDeltaTime = 1f / 60f;
+                    Time.timeScale = 1f;
+                    for (int w = 0; w < 6; w++) yield return null;
+                    for (int k = 0; k < 3; k++)
+                    {
+                        Time.timeScale = 0f;
+                        foreach (var mode in new[] { "screen", "surface" })
+                        {
+                            Shader.SetGlobalFloat("_LuluGrainOverride", mode == "screen" ? 2f : 3f);
+                            yield return new WaitForEndOfFrame();
+                            ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{index:00}_{name}_{mode}{k}.png"));
+                            yield return null;
+                        }
+                        Time.captureDeltaTime = 1f / 60f;
+                        Time.timeScale = 1f;
+                        yield return null;
+                        yield return null;
+                    }
+                    Time.captureDeltaTime = 0f;
+                    Shader.SetGlobalFloat("_LuluGrainOverride", 0f);
+                    Time.timeScale = ts0;
+                    freezing = false;
+                    yield break;
+                }
+                string[] labels = compareMode == "refl" ? new[] { "off", "on" } : compareMode == "reflsoft" ? new[] { "before", "now" }
+                                : compareMode == "grain" ? new[] { "none", "screen", "surface" } : new[] { "before", "now" };
                 float ts = Time.timeScale;
                 freezing = true;
                 Time.timeScale = 0f;
-                int index = shot++;
-                for (int k = 0; k < 2; k++)
+                for (int k = 0; k < labels.Length; k++)
                 {
-                    RiverReflection.scale = k;
+                    if (compareMode == "refl") RiverReflection.scale = k;
+                    if (compareMode == "reflsoft") Shader.SetGlobalFloat("_LuluReflOld", k == 0 ? 1f : 0f);
+                    if (compareMode == "grain") Shader.SetGlobalFloat("_LuluGrainOverride", k + 1f);
+                    if (compareMode == "perf") RiverLife.perfOld = k == 0;
                     yield return null;
                     yield return null;                         // the reflection camera has rendered with it
                     yield return new WaitForEndOfFrame();
-                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{index:00}_{name}_{(k == 0 ? "off" : "on")}.png"));
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{index:00}_{name}_{labels[k]}.png"));
                 }
                 yield return null;
                 RiverReflection.scale = 1f;
+                Shader.SetGlobalFloat("_LuluReflOld", 0f);
+                Shader.SetGlobalFloat("_LuluGrainOverride", 0f);
+                if (compareMode == "perf") RiverLife.perfOld = false;
                 Time.timeScale = ts;
                 freezing = false;
                 yield break;

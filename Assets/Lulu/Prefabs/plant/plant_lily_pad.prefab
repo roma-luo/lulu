@@ -29,10 +29,10 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 905812807079303368}
+  - {fileID: 2216266828728712494}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &799580865616903971
+--- !u!1001 &1822686320852884165
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -93,8 +93,8 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 340c10addc20f59469ce78ed2e7dbd91, type: 3}
---- !u!4 &905812807079303368 stripped
+--- !u!4 &2216266828728712494 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 340c10addc20f59469ce78ed2e7dbd91, type: 3}
-  m_PrefabInstance: {fileID: 799580865616903971}
+  m_PrefabInstance: {fileID: 1822686320852884165}
   m_PrefabAsset: {fileID: 0}

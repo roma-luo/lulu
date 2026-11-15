@@ -37,6 +37,7 @@ Material:
     - _Cull: 0
     - _Glint: 0
     - _GlintScale: 40
+    - _Hero: 0
     - _Patch: 0.55
     - _Rim: 0.15
     - _SandContrast: 0
