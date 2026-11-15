@@ -29,7 +29,9 @@ namespace Lulu
         [Tooltip("How fast a plant gives way, and how slowly it stands up again (per second).")]
         public float giveRate = 7f, returnRate = 0.9f;
 
-        struct Plant { public Vector3 root; public float yaw, phase; public Vector3 scale; public int kind; public Vector2 lean; }
+        // (a flower is a head on a stem since 2026-11-14: plant_lotus_flower_v2 / _bud_v2 are heads only. `tall` is its
+        // stem's length and `scale` the head's; 0 for everything else)
+        struct Plant { public Vector3 root; public float yaw, phase, tall; public Vector3 scale; public int kind; public Vector2 lean; }
         Plant[] plants;
 
         struct Kind { public Mesh mesh; public Material mat; public Matrix4x4 toRoot; }
@@ -46,6 +48,8 @@ namespace Lulu
         };
 
         int grass0, cattail0, leaf0, leafCount, flower0, flowerCount;
+        Mesh stemMesh; Matrix4x4 stemRoot; Material stemMat; bool hasStem;
+        readonly List<Matrix4x4> stemList = new List<Matrix4x4>(256);
 
         void Awake()
         {
@@ -56,6 +60,11 @@ namespace Lulu
             leafCount = kinds.Count - leaf0;
             flower0 = kinds.Count; Add("plant_lotus_flower", true); Add("plant_lotus_bud", true);
             flowerCount = kinds.Count - flower0;
+            // the flowers' stems: the river's stem (Lulu/Flat bends it), in its dark green
+            hasStem = AssetLibrary.Mesh("plant_lotus_stem", out stemMesh, out _, out stemRoot);
+            stemMat = Resources.Load<Material>("Materials/River/stem_dark");
+            if (stemMat == null) hasStem = false;
+            if (!hasStem) flowerCount = 0;
             if (kinds.Count == 0) { enabled = false; return; }
             lists = new List<Matrix4x4>[kinds.Count];
             for (int i = 0; i < lists.Length; i++) lists[i] = new List<Matrix4x4>(256);
@@ -78,8 +87,12 @@ namespace Lulu
         {
             if (!AssetLibrary.Mesh(id, out var mesh, out var mat, out var toRoot)) return;
             Color baseCol = mat.HasProperty("_BaseColor") ? mat.GetColor("_BaseColor") : Color.white;
+            // the heads in the river's flat paint (Resources/Materials/River, RiverLook): the same cream to coral as on the
+            // river, one material for all three heights
+            var river = flower ? Resources.Load<Material>("Materials/River/" + (id == "plant_lotus_bud" ? "bud" : "flower")) : null;
             for (int t = 0; t < 3; t++)
             {
+                if (river != null) { kinds.Add(new Kind { mesh = mesh, mat = river, toRoot = toRoot }); continue; }
                 var m = new Material(mat) { enableInstancing = true };
                 Color tone = flower ? FlowerTones[t] : Tones[t];
                 if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(baseCol.r * tone.r, baseCol.g * tone.g, baseCol.b * tone.b, baseCol.a));
@@ -134,9 +147,9 @@ namespace Lulu
                     float tall = R(1.4f, 4.6f);
                     tone = tall > 3.3f ? 2 : tall > 2.2f ? 1 : 0;
                     int which = rnd.Next(flowerCount / 3);
-                    var k = kinds[flower0 + which * 3]; float h = Mathf.Max(k.mesh.bounds.size.y, 0.1f);
-                    float s = tall / h;
-                    p.scale = new Vector3(s * 1.5f, s, s * 1.5f);            // wider than the model: a bigger head for its height
+                    // a head about as wide as he is tall on top of the stem (the head assets are 1 m across, the bud 0.85)
+                    p.tall = tall;
+                    p.scale = Vector3.one * R(0.45f, 0.8f);
                     p.kind = flower0 + which * 3 + tone;
                 }
                 else if (hasLeaf && pick < 0.24)
@@ -200,6 +213,7 @@ namespace Lulu
             float abLen2 = Mathf.Max(ab.sqrMagnitude, 1e-4f);
 
             foreach (var l in lists) l.Clear();
+            stemList.Clear();
             for (int i = 0; i < plants.Length; i++)
             {
                 var p = plants[i];
@@ -225,9 +239,25 @@ namespace Lulu
                 Vector3 dir = held > 0.001f ? new Vector3(p.lean.x, 0f, p.lean.y) / held : Vector3.forward;
                 Vector3 axis = Vector3.Cross(Vector3.up, dir);
                 Quaternion rot = Quaternion.AngleAxis(held * maxLean + shiver, axis) * Quaternion.Euler(sway, p.yaw, sway * 0.6f);
-                lists[p.kind].Add(Matrix4x4.TRS(p.root, rot, p.scale) * kinds[p.kind].toRoot);
+                if (p.tall > 0f)
+                {
+                    // a flower: the stem from the root, the head on top of it (both lean together)
+                    stemList.Add(Matrix4x4.TRS(p.root, rot, new Vector3(0.04f, p.tall, 0.04f)) * stemRoot);
+                    lists[p.kind].Add(Matrix4x4.TRS(p.root + rot * Vector3.up * p.tall, rot, p.scale) * kinds[p.kind].toRoot);
+                }
+                else lists[p.kind].Add(Matrix4x4.TRS(p.root, rot, p.scale) * kinds[p.kind].toRoot);
             }
             var bounds = new Bounds(new Vector3(0f, (topY + bottomY) * 0.5f + 2f, (z0 + z1) * 0.5f), new Vector3(halfWidth * 2f + 12f, 16f, z1 - z0 + 12f));
+            if (hasStem && stemList.Count > 0)
+            {
+                var sp = new RenderParams(stemMat) { shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On, receiveShadows = true, worldBounds = bounds };
+                for (int s = 0; s < stemList.Count; s += 1023)
+                {
+                    int cnt = Mathf.Min(1023, stemList.Count - s);
+                    stemList.CopyTo(s, buf, 0, cnt);
+                    Graphics.RenderMeshInstanced(sp, stemMesh, 0, buf, cnt);
+                }
+            }
             for (int k = 0; k < kinds.Count; k++)
             {
                 var m = lists[k];

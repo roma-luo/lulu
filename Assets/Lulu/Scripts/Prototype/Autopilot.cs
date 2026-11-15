@@ -121,11 +121,12 @@ namespace Lulu
             return tab;
         }
         int frames; float ftSum, ftMax;
+        bool freezing;                  // time stopped while one frame is shot with each test sky (Shot, -canopy-sky ABC)
 
         void Update()
         {
             if (G == null || G.lulu == null) return;
-            if (!Game.Paused) Time.timeScale = speed;
+            if (!Game.Paused && !freezing) Time.timeScale = speed;
             // frame time per chapter (the budget: steady at the river and the summit, where fireflies peak)
             float ft = Time.unscaledDeltaTime;
             frames++; ftSum += ft; if (ft > ftMax && frames > 30) ftMax = ft;
@@ -218,6 +219,29 @@ namespace Lulu
 
         IEnumerator Shot(string name)
         {
+            // -canopy-sky ABC (TimeOfDay.canopySkyAll): the same frame three times, once with each sky under the lotus,
+            // time stopped in between, so the three are exactly comparable (test only)
+            var tod = G != null ? G.timeOfDay : null;
+            if (tod != null && tod.canopySkyAll)
+            {
+                float ts = Time.timeScale;
+                freezing = true;
+                Time.timeScale = 0f;
+                int index = shot++;
+                string[] letters = { "A", "B", "C" };
+                for (int k = 0; k < 3; k++)
+                {
+                    tod.canopySky = k;
+                    yield return null;                         // a frame drawn with this sky
+                    yield return new WaitForEndOfFrame();
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{index:00}_{name}_{letters[k]}.png"));
+                }
+                yield return null;
+                tod.canopySky = 0;
+                Time.timeScale = ts;
+                freezing = false;
+                yield break;
+            }
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{shot++:00}_{name}.png"));
         }

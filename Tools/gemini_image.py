@@ -1,7 +1,7 @@
 """Concept images from Google's Gemini image models ("nano banana"), for showing Roma a scene before it is modelled.
 
     python Tools/gemini_image.py --list                       the image-capable models this key can use
-    python Tools/gemini_image.py --prompt-file <txt> --out <png> [--model NAME] [--ref <image> ...] [--aspect 16:9] [--size 2K]
+    python Tools/gemini_image.py --prompt-file <txt> --out <png> [--model NAME] [--ref <image> ...] [--aspect 16:9] [--size 1K]
     python Tools/gemini_image.py --batch <json> [--model NAME] [--only id,id]
 
 The key is read from the environment variable GEMINI_API_KEY_SUB (Roma's, 2026-11-11: he asked for this). It is
@@ -118,7 +118,10 @@ def main():
     ap.add_argument("--out")
     ap.add_argument("--ref", action="append", default=[])
     ap.add_argument("--aspect", default="16:9")
-    ap.add_argument("--size", default=None)
+    # 1K unless asked: rounds for scoring are explored at 1K, and only the picture Roma picks is redone at 2K
+    # (CLAUDE.md section 8.3 step 2, Docs/art/PROMPT_KIT.md section 6). A "size" in a batch file is used only
+    # when --size is not given on the command line.
+    ap.add_argument("--size", default=None, help="1K (default), 2K or 4K")
     ap.add_argument("--batch")
     ap.add_argument("--only", default="")
     a = ap.parse_args()
@@ -139,7 +142,7 @@ def main():
                 continue
             prompt = (spec.get("style", "") + "\n\n" + shot["prompt"]).strip()
             print(f"{shot['id']}: asking {model}")
-            if generate(model, prompt, target, shot.get("refs", []), shot.get("aspect", spec.get("aspect", "16:9")), a.size or spec.get("size")):
+            if generate(model, prompt, target, shot.get("refs", []), shot.get("aspect", spec.get("aspect", "16:9")), a.size or spec.get("size") or "1K"):
                 (out / f"{shot['id']}.txt").write_text(prompt, encoding="utf-8")
                 ok += 1
         print(f"{ok} image(s) made")
@@ -148,7 +151,7 @@ def main():
         ap.print_help()
         return 2
     prompt = pathlib.Path(a.prompt_file).read_text(encoding="utf-8")
-    return 0 if generate(a.model, prompt, a.out, a.ref, a.aspect, a.size) else 1
+    return 0 if generate(a.model, prompt, a.out, a.ref, a.aspect, a.size or "1K") else 1
 
 
 if __name__ == "__main__":

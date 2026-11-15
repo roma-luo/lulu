@@ -712,6 +712,38 @@ namespace Lulu.EditorTools
         }
 
         /// <summary>
+        /// A lotus flower or bud standing where the old whole-plant model stood, the same height (the old flower model
+        /// was 2.7 m tall at scale 1, the bud 2.42 m): since 2026-11-14 the assets are heads only (plant_lotus_flower_v2,
+        /// plant_lotus_bud_v2, generated), so it is a stem (plant_lotus_stem, bent by Lulu/Flat) with the head on top,
+        /// both in the river's flat-paint materials (Resources/Materials/River). Nothing if the assets are missing.
+        /// </summary>
+        static void LotusOnStem(Transform root, string id, Vector3 foot, float yaw, float scale)
+        {
+            bool bud = id == "plant_lotus_bud";
+            float height = (bud ? 2.42f : 2.7f) * scale;
+            // one parent for both, so a WindSway on the group moves the plant as one (it turns its children)
+            var plant = new GameObject(bud ? "lotus_bud" : "lotus_flower").transform;
+            plant.SetParent(root, false);
+            plant.SetPositionAndRotation(foot, Quaternion.Euler(0f, yaw, 0f));
+            var stem = Prop(plant, "plant_lotus_stem", foot, yaw, 1f);
+            var head = Prop(plant, id, foot + Vector3.up * height, yaw, 1f);
+            if (head == null) { Object.DestroyImmediate(plant.gameObject); return; }
+            // the head is 1 m across (the bud 0.85): a flower a little wider than the stem is tall is too big; about half
+            head.transform.localScale = Vector3.one * (bud ? 0.75f : 1.15f) * scale * 1.2f;
+            string matPath = RiverLook.Dir + "/" + (bud ? "bud" : "flower") + ".mat";
+            if (AssetDatabase.LoadAssetAtPath<Material>(matPath) == null) RiverLook.Setup();
+            var headMat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (headMat != null) foreach (var r in head.GetComponentsInChildren<Renderer>()) r.sharedMaterial = headMat;
+            if (stem != null)
+            {
+                float w = 0.03f + 0.012f * scale * 1.2f;
+                stem.transform.localScale = new Vector3(w, height, w);
+                var stemMat = AssetDatabase.LoadAssetAtPath<Material>(RiverLook.Dir + "/stem_dark.mat");
+                if (stemMat != null) foreach (var r in stem.GetComponentsInChildren<Renderer>()) r.sharedMaterial = stemMat;
+            }
+        }
+
+        /// <summary>
         /// A climbing vine (plant_vine, two variants), its foot at `foot` on the floor against a wall, facing `front`
         /// (into the room). Only to look at: no collider. Nothing if the asset has not been generated.
         /// </summary>
@@ -754,6 +786,8 @@ namespace Lulu.EditorTools
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var root = GB.Group("River");
+            // the flat-paint materials of the Blender river (Docs/RIVER_PORT_PLAN.md): RiverLife and Thicket load them
+            RiverLook.Setup();
             // The course is RiverCourse (DECISIONS 2026-11-11, LULU-river.jpg): a narrow stream winding under lotus
             // leaves for the rowing stretch, opening into the wide straight river for the ride. Same Z range as before.
             float z0 = RiverCourse.StartZ, z1 = RiverCourse.EndZ, len = z1 - z0, zc = (z0 + z1) * 0.5f;
@@ -770,6 +804,25 @@ namespace Lulu.EditorTools
                 ? WaterMat("river", new Color(0.88f, 0.98f, 0.97f, 1f), new Color(0.04f, 0.42f, 0.60f, 1f), 0.55f, 0.5f, 0.6f, 0.5f)
                 : GB.M(new Color(0.36f, 0.66f, 0.6f, 0.78f), 0.9f, null, true);
             if (waterMat.HasProperty("_Clarity")) { waterMat.SetFloat("_Clarity", 3.2f); waterMat.SetFloat("_Caustics", 1.1f); waterMat.SetFloat("_RippleAmount", 0.3f); waterMat.SetColor("_InShadow", new Color(0.56f, 0.74f, 0.90f)); EditorUtility.SetDirty(waterMat); }
+            // The Blender river's painted water (2026-11-14, Docs/RIVER_PORT_PLAN.md; scene_layers.py LOOK block, "the water"):
+            // milky turquoise, paler strokes along the stream, soft clouds, deeper along the bank, pale streaks across,
+            // the stems' dark under the surface. No reflection and no grain yet (stage 2).
+            if (waterMat.HasProperty("_Painted"))
+            {
+                waterMat.SetFloat("_Painted", 1f);
+                waterMat.SetColor("_PaintBase", new Color(0.78f, 0.93f, 0.89f));
+                waterMat.SetColor("_PaintStroke", new Color(0.88f, 0.97f, 0.95f));
+                waterMat.SetColor("_PaintDeep", new Color(0.42f, 0.72f, 0.66f));
+                waterMat.SetFloat("_Strokes", 0.9f); waterMat.SetFloat("_StrokeThr", 0.6f); waterMat.SetFloat("_StrokeStretch", 4f);
+                waterMat.SetFloat("_Cloud", 0.2f); waterMat.SetFloat("_CloudSize", 9f); waterMat.SetFloat("_CloudFar", 40f);
+                waterMat.SetFloat("_ShoreDeep", 0.2f); waterMat.SetFloat("_ShoreDepth", 1.2f);
+                waterMat.SetFloat("_Streaks", 0.25f); waterMat.SetFloat("_StreakThr", 0.62f); waterMat.SetVector("_StreakLen", new Vector4(8f, 0.6f, 0f, 0f));
+                waterMat.SetFloat("_DarkThrough", 0.6f); waterMat.SetColor("_DarkColour", new Color(0.05f, 0.24f, 0.18f)); waterMat.SetFloat("_DarkFade", 1.2f);
+                waterMat.SetFloat("_ScreenMatch", 0f);         // (PostFX switches the tonemapper off on the river instead)
+                // into the pool it goes back to the clear water, so it meets the disc's water without a line
+                waterMat.SetVector("_PaintFadeZ", new Vector4(RiverCourse.PoolZ + 5f, RiverCourse.EndZ - 2f, 0f, 0f));
+                EditorUtility.SetDirty(waterMat);
+            }
             // one valley floor: the bed where the stream runs, banks everywhere else, a shore that can be walked up
             // moss: a purer, deeper green than the grey-green it was, so its shade goes dark and its lit patches glow
             var valley = GB.Ground(root, "river_valley", RiverCourse.GroundHeight, -80, 80, z0, z1, 1f, new Color(0.36f, 0.58f, 0.20f));
@@ -798,8 +851,39 @@ namespace Lulu.EditorTools
                 groundMat.SetColor("_Earth", new Color(0.58f, 0.34f, 0.24f));
                 groundMat.SetColor("_Grass", new Color(0.30f, 0.58f, 0.24f));
                 groundMat.SetColor("_GrassLow", new Color(0.50f, 0.64f, 0.26f));
+                // The Blender river's bank (2026-11-14; scene_layers.py ground_material(), LOOK block BANK_*): blocks of wet
+                // mud, ochre earth and two mosses by distance from the shore line, unlit; the bed painted the water's colour.
+                if (groundMat.HasProperty("_Painted"))
+                {
+                    groundMat.SetFloat("_Painted", 1f);
+                    groundMat.SetColor("_BankMud", new Color(0.33f, 0.24f, 0.18f));
+                    groundMat.SetColor("_BankEarth", new Color(0.76f, 0.60f, 0.30f));
+                    groundMat.SetColor("_BankMossA", new Color(0.23f, 0.42f, 0.33f));
+                    groundMat.SetColor("_BankMossB", new Color(0.56f, 0.72f, 0.41f));
+                    groundMat.SetFloat("_MudW", 0.9f); groundMat.SetFloat("_EarthW", 1.7f); groundMat.SetFloat("_Fray", 1.4f);
+                    groundMat.SetFloat("_Block", 0.55f); groundMat.SetFloat("_MossScale", 0.32f);
+                    groundMat.SetFloat("_EarthPatch", 0.72f); groundMat.SetFloat("_Tongue", 0.5f);
+                    groundMat.SetColor("_UnderColour", new Color(0.78f, 0.93f, 0.89f));
+                    groundMat.SetFloat("_Unlit", 1f); groundMat.SetFloat("_ScreenMatch", 0f);
+                    groundMat.SetFloat("_AirMax", 1f);
+                }
                 EditorUtility.SetDirty(groundMat);
                 valley.GetComponent<Renderer>().sharedMaterial = groundMat;
+            }
+            // metres past the shore line at every vertex of the valley (UV1.x), for the painted bank: the shader cannot
+            // know where the stream runs, the course can (RiverCourse.SideWidth on the side the vertex is on)
+            {
+                var mesh = valley.GetComponent<MeshFilter>().sharedMesh;
+                var vs = mesh.vertices;
+                var shore = new Vector2[vs.Length];
+                for (int k = 0; k < vs.Length; k++)
+                {
+                    float across = (vs[k].x - RiverCourse.CenterX(vs[k].z)) * RiverCourse.Tangent(vs[k].z).z;
+                    shore[k] = new Vector2(Mathf.Abs(across) - RiverCourse.SideWidth(vs[k].z, across < 0f ? -1 : 1), 0f);
+                }
+                mesh.uv2 = shore;
+                EditorUtility.SetDirty(mesh);
+                AssetDatabase.SaveAssets();
             }
             // the water is one sheet under the whole valley; it only shows where the bed is lower than it.
             // Walkable at its surface: only reachable from the dock (the gates below) or in explore mode
@@ -864,7 +948,7 @@ namespace Lulu.EditorTools
                 Vector3 inWater = new Vector3(at.x, Mathf.Min(RiverCourse.WaterY - 0.2f, RiverCourse.GroundHeight(at.x, at.z)), at.z);     // standing on the bed: the water is clear
                 switch (i % 6)
                 {
-                    case 0: Prop(root, "plant_lotus_flower", inWater, i * 47f, 0.75f); break;
+                    case 0: LotusOnStem(root, "plant_lotus_flower", inWater, i * 47f, 0.75f); break;
                     case 2:
                         var fish = Prop(root, "prop_fish", new Vector3(at.x, RiverCourse.WaterY, at.z), i * 60f, 1f);
                         if (fish != null) fish.AddComponent<FishLeap>();
@@ -874,7 +958,7 @@ namespace Lulu.EditorTools
                         Prop(root, "plant_cattail", inWater + new Vector3(0.25f, 0f, 0.2f), i * 21f, 0.95f);
                         Prop(root, "plant_cattail_b", inWater + new Vector3(-0.3f, 0f, -0.15f), i * 77f, 0.85f);
                         break;
-                    case 5: Prop(root, "plant_lotus_bud", inWater, i * 51f, 0.8f); break;
+                    case 5: LotusOnStem(root, "plant_lotus_bud", inWater, i * 51f, 0.8f); break;
                 }
             }
             for (int i = 0; i < 6; i++)
@@ -1051,7 +1135,7 @@ namespace Lulu.EditorTools
                 Vector3 foot = new Vector3(ox, RiverCourse.WaterY - 0.05f, oz);
                 int kind = i % 10;
                 if (kind < 6) Prop(pond, leafIds[i % 3], foot, OR(0f, 360f), OR(0.14f, 0.5f));          // 0.7–2.5 m: knee high to over his head
-                else if (kind < 8) Prop(pond, i % 4 == 0 ? "plant_lotus_bud" : "plant_lotus_flower", foot, OR(0f, 360f), OR(0.45f, 0.9f));
+                else if (kind < 8) LotusOnStem(pond, i % 4 == 0 ? "plant_lotus_bud" : "plant_lotus_flower", foot, OR(0f, 360f), OR(0.45f, 0.9f));
                 else Prop(pond, i % 3 == 0 ? "plant_cattail_b" : "plant_cattail", foot, OR(0f, 360f), OR(0.8f, 1.3f));
             }
             // the frame of the arrival shot (Chapter4Hall: the camera stands at landing + (2.5, 3.3, -15))
@@ -1059,7 +1143,7 @@ namespace Lulu.EditorTools
             Prop(pond, "plant_lotus_leaf_c", new Vector3(8.2f, RiverCourse.WaterY - 0.05f, 1664.5f), 200f, 0.72f);
             Prop(pond, "plant_cattail", new Vector3(6.4f, RiverCourse.WaterY - 0.05f, 1662.2f), 0f, 1.25f);
             Prop(pond, "plant_cattail_b", new Vector3(-6.2f, RiverCourse.WaterY - 0.05f, 1662.8f), 90f, 1.2f);
-            Prop(pond, "plant_lotus_flower", new Vector3(-3.9f, RiverCourse.WaterY - 0.05f, 1665.5f), 130f, 0.8f);
+            LotusOnStem(pond, "plant_lotus_flower", new Vector3(-3.9f, RiverCourse.WaterY - 0.05f, 1665.5f), 130f, 0.8f);
 
             // where the river spills onto the disc: the last lotus pads and a little green
             var padMat = GB.M(new Color(0.5f, 0.7f, 0.34f), 0.2f);

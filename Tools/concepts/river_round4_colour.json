@@ -1,0 +1,49 @@
+{
+  "model": "gemini-3-pro-image",
+  "aspect": "16:9",
+  "size": "1K",
+  "out": "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/river/round_4_colour",
+  "style": "TASK: recolour the CANVAS. The first reference image is the CANVAS: a flat-painted 3D render of a stream under giant lotus leaves, seen from behind a small wooden boat. Your picture must be the CANVAS exactly: the same camera, every leaf, stem, flower, bud, lily pad, the boat, the child and the dog in the same place with the same outline, the same flat shapes with thin pale veins. Trace it. Do not add, remove, move or redraw anything, and do not add texture, gradients, glow, rays, haze, outlines or particles. Change ONLY the colours, as described under PALETTE below. Keep the manner flat: each shape one matte colour with two or three values.\n\nAVOID: photorealism, PBR materials, glossy plastic, lens flare, film grain, dust specks, floating particles, sparkles, noise texture, hard black outlines, text, logos, watermarks, UI, borders, frames.\n\nFORMAT: 16:9 wide frame.",
+  "shots": [
+    {
+      "id": "01_anchor_palette",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/river/current_boat.png", "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_river_final.png"],
+      "prompt": "PALETTE: take the colours of the second reference image (a painting; use only its colours, nothing of its composition). Sunlit leaves a soft warm yellow-green, like lime mixed with a little cream, not neon; middle leaves a clear sage green; near leaves in shade a deep slate blue-green; stems dark teal; water a soft turquoise with paler strokes; banks dark umber mud, ochre earth and olive moss; flowers cream at the heart and coral at the tips; sky a pale blue-green."
+    },
+    {
+      "id": "02_yellow_to_blue_depth",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/river/current_boat.png", "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/river/round_1/05_cool_blue_depth.jpg"],
+      "prompt": "PALETTE: take the colours of the second reference image (a painting; use only its colours, nothing of its composition). The leaves nearest the sun are a rich golden yellow-green and emerald; layer by layer into the distance the leaves go to teal, then to cerulean and deep blue, each layer one flat colour; the far end of the stream is blue. Near leaves in shade are deep blue-teal. Water bright turquoise. Flowers cream and coral. The warm notes are only the boat and the flowers."
+    },
+    {
+      "id": "03_deep_emerald_sunlit",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/river/current_boat.png", "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/river/round_1/01_base_soft_bank.jpg"],
+      "prompt": "PALETTE: take the colours of the second reference image (a painting; use only its colours, nothing of its composition). A deep, rich forest palette: near leaves dark emerald and deep blue-green, middle leaves a full saturated green, the sunlit leaves a glowing fresh green going to pale yellow-green only at the very top where the light comes through. Water a clear aquamarine, a little green. Banks warm ochre and moss. Flowers cream and soft coral. Sky nearly white."
+    },
+    {
+      "id": "04_cool_blue_green",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/river/current_boat.png"],
+      "prompt": "PALETTE: cool and fresh, with almost no yellow. Sunlit leaves a light mint and spring green; middle leaves jade and teal; near leaves in shade deep ultramarine-teal and navy green. Water a clear pale aqua going to blue in the shade. Banks grey-brown mud and blue-green moss. Flowers white at the heart and rose pink at the tips. Sky pale sky blue."
+    },
+    {
+      "id": "05_warm_golden",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/river/current_boat.png"],
+      "prompt": "PALETTE: warm, late-afternoon gold. Sunlit leaves golden yellow and warm chartreuse; middle leaves olive and warm green; near leaves in shade a deep warm bottle green going to brown-green. Water a warm jade green with golden strokes. Banks orange ochre, sienna and golden moss. Flowers cream and warm apricot-orange. Sky a pale warm cream-yellow."
+    },
+    {
+      "id": "06_soft_pastel_gouache",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/river/current_boat.png"],
+      "prompt": "PALETTE: soft, chalky, low-saturation gouache, like colours mixed with white. Sunlit leaves pale pistachio and cream-green; middle leaves soft sage and celadon; near leaves in shade a muted grey-teal, not very dark. Water a milky pale turquoise. Banks pale sand and soft olive. Flowers ivory and dusty pink. Sky off-white. Gentle contrast overall."
+    },
+    {
+      "id": "07_jewel_saturated",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/river/current_boat.png"],
+      "prompt": "PALETTE: strong, saturated jewel colours with high contrast. Sunlit leaves vivid lime and bright emerald; middle leaves strong viridian; near leaves in shade very deep peacock blue-green, almost black-teal. Water an intense turquoise with white-aqua strokes. Banks deep red-brown and vivid moss green. Flowers hot coral and cream. Sky a clear light cyan."
+    },
+    {
+      "id": "08_rich_violet_shadows",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/river/current_boat.png", "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_river2_4_palette.jpg"],
+      "prompt": "PALETTE: take the colours of the second reference image (a painting; use only its colours, nothing of its composition): a rich, many-coloured palette. Sunlit leaves pale mint, aqua and soft yellow-green; middle leaves teal and blue-green; near leaves in shade deep violet-blue and indigo instead of dark green; stems dark plum. Water turquoise with strokes of pink and lilac reflected light. Banks coral-orange and warm red earth with olive moss. Flowers magenta-pink, coral and cream. Sky pale pink-white."
+    }
+  ]
+}

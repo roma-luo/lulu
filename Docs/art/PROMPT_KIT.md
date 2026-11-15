@@ -13,6 +13,32 @@
 
 ```
 STYLE: painterly digital illustration in the manner of a picture book, opaque gouache and
+body-colour watercolour, flat and graphic. Every object is one large flat shape of matte colour
+with only two or three values inside it, with crisp edges that show a little dry brush, almost
+like cut paper. Fine detail is drawn as thin pale lines on the flat shape (the veins of a leaf),
+never modelled. Hardly any shading of form, no soft airbrushed gradients, no glow, no light rays,
+no haze effects: depth comes from overlap and from clear colour steps between layers. Matte
+surfaces, no specular highlights, no photorealism, no 3D-render look. Large simple shapes,
+softened corners. Bright, saturated but harmonious colour, with at most two small accent colours.
+Deep, pure darks, never grey. Sacred, meditative, quiet mood. Emotion carried by a few shapes and
+colours, not by piled-up detail.
+```
+
+**画风样本（2026-11-14 起，每条提示词都带）：** 把 `Docs/art/reference/target_river_final.png` 当参考图传进去，并在提示词最前面写：
+
+```
+STYLE SAMPLE: the reference image named as the style sample shows the manner to paint in: its
+flat shapes, its crisp dry-brush edges, its two or three values per shape, its thin pale lines.
+Take only its brushwork and its way of using colour. Do NOT copy its composition, its subject,
+its leaves, its flower or its palette unless the text below asks for them.
+```
+
+不这么写，模型会连构图一起抄（河的第 3 轮，6 张里 5 张照抄，见 `../../01_source/generated/scenes/river/round_3/scores.md`）。别的场景有了自己的锚点图以后，那个场景改用自己的锚点图当样本。
+
+上一版风格块（到 2026-11-14 为止，河的三轮概念图和荷花设定图用的）：
+
+```
+STYLE: painterly digital illustration in the manner of a picture book, opaque gouache and
 body-colour watercolour. Flat, confident brush shapes with visible dry-brush edges. Three to five
 clear value steps, no smooth airbrushed gradients. Matte surfaces, no specular highlights, no
 photorealism, no 3D-render look. Stylised low-poly sense of form: large simple planes, softened
@@ -125,6 +151,7 @@ FORMAT: 1:1 square.
 - `python Tools/gemini_image.py --batch Tools/concepts/<场景>_round<N>.json`
 - 用 `python Tools/contact_sheet.py` 把这一轮拼成一张带编号的联系表。
 - 出图前按 `CLAUDE.md` §0.4 报这一轮的张数和预计花费。
+- **分辨率：打分用的图一律 1K**（Roma 2026-11-14）。批量文件里不写 `size`，或者写 `"size": "1K"`；`gemini_image.py` 不指定时默认就是 1K。**只有 Roma 选定的那一张才出 2K**：把选定的 1K 图当参考图传进去（`--ref`），提示词用原来那条，加一句 `Reproduce the reference image faithfully at higher resolution; keep the composition, shapes and colours unchanged.`，`--size 2K`。出来以后和 1K 那张并排看，构图或颜色变了就重出，不要把变了样的图当成 Roma 选的那张。单个资产的设定图也是 1K，图生 3D 用 1K 就够。
 
 **怎么打分**（`CLAUDE.md` §8 第 2 步）：
 
@@ -132,7 +159,7 @@ FORMAT: 1:1 square.
 2. 把联系表给 Roma，请他给每张打 1 到 5 分，愿意的话每张说一句。
 3. 把他的分和话记进 `scores.md`。和你的分差 2 分以上的，记进 `TASTE.md` 第 6 节。
 4. 下一轮从他打分最高的一两张出发，按他的话改，其余方向放弃。
-5. 直到他说「可以了」。那张图就是这个场景的目标图和锚点图。
+5. 直到他说「可以了」。把那张图按上面的办法出一张 2K，2K 那张就是这个场景的目标图和锚点图。
 
 `scores.md` 的格式：
 
@@ -147,3 +174,5 @@ FORMAT: 1:1 square.
 | 日期 | 改了什么 | 为什么 |
 | --- | --- | --- |
 | 2026-11-14 | 第一版 | 按 Roma 的美学总纲、`STYLE.md` 第 4 节、`TASTE.md` 写成，未经出图验证 |
+| 2026-11-14 | **已改**（同一天晚些时候）：第 1 节的风格块换成扁平画法，加了「画风样本」一段；旧风格块留在第 1 节末尾。原因：Roma 看了换上生成荷花的 Blender 河，说「看起来不错，继续」，我把它当作下面这条待办的条件满足了。去掉的词：`Three to five clear value steps`（改成两三个）、`Stylised low-poly sense of form: large simple planes`（改成 large simple shapes，不提体积）、`held inside one colour family`（他接受黄绿到蓝的跨度，`TASTE.md` 第 6 节）、`shadows tinted by the sky`。想改回来：把旧风格块挪回去 | 见下一行 |
+| 2026-11-14 | 待办的原文（已完成，留作记录）：把第 1 节的风格块改成扁平画法，用到所有场景以后的出图上（场景概念图和资产设定图） | Roma：「这个扁平效果要是 blender 模型也好的话，也 apply 到别的图上（后续的生成），先做个记录」。**条件**：Blender 里的河做出扁平效果，Roma 看过说好。条件满足之前风格块不动。到时候要做的：① 风格块里加扁平的写法（现成的一版在 `Tools/concepts/river_round3.json` 的 `THE MANNER` 一段：每个形一大块哑光平色、里面两三个明度、边缘清楚带一点干笔触、叶脉是细的浅色线、不塑体积、不要渐变、光柱和雾都不要），去掉和它冲突的词；② 每个场景出图时把 `Docs/art/reference/target_river_final.png` 当画风样本传进去，并明说只取笔触和颜色、不取构图（不这么写模型会连构图一起抄，见 `01_source/generated/scenes/river/round_3/scores.md`）；③ 在这张表里记一行「已改」 |

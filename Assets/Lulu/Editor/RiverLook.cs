@@ -1,0 +1,217 @@
+using UnityEditor;
+using UnityEngine;
+
+namespace Lulu.EditorTools
+{
+    /// <summary>
+    /// The river's flat-paint materials, from the Blender river's LOOK block (Tools/blender/river/scene_layers.py;
+    /// Docs/RIVER_PORT_PLAN.md). This file is where those numbers live on the Unity side: change them here and run
+    /// it (or rebuild the river, which calls it). Every colour is written as on screen (sRGB), like the LOOK block.
+    ///   Assets/Lulu/Resources/Materials/River/leaf_{near,low,mid,tall,far,pad,old}.mat   (Lulu/Leaf)
+    ///   .../stem.mat, stem_dark.mat, stem_old.mat, flower.mat, bud.mat, seed.mat, grass.mat, fish_0..3.mat (Lulu/Flat)
+    /// They are in Resources so the shaders and their instanced variants are in a build (RiverLife and Thicket load
+    /// them by name; CLAUDE.md §4: instanced drawing needs instancing on in a material the build keeps).
+    /// Batch: -executeMethod Lulu.EditorTools.RiverLook.Setup
+    /// </summary>
+    public static class RiverLook
+    {
+        public const string Dir = "Assets/Lulu/Resources/Materials/River";
+
+        static Color C(float r, float g, float b) => new Color(r, g, b, 1f);
+
+        // ---------------------------------------------------------------- the LOOK block, per layer
+        // FLAT_TONES: each leaf's own tone (one of these, per leaf)
+        static readonly (string layer, Color[] own, Color deep, Color light, float washLayer, Color[] pal, float vein,
+                         float rimW, float rimS, Color rimC, bool main)[] Layers =
+        {
+            ("near", new[] { C(0.07f, 0.29f, 0.21f), C(0.10f, 0.33f, 0.24f), C(0.05f, 0.27f, 0.18f) },
+                C(0.03f, 0.22f, 0.16f), C(0.11f, 0.38f, 0.28f), 0.25f,
+                new[] { C(0.03f, 0.22f, 0.16f), C(0.05f, 0.27f, 0.21f), C(0.08f, 0.32f, 0.25f), C(0.06f, 0.30f, 0.25f) },
+                0.3f, 0.5f, 0.4f, C(0.14f, 0.42f, 0.30f), false),
+            ("low", new[] { C(0.16f, 0.60f, 0.53f), C(0.19f, 0.64f, 0.53f), C(0.14f, 0.56f, 0.50f), C(0.20f, 0.62f, 0.48f) },
+                C(0.10f, 0.48f, 0.42f), C(0.27f, 0.77f, 0.56f), 1.0f,
+                new[] { C(0.06f, 0.44f, 0.42f), C(0.12f, 0.56f, 0.54f), C(0.18f, 0.64f, 0.56f), C(0.24f, 0.76f, 0.58f), C(0.30f, 0.74f, 0.48f) },
+                0.45f, 0.8f, 0.8f, C(0.40f, 0.84f, 0.56f), true),
+            ("mid", new[] { C(0.27f, 0.76f, 0.56f), C(0.21f, 0.65f, 0.54f), C(0.30f, 0.78f, 0.50f), C(0.24f, 0.70f, 0.58f) },
+                C(0.14f, 0.58f, 0.48f), C(0.46f, 0.85f, 0.44f), 1.0f,
+                new[] { C(0.12f, 0.56f, 0.55f), C(0.18f, 0.63f, 0.56f), C(0.24f, 0.77f, 0.58f), C(0.36f, 0.79f, 0.47f), C(0.52f, 0.86f, 0.38f) },
+                0.6f, 1.5f, 1.1f, C(0.62f, 0.92f, 0.52f), true),
+            ("tall", new[] { C(0.44f, 0.84f, 0.34f), C(0.52f, 0.87f, 0.38f), C(0.40f, 0.82f, 0.40f), C(0.60f, 0.89f, 0.40f) },
+                C(0.30f, 0.74f, 0.44f), C(0.74f, 0.92f, 0.46f), 0.9f,
+                new[] { C(0.32f, 0.76f, 0.42f), C(0.45f, 0.87f, 0.33f), C(0.52f, 0.87f, 0.31f), C(0.61f, 0.88f, 0.37f), C(0.76f, 0.92f, 0.50f), C(0.86f, 0.97f, 0.60f) },
+                0.6f, 2.8f, 1.5f, C(0.93f, 0.98f, 0.56f), true),
+            ("far", new[] { C(0.07f, 0.30f, 0.20f), C(0.09f, 0.34f, 0.22f), C(0.05f, 0.27f, 0.18f), C(0.10f, 0.36f, 0.25f) },
+                C(0.04f, 0.24f, 0.16f), C(0.12f, 0.40f, 0.26f), 0.4f,
+                new[] { C(0.04f, 0.24f, 0.16f), C(0.07f, 0.30f, 0.21f), C(0.09f, 0.34f, 0.26f), C(0.06f, 0.28f, 0.24f) },
+                0.35f, 0.6f, 0.4f, C(0.16f, 0.46f, 0.32f), false),
+            // the pads take PAD_PALETTE (wash() replaces the layer's palette with it in full)
+            ("pad", new[] { C(0.62f, 0.78f, 0.42f), C(0.68f, 0.82f, 0.44f), C(0.74f, 0.86f, 0.46f), C(0.58f, 0.76f, 0.44f) },
+                C(0.56f, 0.74f, 0.40f), C(0.80f, 0.90f, 0.48f), 1.0f,
+                new[] { C(0.50f, 0.66f, 0.36f), C(0.60f, 0.75f, 0.42f), C(0.70f, 0.86f, 0.46f), C(0.78f, 0.90f, 0.50f), C(0.80f, 0.78f, 0.42f), C(0.86f, 0.80f, 0.44f) },
+                0.6f, 2.0f, 1.3f, C(0.90f, 0.94f, 0.55f), false),
+        };
+        // the old leaves, rust gone ochre and hanging: one flat tone, no grade (OLD through C() shows as these)
+        static readonly Color[] OldTones = { C(0.45f, 0.34f, 0.07f), C(0.34f, 0.27f, 0.06f), C(0.54f, 0.42f, 0.11f) };
+
+        // shared numbers (the LOOK block's names)
+        const float WASH = 0.9f, WASH_REPLACE = 0.2f, WASH_TEXTURE = 0.05f, VEIN = 0.3f, RIM_LIGHT = 0.55f, RIM_LIGHT_W = 0.07f, WASH_DEEP_PULL = 0.6f;
+        static readonly Color WASH_DEEP_TEAL = C(0.13f, 0.57f, 0.52f);
+        // Blender axes (x, y downstream, z up) -> Unity (x, y up, z downstream)
+        static readonly Vector4 LEAF_LIGHT_DIR = new Vector4(-0.18f, 0.9f, 0.86f, 0f), WASH_MAIN_DIR = new Vector4(0f, 1f, 0.4f, 0f);
+
+        // stems (FLAT_TONES["STEM"]): two ochre, two dark; the old leaves' brown
+        static readonly Color[] StemTones = { C(0.57f, 0.68f, 0.31f), C(0.15f, 0.37f, 0.27f), C(0.10f, 0.30f, 0.22f), C(0.62f, 0.72f, 0.34f) };
+        static readonly Color StemDark = C(0.15f, 0.37f, 0.27f), StemOld = C(0.45f, 0.40f, 0.22f);
+        // the generated heads: what prep_lotus_flower.py painted, and what the scene shows (FLOWER_*)
+        static readonly Color AssetInner = C(1.0f, 0.95f, 0.82f), AssetOuter = C(0.96f, 0.60f, 0.48f), AssetHeart = C(0.98f, 0.84f, 0.36f);
+        static readonly Color FlowerInner = C(1.0f, 0.95f, 0.82f), FlowerOuter = C(0.98f, 0.70f, 0.58f), FlowerHeart = C(0.98f, 0.84f, 0.36f);
+        const float FLOWER_TIP_OUTER = 0.5f;
+        // GOLDFISH_COLOURS (body colours; the orange-and-white pattern is not drawn yet: stage 3)
+        static readonly Color[] FishColours = { C(0.95f, 0.50f, 0.18f), C(0.90f, 0.38f, 0.14f), C(0.95f, 0.52f, 0.20f), C(0.97f, 0.92f, 0.82f) };
+        static readonly Color WATER = C(0.78f, 0.93f, 0.89f);
+
+        [MenuItem("Lulu/Art/River Look (materials)")]
+        public static void Setup()
+        {
+            GB.Dir(Dir);
+            var leaf = Shader.Find("Lulu/Leaf");
+            var flat = Shader.Find("Lulu/Flat");
+            if (leaf == null || flat == null) { Debug.LogError("[Lulu] RiverLook: Lulu/Leaf or Lulu/Flat not found"); return; }
+
+            foreach (var L in Layers)
+            {
+                var m = Mat("leaf_" + L.layer, leaf);
+                for (int i = 0; i < 4; i++) m.SetColor("_Own" + i, L.own[Mathf.Min(i, L.own.Length - 1)]);
+                m.SetFloat("_OwnCount", L.own.Length);
+                m.SetFloat("_Grade", 0.9f);
+                m.SetColor("_Deep", L.deep); m.SetColor("_Light", L.light);
+                m.SetFloat("_Soft", 0.11f); m.SetFloat("_Radial", 1f); m.SetFloat("_Side", 0.55f); m.SetFloat("_SideVary", 0.7f);
+                m.SetVector("_LightDir", LEAF_LIGHT_DIR); m.SetFloat("_DirJitter", 0.6f);
+                m.SetFloat("_Noise", 0.33f); m.SetFloat("_NoiseScale", 1.6f); m.SetFloat("_Shift", 0.3f);
+                m.SetFloat("_DarkAt", 0.35f); m.SetFloat("_LightAt", 0.85f);
+                bool pad = L.layer == "pad";
+                m.SetFloat("_Wash", pad ? 1f : WASH * L.washLayer);
+                m.SetFloat("_Replace", Mathf.Min(1f, WASH_REPLACE * L.washLayer));
+                m.SetFloat("_Warp", pad ? 0.3f : 0.18f); m.SetFloat("_WarpScale", 1.5f);
+                m.SetFloat("_Hard", 0.05f); m.SetFloat("_Bleed", 0.75f);
+                m.SetFloat("_Fans", 7f); m.SetFloat("_FanFill", pad ? 0.55f : 0.35f); m.SetVector("_FanReach", new Vector4(0.55f, 1f, 0f, 0f));
+                m.SetFloat("_Ring", 0.8f); m.SetFloat("_RingR", 0.42f);
+                m.SetFloat("_Stroke", pad ? 1f : 0.6f); m.SetFloat("_StrokeW", 0.55f); m.SetFloat("_Ragged", 0.5f);
+                m.SetFloat("_Hue", 0.02f); m.SetFloat("_HueGreen", 1f);
+                m.SetColor("_Warm", pad ? C(0.84f, 0.78f, 0.40f) : C(0.76f, 0.64f, 0.28f));
+                m.SetFloat("_WarmShare", pad ? 0.3f : 0.07f);
+                var pal = (Color[])L.pal.Clone();
+                if (!pad) pal[0] = Color.Lerp(pal[0], WASH_DEEP_TEAL, WASH_DEEP_PULL);     // (the pads' own palette is not pulled)
+                m.SetFloat("_PalCount", pal.Length);
+                for (int i = 0; i < 6; i++) m.SetColor("_Pal" + i, pal[Mathf.Min(i, pal.Length - 1)]);
+                m.SetFloat("_Main", L.main ? 0.9f : 0f); m.SetFloat("_MainShare", 0.85f); m.SetVector("_MainDir", WASH_MAIN_DIR);
+                m.SetFloat("_MainTurn", 0.08f); m.SetFloat("_MainW", 0.13f); m.SetFloat("_MainHard", 0.04f); m.SetFloat("_MainBleed", 0.7f);
+                m.SetFloat("_MainReach", 0.75f); m.SetFloat("_MainFade", 0.3f); m.SetFloat("_MainDim", 0.45f);
+                m.SetFloat("_Texture", WASH_TEXTURE * L.washLayer); m.SetVector("_TextureScale", new Vector4(5f, 1.2f, 0f, 0f));
+                m.SetFloat("_Vein", L.vein * VEIN); m.SetFloat("_VeinFine", 0.2f); m.SetFloat("_UnderVein", 0.7f * 0.3f);
+                m.SetFloat("_Navel", -0.5f); m.SetFloat("_RimThin", 0.25f);
+                m.SetFloat("_RimLight", Mathf.Min(1f, RIM_LIGHT * L.washLayer * L.rimS)); m.SetFloat("_RimW", RIM_LIGHT_W * L.rimW);
+                m.SetFloat("_RimFrom", -0.3f); m.SetFloat("_RimGaps", 0.2f); m.SetColor("_RimColour", L.rimC); m.SetFloat("_RimUnder", 0.8f);
+                Finish(m);
+            }
+            {
+                var m = Mat("leaf_old", leaf);
+                for (int i = 0; i < 4; i++) m.SetColor("_Own" + i, OldTones[Mathf.Min(i, OldTones.Length - 1)]);
+                m.SetFloat("_OwnCount", OldTones.Length);
+                m.SetFloat("_Grade", 0f); m.SetFloat("_Wash", 0f); m.SetFloat("_Texture", 0f); m.SetFloat("_RimLight", 0f);
+                m.SetFloat("_Vein", 0.5f * VEIN); m.SetFloat("_VeinFine", 0.2f); m.SetFloat("_UnderVein", 0.7f);
+                m.SetFloat("_Navel", 0.8f); m.SetFloat("_RimThin", 0.5f);
+                Finish(m);
+            }
+
+            // stems: the S is bent in the shader (scene_layers.stem(): one bow of 0.09 x its length, one of 0.035 against it)
+            System.Action<Material, Color[]> stem = (m, tones) =>
+            {
+                m.SetColor("_BaseColor", Color.white); m.SetFloat("_VColour", 0f); m.SetFloat("_Remap", 0f);
+                m.SetFloat("_ToneCount", tones.Length);
+                for (int i = 0; i < 4; i++) m.SetColor("_Tone" + i, tones[Mathf.Min(i, tones.Length - 1)]);
+                m.SetFloat("_Bow", 0.09f); m.SetFloat("_Bow2", 0.035f);
+                Finish(m);
+            };
+            stem(Mat("stem", flat), StemTones);
+            stem(Mat("stem_dark", flat), new[] { StemDark });
+            stem(Mat("stem_old", flat), new[] { StemOld });
+
+            {
+                var m = Mat("flower", flat);
+                m.SetColor("_BaseColor", Color.white); m.SetFloat("_ToneCount", 0f); m.SetFloat("_Bow", 0f); m.SetFloat("_Bow2", 0f);
+                m.SetFloat("_Remap", 1f);
+                m.SetColor("_KeyA", AssetInner); m.SetColor("_KeyB", AssetOuter); m.SetColor("_KeyC", AssetHeart);
+                m.SetColor("_OutA", FlowerInner); m.SetColor("_OutB", FlowerOuter); m.SetColor("_OutC", FlowerHeart);
+                m.SetColor("_TipColour", FlowerOuter); m.SetFloat("_TipAmount", FLOWER_TIP_OUTER);
+                m.SetFloat("_TipFrom", 0.35f); m.SetFloat("_TipTo", 1f);
+                m.SetFloat("_TipLen", TipLength("plant_lotus_flower", 0.7f));
+                Finish(m);
+            }
+            {
+                // the bud's own colours are near the scene's (BUD_BODY 1.0, 0.88, 0.74 against the asset's 1.0, 0.94, 0.80)
+                var m = Mat("bud", flat);
+                m.SetColor("_BaseColor", C(1f, 0.95f, 0.93f)); m.SetFloat("_VColour", 1f); m.SetFloat("_Remap", 0f);
+                m.SetFloat("_ToneCount", 0f); m.SetFloat("_Bow", 0f); m.SetFloat("_Bow2", 0f);
+                Finish(m);
+            }
+            {
+                var m = Mat("seed", flat);        // painted with SEED_BODY / RIM / SEED already
+                m.SetColor("_BaseColor", Color.white); m.SetFloat("_VColour", 1f); m.SetFloat("_Remap", 0f);
+                m.SetFloat("_ToneCount", 0f); m.SetFloat("_Bow", 0f); m.SetFloat("_Bow2", 0f);
+                Finish(m);
+            }
+            {
+                var m = Mat("grass", flat);       // the old grass model's own vertex colours, a little towards the moss
+                m.SetColor("_BaseColor", C(0.80f, 0.92f, 0.78f)); m.SetFloat("_VColour", 1f); m.SetFloat("_Remap", 0f);
+                m.SetFloat("_ToneCount", 0f); m.SetFloat("_Bow", 0f); m.SetFloat("_Bow2", 0f);
+                Finish(m);
+            }
+            for (int i = 0; i < FishColours.Length; i++)
+            {
+                // drawn after the water (queue 3001): the painted water hides what is under it, the fish show through
+                var m = Mat("fish_" + i, flat);
+                m.SetColor("_BaseColor", FishColours[i]); m.SetFloat("_VColour", 0f); m.SetFloat("_Remap", 0f);
+                m.SetFloat("_ToneCount", 0f); m.SetFloat("_Bow", 0f); m.SetFloat("_Bow2", 0f);
+                m.SetColor("_Toward", WATER); m.SetFloat("_TowardAmount", 0.08f);
+                Finish(m);
+                m.renderQueue = 3001;
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Lulu] river look: materials written to " + Dir);
+        }
+
+        static Material Mat(string name, Shader shader)
+        {
+            string path = $"{Dir}/{name}.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null) { m = new Material(shader); AssetDatabase.CreateAsset(m, path); }
+            m.shader = shader;
+            m.renderQueue = -1;
+            return m;
+        }
+
+        static void Finish(Material m)
+        {
+            m.SetFloat("_AirMax", 1f);
+            // 0: the tonemapper is switched off on the river instead (PostFX.riverNoTonemap); undoing it here overshot
+            m.SetFloat("_ScreenMatch", 0f);
+            m.SetFloat("_Cull", 0f);
+            m.enableInstancing = true;
+            EditorUtility.SetDirty(m);
+        }
+
+        /// <summary>How far the furthest corner of an asset's mesh bounds is from its origin (root-to-tip = 1 there).</summary>
+        static float TipLength(string id, float fallback)
+        {
+            var p = AssetDatabase.LoadAssetAtPath<GameObject>(AssetTool.PrefabPath(id));
+            var mf = p != null ? p.GetComponentInChildren<MeshFilter>() : null;
+            if (mf == null || mf.sharedMesh == null) return fallback;
+            var b = mf.sharedMesh.bounds;
+            float x = Mathf.Max(Mathf.Abs(b.min.x), Mathf.Abs(b.max.x)), z = Mathf.Max(Mathf.Abs(b.min.z), Mathf.Abs(b.max.z));
+            float y = Mathf.Max(Mathf.Abs(b.min.y), Mathf.Abs(b.max.y));
+            // (the corner is further than any vertex: the furthest petal tip is about the radius and the height together)
+            return Mathf.Max(0.1f, Mathf.Sqrt(Mathf.Max(x, z) * Mathf.Max(x, z) + y * y) * 0.85f);
+        }
+    }
+}

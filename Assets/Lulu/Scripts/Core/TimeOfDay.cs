@@ -69,7 +69,28 @@ namespace Lulu
 
         public void SetGoal(float g, bool snap = false) { goal = g; if (snap) { progress = g; Apply(); } }
 
-        void Start() { MakeStars(); Apply(); }
+        void Start()
+        {
+            // test only, like -chapter (never on a menu): -canopy-sky A|B|C picks the sky seen under the lotus
+            var a = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < a.Length - 1; i++)
+                if (a[i] == "-canopy-sky")
+                {
+                    string v = a[i + 1].ToUpperInvariant();
+                    canopySky = v == "B" ? 1 : v == "C" ? 2 : 0;
+                    canopySkyAll = v == "ABC";          // the autopilot shoots every frame with all three (Autopilot.Shot)
+                }
+            MakeStars(); Apply();
+        }
+
+        /// <summary>The sky seen under the lotus at the horizon / overhead, by canopySky (A, B, C); `open` is the open sky's.</summary>
+        Color CanopySkyHorizon(Color open) => canopySky == 1 ? canopySkyPaleHorizon : canopySky == 2 ? Muted(open) : canopyGlare;
+        Color CanopySkyZenith(Color open) => canopySky == 1 ? canopySkyPaleZenith : canopySky == 2 ? Muted(open) : canopyZenith;
+        Color Muted(Color c)
+        {
+            float g = c.grayscale;
+            return Color.Lerp(new Color(g, g, g), c, canopySkyBlueSaturation) * canopySkyBlueValue;
+        }
 
         // ---- the night sky: stars that come out as the sun goes under (chapter 5, the summit, the epilogue) ----
         ParticleSystem stars;
@@ -184,12 +205,15 @@ namespace Lulu
             // should in the gold haze; before sunrise that turned the deep blue land grey)
             Shader.SetGlobalFloat(GroundHazeId, Mathf.Lerp(1f, 0.15f, blue));
             Shader.SetGlobalFloat(PainterlyId, painterly);
+            // the river's brush is smaller (the Blender river's Kuwahara is size 3, Docs/RIVER_PORT_PLAN.md); 0 = the
+            // material's own radius, which is what every other place keeps
+            Shader.SetGlobalFloat(PainterlyRadiusId, underCanopy > 0.001f ? Mathf.Lerp(painterlyRadius, canopyPainterlyRadius, underCanopy) : 0f);
             // the old PBR models (Eva's characters) are lit by the ambient; give them the same shadow colour
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = shade;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = hor;                                       // the distance melts into the horizon
+            RenderSettings.fogColor = Color.Lerp(hor, canopyAir, underCanopy);   // the distance melts into the horizon (under the lotus, into its air)
             RenderSettings.fogDensity = Mathf.Lerp(a.fogD, b.fogD, u);
 
             // the toon shader's world: shadow colour, sky colour, the low ground mist (it lies about his feet,
@@ -197,7 +221,7 @@ namespace Lulu
             Shader.SetGlobalColor(ShadeId, shade);
             Shader.SetGlobalColor(SkyId, zen);
             float feet = Game.I != null && Game.I.lulu != null ? Game.I.lulu.transform.position.y : 0f;
-            Shader.SetGlobalVector(MistId, new Vector4(feet + 0.6f, mistStrength * (1f - 0.8f * indoors), 1f / 7f, airStartsAt));
+            Shader.SetGlobalVector(MistId, new Vector4(feet + 0.6f, mistStrength * (1f - 0.8f * indoors) * (1f - underCanopy), 1f / 7f, Mathf.Lerp(airStartsAt, canopyAirStartsAt, underCanopy)));
 
             // The air (Docs/art/LOOK_STUDY.md): with distance everything goes towards the horizon's colour, and
             // towards the sun the air glows with the sun's colour. Under the lotus roof the air is close and green-
@@ -229,7 +253,8 @@ namespace Lulu
             Color airL = air.linear;
             Shader.SetGlobalVector(AerialId, new Vector4(airL.r, airL.g, airL.b, density));
             Color glowL = Color.Lerp(air, Color.Lerp(sunC, Color.white, 0.25f), 0.75f).linear;
-            Shader.SetGlobalVector(AerialSunId, new Vector4(glowL.r, glowL.g, glowL.b, sunGlow * disc));
+            // (under the lotus the air does not glow towards the sun: the Blender river's air is one deep green)
+            Shader.SetGlobalVector(AerialSunId, new Vector4(glowL.r, glowL.g, glowL.b, sunGlow * disc * (1f - underCanopy)));
             Vector3 toSun = -(light * Vector3.forward);
             Shader.SetGlobalVector(SunDirId, new Vector4(toSun.x, toSun.y, toSun.z, disc));
 
@@ -239,21 +264,27 @@ namespace Lulu
                 // Under the lotus roof the gaps between the leaves do not show a blue sky: they show light, the pale
                 // yellow-green glare of sun through leaves (the top of the reference frame). A blue patch up there
                 // is the coolest, sharpest thing in a warm green picture and pulls the eye out of it.
-                Color glare = canopyGlare;
+                // (2026-11-14, the Blender river: the sky the camera sees under the lotus is a deep forest green,
+                // SKY_CAM, a little lighter overhead; the far leaves melt into it)
+                // (2026-11-14, Roma: "天空的颜色为什么是绿色？" Three skies to compare, chosen by the test-only command
+                // line -canopy-sky A|B|C (canopySky): A this deep green, B the pale blue-green white the Blender sky was
+                // before it was darkened, C the open sky's own blue and cloud, a little muted. Only the sky the camera sees.)
+                Color glare = CanopySkyHorizon(hor), zenith = CanopySkyZenith(zen);
                 sky.SetColor("_Horizon", Color.Lerp(hor, glare, underCanopy));
-                sky.SetColor("_Zenith", Color.Lerp(zen, glare, underCanopy * 0.9f));
+                sky.SetColor("_Zenith", Color.Lerp(zen, zenith, underCanopy));
                 // the disc and its glow are warm from the first moment they show: the light before sunrise is the
                 // sky's blue, and a disc in that colour was a pale blue ball on the horizon (run dawn4)
                 sky.SetColor("_SunColor", progress < 0.035f ? keys[2].sun : sunC);
                 // clouds: a few at dawn, heaped high round the white disc at noon (LULU-tower.jpg), gone by night.
                 // Lit side: white warmed by the sun; shaded side: between the horizon and the shadow colour.
                 float clouds = Mathf.Max(0f, CloudCurve(progress));
-                sky.SetFloat("_Clouds", clouds * (1f - underCanopy));
+                float cloudCut = canopySky == 2 ? 0f : underCanopy;       // C keeps the open sky's clouds under the lotus
+                sky.SetFloat("_Clouds", clouds * (1f - cloudCut));
                 sky.SetColor("_CloudColor", Color.Lerp(Color.white, sunC, 0.35f) * Mathf.Lerp(0.25f, 1f, disc));
                 // At dawn the clouds are haze with a shape: soft-edged, a breath lighter and a breath deeper than the
                 // sky (the target picture's cloud bank). By mid-morning they are the crisp painted heaps again.
                 float dawn = Mathf.Clamp01(1f - progress / 0.2f) + Mathf.Clamp01((progress - 1.0f) / 0.1f);
-                sky.SetFloat("_Clouds", clouds * (1f - underCanopy) * (1f - dawn));      // the heaped clouds belong to the later hours
+                sky.SetFloat("_Clouds", clouds * (1f - cloudCut) * (1f - dawn));      // the heaped clouds belong to the later hours
                 sky.SetColor("_CloudShade", Color.Lerp(hor, shade, Mathf.Lerp(0.45f, 0.16f, dawn)));
                 if (dawn > 0f) sky.SetColor("_CloudColor", Color.Lerp(Color.Lerp(Color.white, sunC, 0.35f) * Mathf.Lerp(0.25f, 1f, disc), Color.Lerp(hor, Color.white, 0.45f), dawn));
                 if (sky.HasProperty("_CloudSoft")) sky.SetFloat("_CloudSoft", Mathf.Lerp(0.04f, 0.16f, dawn));
@@ -277,7 +308,7 @@ namespace Lulu
                 }
             }
             var cam = Camera.main;
-            if (cam != null) cam.backgroundColor = hor;
+            if (cam != null) cam.backgroundColor = Color.Lerp(hor, CanopySkyHorizon(hor), underCanopy);
             // stars: none by day, all of them at night
             if (starMat != null && starMat.HasProperty("_Intensity"))
                 starMat.SetFloat("_Intensity", 1.8f * Mathf.SmoothStep(0f, 1f, 1f - disc) * Mathf.Clamp01((progress - 0.6f) / 0.1f));   // the blue hour before sunrise has no sun either, and no stars
@@ -295,7 +326,8 @@ namespace Lulu
         static readonly float[] CloudT = { 0f, 0.25f, 0.45f, 0.52f, 0.7f, 0.9f, 1.0f, 1.1f };
         static readonly float[] CloudC = { 0.18f, 0.3f, 0.35f, 0.85f, 0.5f, 0.1f, 0.12f, 0.18f };
 
-        static readonly int GroundTintId = Shader.PropertyToID("_LuluGroundTint"), PainterlyId = Shader.PropertyToID("_LuluPainterly"), GroundHazeId = Shader.PropertyToID("_LuluGroundHaze");
+        static readonly int GroundTintId = Shader.PropertyToID("_LuluGroundTint"), PainterlyId = Shader.PropertyToID("_LuluPainterly"), GroundHazeId = Shader.PropertyToID("_LuluGroundHaze"),
+            PainterlyRadiusId = Shader.PropertyToID("_LuluPainterlyRadius");
         [Tooltip("Before sunrise the sand's shaded side is multiplied by this (a deep blue-teal land).")]
         public Color groundBlue = new Color(0.10f, 0.22f, 0.40f);
         [Tooltip("At first light: violet.")]
@@ -324,12 +356,35 @@ namespace Lulu
         public float roofAirDensity = 0.011f;                 // 0.016 washed the shelves six metres away to a pale grey (NOTES pass 8)
         [Tooltip("Under the lotus roof the shadow colour is multiplied by this.")]
         [Range(0, 1)] public float canopyShade = 0.42f;      // 0.6 left the near leaves a mid green; the reference's are near black-green
-        [Tooltip("The colour of the air under the lotus roof: light that has come through leaves.")]
-        public Color canopyAir = new Color(0.66f, 0.88f, 0.84f);       // a pale blue-green (2026-11-12; it was green-gold 0.72, 0.86, 0.46: with it every far layer went the same yellow-green as the near ones)
-        [Tooltip("What shows in the gaps between the leaves: light, a pale warm pink.")]
-        public Color canopyGlare = new Color(1.0f, 0.90f, 0.88f);
-        [Tooltip("How fast that air thickens (per metre): at 0.02 a leaf forty metres off is more than half air.")]
-        public float canopyAirDensity = 0.014f;               // 0.02 greyed the middle distance (NOTES pass 7)
+        // The air and the sky under the lotus are the Blender river's (Tools/blender/river/scene_layers.py, LOOK block
+        // AIR_COLOUR, AIR, SKY_CAM; Docs/RIVER_PORT_PLAN.md, 2026-11-14): one deep forest green the distance goes into,
+        // and a sky of the same green, a little lighter overhead. Everything here acts only as far as underCanopy says,
+        // so no other chapter changes.
+        [Tooltip("The colour of the air under the lotus roof (AIR_COLOUR, as on screen).")]
+        public Color canopyAir = new Color(0.10f, 0.34f, 0.27f);       // (was a pale blue-green 0.66, 0.88, 0.84 before the Blender river)
+        [Tooltip("The sky seen under the lotus, at the horizon (SKY_CAM[0]).")]
+        public Color canopyGlare = new Color(0.08f, 0.30f, 0.23f);     // (was a pale warm pink 1.0, 0.90, 0.88: light through the gaps)
+        [Tooltip("The sky seen under the lotus, overhead (SKY_CAM[1]).")]
+        public Color canopyZenith = new Color(0.10f, 0.35f, 0.28f);
+        [Tooltip("Which sky shows under the lotus: 0 = A, the deep green above; 1 = B, pale blue-green white; 2 = C, the open sky muted. Set by -canopy-sky A|B|C (test only).")]
+        public int canopySky = 0;
+        [System.NonSerialized] public bool canopySkyAll;      // -canopy-sky ABC: the autopilot shoots each frame with A, B and C
+        [Tooltip("B: the sky under the lotus at the horizon (the Blender sky before it was darkened).")]
+        public Color canopySkyPaleHorizon = new Color(0.80f, 0.93f, 0.91f);
+        [Tooltip("B: overhead.")]
+        public Color canopySkyPaleZenith = new Color(0.92f, 0.98f, 0.95f);
+        [Tooltip("C: how much of the open sky's saturation stays under the lotus (1 = all).")]
+        [Range(0, 1)] public float canopySkyBlueSaturation = 0.8f;
+        [Tooltip("C: the open sky's value under the lotus (1 = as bright; the river has no tonemapping, so it would be brighter than elsewhere).")]
+        [Range(0, 1)] public float canopySkyBlueValue = 0.9f;
+        [Tooltip("How fast that air thickens (per metre). The Blender river's mist (10 m, 90 m, quadratic) x 0.6 is about 0.007.")]
+        public float canopyAirDensity = 0.007f;               // (was 0.014; 0.02 greyed the middle distance, NOTES pass 7)
+        [Tooltip("Under the lotus the air starts this many metres from the eye (the Blender mist starts at 10).")]
+        public float canopyAirStartsAt = 10f;
+        [Tooltip("The painterly brush everywhere else (keep equal to Painterly.mat's _Radius).")]
+        public float painterlyRadius = 4.5f;
+        [Tooltip("The painterly brush under the lotus (the Blender river's Kuwahara is size 3).")]
+        public float canopyPainterlyRadius = 3f;
         static readonly int AerialId = Shader.PropertyToID("_LuluAerial"), AerialSunId = Shader.PropertyToID("_LuluAerialSun");
         [Tooltip("How far down in the hall he is: 0 in the open, 1 on the hall floor. Set by itself.")]
         [Range(0, 1)] public float indoors;

@@ -56,13 +56,21 @@
 | plant_grass_b | plant | `Assets/Lulu/Prefabs/plant/plant_grass_b.prefab` | `Assets/Art/Generated/plant/plant_grass_b_v1.fbx` | v1 | `Tools/blender/wasteland/dry_grass.py` | 116 |
 | plant_lily_pad | plant | `Assets/Lulu/Prefabs/plant/plant_lily_pad.prefab` | `Assets/Art/Generated/plant/plant_lily_pad_v1.fbx` | v1 | `Tools/blender/river/lily_pad.py` | 140 |
 | plant_lily_pad_b | plant | `Assets/Lulu/Prefabs/plant/plant_lily_pad_b.prefab` | `Assets/Art/Generated/plant/plant_lily_pad_b_v1.fbx` | v1 | `Tools/blender/river/lily_pad.py` | 140 |
-| plant_lotus_bud | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_bud.prefab` | `Assets/Art/Generated/plant/plant_lotus_bud_v1.fbx` | v1 | `Tools/blender/river/lotus_flower.py` | 216 |
-| plant_lotus_flower | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_flower.prefab` | `Assets/Art/Generated/plant/plant_lotus_flower_v1.fbx` | v1 | `Tools/blender/river/lotus_flower.py` | 504 |
+| plant_lotus_bud | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_bud.prefab` | `Assets/Art/Generated/plant/plant_lotus_bud_v2.fbx` | v2 | `Tools/blender/river/lotus_flower.py` | 2000 |
+| plant_lotus_disc | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_disc.prefab` | `Assets/Art/Generated/plant/plant_lotus_disc_v1.fbx` | v1 | — | 440 |
+| plant_lotus_disc_b | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_disc_b.prefab` | `Assets/Art/Generated/plant/plant_lotus_disc_b_v1.fbx` | v1 | — | 440 |
+| plant_lotus_disc_c | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_disc_c.prefab` | `Assets/Art/Generated/plant/plant_lotus_disc_c_v1.fbx` | v1 | — | 440 |
+| plant_lotus_disc_d | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_disc_d.prefab` | `Assets/Art/Generated/plant/plant_lotus_disc_d_v1.fbx` | v1 | — | 440 |
+| plant_lotus_disc_old | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_disc_old.prefab` | `Assets/Art/Generated/plant/plant_lotus_disc_old_v1.fbx` | v1 | — | 440 |
+| plant_lotus_disc_pad | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_disc_pad.prefab` | `Assets/Art/Generated/plant/plant_lotus_disc_pad_v1.fbx` | v1 | — | 429 |
+| plant_lotus_flower | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_flower.prefab` | `Assets/Art/Generated/plant/plant_lotus_flower_v2.fbx` | v2 | `Tools/blender/river/lotus_flower.py` | 4999 |
 | plant_lotus_leaf | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_leaf.prefab` | `Assets/Art/Generated/plant/plant_lotus_leaf_v2.fbx` | v2 | `Tools/blender/river/lotus_leaf.py` | 1824 |
 | plant_lotus_leaf_b | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_leaf_b.prefab` | `Assets/Art/Generated/plant/plant_lotus_leaf_b_v1.fbx` | v1 | `Tools/blender/river/lotus_leaf.py` | 1824 |
 | plant_lotus_leaf_c | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_leaf_c.prefab` | `Assets/Art/Generated/plant/plant_lotus_leaf_c_v1.fbx` | v1 | `Tools/blender/river/lotus_leaf.py` | 1824 |
 | plant_lotus_leaf_d | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_leaf_d.prefab` | `Assets/Art/Generated/plant/plant_lotus_leaf_d_v1.fbx` | v1 | `Tools/blender/river/lotus_leaf.py` | 1824 |
 | plant_lotus_leaf_e | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_leaf_e.prefab` | `Assets/Art/Generated/plant/plant_lotus_leaf_e_v1.fbx` | v1 | `Tools/blender/river/lotus_leaf.py` | 1824 |
+| plant_lotus_seed_head | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_seed_head.prefab` | `Assets/Art/Generated/plant/plant_lotus_seed_head_v1.fbx` | v1 | — | 2500 |
+| plant_lotus_stem | plant | `Assets/Lulu/Prefabs/plant/plant_lotus_stem.prefab` | `Assets/Art/Generated/plant/plant_lotus_stem_v1.fbx` | v1 | — | 125 |
 | plant_moss_mound | plant | `Assets/Lulu/Prefabs/plant/plant_moss_mound.prefab` | `Assets/Art/Generated/plant/plant_moss_mound_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 320 |
 | plant_moss_mound_b | plant | `Assets/Lulu/Prefabs/plant/plant_moss_mound_b.prefab` | `Assets/Art/Generated/plant/plant_moss_mound_b_v1.fbx` | v1 | `Tools/blender/common/rock.py` | 320 |
 | plant_vine | plant | `Assets/Lulu/Prefabs/plant/plant_vine.prefab` | `Assets/Art/Generated/plant/plant_vine_v1.fbx` | v1 | `Tools/blender/library/vine.py` | 668 |
@@ -83,14 +91,19 @@
 
 | 资产 ID | 出现在 | 数量 | 状态 |
 | --- | --- | --- | --- |
-| plant_lotus_leaf、_b、_c | 30_River：荷叶顶和岸边立叶（`RiverLife` 按 ID 实例化） | 约 2000 | 草模：三种变体，已接进游戏 |
-| plant_lotus_flower、plant_lotus_bud | 30_River：两岸（`RiverLife` 按 ID 实例化） | 约 3000 | 草模：已接进游戏 |
-| plant_lotus_leaf_d、_e | 30_River：同上，第三版荷叶新增的两种变体 | 同上 | 草模：已接进游戏 |
-| plant_lily_pad、_b | 30_River：水面的浮叶，沿两岸成片（`RiverLife`） | 约 3000 | 草模：已接进游戏 |
-| env_river_stone、_b、_c | 30_River：河床上的石子和岸边露出水面的大石（`RiverLife`）；`_c` 顶上有苔 | 约 4000 | 草模：已接进游戏 |
-| plant_water_weed、_b、_c | 30_River：河床上的水草丛，随水流摆（`RiverLife`）；`_c` 是宽叶 | 约 1000 | 草模：已接进游戏 |
+| plant_lotus_disc、_b、_c、_d | 30_River：五层立叶和探出河面的屋顶叶（`RiverLife` 按 ID 实例化，材质 `Resources/Materials/River/leaf_*`，`Lulu/Leaf`）。从 Blender 河场景的 `leaf()` 原样导出（`Tools/blender/river/export_river_assets.py`），半径 1 m，轴心在脐 | 约 9000（整条河，同屏约四分之一） | 2026-11-14 接进游戏（搬河阶段 1，`Docs/RIVER_PORT_PLAN.md`） |
+| plant_lotus_disc_pad | 30_River：水面的浮叶，贴着两岸（`RiverLife`，`leaf_pad`） | 约 800 | 同上 |
+| plant_lotus_disc_old | 30_River：垂下的赭色枯叶（`RiverLife`，`leaf_old`） | 约 200 | 同上 |
+| plant_lotus_stem | 30_River：所有叶、花、花苞、莲蓬的茎（`RiverLife`，`stem*`，`Lulu/Flat` 在顶点着色器里弯成 S 形）；`Thicket` 的花茎；声源旁边和塔脚荷塘的花茎（`SceneBuilder.LotusOnStem`） | 约 10000 | 同上 |
+| plant_lotus_flower（v2）、plant_lotus_bud（v2） | 30_River：两岸的花丛（`RiverLife`，材质 `flower`/`bud`，`Lulu/Flat` 按 LOOK 块重映射颜色）；`Thicket`（图书馆后门到码头）；声源旁边；40_HallTower 塔脚荷塘（`LotusOnStem`）。v2 只有花头，所以每处都配了一根 `plant_lotus_stem` | 约 1000 | 2026-11-14 Sync 进来（v1 带茎的整朵花不再用，文件留着） |
+| plant_lotus_seed_head（v1） | 30_River：莲蓬（`RiverLife`，`seed`） | 约 120 | 2026-11-14 新 Prefab，接进游戏 |
+| plant_lotus_leaf、_b、_c、_d、_e | `Thicket`（图书馆后门到码头的高草）、40_HallTower 塔脚荷塘。**河里不再用**（换成 `plant_lotus_disc*`）。叶连茎的整株，轴心在脚，所以没有原地替换（见 `Docs/RIVER_PORT_PLAN.md` §2） | 约 300 | 草模：只剩这两处 |
+| plant_lily_pad、_b | 现在没在用：河里的浮叶换成 `plant_lotus_disc_pad` | 0 | 草模：闲置 |
+| env_river_stone、_b、_c | 现在没在用：Blender 河里没有石头（`RiverLife.stones = false`，代码留着） | 0 | 草模：闲置 |
+| plant_water_weed、_b、_c | 现在没在用：水改成平涂以后看不见水下（`RiverLife.underwater = false`） | 0 | 草模：闲置 |
+| plant_moss_mound、_b | 现在没在用：岸上的苔藓包就是 Roma 否掉的「圆包」（`RiverLife.mossMounds = false`） | 0 | 草模：闲置 |
 | plant_bed_moss、_b | 现在没在用：河床的苔藓改成画在地面上了（`Lulu/RiverGround`，DECISIONS_LOG 43） | 0 | 草模：闲置 |
-| prop_fish | 30_River：鱼群（`RiverLife`，深色和少量浅色两种材质）；跃出水面的那条（`FishLeap`） | 约 1300 | 草模：已接进游戏 |
+| prop_fish | 30_River：鱼群（`RiverLife`，2026-11-14 起是金鱼的四种颜色 `fish_0..3`，画在水面之上）；跃出水面的那条（`FishLeap`） | 约 1600 | 草模：已接进游戏；金鱼的平涂剪影是搬河阶段 3 |
 | prop_boat | 30_River：小木船（`SceneBuilder.BuildRiver` 放的 Prefab 实例）；船底有一层底板，高过水面 | 1 | 草模：已接进游戏 |
 | prop_oar | 30_River：船两边的桨（`BuildRiver` 放的 Prefab 实例，`Boat.Oars` 摆动）。轴心在搁在船舷上的那一点，不在底面 | 2 | 草模：已接进游戏 |
 | plant_cypress、_b | 20_Library：图书馆两侧和场地两边的柏树排、草地上零散几棵（`BuildLibrary`） | 约 150 | 草模：已接进游戏 |
@@ -113,3 +126,7 @@
 
 | 资产 ID | 来源 | 设定图 | Tripo 任务号 | 花费 | 许可证 |
 | --- | --- | --- | --- | --- | --- |
+| plant_lotus_flower（v2，花头，不带茎） | Tripo Studio 网页，图生 3D（H3.1，PBR 关，4K 贴图，三角面，200 万面）；`Tools/blender/river/prep_lotus_flower.py` 切茎、焊接、减到 4999 面、按内外面写平色（不用 Tripo 的贴图）。2026-11-14 Sync 进 Unity，Prefab 指向 v2 | `plant_lotus_flower/sheet_c_few_big_petals.jpg` | https://studio.tripo3d.ai/workspace/generate/f91d5ab6-d281-41d5-9dad-c75945a533e2 | 50 点；设定图 4 张 | Tripo 生成，账号是 Roma 的 |
+| plant_lotus_bud（v2，花苞头） | 同上，面数 20 万；`prep_lotus_bud.py` 减到 2000 面，花瓣从根到尖奶油到珊瑚，萼片灰绿。2026-11-14 Sync 进 Unity | `plant_lotus_bud/sheet_b_opening.jpg` | https://studio.tripo3d.ai/workspace/generate/d615f384-7203-42e4-ae24-6f6f27c8184a | 50 点；设定图 2 张 | 同上 |
+| plant_lotus_seed_head（v1，莲蓬头） | 同上，面数 20 万；`prep_lotus_seed_head.py` 减到 2500 面，身体、边缘、莲子三块平色。2026-11-14 Sync 进 Unity，有 Prefab | `plant_lotus_seed_head/sheet_a.jpg` | https://studio.tripo3d.ai/workspace/generate/6ce6874e-a767-4465-b236-dd0c9d48db2b | 50 点；设定图 2 张 | 同上 |
+| plant_lotus_disc、_b、_c、_d、_pad、_old；plant_lotus_stem（v1） | 不是生成的新造型：Blender 河场景（Roma 认可的那一版）里 `scene_layers.leaf()` 和 `tube()` 的几何原样导出，`Tools/blender/river/export_river_assets.py`（每种变体的 cup、wave、fold 和随机种子写在脚本里） | — | — | 0 | 自己的 |

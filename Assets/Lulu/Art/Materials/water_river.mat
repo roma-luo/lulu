@@ -27,16 +27,36 @@ Material:
     m_Floats:
     - _Caustics: 1.1
     - _Clarity: 3.2
+    - _Cloud: 0.2
+    - _CloudFar: 40
+    - _CloudSize: 9
     - _Crest: 0.6
+    - _DarkFade: 1.2
+    - _DarkThrough: 0.6
+    - _Painted: 1
     - _Refraction: 0.025
     - _RippleAmount: 0.3
     - _RippleScale: 0.55
     - _RippleSpeed: 0.25
+    - _ScreenMatch: 0
+    - _ShoreDeep: 0.2
+    - _ShoreDepth: 1.2
     - _SkyAtGrazing: 0.5
+    - _StreakThr: 0.62
+    - _Streaks: 0.25
+    - _StrokeStretch: 4
+    - _StrokeThr: 0.6
+    - _Strokes: 0.9
     m_Colors:
     - _BaseColor: {r: 0.88, g: 0.98, b: 0.97, a: 1}
     - _CrestColor: {r: 0.9, g: 0.97999996, b: 0.96, a: 1}
+    - _DarkColour: {r: 0.05, g: 0.24, b: 0.18, a: 1}
     - _DeepColor: {r: 0.04, g: 0.42, b: 0.6, a: 1}
     - _InShadow: {r: 0.56, g: 0.74, b: 0.9, a: 1}
+    - _PaintBase: {r: 0.78, g: 0.93, b: 0.89, a: 1}
+    - _PaintDeep: {r: 0.42, g: 0.72, b: 0.66, a: 1}
+    - _PaintFadeZ: {r: 1625, g: 1670, b: 0, a: 0}
+    - _PaintStroke: {r: 0.88, g: 0.97, b: 0.95, a: 1}
+    - _StreakLen: {r: 8, g: 0.6, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

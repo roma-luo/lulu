@@ -33,6 +33,28 @@ Shader "Lulu/RiverGround"
         _MossAmount ("How much of the bed is moss", Range(0, 1)) = 0.5
         _ShadeTint ("Shadow tint (multiplies the sky's shade colour)", Color) = (1.7, 1.7, 1.45, 1)
         _AirMax ("Most the air can take of it", Range(0, 1)) = 0.6
+
+        // ---- the Blender river's bank (scene_layers.py, ground_material() flat branch; Docs/RIVER_PORT_PLAN.md): blocks
+        // of wet mud, ochre earth and two mosses by distance from the shore line (UV1.x, metres past it, written by
+        // SceneBuilder.BuildRiver), pushed about by noise so the edges are ragged and bite into one another; moss here
+        // and there reaching over the mud to the water. Unlit. Under the water the bed is painted the water's colour,
+        // so nothing of it shows through the painted water.
+        [Header(Painted bank of the Blender river)]
+        _Painted ("Painted: 0 = the layers above, 1 = the Blender bank", Range(0, 1)) = 0
+        _BankMud ("BANK_MUD", Color) = (0.33, 0.24, 0.18, 1)
+        _BankEarth ("BANK_EARTH", Color) = (0.76, 0.60, 0.30, 1)
+        _BankMossA ("BANK_MOSS_A", Color) = (0.23, 0.42, 0.33, 1)
+        _BankMossB ("BANK_MOSS_B", Color) = (0.56, 0.72, 0.41, 1)
+        _MudW ("BANK_MUD_W: the wet mud ends this far past the shore, metres", Float) = 0.9
+        _EarthW ("BANK_EARTH_W: the earth ends and the moss begins, metres", Float) = 1.7
+        _Fray ("BANK_FRAY: how ragged the edges are, metres", Float) = 1.4
+        _Block ("BANK_BLOCK: scale of the bites (per metre)", Float) = 0.55
+        _MossScale ("BANK_MOSS_SCALE", Float) = 0.32
+        _EarthPatch ("BANK_EARTH_PATCH: earth through the moss (down = more)", Range(0, 1)) = 0.72
+        _Tongue ("BANK_TONGUE: moss over the mud to the water (down = more)", Range(0, 1)) = 0.5
+        _UnderColour ("The bed under the water (the painted water's own colour)", Color) = (0.78, 0.93, 0.89, 1)
+        _Unlit ("Unlit (the Blender river has no light steps)", Range(0, 1)) = 1
+        _ScreenMatch ("Undo the Neutral tonemapper on the painted bank (0: PostFX switches it off on the river instead)", Range(0, 1)) = 0
     }
     SubShader
     {
@@ -43,8 +65,11 @@ Shader "Lulu/RiverGround"
         CBUFFER_START(UnityPerMaterial)
             float4 _Sand, _Coral, _GrassLow, _StoneLight, _StoneDark, _Gap, _MossLight, _MossDark, _Earth, _Grass, _ShadeTint;
             float _WaterY, _MossAmount, _AirMax;
+            float4 _BankMud, _BankEarth, _BankMossA, _BankMossB, _UnderColour;
+            float _Painted, _MudW, _EarthW, _Fray, _Block, _MossScale, _EarthPatch, _Tongue, _Unlit, _ScreenMatch;
         CBUFFER_END
         float4 _LuluMist, _LuluAerial, _LuluAerialSun, _LuluSunDir, _LuluShadeColor;
+        #include "LuluRiver.hlsl"
         ENDHLSL
 
         Pass
@@ -60,8 +85,8 @@ Shader "Lulu/RiverGround"
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 normalWS : TEXCOORD1; float fog : TEXCOORD2; };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv2 : TEXCOORD1; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 normalWS : TEXCOORD1; float fog : TEXCOORD2; float shore : TEXCOORD3; };
 
             Varyings vert (Attributes v)
             {
@@ -70,7 +95,24 @@ Shader "Lulu/RiverGround"
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.fog = ComputeFogFactor(o.positionCS.z);
+                o.shore = v.uv2.x;
                 return o;
+            }
+
+            // the Blender river's bank (ground_material(), flat branch): `d` metres past the shore line
+            float3 PaintedBank(float3 pos, float d)
+            {
+                float key = d + (LRnoise(pos * _Block, 3.0) - 0.5) * 2.0 * _Fray + (LRnoise(pos * _Block * 3.3, 2.0) - 0.5) * 2.0 * _Fray * 0.35;
+                const float e = 0.012;      // the edges are hard in the Blender scene; a hair of softness keeps them from crawling
+                float tongue = LRramp(LRnoise(pos * _Block * 0.7, 2.0), _Tongue - e, _Tongue + e);
+                float wet = LRramp(key, _MudW + 0.03, _MudW - 0.03);
+                float mud = wet * (1.0 - tongue);
+                float earth = LRramp(key, _EarthW + 0.03, _EarthW - 0.03) * (1.0 - wet * tongue);
+                float bare = LRramp(LRnoise(pos * _MossScale * 1.7, 2.0), _EarthPatch - e, _EarthPatch + e);
+                float mossB = LRramp(LRnoise(pos * _MossScale, 2.0), 0.5 - e, 0.5 + e);
+                float3 c = lerp(_BankMossA.rgb, _BankMossB.rgb, mossB);
+                c = lerp(c, _BankEarth.rgb, max(earth, bare));
+                return lerp(c, _BankMud.rgb, mud);
             }
 
             float hash21(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
@@ -207,12 +249,22 @@ Shader "Lulu/RiverGround"
                 float3 shadeHalf = lerp(float3(shadeLum, shadeLum, shadeLum), shade, 0.5);
                 float3 col = lerp(albedo * shadeHalf, albedo * max(lightCol, shade), lit);
 
+                if (_Painted > 0.001)
+                {
+                    // the Blender bank; under the water the bed takes the water's own colour (h below the surface)
+                    float3 bank = PaintedBank(i.positionWS, i.shore);
+                    bank = lerp(bank, _UnderColour.rgb, LRramp(h, -0.02, -0.18));
+                    float3 painted = lerp(bank * max(lightCol, shade) * lerp(1.0, lit, 0.5), bank, _Unlit);
+                    col = lerp(col, painted, _Painted);
+                }
+
                 float3 toSurface = i.positionWS - _WorldSpaceCameraPos;
                 float dist = length(toSurface);
                 float amount = min(1.0 - exp(-max(dist - _LuluMist.w, 0.0) * _LuluAerial.a), _AirMax);
                 float towardsSun = saturate(dot(toSurface / max(dist, 1e-4), normalize(_LuluSunDir.xyz)));
                 float3 air = lerp(_LuluAerial.rgb, _LuluAerialSun.rgb, pow(towardsSun, 5.0) * _LuluAerialSun.a);
                 col = lerp(col, air, amount);
+                col = lerp(col, LRNeutralInverse(col), _ScreenMatch * _Painted);
                 col = MixFog(col, i.fog);
                 return half4(col, 1);
             }

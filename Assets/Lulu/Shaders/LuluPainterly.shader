@@ -29,6 +29,7 @@ Shader "Lulu/Painterly"
 
             float _Radius, _Sharp;
             float _LuluPainterly;
+            float _LuluPainterlyRadius;      // set by TimeOfDay per place (the river's brush is smaller); 0 = _Radius
 
             half4 frag (Varyings i) : SV_Target
             {
@@ -38,7 +39,8 @@ Shader "Lulu/Painterly"
                 if (_LuluPainterly < 0.01) return half4(centre, 1);
 
                 // the brush is the same size on the picture whatever the resolution
-                float2 px = (_ScreenParams.zw - 1.0) * (_ScreenParams.y / 1080.0) * (_Radius / 3.0);
+                float radius = _LuluPainterlyRadius > 0.01 ? _LuluPainterlyRadius : _Radius;
+                float2 px = (_ScreenParams.zw - 1.0) * (_ScreenParams.y / 1080.0) * (radius / 3.0);
 
                 float3 mean[4]; float var[4];
                 static const float2 dirs[4] = { float2(-1, -1), float2(1, -1), float2(-1, 1), float2(1, 1) };

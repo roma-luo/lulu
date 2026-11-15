@@ -136,7 +136,7 @@ namespace Lulu
         {
             if (target == null) return;
             float dt = Time.unscaledDeltaTime;
-            if (Game.Paused) dt = 0f;
+            if (Game.Paused || Time.timeScale == 0f) dt = 0f;     // (time stopped otherwise only by the autopilot's three-sky shots)
             if (!init) SnapBehind();
 
             profile = CamProfile.Lerp(profile, goalProfile, Mathf.Clamp01(dt * profileBlendSpeed * 3f));

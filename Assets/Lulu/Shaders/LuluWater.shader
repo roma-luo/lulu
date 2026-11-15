@@ -27,6 +27,30 @@ Shader "Lulu/Water"
         _SkyAtGrazing ("Sky in the surface at a low angle", Range(0, 1)) = 0.6
         _Caustics ("Caustics on the bed", Range(0, 2)) = 0.8
         _InShadow ("Colour multiplied in where a shadow falls on the water", Color) = (0.62, 0.80, 0.74, 1)
+
+        // ---- the painted water of the Blender river (scene_layers.py, water_material() flat branch and paint_water();
+        // Docs/RIVER_PORT_PLAN.md). Unlit, no glints, no Fresnel. 0 = the clear water above exactly; 1 = painted only.
+        [Header(Painted water of the Blender river)]
+        _Painted ("Painted: 0 = the clear water, 1 = the Blender river's flat painted water", Range(0, 1)) = 0
+        _PaintBase ("WATER: the one milky turquoise", Color) = (0.78, 0.93, 0.89, 1)
+        _PaintStroke ("WATER_STROKE: the paler strokes", Color) = (0.88, 0.97, 0.95, 1)
+        _PaintDeep ("WATER_DEEP: the deeper teal (cloud dark sides, along the bank)", Color) = (0.42, 0.72, 0.66, 1)
+        _Strokes ("WATER_STROKES: pale strokes drawn out along the stream", Range(0, 1)) = 0.9
+        _StrokeThr ("WATER_STROKE_THR (down = more, bigger strokes)", Range(0.3, 0.9)) = 0.6
+        _StrokeStretch ("WATER_STRETCH: how long along the stream", Float) = 4
+        _Cloud ("WATER_CLOUD: soft cloud-like light and dark", Range(0, 1)) = 0.2
+        _CloudSize ("WATER_CLOUD_SIZE, metres", Float) = 9
+        _CloudFar ("WATER_CLOUD_FAR: gone by this distance, metres", Float) = 40
+        _ShoreDeep ("WATER_SHORE_DEEP: deeper along the bank", Range(0, 1)) = 0.2
+        _ShoreDepth ("Water this shallow (metres, from the depth texture) counts as along the bank", Float) = 1.2
+        _Streaks ("WATER_STREAKS: pale horizontal streaks", Range(0, 1)) = 0.25
+        _StreakThr ("WATER_STREAK_THR", Range(0.3, 0.9)) = 0.62
+        _StreakLen ("WATER_STREAK_LEN (x across the stream, y along it), metres", Vector) = (8, 0.6, 0, 0)
+        _DarkThrough ("Dark things under the surface (the stems) show through as _DarkColour (0 = opaque paint)", Range(0, 1)) = 0.6
+        _DarkColour ("REFL_DARK: what they show as", Color) = (0.05, 0.24, 0.18, 1)
+        _DarkFade ("How fast they fade with depth (per metre)", Float) = 1.2
+        _ScreenMatch ("Undo the Neutral tonemapper on the painted water (0: PostFX switches it off on the river instead)", Range(0, 1)) = 0
+        _PaintFadeZ ("The painted water fades back to the clear water between these world z (x to y)", Vector) = (100000, 100001, 0, 0)
     }
     SubShader
     {
@@ -58,6 +82,9 @@ Shader "Lulu/Water"
                 float4 _CrestColor;
                 float4 _InShadow;
                 float _RippleScale, _RippleSpeed, _RippleAmount, _Crest, _SkyAtGrazing, _Clarity, _Refraction, _Caustics;
+                float4 _PaintBase, _PaintStroke, _PaintDeep, _StreakLen, _DarkColour, _PaintFadeZ;
+                float _Painted, _Strokes, _StrokeThr, _StrokeStretch, _Cloud, _CloudSize, _CloudFar, _ShoreDeep, _ShoreDepth;
+                float _Streaks, _StreakThr, _DarkThrough, _DarkFade, _ScreenMatch;
             CBUFFER_END
             // set every frame by TimeOfDay for the whole world
             float4 _LuluShadeColor;
@@ -66,6 +93,7 @@ Shader "Lulu/Water"
             float4 _LuluAerialSun;
             float4 _LuluSunDir;
             float4 _LuluMist;            // w = how many metres from the eye the air starts
+            #include "LuluRiver.hlsl"
 
             struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float fogFactor : TEXCOORD1; float eyeDepth : TEXCOORD2; };
@@ -171,11 +199,40 @@ Shader "Lulu/Water"
                 float spark = smoothstep(0.35, 0.6, spec) + smoothstep(0.55, 0.9, vnoise(i.positionWS.xz * 9.0 + _Time.y * 1.3)) * pow(saturate(dot(n, hv)), 40.0);
                 col += _CrestColor.rgb * sun.color * spark * _Crest * 1.6 * inSun;
 
+                // ---- the painted water (the Blender river) ----
+                // (into the pool at the tower's foot the painted water gives way to the clear water of the disc)
+                float painted = _Painted * (1.0 - smoothstep(_PaintFadeZ.x, _PaintFadeZ.y, i.positionWS.z));
+                if (painted > 0.001)
+                {
+                    float2 xz = i.positionWS.xz;
+                    // the fifth version's water: one milky turquoise, paler strokes drawn out along the stream
+                    float sn = LRnoise(float3(xz.x, xz.y / max(_StrokeStretch, 0.01), 0.0) * 1.1, 2.0);
+                    float3 paint = lerp(_PaintBase.rgb, _PaintStroke.rgb, LRramp(sn, _StrokeThr - 0.01, _StrokeThr + 0.01) * _Strokes);
+                    // soft clouds in the water's plane, half to the deeper teal, half to the pale; gone far off
+                    float cl = LRnoise(float3(xz / max(_CloudSize, 0.1), 0.0), 1.0);
+                    float farK = LRramp(dist, _CloudFar * 0.5, _CloudFar, _Cloud, 0.0);
+                    paint = lerp(paint, _PaintDeep.rgb, LRramp(cl, 0.5, 0.68) * farK);
+                    paint = lerp(paint, _PaintStroke.rgb, LRramp(cl, 0.5, 0.32) * farK);
+                    // deeper along the bank: where the bed comes up (the depth texture says how deep it is here)
+                    paint = lerp(paint, _PaintDeep.rgb, LRramp(deep, _ShoreDepth, 0.05) * _ShoreDeep * step(0.001, through));
+                    // the dark things just under the surface (stems going down, fish) show through, deep teal, fading
+                    // with depth: in the Blender river that is where the reflections of the stems lie
+                    float lw = dot(paint, float3(0.2126, 0.7152, 0.0722)), lb = dot(below, float3(0.2126, 0.7152, 0.0722));
+                    float dk = saturate((lw - lb) / max(lw, 1e-3)) * exp(-through * _DarkFade);
+                    paint = lerp(paint, _DarkColour.rgb, saturate(dk * 1.4) * _DarkThrough);
+                    // pale horizontal streaks over it all, laid along world x (across the stream: they stay put when the
+                    // camera turns, unlike the Blender picture's camera-axis streaks)
+                    float stn = LRnoise(float3(xz.x / max(_StreakLen.x, 0.01), xz.y / max(_StreakLen.y, 0.01), 7.3), 1.0);
+                    paint = lerp(paint, _PaintStroke.rgb, LRramp(stn, _StreakThr, _StreakThr + 0.10, 0.0, _Streaks));
+                    col = lerp(col, paint, painted);
+                }
+
                 // the same air as everything else
                 float3 toSurface = -toEye;
                 float sunward = saturate(dot(toSurface / max(dist, 1e-4), normalize(_LuluSunDir.xyz)));
                 float3 air = lerp(_LuluAerial.rgb, _LuluAerialSun.rgb, pow(sunward, 5.0) * _LuluAerialSun.a);
                 col = lerp(col, air, 1.0 - exp(-max(dist - _LuluMist.w, 0.0) * _LuluAerial.a));
+                col = lerp(col, LRNeutralInverse(col), _ScreenMatch * painted);
                 col = MixFog(col, i.fogFactor);
                 return half4(col, 1.0);
             }

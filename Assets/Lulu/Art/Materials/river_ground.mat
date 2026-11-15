@@ -25,10 +25,24 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _AirMax: 0.6
+    - _AirMax: 1
+    - _Block: 0.55
+    - _EarthPatch: 0.72
+    - _EarthW: 1.7
+    - _Fray: 1.4
     - _MossAmount: 0.5
+    - _MossScale: 0.32
+    - _MudW: 0.9
+    - _Painted: 1
+    - _ScreenMatch: 0
+    - _Tongue: 0.5
+    - _Unlit: 1
     - _WaterY: 4.95
     m_Colors:
+    - _BankEarth: {r: 0.76, g: 0.6, b: 0.3, a: 1}
+    - _BankMossA: {r: 0.23, g: 0.42, b: 0.33, a: 1}
+    - _BankMossB: {r: 0.56, g: 0.72, b: 0.41, a: 1}
+    - _BankMud: {r: 0.33, g: 0.24, b: 0.18, a: 1}
     - _Coral: {r: 0.94, g: 0.56, b: 0.42, a: 1}
     - _Earth: {r: 0.58, g: 0.34, b: 0.24, a: 1}
     - _Gap: {r: 0.15, g: 0.26, b: 0.36, a: 1}
@@ -40,5 +54,6 @@ Material:
     - _ShadeTint: {r: 1.7, g: 1.7, b: 1.45, a: 1}
     - _StoneDark: {r: 0.44, g: 0.54, b: 0.66, a: 1}
     - _StoneLight: {r: 0.8, g: 0.82, b: 0.84, a: 1}
+    - _UnderColour: {r: 0.78, g: 0.93, b: 0.89, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

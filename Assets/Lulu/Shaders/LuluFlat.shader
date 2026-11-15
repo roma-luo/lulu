@@ -1,0 +1,197 @@
+// Flat paint for the river's small things: stems, the generated lotus heads (flower, bud, seed head), grass, fish
+// (Docs/RIVER_PORT_PLAN.md). Unlit, like everything in the Blender river (scene_layers.py: LIGHT_LO = LIGHT_HI = 1).
+//   · colour = the vertex colour (as on screen) x _BaseColor, or one of up to four flat tones picked per instance;
+//   · _Remap: the vertex colour is one of three key colours the asset was painted with (the flower's inner face,
+//     outer face, heart: prep_lotus_flower.py), each replaced by the colour the Blender scene uses for it (LOOK block
+//     FLOWER_*), the inner face going to _TipColour towards the petal tips (FLOWER_TIP_OUTER). Root-to-tip is the
+//     distance from the head's origin / _TipLen (the asset's own Tip layer does not reach Unity: its FBX importer
+//     reads only the first colour layer);
+//   · _Bow: a stem. The mesh is a straight unit tube (plant_lotus_stem, UV0.y = 0 at the foot .. 1 at the top); here
+//     it is bent into the Blender stem's S, one long bow and a smaller one against it (scene_layers.stem()), sized by
+//     the instance's length so the thin x/z scale does not squash it; its foot and top do not move;
+//   · _Toward: pulled towards a colour (fish under the water's surface).
+// Instanced (RiverLife, Thicket): the materials in Resources/Materials/River have instancing on.
+Shader "Lulu/Flat"
+{
+    Properties
+    {
+        _BaseColor ("Colour (multiplies the vertex colour)", Color) = (1, 1, 1, 1)
+        _VColour ("How much of the vertex colour is used (0 = white)", Range(0, 1)) = 1
+        _ToneCount ("Per-instance tones used (0 = none, 1..4)", Range(0, 4)) = 0
+        _Tone0 ("Tone 0", Color) = (0.57, 0.68, 0.31, 1)
+        _Tone1 ("Tone 1", Color) = (0.15, 0.37, 0.27, 1)
+        _Tone2 ("Tone 2", Color) = (0.10, 0.30, 0.22, 1)
+        _Tone3 ("Tone 3", Color) = (0.62, 0.72, 0.34, 1)
+        [Toggle] _Remap ("Replace the three key colours", Float) = 0
+        _KeyA ("Key A (the asset's colour)", Color) = (1.0, 0.95, 0.82, 1)
+        _KeyB ("Key B", Color) = (0.96, 0.60, 0.48, 1)
+        _KeyC ("Key C", Color) = (0.98, 0.84, 0.36, 1)
+        _OutA ("A becomes", Color) = (1.0, 0.95, 0.82, 1)
+        _OutB ("B becomes", Color) = (0.98, 0.70, 0.58, 1)
+        _OutC ("C becomes", Color) = (0.98, 0.84, 0.36, 1)
+        _TipColour ("A goes to this towards the tips", Color) = (0.98, 0.70, 0.58, 1)
+        _TipAmount ("How far (FLOWER_TIP_OUTER)", Range(0, 1)) = 0.5
+        _TipFrom ("Root-to-tip where it starts", Range(0, 1)) = 0.35
+        _TipTo ("Root-to-tip where it is full", Range(0, 1.5)) = 1
+        _TipLen ("Distance from the origin that counts as the tip (object units)", Float) = 0.6
+        _Bow ("Stem: the long bow, x its length (0 = straight)", Range(0, 0.3)) = 0
+        _Bow2 ("Stem: the small bow against it", Range(0, 0.2)) = 0
+        _Toward ("Pulled towards this colour", Color) = (0.78, 0.93, 0.89, 1)
+        _TowardAmount ("How far", Range(0, 1)) = 0
+        _AirMax ("The most the air can take of it", Range(0, 1)) = 1
+        _ScreenMatch ("Undo the Neutral tonemapper here (0: PostFX switches it off on the river instead)", Range(0, 1)) = 0
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 0
+    }
+    SubShader
+    {
+        Tags { "RenderType"="Opaque" "Queue"="Geometry" "RenderPipeline"="UniversalPipeline" }
+
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        CBUFFER_START(UnityPerMaterial)
+            float4 _BaseColor, _Tone0, _Tone1, _Tone2, _Tone3, _KeyA, _KeyB, _KeyC, _OutA, _OutB, _OutC, _TipColour, _Toward;
+            float _VColour, _ToneCount, _Remap, _TipAmount, _TipFrom, _TipTo, _TipLen, _Bow, _Bow2, _TowardAmount, _AirMax, _ScreenMatch, _Cull;
+        CBUFFER_END
+        float4 _LuluMist, _LuluAerial, _LuluAerialSun, _LuluSunDir;
+        #include "LuluRiver.hlsl"
+
+        // the stem's S, in world space, from the instance's own axes (shared by every pass so shadows and depth match)
+        float3 BendStem(float3 positionWS, float t)
+        {
+            if (_Bow <= 0.0 && _Bow2 <= 0.0) return positionWS;
+            float3x3 m = (float3x3)UNITY_MATRIX_M;
+            float3 ax = normalize(float3(m[0][0], m[1][0], m[2][0]));
+            float3 az = normalize(float3(m[0][2], m[1][2], m[2][2]));
+            float len = length(float3(m[0][1], m[1][1], m[2][1]));
+            float3 origin = TransformObjectToWorld(float3(0, 0, 0));
+            float a1 = LRhash3(origin, 11u) * 6.2831853, a2 = LRhash3(origin, 12u) * 6.2831853;
+            float k1 = (0.35 + 0.65 * LRhash3(origin, 13u)) * _Bow, k2 = (0.35 + 0.65 * LRhash3(origin, 14u)) * _Bow2;
+            t = saturate(t);
+            return positionWS + (ax * cos(a1) + az * sin(a1)) * (k1 * len * sin(PI * t))
+                              + (ax * cos(a2) + az * sin(a2)) * (k2 * len * sin(2.0 * PI * t));
+        }
+        ENDHLSL
+
+        Pass
+        {
+            Name "ForwardUnlit"
+            Tags { "LightMode"="UniversalForward" }
+            Cull [_Cull]
+
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_instancing
+            #pragma multi_compile_fog
+
+            struct Attributes { float4 positionOS : POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float4 color : COLOR; float tip : TEXCOORD1;
+                nointerpolation float tone : TEXCOORD2; float fog : TEXCOORD3;
+            };
+
+            Varyings vert (Attributes v)
+            {
+                Varyings o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                o.positionWS = BendStem(TransformObjectToWorld(v.positionOS.xyz), v.uv.y);
+                o.positionCS = TransformWorldToHClip(o.positionWS);
+                o.color = v.color;
+                o.tip = length(v.positionOS.xyz) / max(_TipLen, 1e-3);
+                o.tone = LRhash3(TransformObjectToWorld(float3(0, 0, 0)), 21u);
+                o.fog = ComputeFogFactor(o.positionCS.z);
+                return o;
+            }
+
+            half4 frag (Varyings i) : SV_Target
+            {
+                float3 vc = SRGBToLinear(i.color.rgb);
+                float3 col;
+                if (_Remap > 0.5)
+                {
+                    float dA = distance(vc, _KeyA.rgb), dB = distance(vc, _KeyB.rgb), dC = distance(vc, _KeyC.rgb);
+                    float3 a = lerp(_OutA.rgb, _TipColour.rgb, _TipAmount * LRramp(i.tip, _TipFrom, _TipTo));
+                    col = dA <= dB && dA <= dC ? a : (dB <= dC ? _OutB.rgb : _OutC.rgb);
+                    col *= _BaseColor.rgb;
+                }
+                else
+                {
+                    col = lerp(float3(1, 1, 1), vc, _VColour) * _BaseColor.rgb;
+                    if (_ToneCount >= 1.0)
+                    {
+                        int n = (int)round(_ToneCount);
+                        int ti = min((int)floor(i.tone * n), n - 1);
+                        float3 tone = ti == 0 ? _Tone0.rgb : ti == 1 ? _Tone1.rgb : ti == 2 ? _Tone2.rgb : _Tone3.rgb;
+                        col *= tone;
+                    }
+                }
+                col = lerp(col, _Toward.rgb, _TowardAmount);
+                col = LRFinish(col, i.positionWS, _AirMax, _ScreenMatch);
+                col = MixFog(col, i.fog);
+                return half4(col, 1);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode"="ShadowCaster" }
+            ZWrite On ZTest LEqual ColorMask 0
+            Cull Off
+
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_instancing
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/CommonMaterial.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+            float3 _LightDirection;
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; };
+            Varyings vert (Attributes v)
+            {
+                Varyings o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                float3 ws = BendStem(TransformObjectToWorld(v.positionOS.xyz), v.uv.y);
+                float3 nws = TransformObjectToWorldNormal(v.normalOS);
+                float4 cs = TransformWorldToHClip(ApplyShadowBias(ws, nws, _LightDirection));
+                #if UNITY_REVERSED_Z
+                    cs.z = min(cs.z, UNITY_NEAR_CLIP_VALUE);
+                #else
+                    cs.z = max(cs.z, UNITY_NEAR_CLIP_VALUE);
+                #endif
+                o.positionCS = cs;
+                return o;
+            }
+            half4 frag (Varyings i) : SV_Target { return 0; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode"="DepthOnly" }
+            ZWrite On ColorMask R
+            Cull Off
+
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_instancing
+            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; };
+            Varyings vert (Attributes v)
+            {
+                Varyings o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                o.positionCS = TransformWorldToHClip(BendStem(TransformObjectToWorld(v.positionOS.xyz), v.uv.y));
+                return o;
+            }
+            half4 frag (Varyings i) : SV_Target { return 0; }
+            ENDHLSL
+        }
+    }
+    Fallback Off
+}

@@ -81,6 +81,18 @@ MonoBehaviour:
     prefab: {fileID: 6331903596588114537, guid: e1ada9a6f7abde549b00bd440c7edfbd, type: 3}
   - id: plant_lotus_bud
     prefab: {fileID: 7412639567145728875, guid: 876ed647661066d4db70d1ecbb6b0358, type: 3}
+  - id: plant_lotus_disc
+    prefab: {fileID: 576661428722869005, guid: 90dcf548c3346b0459a0d04ef91170cb, type: 3}
+  - id: plant_lotus_disc_b
+    prefab: {fileID: 3359975458676797794, guid: 914d67486f7a0784bbe609cdb7f6db4c, type: 3}
+  - id: plant_lotus_disc_c
+    prefab: {fileID: 5681999598503391970, guid: fa08d5886f922eb4eb82710807f29d8f, type: 3}
+  - id: plant_lotus_disc_d
+    prefab: {fileID: 6764562509195392741, guid: f1be1112767e8094f81846cc9cb83434, type: 3}
+  - id: plant_lotus_disc_old
+    prefab: {fileID: 3869939317564120156, guid: 6ccb12ecdf8e7374994bfcf6d17f73d3, type: 3}
+  - id: plant_lotus_disc_pad
+    prefab: {fileID: 4729800697272968350, guid: 7fe7498f1b818af438227eb3c7753cd1, type: 3}
   - id: plant_lotus_flower
     prefab: {fileID: 4837743032445359246, guid: 29f64b9f05825404fa526aefe099e17f, type: 3}
   - id: plant_lotus_leaf
@@ -93,6 +105,10 @@ MonoBehaviour:
     prefab: {fileID: 4561615154169344885, guid: 490756999ceee5e4cbaef46916909ef0, type: 3}
   - id: plant_lotus_leaf_e
     prefab: {fileID: 7804549277180067899, guid: 193778313c6b90741bfc2800b366a5ad, type: 3}
+  - id: plant_lotus_seed_head
+    prefab: {fileID: 7568098273500858380, guid: c84a00919caad4b4c85922d8f9c089f8, type: 3}
+  - id: plant_lotus_stem
+    prefab: {fileID: 5243358631959816300, guid: 39621b5adc14e8d408024a9dfed31ac7, type: 3}
   - id: plant_moss_mound
     prefab: {fileID: 8810929108496470204, guid: a5d2ba30a42784e4d9b562dfb6b4ce9e, type: 3}
   - id: plant_moss_mound_b
