@@ -844,6 +844,18 @@ namespace Lulu.EditorTools
                 // soft edge; the band thins the specks out instead of greying them)
                 waterMat.SetFloat("_GrainBandSoft", 0.4f); waterMat.SetFloat("_GrainBandThr", 0.36f); waterMat.SetFloat("_GrainBandWarp", 1.6f);
                 waterMat.SetVector("_ReflNear", new Vector4(2f, 8f, 0f, 0f)); waterMat.SetFloat("_ReflNearFade", 0.5f); waterMat.SetFloat("_ReflOpenFade", 0.55f);
+                // (§10, 2026-11-16: the water was a step paler than the approved Blender water (median (144, 181, 163) against
+                // (120, 165, 140)): the game's canopy shows more sky, so its reflection is more of the pale; the reflection is
+                // repainted darker (the leaves' mid tones to the dark green), and it shows a little more near the camera and
+                // in the middle of the stream)
+                waterMat.SetVector("_ReflMonoRange", new Vector4(0.5f, 0.95f, 0f, 0f));
+                waterMat.SetColor("_ReflLight", new Color(0.66f, 0.82f, 0.74f));
+                // (and the water's own colours a step darker and greener: the approved open water is (125, 165, 149),
+                // green over blue; the game's leaned to cyan)
+                waterMat.SetColor("_PaintBase", new Color(0.68f, 0.85f, 0.77f));
+                waterMat.SetColor("_PaintStroke", new Color(0.80f, 0.92f, 0.86f));
+                waterMat.SetColor("_PaintDeep", new Color(0.36f, 0.63f, 0.53f));
+                waterMat.SetFloat("_ReflNearFade", 0.3f); waterMat.SetFloat("_ReflOpenFade", 0.2f);
                 waterMat.SetFloat("_DarkThrough", 0.35f);         // (0.6 without the reflection; the reflection carries the stems now) waterMat.SetColor("_DarkColour", new Color(0.05f, 0.24f, 0.18f)); waterMat.SetFloat("_DarkFade", 1.2f);
                 waterMat.SetFloat("_ScreenMatch", 0f);         // (PostFX switches the tonemapper off on the river instead)
                 // into the pool it goes back to the clear water, so it meets the disc's water without a line

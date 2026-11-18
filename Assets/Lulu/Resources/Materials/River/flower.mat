@@ -30,6 +30,8 @@ Material:
     - _Bow: 0
     - _Bow2: 0
     - _Cull: 0
+    - _DarkK: 0.15
+    - _DarkStem: 0
     - _Remap: 1
     - _ScreenMatch: 0
     - _TipAmount: 0.5

@@ -255,6 +255,8 @@ Shader "Lulu/RiverGround"
                     float3 bank = PaintedBank(i.positionWS, i.shore);
                     bank = lerp(bank, _UnderColour.rgb, LRramp(h, -0.02, -0.18));
                     float3 painted = lerp(bank * max(lightCol, shade) * lerp(1.0, lit, 0.5), bank, _Unlit);
+                    // the dark under the leaves above (§9, DARK_GROUND)
+                    painted = LRDark(painted, LRDarkAmount(i.positionWS, _LuluDarkD.x, false, false), _LuluDarkColour.rgb, false);
                     col = lerp(col, painted, _Painted);
                 }
 
@@ -264,6 +266,7 @@ Shader "Lulu/RiverGround"
                 float towardsSun = saturate(dot(toSurface / max(dist, 1e-4), normalize(_LuluSunDir.xyz)));
                 float3 air = lerp(_LuluAerial.rgb, _LuluAerialSun.rgb, pow(towardsSun, 5.0) * _LuluAerialSun.a);
                 col = lerp(col, air, amount);
+                col = lerp(col, LRDepth(col, dist), _Painted);
                 col = lerp(col, LRNeutralInverse(col), _ScreenMatch * _Painted);
                 col = MixFog(col, i.fog);
                 return half4(col, 1);

@@ -6,7 +6,15 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 
 ## 现状（会过期的事实都写在这里，每次收工更新；`CLAUDE.md` 里不写这些）
 
-更新于 2026-11-14。
+更新于 2026-11-17。**下面这一段和「等 Roma 的」是 11-14 写的，已经过时；以这一行下面的两张表和接力段 11-16 的几条为准。** 新流程已经在河上走完一遍；河有锚点图 `target_river_final.png`；Tripo Studio 余额 15050；11-16 的改动 11-17 已提交，`cli/build` 上的提交都没推送。
+
+**两个会话同时在跑（2026-11-17 起，Roma 定的）。** 会话 A 管图书馆、音乐厅、塔三个场景（第 1 轮概念图在等 Roma 打分）；会话 B 管荒原（第一章）的重做或细修。规则：
+- **会话 B 先只做 §8.3 第 1、2 步**：用现有的 `Builds/Lulu/Lulu.exe` 截图审视现状、出概念图打分、Blender。**不跑 Unity batchmode（编译、重建场景、测试、出包都不跑）**，因为同一个工程一次只能开一个 Unity，`Builds/Lulu/` 也只有一份。到第 3 步要进 Unity 时，先停下来问 Roma 怎么排（排队，或者开 git worktree）。
+- 会话 A 在会话 B 截图期间不出包，要出先问 Roma。
+- **Git 的写操作只由会话 A 做**（提交、推送）。会话 B 不提交。
+- 记录：会话 B 只写荒原自己的接力段（标「荒原 · 会话 B」）、`01_source/generated/scenes/desert/`；`TASTE.md` 只往第 1 节末尾追加，`DECISIONS_LOG.md` 只往末尾追加，不改已有的行。「现状」和下面的状态表只由会话 A 改。
+- 花钱各报各的批，报价时写明是哪个会话。
+- 荒原以外的东西（`SceneBuilder.Spaces.cs` 里别的空间、河的着色器和脚本）会话 B 不改。
 
 **规则刚换过，还没有按新流程做过任何一个场景。** 2026-11-12 到 14 把项目规则重写了（`CLAUDE.md`：角色、权限表、一个场景四步走；新增 `Docs/art/TASTE.md`、`PAINTERLY_RECIPE.md`、`PROMPT_KIT.md`；旧文档进了 `Docs/archive/`）。这几天只动了文档和 `Tools/tripo.py`，游戏代码没动。
 
@@ -22,10 +30,10 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 | 场景 | 状态 |
 | --- | --- |
 | 荒原（第一章） | 坡顶的淡金色版 Roma 11-11 通过。11-12 按新说明加了日出前的蓝色进场、远山、色团风沙、全屏厚涂滤镜，Roma 看过，剩下的问题他说先搁置（见下面接力段） |
-| 图书馆（第二章） | 没按新做法做过 |
-| 河（第三章） | **正在做（11-14 起）。** 游戏里那一版 Roma 否了。Blender 第四版（`Docs/shots/river/current_*.png`）Roma 11-14 说荷叶的感觉对、要保留；岸、石头、花、光点要重做。第 1 轮概念图出了 8 张，**等 Roma 打分**（见接力段）。叙事改了（撞船、水下、圣水池），代码没跟 |
-| 塔脚、音乐厅（第四章） | 没按新做法做过 |
-| 塔（第五章）、尾声 | 没按新做法做过 |
+| 图书馆（第二章） | **11-16 开始。** 游戏里是灰盒（白书架、硬边）。第 1 轮概念图在出 |
+| 河（第三章） | **MVP 做完，先放下（Roma 11-16：「这个部分可以先 mark done，我们得同时开始推进别的场景了」「以后有时间再 refine（还没有完成）」）。** Blender 画面是 MVP 通过版（`Docs/shots/river/approved_20261116_*.png`）；游戏里搬了第一趟（圆叶、叶下的暗、避让穿插），第二趟在收尾。以后有空再修的清单见接力段 11-16。叙事改了（撞船、水下、圣水池），代码没跟 |
+| 塔脚、音乐厅（第四章） | **11-16 开始。** 游戏里是灰盒（灰白剪影的机器人、灰色看台）。第 1 轮概念图在出 |
+| 塔（第五章）、尾声 | **11-16 开始（塔）。** 游戏里是灰盒（深蓝里的灰色方块台阶）。第 1 轮概念图在出。尾声排在后面 |
 
 **2026-11-14 清过一次文件。** `Logs/` 只留了 `run_20261112_riv5`、`run_20261112_dawn5`、`run_20261111_river7`，其余自动通关的文件夹都删了；`Docs/shots/` 只留当前版和通过版（河的 a 到 n、荒漠的 a、b、d 删了，o 改名 `current_*`，e_dawn 改名 `current_*`），各章联系表和 `keyframes/` 移到了 `Docs/archive/shots_2026-11-11/`。**下面旧段落里提到的这些路径大多已经不存在**，要看旧图从 Git 历史里取。
 
@@ -104,6 +112,13 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 - **（11-15）Roma 否了第 5 轮全部概念图（「不要使用任何的这些图片」），并说清了他要的**（`TASTE.md` 第 1 节最后一行；他圈了红线的图存 `Docs/art/reference/target_river_colour_darks_marked.png`）：荷叶现在的颜色好看、保留；整个场景太亮；要两处暗：叶子后面的背景压暗，荷叶下面（茎那一层）是很深的阴影；我们画面里全是亮的荷叶所以没有明暗对比。**这三天关于「光」的各种做法（光斑、照透、冷暖两面、`FORM` 真实光照、重新打光的概念图）都不是他要的，默认全关，开关留着。** 正在跑：Blender 的子 agent 做「暗」：叶子回到 11-14 通过的平涂上色；按「头顶被盖住多少」把茎、下层叶被盖住的那一块（成块、有形状的边）、岸、叶下的水压到深森林绿，最上面的叶子不压；背景（FAR、空气）回到深森林绿；天出两版（1 暗的，2 蓝天），`Logs/previews/darks/`（`river_darks1_*`、`river_darks2_*`、`sheet.jpg` 含灰度缩略图、`zoom.jpg`），不带 `--blend`。蓝天是他 11-14 选的，和「背景压暗」冲突，出来以后请他选。Unity 阶段 3a、3b 未提交（问过两次没回）。
 - **（11-15）「暗」的第一版做了，等 Roma 看：`Logs/previews/darks/sheet_for_roma.jpg`**（最上面他圈红线的参考；每个机位「11-14 通过的那版 / 现在」）。`scene_layers.py` 第二十步，LOOK 块 `DARK*`：`build_dark_map()` 把每片叶按自己的倾斜平面竖直投下去记高度，`dark_apply()` 让低于头顶那片叶 0.45 米以上的表面推向深森林绿，边就是上面那片叶的轮廓；叶子只被 2.6 米以内的叶压暗（`DARK_REACH`），茎、岸、草在叶下就暗，水推向深青；FAR、`AIR_COLOUR` 回到深森林绿，按深度往森林绿推（`LIGHT_DEPTH*`）；`FORM`、`LIGHT`、`SUN_PATCH`、`SUN_THROUGH` 默认都关了。**脚本默认值是子 agent 的那版（带 40 片高叶 `LIGHT_ROOF`、暗的天）；给 Roma 看的是我用 `--set` 调的一版，还没写进默认值**：`LIGHT_ROOF=0`（高叶把顶上的暗背景盖成了亮的）、`DARK_LOW_Z=(0.6,1.2)`（侧面机位前景大叶不再整片变暗）、`DARK_KEEP=0.04`、`DARK_COLOUR=(0.03,0.19,0.14)`、`LIGHT_DEPTH_RANGE=(6,30)`、`LIGHT_DEPTH=0.75`；图是 `Logs/previews/darks/tune1_*.png`（1280）。我的判断：方向对了。侧面：下层叶上有清楚的、叶子形状的暗块；近景：茎那一层是一条暗带；贴水和船后：中远处暗下去了。问题：远处亮黄绿的叶被压成了发褐的橄榄色；贴水机位的水变灰了一点；船后机位左上的暗块有点突兀；暗还不如参考图深而浓。子 agent 还出了蓝天的一版 `river_darks2_*`（顶被高叶盖住，看不出差别），没给他看。
 - **（11-15）Roma：「先把天空改成蓝的（原来的样子），然后才能评估方向对不对」。** 蓝天是定了的，不再提暗的天。重渲了蓝天版，等他看：`Logs/previews/darks/sheet_blue_sky.jpg`（`tune2_*.png`，1280；参数是上一条的 `--set` 加 `SKY_CAM=((0.74,0.88,0.96),(0.38,0.64,0.92)) SKY_MOTTLE=0.5 SKY_MOTTLE_COLOUR=(0.97,0.98,1.0) SKY_MOTTLE_SCALE=4.0`）。**这组参数仍然没写进脚本默认值**（默认值里天是暗的、有高叶），他认可方向以后一起写。蓝天下：船后和贴水机位顶上是蓝天，远处的叶墙是深绿的剪影；暗的面积主要在叶下和中远处。
+- **（11-15）Roma：「提交一下」。已提交（见 `git log` 最新一笔，`cli/build`，没推送，`git fsck` 干净）**：Unity 阶段 3a、3b；Blender 第十六到二十步。提交前我把他正在看的那组参数（蓝天、`LIGHT_ROOF=0`、`DARK_LOW_Z=(0.6,1.2)`、`DARK_KEEP=0.04`、`DARK_COLOUR=(0.03,0.19,0.14)`、`LIGHT_DEPTH_RANGE=(6,30)`、`LIGHT_DEPTH=0.75`）写成了 `scene_layers.py` 的默认值，`Docs/shots/river/current_*.png` 和 `compare_20261115.jpg` 换成了这一版（1280，**他还没说方向对不对**）；`.blend` 没重存。这条 PROGRESS 的记录本身在提交之后，未提交。等他回：「暗」的方向对不对。
+- **（11-16）Roma 看了蓝天加暗的那版：「材质，颜色目前都对的」。两个形状问题：荷叶互相穿插；荷叶的轮廓钝、有很多直角，要圆润**（他明说圆润比之前的「低多边形」重要，`TASTE.md` 第 1 节最后一行）。正在跑：Blender 的子 agent：① `leaf()` 的轮廓和起伏做圆（不改主随机数的抽数，给一个平滑程度的参数）；② 叶对叶、茎对叶的相交检查，加 `LEAF_MOVE`、`LEAF_SKIP` 钩子，用最小的挪动（优先挪高度让它们一上一下叠着）消掉四个机位里看得见的穿插；材质和颜色一个数不动。图存 `Logs/previews/round/`（`river_round_*`、`sheet.jpg`、`zoom.jpg`），带 `--blend`。**之后要做的**：游戏里的荷叶是 `export_river_assets.py` 从这个脚本导出的，轮廓变圆以后要重新导出并 Sync；叶下的暗（`build_dark_map()` 的做法，子 agent 说搬进 Unity 就是一张烘好的遮挡图加每个材质一次采样）也还没搬。这版通过以后存 `approved_20261116_*.png`。
+- **（11-16）Roma：「没错这个很好，这版可以标注为MVP通过版」。河的 Blender 画面 = MVP 通过版**，存成 `Docs/shots/river/approved_20261116_{boat,low,side,close}.png`。他接着要玩这一段：游戏里还是 11-15 的包（没有圆叶、没有叶下的暗、没有挪叶），下一步就是把这版搬进游戏。
+- **（11-16）图书馆、塔脚和音乐厅、塔的第 1 轮概念图出完，等 Roma 打分**（DECISIONS_LOG 54）。`../../01_source/generated/scenes/{library,hall,tower}/round_1/`（`sheet.jpg`、`scores.md`，我的自评已写）；批量文件 `Tools/concepts/{library,hall,tower}_round1.json`。共 29 张 1K（24 张加 5 张重出），估约 4 美元，账单没核对。我的推荐：图书馆 05、08；音乐厅 03b、07；塔 04b、07。整轮的问题：比河平、更像一般童书插画，色块里的晕染少；Lulu 看起来像人类小孩；机器人是带关节的假人；一到很多萤火虫就成颗粒。`PROMPT_KIT.md` 有三处要改（风格块还写着干笔触的边；图书馆调色板的 shafts of light 和禁用块冲突；「不画别的人」对第五章的女孩要有例外），还没改。
+- **（11-16）河在游戏里的第二趟做完，河到此先放下，没提交。** 细节在 `Docs/RIVER_PORT_PLAN.md` 第 10 节。水调深了（水面明度中位 172–182 → 133–136，通过版 138–153）；第二遍避让（看得见的叶对叶 235 → 74 对，茎穿叶 408 → 223，工具 `-river-dump` 加 `Tools/diag/game_seams.py`）；挡船的近叶在画面中间提前溶解（`RiverLife.nearTier` 默认 2）；香蒲换平涂材质；`38_ch3` 整张褐色修了（路线走完不再拍换章图）。检查是子 agent 跑的：编译、BuildAll、15/15、出包、第三章 `run_20261116_river25`、五章 `run_20261116_full3` 干净，河段 105 fps。图：`Logs/previews/round/game_before_after.jpg`、`game_vs_approved.jpg`、`nearfade_settings.jpg`。**河以后有空再修的清单**：① 近叶溶解的边是破碎的块，和「边缘干净」相反，要改成干净的弧或者整片淡出（`nearGrain.z`）；② 开阔段远处的尖塔是 `GardenTrees` 的柏树（Roma 11-11 要的后花园，Toon 材质），要不要换要问他；③ 茎穿叶还剩一半；④ 水里大块的深绿倒影还偏少；⑤ 香蒲模型本身是方的，要换生成的资产；⑥ `-chapter 3` 直接进河时开头约 6 秒是旧布局然后跳一下（正常游玩看不到）；⑦ Blender 里 close 机位两片侧看的叶像木板、side 机位一根花茎截断；⑧ 游戏里没有主角花；⑨ 叙事改的撞船、水下、圣水池代码没跟。
+- **（11-16）通过版搬进游戏，第一趟做完，没提交。** 细节和所有参数在 `Docs/RIVER_PORT_PLAN.md` 第 9 节。① 六个荷叶换成 `plant_lotus_disc*_v2.fbx`（96 点一圈，864 三角形；`export_river_assets.py` 现在读 `scene_layers.py` 的参数并在导出前逐顶点核对）。② 叶下的暗：`RiverLife` 摆完叶后在工作线程画一张俯视遮挡图，`LuluRiver.hlsl` 的 `LRDark`/`LRDepth`，叶、茎、岸、水各采样一次；远处压暗也补上了；数值在 `RiverLook.cs` → `Resources/River/dark_look.asset`；开关 `-perf-dark off`、`-autopilot-compare dark`。坑：`Shader.SetGlobalColor` 在这个工程里不转线性，全局颜色用 `.linear` 加 `SetGlobalVector`。③ `RiverLife.Untangle()`：摆放时挪开相交的叶（8562 片里挪了 1695、去掉 10、还有约 1060 片大叶相交没解；茎穿叶没处理）；开关 `-perf-untangle off`。检查（子 agent 跑的，我没重跑）：编译、BuildAll、15/15、出包、第三章和完整五章（`Logs/run_20261116_full2`）都干净；河段 98–115 fps。图：`Docs/shots/river/compare_20261116_game.jpg`、`current_game_rowing.png`。**我看图后认为还差的**：水偏白、倒影里的暗比通过版淡；香蒲是旧的方块模型；河后半段开阔处远处的叶还是一排尖塔（游戏里没有 `LEAF_FAR_FACE`）；近处大叶有时挡住半个画面；自动通关最后一张 `38_ch3` 是整张棕色（这一趟之前就有，没查）。
+- **（11-16，接上一条）两趟做完。** 他看了第一趟说「好多了」，加了一条：叶缘不平整，要和参考图一样干净分明（干笔触的齿去掉）。现在的默认值：`LEAF_ROUND=1`（一圈 120 点）、`LEAF_FOLD_SOFT=1`（折边改成平缓卷起）、`LEAF_FAR_FACE=0.3`（远墙的叶转向镜头，不再是一排尖塔）、`BRUSH_TEETH=0`、`BRUSH_WOBBLE=0`、`LEAF_MOVE`（六个数，第六个是缩放）、`LEAF_SKIP`、`BUD_MOVE`。四个机位里看得见的相交从 189 处降到 28 处（子 agent 的数，我只看了图）。查相交的工具：`scene_layers.py --id-pass`、`--leaf-table`，`Tools/diag/leaf_seams.py`、`leaf_fix.py`。图：`Docs/shots/river/current_*.png`（1920）、`compare_20261116.jpg`；`.blend` 已存这一版。**我看到还剩的**：close 机位中间两片侧着看的叶像两根交叉的木板、上面有小方块；side 机位一根花茎在大叶面上截断（约 x1365 y510）；远处几处小相交。导出脚本 `export_river_assets.py` 自己抄了一份旧的 `leaf()`，要同步三处（120×10 采样、缺口圆角、软折边）再 `--version 2` 导出。
 - **Roma 的新要求（11-14）：试图的时候直接把图片打开给他看。** 用 `explorer.exe "<反斜杠的绝对路径>"`（返回码 1 是正常的；`cmd.exe /c start` 在 Git Bash 里不行）。已存进会话记忆。
 - **干笔触的边缘做好了（Blender 合成器），Roma 还没评价。** 子 agent 在 `PAINTERLY_RECIPE.md` 加了第 6 节（七种做法、选了整幅慢起伏加强边上的鬃毛齿），`scene_layers.py` 的 LOOK 块加了 `BRUSH_*`（`BRUSH=0` 关，和以前逐像素一致）。我看了 `Logs/previews/brush/zoom_side_levels.png` 和 `river_brush_boat.png`：边缘有细毛了，整幅看很轻，色块内部没有颗粒；离目标图的差别是齿太细太匀，像绒毛，不像干刷的碎块。**`Docs/shots/river/current_*.png` 还是没有干笔触的那一版，场景文件也还没重存**，等颜色定了一起出。搬进 Unity 时这个效果是屏幕空间的，镜头动会游，文档 6 节里写了三种办法，没试。
 - 下面这一条是摆放之前写的，前两项已经解决：船后机位右侧有两朵花被叶子切断（1920 图上约 x 1460 到 1700、y 210 到 350，和 x 1390 到 1520、y 450 到 570）；没有一朵花是画面的主角；边缘没有干笔触；莲蓬在场景里太小太暗，几乎认不出；花心的黄看不到。

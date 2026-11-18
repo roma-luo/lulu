@@ -340,3 +340,176 @@ LOOK 块里的颜色都是「屏幕上的颜色」。原计划是新着色器最
 - 还差的（和 Blender 的水比）：颗粒比 Blender 淡、分布匀，Blender 是靠岸和远处几块明显的白霜；没有 Blender 的深色小鱼群和船边的大圈；
   横向的浅色条纹比 Blender 多、规整；靠岸的浅水没有 Blender 的绿色深浅；近景低机位看不到 Blender close 那一大片泥滩。
   离镜头 1–2 米的大叶子（不在消隐范围里）有时挡住半个画面，要靠镜头避让，不是消隐能解决的。
+
+## 9. MVP 通过版搬进游戏（2026-11-16）：圆叶子、叶下的暗、摆放时避开穿插
+
+目标是 Blender 的 MVP 通过版（`Docs/shots/river/approved_20261116_*.png`，TASTE 11-16）：翠绿带晕染的亮叶、叶下和远处压成深森林绿、
+圆润干净的叶缘、叶子互不穿插、蓝天（`TimeOfDay.canopySky = 2` 没动）。
+
+### 9.1 圆叶子
+
+- `Tools/blender/river/export_river_assets.py` 改成和 `scene_layers.leaf()` 同一个公式（采样数可调，`LEAF_ROUND`、`LEAF_NOTCH_ROUND`、
+  `LEAF_FOLD_SOFT` 从 LOOK 块读；`--check` 每次导出前抠出 `leaf()` 原样跑一遍逐顶点比，差 6e-8 m）。一圈 96 点、5 圈（往叶缘加密），
+  每片 864 三角形（v1 440，场景 2280）。`plant_lotus_disc*_v2.fbx`，`AssetTool.Sync` 按版本号取 v2。没有分远近两套（帧率没掉，见 9.4）。
+- 浮叶缺口两侧各有 1 个折回的小三角（场景公式里就有，ρ > 0.89 时外圈收得比内圈多）。游戏截图里没看到闪烁，没有专门拍到缺口的近景。
+
+### 9.2 叶下的暗（DARK*）和远处的深色（LIGHT_DEPTH*）
+
+- **做法**照 Blender 的 `build_dark_map()` / `dark_apply()`：`RiverLife` 摆完叶子后，把每片立叶（不含浮叶、立着的）当作它自己倾斜平面上
+  的圆盘，从上往下投到一张图上：R = 每个点上方最高的叶面离水面多高，G = 只算叶脐低于 5 m 的叶；空的地方 -2 m；三遍盒式模糊。
+  在工作线程上画（约 1.6–3 秒，不卡帧），画好以后传成 RGHalf 贴图。整条河约 907 × 11036 像素、0.106 m 一格（`maxTexels` 1200 万封顶，
+  比 Blender 的 0.08 粗一点），约 40 MB。
+- **着色器**（`LuluRiver.hlsl`：`LRDarkAmount`、`LRDark`、`LRDepth`）：一个表面比它上方的叶面低过 margin，就按 soft 渐进地压向深色，
+  留 keep 的本色；叶子只被离它 reach 以内的上方叶子压（低处 lowZ 以下不管多远都压）；高处按 zFade 压得轻一点（high）；
+  亮的赭黄茎在暗里变成一条亮黄绿线（stemLit）。各采样一次：`Lulu/Leaf`（反射相机里也压）、`Lulu/Flat`（茎、草、花头）、
+  `Lulu/RiverGround` 的 `_Painted`、`Lulu/Water` 的 `_Painted`（只按低叶，压向深青，放在倒影和横纹之后、颗粒之前，同 Blender）。
+  船、桨、Lulu、小狗是 `Lulu/Toon`，不采样，不压暗。
+- **远处的深色**：Blender 在合成器里按 Z 通道把 6–30 m 的东西压向 (0.07, 0.27, 0.19)，强度 0.75，天不算。游戏里原来没有这一步，
+  远处的叶子只进了很淡的空气（`canopyAir` 0.007/m），所以远墙是亮的青灰。现在加在每个河的着色器最后（空气之后，`LRDepth`），
+  地面和水按 `_Painted` 混。天不受影响。
+- **颜色的坑**：`Shader.SetGlobalColor` 在这台工程里不做 sRGB→线性的转换（实测 run_20261116_river3：远处变成把 sRGB 数当线性数的
+  淡青灰）。全局颜色一律用 `color.linear` 走 `SetGlobalVector`（`TimeOfDay` 原来就是这样做的）。
+- 只在第三章生效，进出 1.5 秒渐变；河卸载时归零。别的章不受影响。
+
+### 9.3 摆放时避开穿插
+
+- `RiverLife.Untangle()`：摆完以后按摆放顺序逐片检查（圆盘模型，算法同 `Tools/diag/leaf_untangle.py`），和之前摆的叶子相交就按
+  顺序试：上下挪、往对方叶面方向转（更平行）再稍抬、缩小、横向挪；不消耗随机数，布局其余不变。不往河中间挪、靠近船道的不往下
+  挪、叶缘不降低（第一版没有这条，叶子挪进镜头前，河段掉了约 10 帧，run river9–11）。TALL、FAR 可以挪两倍远。远墙对远墙不管。
+- 结果：检查 8562 片，挪了 1697 片，去掉 11 片小叶，还有 1082 片和之前的叶相交（大叶，不去掉；多数在画面里被别的叶挡着，没有逐个查）。
+  算一次约 0.7–1.1 秒。放在主线程时图书馆结尾把河流进来那一帧卡了 1.07 秒（`run_20261116_full1`，原来 0.2 秒），所以改到工作线程：
+  先按原布局画，算完再换进来、重做分桶、再画暗图（`run_20261116_full2`：图书馆最差一帧 183 ms）。结果存在静态缓存里，
+  同一次游戏里再加载河（塔、尾声）直接用。
+- **没做游戏里的 ID 图验证**（第 2 条），只用截图肉眼查。
+- 茎穿叶没处理。
+
+### 9.4 参数（这一节新增）
+
+| 在哪 | 参数 | 默认 | 管什么 |
+| --- | --- | --- | --- |
+| `RiverLook.cs`（写进 `Resources/River/dark_look.asset`） | `DARK` / `DARK_COLOUR` / `DARK_KEEP` | 1 / (0.03, 0.19, 0.14) / 0.04 | 叶下的暗：总强度、颜色、留多少本色 |
+| 同上 | `DARK_REACH` / `DARK_LOW_Z` / `DARK_MARGIN` / `DARK_SOFT` | 2.6 / (0.6, 1.2) / 0.45 / 0.35 | 叶子只被多近的上方叶压；多低以下不管远近；高出多少才算被盖；边多软（米） |
+| 同上 | `DARK_Z_FADE` / `DARK_HIGH` | (2.5, 7) / 0.85 | 高处压得轻一点 |
+| 同上 | `DARK_STEM_LIT` / `DARK_GROUND` / `DARK_WATER` / `DARK_WATER_COLOUR` / `DARK_LOW_CUT` | (0.40, 0.60, 0.20) / 0.9 / 0.7 / (0.22, 0.48, 0.44) / 5 | 亮茎在暗里的颜色；岸和水的份额、水压向的颜色；水和浮叶只算多低的叶 |
+| 同上 | `DARK_EDGE_BLUR` / `DARK_OCC_SCALE` / `DARK_MAP_RES` / `maxTexels` | 0.12 m / 1 / 0.08 m / 1200 万 | 图的模糊、圆盘半径比例、分辨率和上限 |
+| 同上 | `DARK_K`（每个材质的 `_DarkK`） | 叶 NEAR/LOW/MID 1、TALL 0.8、FAR 0.6、PAD 0.7、OLD 0.8；茎 1、草 0.9、花 0.15、花苞 0.2、莲蓬 0.6 | 每种东西被压的份额（`DARK_LAYER`、`DARK_MAT`） |
+| 同上 | `LIGHT_DEPTH` / `LIGHT_DEPTH_COLOUR` / `LIGHT_DEPTH_RANGE` | 0.75 / (0.07, 0.27, 0.19) / (6, 30) m | 远处的深色 |
+| `RiverLife` | `untangle` 和 `untangleMinCut` / `RimK` / `Bowl` / `MaxLift` / `MaxShift` / `MinScale` / `SkipBelow` / `FarWall` | on；0.08 / 0.92 / 0.05 / 0.4 m / 0.5 m / 0.75 / 1.2 m / off | 摆放时避开穿插，见 9.3 |
+| 命令行（测试用） | `-perf-dark off`、`-perf-untangle off`、`-autopilot-compare dark` | — | 关掉暗（和远处深色）；关掉避让；同一帧拍有暗和没暗 |
+
+### 9.5 记录（2026-11-16）
+
+- 检查：编译 0 error（新文件第一次编译的过时 CS0246，第二次就好）；BuildAll（`all scenes built`，`RiverLook` 写了 `dark_look`）；
+  测试 15/15；出包 0 error（唯一 shader warning 是原来的 Painterly pow）；第三章 `run_20261116_river14`、五章 `run_20261116_full1`
+  和最终包的五章 `run_20261116_full2`：都没有 STUCK/ERROR/Exception/Fail，有 `route complete`，河 4.70 分钟。
+- 帧率（河段，`-autopilot-stop river`，同一个包前后连跑，机器越跑越热，同一配置也差 ±8）：换圆叶子后 115；加暗 112；避让第一版 90–93
+  （关掉避让 100–105）；限制避让方向后 106（同时关掉避让 98）；最终第三章 98；五章跑里的河段 100（3b 的五章跑也是 100）。
+  别的章：荒原 344、图书馆 279、音乐厅 216、塔 200、尾声 346。
+- 对比图：`Logs/previews/round/game_vs_approved.jpg`（左通过版、右游戏最接近的截图）、`Logs/previews/round/dark_onoff.jpg`（同一帧有暗和没暗）。
+
+## 10. 游戏里的河第二趟（2026-11-16）：水、远墙、穿插、挡船的近叶、香蒲
+
+对照的还是 `Docs/shots/river/approved_20261116_*.png`。起点是 `run_20261116_river14`。
+
+### 10.1 水偏白
+
+- **原因**（按取样排除）：游戏的叶顶比 Blender 漏的天多，倒影里浅色（天）的份额大；倒影的「浅端」`_ReflLight` 和水的底色本身就是
+  Blender 里最淡的那档；倒影在河中间（`_ReflOpenFade` 0.55）和镜头前（`_ReflNearFade` 0.5）还被削掉一半，削掉的地方露出的是
+  更白的底色。`LIGHT_DEPTH` 是作用到水上的（`LuluWater` 在空气之后 `lerp(col, LRDepth(col, dist), painted)`，9.2），叶下的暗在水上
+  的份额（`DARK_WATER` 0.7）没动。反射相机里的叶子是压过暗的（`Lulu/Leaf` 的反射分支也调 `LRDark`），没有逐像素核对。
+- **改了什么**（`SceneBuilder.Spaces.cs` 的水材质，重建场景生效）：`_ReflMonoRange` (0.42, 0.9) → (0.5, 0.95)（叶子的中间调更多地归到深绿）；
+  `_ReflLight` (0.86, 0.96, 0.93) → (0.66, 0.82, 0.74)；`_PaintBase` (0.78, 0.93, 0.89) → (0.68, 0.85, 0.77)、`_PaintStroke` → (0.80, 0.92, 0.86)、
+  `_PaintDeep` → (0.36, 0.63, 0.53)（略暗、偏绿，原来偏青）；`_ReflNearFade` 0.5 → 0.3、`_ReflOpenFade` 0.55 → 0.2。
+- **取样**（水面区域的中位色和明度中位数，去掉橙色的船和鱼；`Tools` 外的一次性脚本，区域见报告）：
+
+| | 中位 RGB | 明度中位 | 明度 10% / 90% |
+| --- | --- | --- | --- |
+| 通过版 boat | (120, 165, 140) | 153 | 61 / 223 |
+| 通过版 low | (106, 149, 126) | 138 | 54 / 181 |
+| 游戏 river14 划船（key3） | (144, 181, 163) | 172 | 88 / 208 |
+| 游戏 river14 开阔段（t0206） | (146, 184, 171) | 176 | 97 / 229 |
+| 游戏 新 划船（key3，river25） | (103, 143, 120) | 133 | 91 / 190 |
+| 游戏 新 开阔段（t0205，river25） | (107, 147, 126) | 136 | 91 / 209 |
+
+  明度和色相（绿压过青）到了两张通过版之间。还差的：通过版的水暗部更深（10% 分位 54–61，游戏约 90–100），是大块深绿倒影；
+  游戏的倒影深色块还是少，要再压就得动倒影里叶子的量（反射相机看到的东西），这一趟没动。
+
+### 10.2 远墙的「尖塔」
+
+- `RiverLife.farFace`（默认 0.3，对应 Blender `LEAF_FAR_FACE`）：FAR 层立叶的朝向在随机转过以后，再往「迎着上游、对着镜头」的方向
+  转这么多（`Slerp(face, -t, farFace)`），不多抽随机数。
+- **但开阔段那一排尖塔不是远叶**：把 `river_cams.txt` 的镜头和 `-river-dump` 的布局投回截图（FAR 叶画圈）对过，尖的灰绿锥形是
+  `SceneBuilder.Spaces.cs` 的 `GardenTrees`（`plant_cypress`、Lulu/Toon），是 2026-11-11 Roma 要的「后花园」柏树。远叶本身在那里是
+  深绿的圆片，没有尖。柏树要不要换、换成什么，属于改 Roma 定过的场景内容，留给主管问。
+
+### 10.3 穿插：游戏里的 ID 图验证和第二遍避让
+
+- **验证工具**：`Lulu.exe -river-dump <文件>` 把最终布局（每片叶：叶脐、法线、半径、网格、层、茎号；每根茎：脚、顶）写成文本；
+  autopilot 在河里每拍一张图，就往 `river_cams.txt` 记下这一帧的镜头（位置、朝向、视角）。`python Tools/diag/game_seams.py <布局> <run 文件夹>
+  [--over] [--json]` 按每个镜头把叶子当圆盘画成「实例号 + 距离」图（640 宽），用 `leaf_seams.py` 同样的判据找相邻像素同深度的
+  两片叶（浮叶对浮叶不算），再拿每根茎（直线）去穿每片圆盘，交点没被更近的叶挡住就算看得见。`--over` 在截图上画框和圈。
+  茎在着色器里还会弯一点，所以茎的数是近似的。
+- **第二遍**（`RiverLife.UntangleMore`，在第一遍之后、同一个工作线程）：
+  - 叶对叶：还有交的叶，一次只解一对：缩小（到 `untangleMinScale` 0.75）、往对方叶面转（一半或完全平行）、抬高，组合着试，
+    再试缩小加横挪；**新位置只要清掉这一对、又不新增它原来没有的交就收**（要求一次清掉所有交的版本，挤在一起的叶几乎找不到
+    位置，run river16/17）。自己挪不动就挪对方，同一规则。远墙对远墙也算（`untangleSecondFarWall`，开头那段远墙离镜头近，看得见）。
+  - 茎穿叶：先挪茎脚（最多 `untangleStemFoot` 1 m，不往河中间），不行挪被穿的叶，再不行挪茎自己的叶（茎顶跟着走）。
+    远茎穿远墙不管。试过把被穿的叶顺着离开茎的方向直接推开（最多 1.2 m，run river20）：纸面上多清了 350 根，看得见的一根没少，
+    关键帧里反而新增了叶对叶的交，没留。
+  - 规则和第一遍一样：不往河中间挪，船道上方的叶缘不降低。
+  - 为了快，每片叶、每根茎的邻居先算好一次，叶的位置法线放平数组（按格子查、用 List 里的结构体时一趟 11–16 秒）。现在两遍加起来
+    `-chapter 3` 时约 5–6 秒，五章跑里和图书馆同时算是 8.6 秒，全在工作线程上（图书馆最差一帧 190 ms，上一趟 183）。正常玩的时候
+    河在图书馆末尾流进来，到进第三章 4 倍速下还有 24 秒（游戏时间一分半），看不到；用 `-chapter 3` 直接进河时，开头约 6 秒是没避让
+    的布局，然后换掉（会跳一下）。
+- **看得见的穿插**（第三章 11 张河段截图合计，640 宽的 ID 图）：
+
+| | 叶对叶（对数 / 像素） | 茎穿叶 |
+| --- | --- | --- |
+| 之前（river15，只有第一遍） | 235 / 4187 | 408 |
+| 之后（river25，最终的包） | 74 / 866 | 223 |
+
+  剩下的叶对叶大多是两片都靠船道的近叶（不能往下、不能往河中间），茎穿叶大多从叶子半径一半处穿过（要挪 1 m 以上才清得掉）。
+  茎里约 24 根是远茎穿远墙、约 40 根是花和莲蓬的茎（没有自己的叶，顶不能挪）。
+
+### 10.4 挡住船的近叶
+
+- **原来**：只有材质上的 `_NearFade` (0.9, 1.15) m，全画面一样，像素哈希抖动 clip。船在镜头前 5.4 m（划船）/ 3.8 m（坐船飘），
+  1.2–4.5 m 里的叶子整片挡住船（river14 t0125）。
+- **现在**：`LRNearFade` 在画面中间（船和 Lulu 所在的椭圆，`nearCentre` (0.5, 0.42)、`nearHalf` (0.28, 0.36)、`nearSoft` 0.35）用更远的一档
+  a..b，画面边上还是材质自己的 0.9–1.15 m，叶子在边上做前景框。三档（`RiverLife.nearTier`，`nearTiers`）：1 = 1.5–2.3 m，**2 = 2.2–3.2 m（默认）**，
+  3 = 3.0–4.2 m。中间那一块溶解改成 24 px 的两层值噪声（`nearGrain`），原来一粒一粒的像素在大面积上是一片沙。
+- 同一帧比较：`-autopilot-compare nearfade` 每张河段截图拍四档，并且在「镜头到 Lulu 之间 1.2–4.5 m 有叶」的时刻多拍（`RiverLife.LeafInTheWay`，
+  最多 6 次）。联系表 `Logs/previews/round/nearfade_settings.jpg`（run river24，四行四档）。3 档会把 4 m 外的花苞也吃出洞，所以默认 2。
+
+### 10.5 香蒲
+
+- 河里的 `BankCattails` 和水声处的香蒲（`plant_cattail*` 的旧草模）改用 `Resources/Materials/River/cattail`（`Lulu/Flat`，`RiverLife.PaintCattails` 运行时换材质，
+  关投影）：按顶点色的三个键色重映射成通过版取样的颜色：头 (0.15, 0.055, 0.024) 深褐、茎和叶 (0.13, 0.26, 0.07) / (0.09, 0.21, 0.06) 深绿；
+  参与叶下的暗（`_DarkK` 0.9，不走亮茎那条）。464 个渲染器。
+- **方块感在模型本身**：114 / 132 个面，头是 4–6 边的棱柱，平涂以后颜色对了，近看轮廓还是方的。要圆的得换资产（花钱），这一趟没做。
+
+### 10.6 其他
+
+- **38_ch3 那张全褐的图**：`-chapter N` 跑到尾声回标题以后，标题按测试入口又开了第 N 章，autopilot 在退出前 3 秒里照常拍了「换章」
+  那一张，那时河还没流进来，镜头看到的是一片泥地。现在路线走完以后不再拍换章图（`Autopilot.cs` 一行），回标题那张 `ch0` 也一起没了。
+- 新的测试开关：`-river-dump`、`river_cams.txt`、`-autopilot-compare nearfade`。
+
+### 10.7 参数（这一节新增或改动）
+
+| 在哪 | 参数 | 默认 | 管什么 |
+| --- | --- | --- | --- |
+| `RiverLife` | `farFace` | 0.3 | FAR 层转向镜头多少（Blender `LEAF_FAR_FACE`） |
+| 同上 | `untangleSecond` / `untangleStems` / `untangleStemFoot` / `untangleSecondFarWall` | on / on / 1 m / on | 第二遍避让，见 10.3 |
+| 同上 | `nearTier` / `nearTiers` / `nearCentre` / `nearHalf` / `nearSoft` / `nearGrain` | 2 / (0, 1.5–2.3, 2.2–3.2, 3.0–4.2) / (0.5, 0.42) / (0.28, 0.36) / 0.35 / (24 px, 0.05, 0.8) | 画面中间的近叶溶解，见 10.4 |
+| 同上 | `flatCattails` | on | 香蒲换平涂 |
+| 水材质（`SceneBuilder.Spaces.cs`） | `_ReflMonoRange` / `_ReflLight` / `_PaintBase` / `_PaintStroke` / `_PaintDeep` / `_ReflNearFade` / `_ReflOpenFade` | 见 10.1 | 水的明度和色相 |
+| `RiverLook.cs` | `CattailHead` / `CattailStem` / `CattailStemDark` | 见 10.5 | 香蒲的颜色 |
+
+### 10.8 记录（2026-11-16）
+
+- 检查：编译 0 error 0 warning；BuildAll（`all scenes built`）；测试 15/15；出包 0 error；第三章 `run_20261116_river25`、五章
+  `run_20261116_full3`：都没有 STUCK/ERROR/Exception/Fail，有 `route complete`，河 4.70 分钟，最后不再有全褐的图。
+- 帧率：五章跑里的河段 105（上一趟 100），第三章 105；中间几次第三章 102–116（同一配置差 ±8）。别的章：荒原 345、图书馆 264（最差一帧
+  190 ms）、音乐厅 231、塔 210、尾声 363。
+- 图：`Logs/previews/round/game_vs_approved.jpg`（左通过版、右 river25）、`Logs/previews/round/game_before_after.jpg`（左 river14、右 river25，
+  同样的时刻；t0045 那张两次拍到的不是同一个镜头）、`Logs/previews/round/nearfade_settings.jpg`（近叶的四档，同一帧）。

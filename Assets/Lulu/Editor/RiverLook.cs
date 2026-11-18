@@ -69,6 +69,53 @@ namespace Lulu.EditorTools
         // GOLDFISH_COLOURS (body colours; the orange-and-white pattern is not drawn yet: stage 3)
         static readonly Color[] FishColours = { C(0.95f, 0.50f, 0.18f), C(0.90f, 0.38f, 0.14f), C(0.95f, 0.52f, 0.20f), C(0.97f, 0.92f, 0.82f) };
         static readonly Color WATER = C(0.78f, 0.93f, 0.89f);
+        // (§10) the cattails as the approved Blender picture shows them (measured on approved_20261116_boat.png)
+        static readonly Color CattailHead = C(0.15f, 0.055f, 0.024f), CattailStem = C(0.13f, 0.26f, 0.07f), CattailStemDark = C(0.09f, 0.21f, 0.06f);
+
+        // ---------------------------------------------------------------- the darks under the leaves (§9)
+        // DARK* and LIGHT_DEPTH* of the LOOK block (the MVP Blender river, approved 2026-11-16). RiverLife draws the map
+        // (every leaf but the pads, a disc on its own plane, projected straight down: the highest leaf over each spot)
+        // and hands these to the shaders; each material's own share is _DarkK below.
+        const string DarkLookPath = "Assets/Lulu/Resources/River/dark_look.asset";
+        const float DARK = 1.0f, DARK_KEEP = 0.04f, DARK_REACH = 2.6f, DARK_MARGIN = 0.45f, DARK_SOFT = 0.35f, DARK_EDGE_BLUR = 0.12f;
+        const float DARK_OCC_SCALE = 1.0f, DARK_HIGH = 0.85f, DARK_GROUND = 0.9f, DARK_WATER = 0.7f, DARK_LOW_CUT = 5.0f, DARK_MAP_RES = 0.08f;
+        static readonly Vector2 DARK_LOW_Z = new Vector2(0.6f, 1.2f), DARK_Z_FADE = new Vector2(2.5f, 7.0f);
+        static readonly Color DARK_COLOUR = C(0.03f, 0.19f, 0.14f), DARK_STEM_LIT = C(0.40f, 0.60f, 0.20f), DARK_WATER_COLOUR = C(0.22f, 0.48f, 0.44f);
+        // DARK_LAYER (per leaf layer) and DARK_MAT (per flat material; the others 0)
+        static readonly (string mat, float k)[] DarkK =
+        {
+            ("leaf_near", 1.0f), ("leaf_low", 1.0f), ("leaf_mid", 1.0f), ("leaf_tall", 0.8f), ("leaf_far", 0.6f), ("leaf_pad", 0.7f), ("leaf_old", 0.8f),
+            ("stem", 1.0f), ("stem_dark", 1.0f), ("stem_old", 1.0f), ("grass", 0.9f), ("flower", 0.15f), ("bud", 0.2f), ("seed", 0.6f),
+            ("cattail", 0.9f),
+        };
+        // the dark cool depth (compositor in Blender: by the Z pass; here in each river shader's last step)
+        const float LIGHT_DEPTH = 0.75f;
+        static readonly Color LIGHT_DEPTH_COLOUR = C(0.07f, 0.27f, 0.19f);
+        static readonly Vector2 LIGHT_DEPTH_RANGE = new Vector2(6f, 30f);
+
+        static void DarkLook()
+        {
+            GB.Dir("Assets/Lulu/Resources/River");
+            var d = AssetDatabase.LoadAssetAtPath<RiverDarkLook>(DarkLookPath);
+            if (d == null) { d = ScriptableObject.CreateInstance<RiverDarkLook>(); AssetDatabase.CreateAsset(d, DarkLookPath); }
+            d.strength = DARK; d.colour = DARK_COLOUR; d.keep = DARK_KEEP; d.reach = DARK_REACH; d.lowZ = DARK_LOW_Z;
+            d.margin = DARK_MARGIN; d.soft = DARK_SOFT; d.edgeBlur = DARK_EDGE_BLUR; d.occScale = DARK_OCC_SCALE; d.zFade = DARK_Z_FADE;
+            d.high = DARK_HIGH; d.stemLit = DARK_STEM_LIT; d.ground = DARK_GROUND; d.water = DARK_WATER; d.waterColour = DARK_WATER_COLOUR;
+            d.lowCut = DARK_LOW_CUT; d.res = DARK_MAP_RES; d.maxTexels = 12_000_000;
+            d.depth = LIGHT_DEPTH; d.depthColour = LIGHT_DEPTH_COLOUR; d.depthRange = LIGHT_DEPTH_RANGE; d.fade = 1.5f;
+            EditorUtility.SetDirty(d);
+            foreach (var (mat, k) in DarkK)
+            {
+                var m = AssetDatabase.LoadAssetAtPath<Material>($"{Dir}/{mat}.mat");
+                if (m == null) continue;
+                m.SetFloat("_DarkK", k);
+                // the pads: only the low leaves count, and any height (no reach); the stems: the ochre ones become a lit line
+                m.SetFloat("_DarkLow", mat == "leaf_pad" ? 1f : 0f);
+                m.SetFloat("_DarkReach", mat.StartsWith("leaf_") && mat != "leaf_pad" ? 1f : 0f);
+                m.SetFloat("_DarkStem", mat.StartsWith("stem") ? 1f : 0f);      // (not the cattails: their brown heads would go to the lit stems' yellow green)
+                EditorUtility.SetDirty(m);
+            }
+        }
 
         [MenuItem("Lulu/Art/River Look (materials)")]
         public static void Setup()
@@ -185,6 +232,17 @@ namespace Lulu.EditorTools
                 m.SetFloat("_ToneCount", 0f); m.SetFloat("_Bow", 0f); m.SetFloat("_Bow2", 0f);
                 Finish(m);
             }
+            {
+                // (§10) the cattails of the river (BankCattails, the ones by the sounds): the old low-poly model, flat now, in
+                // the approved picture's colours: the head deep brown, the stem and blades a dark green; in the darks too
+                var m = Mat("cattail", flat);
+                m.SetColor("_BaseColor", Color.white); m.SetFloat("_VColour", 1f); m.SetFloat("_Remap", 1f);
+                m.SetFloat("_ToneCount", 0f); m.SetFloat("_Bow", 0f); m.SetFloat("_Bow2", 0f);
+                m.SetColor("_KeyA", C(0.34f, 0.62f, 0.20f)); m.SetColor("_KeyB", C(0.45f, 0.30f, 0.20f)); m.SetColor("_KeyC", C(0.24f, 0.50f, 0.20f));
+                m.SetColor("_OutA", CattailStem); m.SetColor("_OutB", CattailHead); m.SetColor("_OutC", CattailStemDark);
+                m.SetColor("_TipColour", CattailStem); m.SetFloat("_TipAmount", 0f);
+                Finish(m);
+            }
             for (int i = 0; i < FishColours.Length; i++)
             {
                 // drawn after the water (queue 3001): the painted water hides what is under it, the fish show through
@@ -215,8 +273,9 @@ namespace Lulu.EditorTools
                     EditorUtility.SetDirty(m);
                 }
             }
+            DarkLook();
             AssetDatabase.SaveAssets();
-            Debug.Log("[Lulu] river look: materials written to " + Dir);
+            Debug.Log("[Lulu] river look: materials written to " + Dir + "; the darks to " + DarkLookPath);
         }
 
         static Material Mat(string name, Shader shader)

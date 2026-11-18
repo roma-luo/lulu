@@ -350,6 +350,8 @@ Shader "Lulu/Water"
                     // camera turns, unlike the Blender picture's camera-axis streaks)
                     float stn = LRnoise(float3(xz.x / max(_StreakLen.x, 0.01), xz.y / max(_StreakLen.y, 0.01), 7.3), 1.0);
                     paint = lerp(paint, _PaintStroke.rgb, LRramp(stn, _StreakThr, _StreakThr + 0.10, 0.0, _Streaks));
+                    // the dark under the low leaves (§9, DARK_WATER: deep teal; as in Blender after the reflection, before the grain)
+                    paint = LRDark(paint, LRDarkAmount(i.positionWS, _LuluDarkD.y, true, false), _LuluDarkWaterColour.rgb, false);
                     // the grain (GRAIN*, water_grain()): fine pale specks in soft horizontal bands, only on the water. The
                     // water is drawn after the painterly pass (it is transparent), so the specks are not smeared by it.
                     float gMode = _LuluGrainOverride > 0.5 ? _LuluGrainOverride - 2.0 : _GrainWhere;    // -1 off, 0 screen, 1 surface
@@ -418,6 +420,7 @@ Shader "Lulu/Water"
                 float sunward = saturate(dot(toSurface / max(dist, 1e-4), normalize(_LuluSunDir.xyz)));
                 float3 air = lerp(_LuluAerial.rgb, _LuluAerialSun.rgb, pow(sunward, 5.0) * _LuluAerialSun.a);
                 col = lerp(col, air, 1.0 - exp(-max(dist - _LuluMist.w, 0.0) * _LuluAerial.a));
+                col = lerp(col, LRDepth(col, dist), painted);
                 col = lerp(col, LRNeutralInverse(col), _ScreenMatch * painted);
                 col = MixFog(col, i.fogFactor);
                 return half4(col, 1.0);

@@ -38,6 +38,8 @@ Shader "Lulu/Flat"
         _Bow2 ("Stem: the small bow against it", Range(0, 0.2)) = 0
         _Toward ("Pulled towards this colour", Color) = (0.78, 0.93, 0.89, 1)
         _TowardAmount ("How far", Range(0, 1)) = 0
+        _DarkK ("Share of the dark under the leaves above (DARK_MAT; 0 = none)", Range(0, 1)) = 0
+        [Toggle] _DarkStem ("A stem: an ochre one becomes a lit yellow-green line in the dark (DARK_STEM_LIT)", Float) = 0
         _AirMax ("The most the air can take of it", Range(0, 1)) = 1
         _NearFade ("Dissolves nearer than x metres to the eye, solid beyond y (0, 0 = never)", Vector) = (0.8, 2.2, 0, 0)
         _ScreenMatch ("Undo the Neutral tonemapper here (0: PostFX switches it off on the river instead)", Range(0, 1)) = 0
@@ -52,6 +54,7 @@ Shader "Lulu/Flat"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseColor, _Tone0, _Tone1, _Tone2, _Tone3, _KeyA, _KeyB, _KeyC, _OutA, _OutB, _OutC, _TipColour, _Toward, _NearFade;
             float _VColour, _ToneCount, _Remap, _TipAmount, _TipFrom, _TipTo, _TipLen, _Bow, _Bow2, _TowardAmount, _AirMax, _ScreenMatch, _Cull;
+            float _DarkK, _DarkStem;
         CBUFFER_END
         float4 _LuluMist, _LuluAerial, _LuluAerialSun, _LuluSunDir;
         #include "LuluRiver.hlsl"
@@ -132,6 +135,7 @@ Shader "Lulu/Flat"
                     }
                 }
                 col = lerp(col, _Toward.rgb, _TowardAmount);
+                col = LRDark(col, LRDarkAmount(i.positionWS, _DarkK, false, false), _LuluDarkColour.rgb, _DarkStem > 0.5);
                 col = LRFinish(col, i.positionWS, _AirMax, _ScreenMatch);
                 col = MixFog(col, i.fog);
                 return half4(col, 1);

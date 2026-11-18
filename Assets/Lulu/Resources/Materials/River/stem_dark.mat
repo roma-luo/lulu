@@ -12,7 +12,8 @@ Material:
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
-  m_InvalidKeywords: []
+  m_InvalidKeywords:
+  - _DARKSTEM_ON
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 1
   m_DoubleSidedGI: 0
@@ -29,6 +30,8 @@ Material:
     - _Bow: 0.09
     - _Bow2: 0.035
     - _Cull: 0
+    - _DarkK: 1
+    - _DarkStem: 1
     - _Remap: 0
     - _ScreenMatch: 0
     - _TipAmount: 0.5

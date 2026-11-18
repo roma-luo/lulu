@@ -123,7 +123,7 @@ namespace Lulu
         }
         int frames; float ftSum, ftMax;
         bool freezing;                  // time stopped while one frame is shot with each test sky (Shot, -canopy-sky ABC)
-        string compareMode;             // -autopilot-compare refl | reflsoft | grain | perf | grainmotion (see Shot)
+        string compareMode;             // -autopilot-compare refl | reflsoft | grain | perf | grainmotion | dark (see Shot)
 
         void Update()
         {
@@ -141,7 +141,9 @@ namespace Lulu
                 frames = 0; ftSum = 0f; ftMax = 0f;
                 lastChapter = G.chapter;
                 Log($"chapter {G.chapter}");
-                StartCoroutine(Shot("ch" + (int)G.chapter));
+                // (not once the route is complete: with -chapter N the title starts that chapter again during the 3 s
+                // before quitting, and its first frame, before the space streams in, was the all-brown last shot)
+                if (!quitting) StartCoroutine(Shot("ch" + (int)G.chapter));
             }
             // one every 40 s of game time, whatever the speed: enough to lay a chapter out as a contact sheet
             if (Time.time > nextShot) { nextShot = Time.time + shotEvery; StartCoroutine(Shot($"c{(int)G.chapter}_t{(int)Time.time:0000}")); }
@@ -204,8 +206,20 @@ namespace Lulu
             if (!keyDone[3] && G.chapter == Chapter.ConcertHall && G.lulu.mode == MoveMode.Walk && l.z > 1684f) Take(3, "tower_base");      // ten metres out, still in the wide arrival shot
             // 5 · the climb at night, the silencing ripples coming down
             if (!keyDone[4] && G.chapter == Chapter.Tower && G.lulu.mode == MoveMode.Climb && l.y > World.DiscY + 9f) Take(4, "climb");
+            // (§10, test only) -autopilot-compare nearfade: also whenever a leaf is in the way between the eye and Lulu, 1.2 to
+            // 4.5 m out (up to six times, 6 s apart), so the settings can be compared on the frames they are for
+            if (compareMode == "nearfade" && nearBlockShots < 6 && Time.time > nextNearBlock && G.chapter == Chapter.River
+                && G.lulu.mode == MoveMode.Boat && RiverLife.Current != null && Camera.main != null
+                && RiverLife.Current.LeafInTheWay(Camera.main.transform.position, l + Vector3.up * 0.7f, 1.2f, 4.5f, out float blockAt))
+            {
+                nearBlockShots++; nextNearBlock = Time.time + 6f;
+                Log($"a leaf in the way at {blockAt:F1} m");
+                StartCoroutine(Shot($"nearblock{nearBlockShots}"));
+            }
         }
 
+        int nearBlockShots;
+        float nextNearBlock;
         bool summitShot, seedShot, seedApproachShot;
         float summitSince = -1f, seedSince = -1f;
 
@@ -296,8 +310,9 @@ namespace Lulu
                     freezing = false;
                     yield break;
                 }
-                string[] labels = compareMode == "refl" ? new[] { "off", "on" } : compareMode == "reflsoft" ? new[] { "before", "now" }
-                                : compareMode == "grain" ? new[] { "none", "screen", "surface" } : new[] { "before", "now" };
+                string[] labels = compareMode == "refl" || compareMode == "dark" ? new[] { "off", "on" } : compareMode == "reflsoft" ? new[] { "before", "now" }
+                                : compareMode == "grain" ? new[] { "none", "screen", "surface" }
+                                : compareMode == "nearfade" ? new[] { "near0", "near1", "near2", "near3" } : new[] { "before", "now" };
                 float ts = Time.timeScale;
                 freezing = true;
                 Time.timeScale = 0f;
@@ -307,6 +322,8 @@ namespace Lulu
                     if (compareMode == "reflsoft") Shader.SetGlobalFloat("_LuluReflOld", k == 0 ? 1f : 0f);
                     if (compareMode == "grain") Shader.SetGlobalFloat("_LuluGrainOverride", k + 1f);
                     if (compareMode == "perf") RiverLife.perfOld = k == 0;
+                    if (compareMode == "dark") RiverLife.darkCompare = k;
+                    if (compareMode == "nearfade") RiverLife.nearCompare = k;
                     yield return null;
                     yield return null;                         // the reflection camera has rendered with it
                     yield return new WaitForEndOfFrame();
@@ -317,11 +334,22 @@ namespace Lulu
                 Shader.SetGlobalFloat("_LuluReflOld", 0f);
                 Shader.SetGlobalFloat("_LuluGrainOverride", 0f);
                 if (compareMode == "perf") RiverLife.perfOld = false;
+                RiverLife.darkCompare = -1;
+                RiverLife.nearCompare = -1;
                 Time.timeScale = ts;
                 freezing = false;
                 yield break;
             }
             yield return new WaitForEndOfFrame();
+            // (§10, test only) on the river, the camera of every shot, for Tools/diag/game_seams.py (which leaves cut through
+            // which, as this camera sees them): name, position, forward, up, vertical field of view, aspect
+            if (G != null && G.chapter == Chapter.River && Camera.main != null)
+            {
+                var c = Camera.main; var tr = c.transform;
+                var ci = System.Globalization.CultureInfo.InvariantCulture;
+                File.AppendAllText(Path.Combine(folder, "river_cams.txt"), string.Format(ci, "{0:00}_{1} {2} {3} {4} {5} {6} {7} {8} {9} {10} {11} {12}\n",
+                    shot, name, tr.position.x, tr.position.y, tr.position.z, tr.forward.x, tr.forward.y, tr.forward.z, tr.up.x, tr.up.y, tr.up.z, c.fieldOfView, c.aspect));
+            }
             ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{shot++:00}_{name}.png"));
         }
 

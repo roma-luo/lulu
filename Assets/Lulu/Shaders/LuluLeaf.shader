@@ -95,6 +95,11 @@ Shader "Lulu/Leaf"
         _RimColour ("The layer's rim colour", Color) = (0.62, 0.92, 0.52, 1)
         _RimUnder ("RIM_UNDER: on the underside too", Range(0, 1)) = 0.8
 
+        [Header(The darks under the leaves DARK_LAYER)]
+        _DarkK ("This layer's share of the dark under the leaves above (DARK_LAYER; 0 = none)", Range(0, 1)) = 0
+        [Toggle] _DarkLow ("Only the low leaves count, at any height (the pads)", Float) = 0
+        [Toggle] _DarkReach ("Only a leaf close over it darkens it, unless it is low (DARK_REACH, DARK_LOW_Z)", Float) = 1
+
         [Header(Finish)]
         _AirMax ("The most the air can take of it", Range(0, 1)) = 1
         _NearFade ("Dissolves nearer than x metres to the eye, solid beyond y (only with the _NEARFADE_ON keyword: RiverLife's near copies)", Vector) = (0.8, 2.2, 0, 0)
@@ -117,6 +122,7 @@ Shader "Lulu/Leaf"
             float _Main, _MainShare, _MainTurn, _MainW, _MainHard, _MainBleed, _MainReach, _MainFade, _MainDim;
             float _Texture, _Vein, _VeinFine, _UnderVein, _Navel, _RimThin;
             float _RimLight, _RimW, _RimFrom, _RimGaps, _RimUnder, _AirMax, _ScreenMatch, _Cull, _Sway;
+            float _DarkK, _DarkLow, _DarkReach;
         CBUFFER_END
         float4 _LuluMist, _LuluAerial, _LuluAerialSun, _LuluSunDir;
         float _LuluReflPass;        // 1 while the river's reflection camera renders (RiverReflection): the cheap leaf
@@ -332,6 +338,8 @@ Shader "Lulu/Leaf"
                     under = lerp(under, _RimColour.rgb, rl * _RimLight * _RimUnder);
                 }
                 col = front ? col : under;
+                // the dark under the leaves above (§9; in the reflection too: the darks show in the water as in Blender's)
+                col = LRDark(col, LRDarkAmount(i.positionWS, _DarkK, _DarkLow > 0.5, _DarkReach > 0.5), _LuluDarkColour.rgb, false);
                 col = LRFinish(col, i.positionWS, _AirMax, _ScreenMatch);
                 col = MixFog(col, i.fog);
                 return half4(col, 1);

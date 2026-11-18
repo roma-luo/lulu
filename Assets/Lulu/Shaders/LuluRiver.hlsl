@@ -111,9 +111,21 @@ float3 LRSway(float3 positionWS, float3 originWS, float swayDeg)
 
 // Near the eye a leaf or a flower dissolves (an ordered dither, clip()), so the camera riding behind the boat through
 // the narrow stream looks past what it passes through instead of into a wall of green (2026-11-14). `a`..`b` metres.
+// (§10) In the middle of the picture, where the boat and Lulu are, a leaf dissolves from further off: _LuluNearCentre
+// (x a, y b metres there; z, w the middle's centre on screen, 0..1 from the bottom left), _LuluNearShape (x, y its half
+// width and height, z how soft its edge, w 1 = on). At the edges the material's own a..b stays: a leaf there is a frame.
+float4 _LuluNearCentre, _LuluNearShape, _LuluNearGrain;
 void LRNearFade(float3 positionWS, float4 positionCS, float a, float b)
 {
     if (b <= 0.0) return;
+    if (_LuluNearShape.w > 0.5)
+    {
+        float2 uv = positionCS.xy / _ScreenParams.xy;
+        uv.y = 1.0 - uv.y;                                   // (pixel rows count from the top)
+        float2 e = (uv - _LuluNearCentre.zw) / max(_LuluNearShape.xy, 1e-3);
+        float m = 1.0 - smoothstep(1.0 - _LuluNearShape.z, 1.0, length(e));
+        a = lerp(a, _LuluNearCentre.x, m); b = lerp(b, _LuluNearCentre.y, m);
+    }
     float d = distance(positionWS, _WorldSpaceCameraPos);
     float k = saturate((d - a) / max(b - a, 1e-3));
     if (k >= 1.0) return;
@@ -121,10 +133,88 @@ void LRNearFade(float3 positionWS, float4 positionCS, float a, float b)
     // the leaf; this is an unordered grain that the painterly pass and the eye take as a dissolve
     uint2 p = uint2(positionCS.xy);
     float h = (LRpcg(p.x * 1973u + LRpcg(p.y + 7919u)) & 0xFFFFu) / 65535.0;
+    // (§10) on the river (_LuluNearShape.w), soft blobs _LuluNearGrain.x pixels across instead of single pixels: the wider
+    // dissolve in the middle as single pixels was a patch of sand on the leaf (run river21); as blobs it is a ragged
+    // painted-out edge. _LuluNearGrain.y: how much of the pixel grain stays.
+    if (_LuluNearShape.w > 0.5 && _LuluNearGrain.x > 0.5)
+    {
+        // two octaves of value noise on a turned lattice (one octave on the pixel grid gave square steps, run river22);
+        // narrowed round 0.5 by _LuluNearGrain.z, so the cut follows the distance (a curve across the leaf) and only wavers
+        float2 q = positionCS.xy / _LuluNearGrain.x;
+        float n = 0.0, w = 0.0, amp = 1.0;
+        [unroll] for (int o = 0; o < 2; o++)
+        {
+            float2 r = float2(q.x * 0.866 - q.y * 0.5, q.x * 0.5 + q.y * 0.866) + o * 17.3;
+            uint2 i0 = uint2(floor(r) + 4096.0);
+            float2 f = frac(r); f = f * f * (3.0 - 2.0 * f);
+            #define LRN(dx, dy) ((LRpcg((i0.x + dx) * 1973u + LRpcg(i0.y + dy + 7919u)) & 0xFFFFu) / 65535.0)
+            n += amp * lerp(lerp(LRN(0u, 0u), LRN(1u, 0u), f.x), lerp(LRN(0u, 1u), LRN(1u, 1u), f.x), f.y);
+            #undef LRN
+            w += amp; amp *= 0.5; q *= 2.13;
+        }
+        n = 0.5 + (n / w - 0.5) * _LuluNearGrain.z;
+        h = lerp(n, h, _LuluNearGrain.y);
+    }
     clip(k - h);
 }
 
-// The air (same as LuluToon's LuluAerial) and the screen match, as the last two steps of every river shader.
+// ---- the darks under the leaves (Docs/RIVER_PORT_PLAN.md §9; the Blender river's build_dark_map() / dark_apply())
+// RiverLife draws a map straight down over the river: R = the height (above the water) of the highest leaf plane over a
+// spot, G = the same for the leaves whose navel is lower than DARK_LOW_CUT (empty: -2 m). A surface lower than that by
+// more than the margin goes towards the dark colour, with the clear curved edge of the leaf above. Globals (RiverLife,
+// from Resources/River/dark_look.asset, written by RiverLook):
+//   _LuluDarkBox (x0, z0, 1 / width, 1 / depth: world metres), _LuluDarkA (strength (0 = off, also when not on the
+//   river), margin, soft, reach), _LuluDarkB (low z from, low z to, z fade from, z fade to), _LuluDarkC (high, keep,
+//   the water's height, -), _LuluDarkD (the bank's share, the water's share), _LuluDarkColour, _LuluDarkWaterColour,
+//   _LuluDarkStemLit.
+TEXTURE2D(_LuluDarkMap); SAMPLER(sampler_LuluDarkMap);
+float4 _LuluDarkBox, _LuluDarkA, _LuluDarkB, _LuluDarkC, _LuluDarkD, _LuluDarkColour, _LuluDarkWaterColour, _LuluDarkStemLit;
+// the dark cool depth (LIGHT_DEPTH*): x amount (0 = off), y from, z to (metres from the eye)
+float4 _LuluRiverDepth, _LuluRiverDepthColour;
+
+// how far a surface at positionWS is pushed into the dark, for a material whose own share is k. low: by the low leaves
+// only (the water, the pads); reach: a leaf, darkened only by a leaf close over it (or anything when it is low down)
+float LRDarkAmount(float3 positionWS, float k, bool low, bool reach)
+{
+    if (_LuluDarkA.x <= 0.0 || k <= 0.0) return 0.0;
+    float2 uv = (positionWS.xz - _LuluDarkBox.xy) * _LuluDarkBox.zw;
+    if (any(uv < 0.0) || any(uv > 1.0)) return 0.0;
+    float2 hh = SAMPLE_TEXTURE2D_LOD(_LuluDarkMap, sampler_LuluDarkMap, uv, 0).rg;
+    float z = positionWS.y - _LuluDarkC.z;
+    float over = (low ? hh.y : hh.x) - z;
+    float cover = LRramp(over, _LuluDarkA.y, _LuluDarkA.y + _LuluDarkA.z);
+    if (reach)
+    {
+        float nearR = LRramp(over, _LuluDarkA.w + _LuluDarkA.z, _LuluDarkA.w);
+        float lowZ = LRramp(z, _LuluDarkB.y, _LuluDarkB.x);
+        cover *= max(nearR, lowZ);
+    }
+    float zk = LRramp(z, _LuluDarkB.z, _LuluDarkB.w, 1.0, _LuluDarkC.x);
+    return cover * zk * min(1.0, _LuluDarkA.x * k);
+}
+
+// col pushed `amount` of the way to the dark (a little of its own colour kept); stem: an ochre stem becomes the lit line
+float3 LRDark(float3 col, float amount, float3 darkC, bool stem)
+{
+    if (amount <= 0.0) return col;
+    float3 target = lerp(darkC, col, _LuluDarkC.y);
+    if (stem)
+    {
+        float vv = max(col.r, max(col.g, col.b));
+        target = lerp(target, lerp(_LuluDarkStemLit.rgb, col, 0.35), LRramp(vv, 0.42, 0.55));
+    }
+    return lerp(col, target, amount);
+}
+
+// the dark cool depth: after the air, everything goes towards the depth colour with distance (linear, as the compositor's)
+float3 LRDepth(float3 col, float dist)
+{
+    if (_LuluRiverDepth.x <= 0.0) return col;
+    float k = saturate((dist - _LuluRiverDepth.y) / max(_LuluRiverDepth.z - _LuluRiverDepth.y, 1e-3)) * _LuluRiverDepth.x;
+    return lerp(col, _LuluRiverDepthColour.rgb, k);
+}
+
+// The air (same as LuluToon's LuluAerial), the dark depth, and the screen match, as the last steps of every river shader.
 // Globals set by TimeOfDay: _LuluAerial, _LuluAerialSun, _LuluSunDir, _LuluMist (declared by the including shader).
 float3 LRFinish(float3 col, float3 positionWS, float airMax, float screenMatch)
 {
@@ -134,6 +224,7 @@ float3 LRFinish(float3 col, float3 positionWS, float airMax, float screenMatch)
     float towardsSun = saturate(dot(toSurface / max(dist, 1e-4), normalize(_LuluSunDir.xyz)));
     float3 air = lerp(_LuluAerial.rgb, _LuluAerialSun.rgb, pow(towardsSun, 5.0) * _LuluAerialSun.a);
     col = lerp(col, air, amount);
+    col = LRDepth(col, dist);
     return lerp(col, LRNeutralInverse(col), screenMatch);
 }
 

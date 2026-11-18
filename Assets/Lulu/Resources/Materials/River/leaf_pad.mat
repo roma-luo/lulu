@@ -12,7 +12,8 @@ Material:
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
-  m_InvalidKeywords: []
+  m_InvalidKeywords:
+  - _DARKLOW_ON
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 1
   m_DoubleSidedGI: 0
@@ -29,6 +30,9 @@ Material:
     - _Bleed: 0.75
     - _Cull: 0
     - _DarkAt: 0.35
+    - _DarkK: 0.7
+    - _DarkLow: 1
+    - _DarkReach: 0
     - _DirJitter: 0.6
     - _FanFill: 0.55
     - _Fans: 7

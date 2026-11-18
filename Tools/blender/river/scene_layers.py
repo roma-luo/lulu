@@ -198,6 +198,32 @@ Sixteenth step, the sunlight that gets in (Roma, 2026-11-14: "似乎现在没有
     the stream is roofed over seen from straight above;
   * SUN_PATCH 0 and SUN_THROUGH 0 build nothing: the fifteenth step exactly (1/255).
 
+Twenty-first step, round leaves that do not cut through one another (Roma, 2026-11-15: "有一些荷叶其实有点穿膜……荷叶片现在感觉它
+钝钝的……没有那个圆弧的感觉……圆润的效果很重要"; LOOK block LEAF_ROUND, LEAF_NOTCH_ROUND, LEAF_MOVE, LEAF_SKIP):
+  * LEAF_ROUND samples the same outline finer (120 points round and 10 rings instead of 40 and 6; the 17-fold ripple of the rim
+    was sampled at 2.4 points a wave, a zigzag of corners), and rounds the lips of the pads' notch. Same random numbers;
+  * every leaf() call has a number (LEAF_N, the drawing order, discarded ones included); LEAF_MOVE moves / tilts a leaf (a
+    standing leaf's stem keeps its foot and goes to the moved navel), LEAF_SKIP draws it (and its stem and vine) into the
+    discard batch. --leaf-table writes <out>_leaves.json (every leaf a disc, every stem, the cameras) and stops;
+    Tools/diag/leaf_untangle.py finds leaves and stems cutting through leaves, which a camera sees (with the leaves in front
+    of it checked), and works out moves; Tools/diag/apply_leaf_moves.py puts them into the LOOK block;
+  * LEAF_ROUND 0 and both hooks empty is the twentieth step (1/255, a few pixels of render noise).
+
+Twenty-second step, no corners, no cuts, clean edges (Roma, 2026-11-15: "边缘有种不平整的感觉，请改掉，变得跟参考图一样边缘干净，分明一
+点"; the art director: the big points and the near cuts were still there; LOOK block LEAF_FAR_FACE, LEAF_FOLD_SOFT, BRUSH_TEETH,
+BRUSH_WOBBLE, LEAF_MOVE's sixth number, BUD_MOVE):
+  * most of the points were cuts (two leaves meeting in a straight line, pointed at both ends); the rest were leaves seen edge
+    on: the far wall stood facing across the stream, so from the cameras, which look up it, its leaves were thin dark spikes
+    (LEAF_FAR_FACE turns them part of the way down the stream), and a folded rim stood up in a crease (a spike from the side,
+    a triangle from below; LEAF_FOLD_SOFT makes it a low curl from the navel, wider round the rim);
+  * --id-pass renders, per camera, which leaf / stem / head every pixel shows and how far (<out>_<shot>_id.npy, Cycles, one
+    sample): Tools/diag/leaf_seams.py finds where two of them meet at one depth, the cuts a camera really sees. --leaf-table
+    also writes every leaf's mesh (<out>_leafmesh.npz); Tools/diag/leaf_fix.py (in Blender, BVH trees of the real meshes)
+    clears each seen cut with the change that moves the leaf's outline least on screen, and adds no other clash (or, second
+    choice, none with anything the cameras see); --probe lists the choices for a pair, for the ones done by hand;
+  * a moved leaf keeps its own wash (its hash comes from where it stood before LEAF_MOVE);
+  * the bristle teeth off (BRUSH_TEETH 0), and the slow wobble too (it moved whole pixels: little stairs along long edges).
+
 Twentieth step, the darks under the leaves (Roma, 2026-11-15, of target_river_colour_darks_marked.png; LOOK block DARK*): the leaves
 are the flat paint again (FORM 0, LIGHT 0); build_dark_map() keeps, straight down, the height of the highest leaf plane over every
 spot, and dark_apply() pushes whatever is lower than that to DARK_COLOUR with the clear curved edge of the leaf above: stems,
@@ -832,6 +858,11 @@ BUD_MOVE = {            # the same for buds
     1: (0.0, 0.0, 0.5, 1.0),        # boat, right edge: it was half inside a dark leaf
     3: (-0.25, 0.0, 0.5, 1.0), 4: (0.0, 0.0, 0.4, 1.0), 7: (0.25, -0.5, -0.25, 1.0),
     23: (0.0, 0.0, 0.4, 1.0),       # low and side, small
+    # (twenty-second step) the sepals sat in a leaf (the id pass, Tools/diag/leaf_seams.py): lifted clear of it
+    6: (0.0, 0.0, 0.2, 1.0),        # boat, left, in leaf 481
+    16: (0.0, 0.0, 0.25, 1.0),      # low, right, in leaf 1153
+    22: (0.0, 0.0, 0.3, 1.0),       # low, far, in leaf 1506
+    28: (0.0, 0.0, 0.18, 1.0),      # close, the one in the middle, on the edge-on leaf 1788
 }
 HERO_FLOWERS = [        # flowers placed by hand: (x, y, height of the head's base above the water, head width, azimuth the
                         # head leans towards in degrees (0 = +x, 90 = +y), lean in degrees, turn about its axis in degrees);
@@ -839,6 +870,269 @@ HERO_FLOWERS = [        # flowers placed by hand: (x, y, height of the head's ba
                         # scene's own flowers (the table calls them F<n> too, marked hero)
     (4.25, 4.55, 1.5, 2.0, 200.0, 8.0, 30.0),   # the one in front: boat camera, right of the boat, against a dark leaf
 ]
+# -- the leaves' outline and their places (twenty-first step; Roma, 2026-11-15: "它有一些荷叶其实有点穿膜……然后那个荷叶片现在感觉它
+# 钝钝的就是它有很多个直角，就是它没有那个圆弧的感觉……圆润的效果很重要")
+LEAF_ROUND = 1.0        # 0 = the leaves as they were (40 points round, 6 rings); 1 = 120 points round and 10 rings, the pads' notch
+                        # with rounded lips. The outline is the same function of the same random numbers, only sampled finer
+                        # (with 40 points the 17-fold ripple of the rim was sampled at 2.4 points a wave: a zigzag of corners)
+LEAF_NOTCH_ROUND = 0.35 # with LEAF_ROUND: how far the pad's rim draws back at the lips of its notch (0 = sharp corners)
+LEAF_FAR_FACE = 0.3     # (twenty-second step) how far the far wall's leaves turn from facing across the stream to facing down it
+                        # (0 = as before: from the cameras, which look up the stream, many are seen edge on, as thin dark spikes
+                        # against the sky; 1 = all face down the stream). No random number moves
+LEAF_FOLD_SOFT = 1.0    # (twenty-second step) 0 = a folded side of the rim as before: a crease halfway out, the flap standing up
+                        # (seen from the side it is a spike, from below a triangle with a straight edge); 1 = a gentle curl from
+                        # the navel, 40 % lower, wider round the rim (cos^1.5, was cos^3), the rim drawn in less. Which leaves
+                        # fold, and how much, is unchanged
+LEAF_MOVE = {
+    290: (-0.20, 0.00, 0.00, 0.00, 0.00),   # leaves_near
+    300: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_low
+    330: (0.00, 0.00, -0.12, 0.05, 0.00),   # leaves_near
+    355: (0.00, 0.00, 0.35, 0.00, 0.00),   # leaves_mid
+    358: (0.00, 0.00, -0.10, 0.00, 0.00),   # leaves_low
+    374: (0.35, 0.35, -0.10, 0.00, 0.00),   # leaves_mid
+    385: (-0.49, -0.49, 0.10, 0.00, 0.00),   # pads
+    386: (-0.30, 0.00, -0.35, 0.00, 0.00),   # ?
+    397: (-0.65, -1.35, 0.35, 0.00, 0.00),   # leaves_near
+    398: (0.00, 0.00, -0.10, 0.00, 0.00),   # ?
+    401: (0.00, 0.00, -0.30, -0.05, 0.00),   # leaves_mid
+    408: (-0.30, 0.00, 0.00, 0.00, 0.00),   # leaves_mid
+    429: (-0.14, -0.14, 0.00, 0.00, 0.00),   # pads
+    430: (0.00, 0.60, 0.75, 0.10, 0.00, 0.85),   # leaves_near
+    442: (0.00, 0.00, -0.40, -0.45, 0.00),   # leaves_mid
+    451: (0.00, 0.00, 0.30, 0.00, 0.00),   # leaves_mid
+    457: (-0.07, -0.07, 0.00, 0.00, 0.00),   # leaves_tall
+    481: (0.71, -0.91, 0.35, 0.00, 0.00),   # leaves_near
+    482: (0.00, 0.00, 0.08, -0.10, 0.08),   # leaves_mid
+    486: (-0.44, -0.14, 0.00, 0.00, 0.00),   # leaves_near
+    487: (0.14, 0.14, 0.00, 0.00, 0.00),   # leaves_tall
+    510: (0.00, 0.00, -0.75, 0.00, 0.00),   # leaves_mid
+    514: (-0.71, -0.71, -0.40, 0.00, 0.00),   # leaves_near
+    521: (0.30, -0.60, 0.00, 0.00, 0.00),   # leaves_old
+    526: (0.07, 0.07, 0.00, 0.00, 0.00),   # leaves_low
+    527: (0.00, 0.00, 0.00, -0.20, 0.00),   # leaves_mid
+    535: (0.81, 0.21, 0.00, 0.00, 0.00),   # leaves_low
+    536: (0.42, 0.42, 0.50, 0.00, 0.00),   # ?
+    539: (0.00, 0.00, 1.40, 0.00, 0.00),   # leaves_tall
+    549: (0.00, 0.60, 0.00, 0.00, 0.00),   # leaves_near
+    551: (0.42, 0.42, 0.30, 0.00, 0.00),   # leaves_mid
+    555: (-0.67, -0.07, 0.10, 0.10, 0.00),   # leaves_near
+    578: (0.00, 0.00, 0.10, 0.00, 0.00),   # leaves_low
+    579: (0.00, 0.00, -0.10, 0.00, 0.00),   # ?
+    593: (0.00, 0.20, -0.30, 0.00, 0.00),   # leaves_low
+    594: (0.00, 0.00, -0.10, 0.00, 0.00),   # leaves_mid
+    613: (0.30, 0.00, 0.00, 0.00, 0.00),   # leaves_low
+    624: (1.00, 0.00, -0.02, 0.30, 0.08),   # leaves_near
+    625: (0.30, 0.00, -0.30, 0.00, 0.00),   # leaves_low
+    626: (-0.60, 0.00, 0.50, 0.45, 0.00),   # leaves_mid
+    673: (0.00, 0.00, -0.35, 0.00, 0.00),   # leaves_mid
+    686: (-0.00, -0.30, 0.00, 0.00, 0.00),   # leaves_far
+    695: (-1.00, 0.00, 0.35, 0.00, 0.00),   # leaves_near
+    704: (1.00, 0.00, 0.20, 0.10, 0.00),   # leaves_mid
+    726: (0.00, 0.00, -0.16, 0.32, 0.00),   # leaves_far
+    728: (0.00, 0.00, -0.20, 0.00, 0.00),   # leaves_mid
+    750: (-0.71, -0.71, 0.35, 0.00, 0.00),   # leaves_low
+    756: (0.00, 0.00, 0.10, 0.00, 0.00),   # leaves_mid
+    758: (0.00, 0.00, 0.10, 0.00, 0.00),   # leaves_mid
+    767: (0.00, 0.00, 0.00, 0.00, 0.00),   # ?
+    768: (1.00, 0.00, -0.35, 0.00, 0.00),   # leaves_low
+    769: (0.00, 0.00, -0.50, 0.00, 0.00),   # leaves_mid
+    776: (0.00, 0.00, -0.50, 0.00, 0.00),   # leaves_mid
+    781: (0.00, 0.00, 0.16, 0.05, -0.24),   # leaves_far
+    788: (0.30, 0.00, -0.38, -0.05, -0.08),   # leaves_mid
+    796: (0.00, 0.00, 0.00, 0.00, 0.00),   # ?
+    797: (0.30, 0.00, 0.00, 0.00, 0.00),   # leaves_old
+    798: (0.30, 0.00, 0.00, 0.00, 0.00),   # leaves_mid
+    812: (0.00, 0.30, 0.00, 0.00, 0.00),   # leaves_far
+    813: (0.00, 0.20, 0.00, 0.00, 0.00),   # leaves_mid
+    821: (0.00, 0.35, 0.00, 0.00, 0.00),   # leaves_mid
+    822: (-1.00, 0.00, 0.65, 0.00, 0.00, 0.78),   # leaves_tall
+    829: (0.00, 0.35, 0.00, 0.00, 0.00),   # leaves_mid
+    843: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_mid
+    851: (0.42, -0.42, 0.35, 0.00, 0.00),   # leaves_low
+    864: (0.00, 0.00, -0.40, 0.10, 0.00),   # leaves_mid
+    879: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_low
+    887: (0.00, 0.00, -1.00, 0.00, 0.00),   # leaves_tall
+    903: (-0.00, -0.35, 0.10, 0.00, 0.00),   # leaves_low
+    905: (0.60, 0.00, 0.10, -0.10, 0.00),   # leaves_tall
+    917: (-0.29, -0.71, -0.70, -0.40, 0.00),   # leaves_tall
+    927: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_low
+    928: (0.00, 0.00, -0.36, 0.10, -0.08),   # leaves_tall
+    943: (0.00, 0.00, -0.10, 0.00, 0.00),   # leaves_low
+    962: (0.00, 0.00, 0.20, 0.00, 0.00),   # ?
+    975: (-0.00, -0.60, 0.00, 0.00, 0.00),   # leaves_tall
+    986: (0.00, 0.00, 0.00, 0.20, 0.00),   # ?
+    1063: (0.00, 0.00, -1.40, 0.00, 0.00),   # leaves_tall
+    1081: (-0.25, -0.25, 0.20, 0.00, 0.00, 0.72),   # leaves_tall
+    1082: (0.00, 0.00, -0.08, -0.05, 0.00),   # leaves_far (twenty-second step)
+    1130: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_low
+    1134: (-0.14, 0.14, 0.00, 0.00, 0.00),   # pads
+    1141: (0.00, 0.00, 0.04, 0.30, 0.00, 0.78),   # leaves_low
+    1146: (0.25, -0.25, 0.10, 0.00, 0.00),   # leaves_mid
+    1153: (-0.00, -0.50, -0.10, 0.00, 0.00),   # leaves_near
+    1170: (0.00, 0.00, -0.08, 0.10, 0.00),   # leaves_mid
+    1175: (0.00, 0.00, 0.16, 0.10, -0.25),   # leaves_near
+    1179: (0.00, 0.00, -0.04, 0.00, 0.00),   # leaves_low
+    1184: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_near
+    1189: (-0.14, 0.14, -0.08, 0.10, 0.00),   # leaves_low
+    1190: (0.00, 0.30, -0.10, 0.06, 0.02),   # leaves_mid
+    1198: (0.00, 0.50, 0.00, 0.00, 0.00),   # leaves_near
+    1204: (-0.35, 0.00, 0.08, 0.00, 0.00),   # leaves_low
+    1209: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_low
+    1214: (0.35, 0.00, 0.00, 0.00, 0.00),   # leaves_low
+    1219: (0.00, 0.00, -0.08, 0.00, -0.08),   # leaves_far
+    1223: (0.00, 0.00, -0.16, -0.10, 0.00),   # leaves_tall
+    1228: (0.00, 0.00, -0.20, 0.00, 0.00, 0.85),   # leaves_mid
+    1229: (0.14, -1.14, 0.00, 0.00, 0.00),   # leaves_tall
+    1234: (0.00, -0.60, -0.08, -0.05, 0.00),   # leaves_low
+    1235: (-1.00, 0.00, -1.30, 0.00, 0.00),   # leaves_mid
+    1236: (0.00, 0.00, 0.50, 0.00, 0.00),   # leaves_tall
+    1240: (0.00, 0.00, 0.06, -0.05, 0.00),   # leaves_mid
+    1244: (0.71, 0.71, 0.30, 0.00, 0.00),   # leaves_mid
+    1245: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_tall
+    1248: (0.00, 0.00, -0.30, -0.15, 0.00),   # leaves_near
+    1249: (-0.25, -0.25, 0.00, 0.00, 0.00),   # leaves_low
+    1250: (0.20, 0.00, 0.10, 0.00, 0.00),   # leaves_mid
+    1251: (0.00, 1.00, 0.35, -0.10, -0.49),   # leaves_tall
+    1254: (-0.14, 0.14, -0.10, 0.00, 0.00),   # leaves_near
+    1255: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_low
+    1256: (0.00, 0.00, 0.50, 0.00, 0.00),   # leaves_mid
+    1257: (0.00, 0.00, -0.08, 0.40, -0.33),   # leaves_tall
+    1264: (0.07, 0.07, 0.00, 0.00, 0.00, 0.78),   # leaves_near
+    1265: (0.00, 0.00, 0.54, 0.00, 0.00),   # leaves_mid
+    1266: (0.30, 0.00, -0.16, 0.10, 0.08),   # leaves_tall
+    1270: (0.00, 0.00, 0.20, -0.05, 0.00),   # leaves_near
+    1276: (0.00, 0.00, 0.40, -0.30, 0.00),   # leaves_tall
+    1280: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_near
+    1281: (0.35, 0.35, -0.10, 0.00, 0.00, 0.92),   # leaves_low
+    1282: (0.00, 0.00, -0.14, -0.32, 0.08),   # ?
+    1287: (1.00, 0.00, 0.00, 0.00, 0.00),   # leaves_tall
+    1291: (0.07, 0.07, -0.16, 0.30, -0.08),   # leaves_low
+    1292: (0.14, 0.14, 0.00, 0.00, 0.00),   # leaves_mid
+    1293: (0.00, 0.00, 0.42, -0.05, 0.08),   # leaves_tall
+    1302: (0.00, 0.00, -0.35, 0.00, 0.00),   # leaves_tall
+    1308: (0.35, 0.35, 0.28, 0.30, -0.08),   # leaves_mid
+    1309: (0.00, 0.00, 0.08, -0.10, -0.08),   # leaves_tall
+    1310: (0.00, 0.00, 0.00, 0.55, 0.00),   # leaves_far
+    1311: (0.00, 0.00, 0.10, 0.25, 0.00),   # leaves_far
+    1313: (0.00, 0.00, -1.00, 0.00, 0.00),   # leaves_mid
+    1320: (0.00, 0.00, 0.35, 0.00, 0.00),   # ?
+    1331: (0.00, 0.00, 0.00, 0.00, 0.00, 0.78),   # leaves_low
+    1341: (0.00, 0.30, 0.00, 0.00, 0.00),   # leaves_low
+    1359: (0.00, 0.60, 0.00, 0.00, 0.00),   # leaves_low
+    1360: (0.00, 0.00, 0.00, 0.15, 0.16),   # leaves_far
+    1372: (0.00, 0.30, -0.30, 0.00, 0.00),   # leaves_low
+    1373: (-0.60, 0.00, 0.00, 0.00, 0.00),   # leaves_tall
+    1389: (0.00, 1.00, 0.00, 0.00, 0.00),   # leaves_low
+    1394: (0.35, 0.35, 0.10, 0.00, 0.00),   # leaves_far
+    1407: (-0.00, -1.00, 0.00, 0.00, 0.00),   # leaves_tall
+    1424: (0.00, 0.30, -0.50, 0.00, 0.00),   # leaves_mid
+    1425: (-1.00, 0.00, 0.00, 0.00, 0.00),   # leaves_tall
+    1440: (0.00, 0.00, -0.20, 0.00, 0.00),   # leaves_mid
+    1463: (-0.30, 0.20, -0.50, 0.00, 0.00),   # leaves_mid
+    1465: (0.00, 0.00, 0.00, 0.30, 0.00),   # leaves_far
+    1475: (0.00, 0.60, -0.30, 0.00, 0.00),   # ?
+    1493: (0.00, 0.60, 0.30, 0.00, 0.00),   # leaves_low
+    1508: (0.42, 0.42, 0.00, 0.00, 0.00),   # ?
+    1524: (0.30, 0.00, 0.00, 0.00, 0.00),   # leaves_low
+    1525: (0.97, 0.27, 0.00, 0.00, 0.00),   # leaves_mid
+    1526: (-2.00, -1.00, -0.30, 0.00, 0.00),   # leaves_tall
+    1536: (0.00, 0.00, 0.20, -0.10, 0.00),   # ?
+    1553: (-0.00, -0.40, 0.00, 0.00, 0.00),   # leaves_low
+    1554: (-0.71, 0.71, -0.30, 0.00, 0.00),   # ?
+    1555: (0.00, 0.00, 0.00, -0.30, 0.00),   # leaves_tall
+    1568: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_near
+    1572: (0.60, 0.00, 0.00, 0.00, 0.00),   # leaves_far
+    1583: (-0.00, -0.35, 0.00, 0.00, 0.00),   # ?
+    1604: (-0.00, -0.50, 0.18, -0.05, 0.00),   # leaves_near
+    1614: (0.00, 0.00, 0.00, 0.00, 0.00, 0.85),   # leaves_far
+    1616: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_near
+    1617: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_low
+    1618: (-0.60, 0.30, -0.30, -0.10, 0.00),   # leaves_tall
+    1621: (0.00, 0.00, 0.20, 0.30, 0.00),   # leaves_far
+    1628: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_low
+    1629: (-0.42, 0.42, -0.30, 0.00, 0.00),   # ?
+    1642: (0.00, 0.20, -0.10, 0.00, 0.00),   # leaves_low
+    1649: (0.00, 0.00, -0.08, 0.10, 0.00),   # leaves_far
+    1651: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_low
+    1652: (-0.00, -0.60, -0.50, 0.00, 0.00),   # ?
+    1660: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_low
+    1661: (-0.35, 0.00, 0.10, 0.00, 0.00),   # leaves_mid
+    1669: (0.00, 1.10, -0.12, 0.00, 0.00),   # ?
+    1671: (-0.30, 0.00, 0.30, 0.00, 0.00),   # leaves_far
+    1673: (-0.10, 0.00, 0.00, 0.00, 0.00),   # leaves_low
+    1674: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_mid
+    1678: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_near
+    1679: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_mid
+    1680: (-0.00, -1.50, -0.25, 0.00, 0.00),   # leaves_tall
+    1684: (0.00, 0.00, 0.00, 0.40, 0.08),   # leaves_far
+    1689: (0.00, 0.35, 0.00, 0.00, 0.00),   # ?
+    1695: (0.00, 0.00, -0.16, 0.15, -0.16),   # leaves_far
+    1698: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_low
+    1699: (0.00, 0.00, 0.00, 0.10, -0.08),   # leaves_mid
+    1700: (0.00, 0.00, 0.16, -0.20, -0.08),   # leaves_far
+    1707: (0.00, 0.00, 0.00, 0.10, 0.00),   # leaves_far
+    1713: (0.20, 0.00, 0.10, 0.00, 0.00),   # leaves_near
+    1714: (0.00, 0.00, 0.08, 0.05, -0.16),   # leaves_low
+    1715: (-0.08, 0.42, 0.40, 0.00, 0.00),   # leaves_tall
+    1719: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_near
+    1720: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_low
+    1721: (0.00, 0.00, 0.10, 0.00, 0.00),   # ?
+    1725: (0.00, 0.00, -0.16, -0.22, 0.00),   # leaves_near
+    1726: (-0.49, 0.14, 0.00, 0.30, -0.08),   # leaves_low
+    1727: (0.00, 0.30, 0.08, 0.10, -0.08, 0.85),   # leaves_mid
+    1728: (0.35, 0.00, -0.18, 0.22, -0.25),   # leaves_tall
+    1733: (-0.42, 0.42, -0.20, -0.10, 0.00),   # leaves_tall
+    1739: (0.00, 0.00, 0.00, 0.00, -0.08),   # leaves_low
+    1747: (0.00, 0.00, -2.16, 0.00, 0.08),   # leaves_tall
+    1751: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_near
+    1752: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_low
+    1761: (0.00, 0.00, 0.00, 0.00, 0.00),   # leaves_mid
+    1762: (0.00, 0.00, -0.40, -0.10, 0.00),   # ?
+    1763: (0.00, 0.00, 0.00, -0.30, 0.00),   # leaves_far
+    1769: (0.55, 0.05, -0.10, 0.00, 0.00),   # leaves_low
+    1770: (0.00, 0.00, 0.00, 0.00, 0.00),   # ?
+    1771: (0.25, -0.25, 0.00, 0.00, 0.00),   # leaves_tall
+    1784: (0.00, 0.00, 1.40, 0.00, 0.00),   # leaves_tall
+    1788: (-0.18, 0.18, 0.16, -0.15, 0.00, 0.85),   # leaves_near (twenty-second step)
+    1789: (-0.71, 0.71, 0.60, 0.30, 0.08),   # leaves_mid
+    1796: (-0.60, 0.00, -0.30, 0.00, 0.00),   # leaves_far
+    1804: (-0.14, 0.14, 0.00, 0.00, 0.00),   # leaves_low
+    1805: (-0.30, -0.30, 0.20, 0.00, 0.00),   # leaves_mid
+    1810: (0.00, 0.00, -0.50, 0.00, 0.00),   # ?
+    1816: (0.46, -0.04, -0.10, 0.00, 0.00),   # leaves_near
+    1817: (0.00, 0.00, 0.00, 0.00, 0.00),   # ?
+    1821: (0.00, 0.00, 0.40, -0.10, 0.00),   # ?
+    1826: (0.00, 0.00, 0.16, -0.15, 0.00),   # leaves_near
+    1828: (0.00, 0.30, 0.00, 0.00, 0.00),   # leaves_mid
+    1835: (-0.00, -0.50, 0.10, -0.12, 0.08),   # leaves_tall
+    1838: (0.00, -0.60, 0.00, 0.00, 0.00, 0.78),   # leaves_near
+    1839: (-1.00, 0.00, -0.30, 0.00, 0.00),   # ?
+    1840: (0.00, 0.00, 0.08, -0.05, -0.08),   # leaves_tall
+    1845: (0.30, 0.00, 0.00, 0.00, 0.00),   # leaves_mid
+    1846: (0.00, 0.00, -0.16, 0.10, -0.16),   # leaves_tall
+    1855: (0.00, 0.00, 0.75, 0.00, 0.00),   # ?
+    1856: (0.42, 0.42, 0.00, 0.00, 0.00),   # leaves_tall
+    1857: (0.00, 0.00, 0.30, -0.15, 0.00),   # leaves_far
+    1858: (0.00, 0.00, 0.00, 0.10, 0.00),   # ?
+    1860: (0.00, 0.30, 0.00, 0.00, 0.00),   # leaves_low
+    1867: (0.00, 0.00, -0.20, 0.30, 0.00),   # leaves_far
+    1869: (0.00, 0.00, -0.08, 0.05, 0.00),   # leaves_low
+    1875: (0.00, 0.00, 0.35, 0.00, 0.00),   # leaves_tall
+    1879: (0.00, 0.65, 0.00, 0.00, 0.00, 0.85),   # leaves_low
+    1880: (0.21, 0.21, -0.46, -0.15, 0.00),   # leaves_mid
+    1881: (0.00, 0.00, 0.00, 0.10, 0.00),   # leaves_far
+    1900: (0.00, 0.30, -0.22, 0.00, 0.16),   # leaves_mid
+    1913: (0.00, 0.00, -0.08, 0.05, -0.16),   # leaves_mid
+    1929: (-0.21, 0.21, 0.00, 0.00, 0.00),   # leaves_tall
+    1945: (-0.57, 0.07, 0.10, 0.00, 0.00),   # leaves_far
+    2289: (0.00, 0.10, 0.00, 0.00, 0.00),   # leaves_low
+    2372: (0.00, 0.35, 0.10, 0.00, 0.00),   # leaves_far
+    2587: (-0.00, -0.20, 0.00, 0.00, 0.00),   # leaves_far
+}          # {leaf number: (dx, dy, dz, tilt change, heading change[, scale])}: metres, radians, and (twenty-second step) an
+                        # optional sixth number that scales the leaf about its navel (default 1). The number is the order the
+                        # leaf was drawn in (every leaf() call, the discarded ones too; --leaf-table lists them). A standing leaf's
+                        # stem keeps its foot and goes to the moved navel. No random number is drawn by this
+LEAF_SKIP = [386, 398, 424, 536, 572, 579, 759, 767, 796, 962, 986, 1282, 1320, 1342, 1475, 1508, 1536, 1551, 1554, 1583, 1629, 1652, 1669, 1675, 1689, 1721, 1723, 1762, 1770, 1783, 1810, 1817, 1821, 1827, 1839, 1855, 1857, 1858, 1871, 1944, 1953]          # leaf numbers drawn into the discard batch (with their stems and vines)
 HERO_BUDS = [           # buds placed by hand: (x, y, height of the bud's base above the water, bud height, azimuth, lean, turn)
     (5.6, 4.9, 2.3, 0.8, 20.0, 14.0, 0.0),      # beside the hero, a little higher and behind
 ]
@@ -848,8 +1142,12 @@ HERO_BUDS = [           # buds placed by hand: (x, y, height of the bud's base a
 # meanders, like a line drawn by hand) and a fine one only at strong edges (bristle teeth across the edge, like a
 # dry flat brush dragged over it). Lengths are in pixels of a 1920-wide picture and scale with --size.
 BRUSH = 1.0             # overall strength, multiplies both fields: 0 = off (the picture exactly as before), 1 = as set below, 2 = double
-BRUSH_WOBBLE = 1.5      # px: how far every edge wanders from where the 3D put it (slow, whole picture; up = more hand-drawn, >4 = wobbly)
+BRUSH_WOBBLE = 0.0      # px: how far every edge wanders from where the 3D put it (slow, whole picture; up = more hand-drawn, >4 = wobbly)
+                        # (twenty-second step: was 1.5. The push moves whole pixels, so along a long shallow edge it left little
+                        # stairs, even after the SMAA; off, the edges are clean lines. The SMAA still runs over the picture)
 BRUSH_WOBBLE_SIZE = 60.0  # px: length of one wander (up = longer, gentler waves; down = a nervous line)
+BRUSH_TEETH = 0.0       # (twenty-second step) the bristle teeth on or off: 1 = as set below, 0 = none (Roma 2026-11-15: "边缘有种不平整
+                        #的感觉……边缘干净，分明一点")
 BRUSH_FRAY = 8.0        # px: how far the bristle teeth reach across a strong edge (up = hairier, >12 = scratchy; 0 = no teeth)
 BRUSH_BRISTLE = 2.5     # px: width of one tooth (down = finer, drier; below ~2 it turns to pixel speckle; 4 = torn paper)
 BRUSH_STRETCH = 4.0     # a tooth's length to its width in the bristle noise (1 = ragged blobs; 3..6 = clean streaks like bristle marks)
@@ -888,6 +1186,12 @@ ap.add_argument("--label-heads", action="store_true",
                 help="print (and write <out>_<shot>_heads.csv) where every generated head is in each camera, and which "
                      "heads cut through a leaf; the pictures are not changed (Tools/diag/label_heads.py draws the labels on)")
 ap.add_argument("--table-only", action="store_true", help="with --label-heads: the tables only, no render (fast, for placing)")
+ap.add_argument("--leaf-table", action="store_true",
+                help="write <out>_leaves.json (every drawn leaf as a disc with its number, every stem with its leaf, the cameras) "
+                     "and stop, for Tools/diag/leaf_untangle.py")
+ap.add_argument("--id-pass", action="store_true",
+                help="instead of the pictures: per camera <out>_<shot>_id.npy (which leaf / stem / head each pixel shows, and "
+                     "how far), for Tools/diag/leaf_seams.py (the cuts that are really seen); nothing else is rendered")
 ap.add_argument("--set", action="append", default=[], metavar="NAME=VALUE",
                 help="override any number in the LOOK block, e.g. --set LIT_HUE=0 --set WATER=(0.4,0.7,0.7); repeatable")
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
@@ -1039,6 +1343,10 @@ def ground_colour(x, y, z):
 
 
 # ---------------------------------------------------------------- builders (each kind into one bmesh)
+CUR_ID = [0]                # (twenty-second step) --id-pass: leaf number + 1, or 300000 + the number of the leaf a stem carries
+                            # (299999: a stem of no leaf), 0 = anything else
+
+
 class Batch:
     def __init__(self, name):
         self.name = name
@@ -1047,12 +1355,16 @@ class Batch:
         # "Flat": one tone per thing (a leaf, a stem, a blade) for the flat look; where none is given it is "Col"
         self.flat = self.bm.loops.layers.color.new("Flat")
         self.uv = self.bm.loops.layers.uv.new("UVMap")
+        # (twenty-second step) --id-pass: every face knows which leaf (or which leaf's stem) it belongs to
+        self.lid = self.bm.faces.layers.int.new("lid") if args.id_pass else None
 
     def face(self, verts, cols, uvs=None, flat=None):
         try:
             f = self.bm.faces.new(verts)
         except ValueError:
             return
+        if self.lid is not None:
+            f[self.lid] = CUR_ID[0]
         for k, loop in enumerate(f.loops):
             loop[self.col] = cols[k]
             loop[self.flat] = flat if flat is not None else cols[k]
@@ -1074,13 +1386,39 @@ class Batch:
 
 
 LEAVES = []                 # (navel, radius, normal, batch name) of every drawn leaf, for --label-heads
+LEAF_META = []              # (twenty-first step) alongside LEAVES: the leaf's number
+LEAF_N = [0]                # the number the next leaf() call gets
+TUBES_REC = []              # (twenty-second step, --leaf-table) (leaf it belongs to or -1, points, width) of every tube in "stems"
+LEAF_MESH = []              # (twenty-second step, --leaf-table) (number, verts, triangles, navel, tilt, heading, radius, batch, fold, droop)
+STEMS_REC = []              # (twenty-first step) (number of the leaf it carries or -1, points) of every drawn stem
+STEM_OWNER = [-1]
 
 
-def leaf(batch, at, radius, colour, tilt=0.0, heading=0.0, cup=0.10, wave=0.03, notch=False, fold=0.0, droop=0.0):
+def leaf_place(idx):
+    """(twenty-first step) LEAF_MOVE / LEAF_SKIP for the leaf that will be number idx: (offset, tilt change, heading
+    change, skipped)."""
+    mv = tuple(LEAF_MOVE.get(idx, ())) + (0.0, 0.0, 0.0, 0.0, 0.0, 1.0)[len(LEAF_MOVE.get(idx, ())):]
+    dx, dy, dz, dt, dh, sc = mv[:6]
+    return Vector((dx, dy, dz)), dt, dh, idx in LEAF_SKIP, sc
+
+
+def leaf(batch, at, radius, colour, tilt=0.0, heading=0.0, cup=0.10, wave=0.03, notch=False, fold=0.0, droop=0.0, placed=False):
     """A lotus leaf. `at` is its navel. It is tipped by `tilt` so that its upper face turns towards `heading`.
     UV: u = the way round (0..1), v = navel to rim (0..1): the material draws the veins from them.
     notch: a pad's V-shaped cut. fold: how far one side of the rim is folded up. droop: an old leaf, hanging."""
+    idx = LEAF_N[0]
+    LEAF_N[0] += 1
+    if not placed and (LEAF_MOVE or LEAF_SKIP):
+        # (twenty-first step) a leaf without a stem of its own (pads, the small ones on vines): moved or skipped here
+        off, dt, dh, skip, sc = leaf_place(idx)
+        at, tilt, heading, radius = Vector(at) + off, tilt + dt, heading + dh, radius * sc
+        if skip:
+            batch = discard
+    _id_before = CUR_ID[0]
+    CUR_ID[0] = idx + 1
     seg, rings = 40, 6
+    if LEAF_ROUND > 0:
+        seg, rings = int(round(40 * (1 + 2 * LEAF_ROUND))), 6 + int(round(4 * LEAF_ROUND))
     ph, ph2, ph3 = R(0, 6.28), R(0, 6.28), R(0, 6.28)
     fold_at = R(0, 6.28)
     rot = Matrix.Rotation(heading, 4, "Z") @ Matrix.Rotation(tilt, 4, "Y")
@@ -1088,12 +1426,15 @@ def leaf(batch, at, radius, colour, tilt=0.0, heading=0.0, cup=0.10, wave=0.03, 
         # (for --label-heads: each leaf as a disc, to find the heads that cut through one; a hanging old leaf is
         # narrower than its radius)
         LEAVES.append((Vector(at), radius * (1.0 - 0.45 * min(1.0, droop)), (rot @ Vector((0, 0, 1, 0))).to_3d().normalized(), batch.name))
+        LEAF_META.append(idx)
     dark, light = mix(colour, BLACK, 0.16), mix(colour, C(1, 1, 0.8), 0.12)
     flat_tone = FLAT_TONE_OF.get(colour, colour)
     # (twelfth step) what the leaf_material needs to colour the inside of this leaf: its navel and radius, and two
     # numbers of its own worked out from where it stands (a hash of the navel: no random number is drawn here)
-    hx = math.sin(at[0] * 12.9898 + at[1] * 78.233 + at[2] * 37.719) * 43758.5453
-    hy = math.sin(at[0] * 39.3468 + at[1] * 11.135 + at[2] * 83.155) * 24634.6345
+    # (twenty-second step: from where the leaf stood before LEAF_MOVE, so a moved leaf keeps its own wash)
+    at0 = Vector(at) - leaf_place(idx)[0]
+    hx = math.sin(at0[0] * 12.9898 + at0[1] * 78.233 + at0[2] * 37.719) * 43758.5453
+    hy = math.sin(at0[0] * 39.3468 + at0[1] * 11.135 + at0[2] * 83.155) * 24634.6345
     # (fifteenth step) LeafD.x: where round this leaf (its own u, 0..1) WASH_MAIN_DIR points, for the main deep fan
     _loc = rot.to_3x3().inverted() @ Vector(WASH_MAIN_DIR).normalized()
     phi_main = (math.atan2(_loc.y, _loc.x) / math.tau) % 1.0
@@ -1102,6 +1443,10 @@ def leaf(batch, at, radius, colour, tilt=0.0, heading=0.0, cup=0.10, wave=0.03, 
     leaf_info = ((at[0], at[1]), (at[2], radius), (hx - math.floor(hx), hy - math.floor(hy)), (phi_main, _nrm.z), (_nrm.x, _nrm.y))
     info_layers = [batch.bm.loops.layers.uv.get(nm) or batch.bm.loops.layers.uv.new(nm) for nm in ("LeafA", "LeafB", "LeafC", "LeafD", "LeafE")]
     centre = batch.bm.verts.new(Vector(at) + rot @ Vector((0, 0, -cup * radius * 0.5)))
+    # (twenty-second step) --leaf-table: the leaf's own mesh, for Tools/diag/leaf_fix.py
+    rec = args.leaf_table and batch.name != "discard"
+    if rec:
+        mv, mf, prev_ix = [tuple(centre.co)], [], None
     prev, prev_c = None, None
     for k in range(1, rings + 1):
         rho = k / rings
@@ -1113,17 +1458,35 @@ def leaf(batch, at, radius, colour, tilt=0.0, heading=0.0, cup=0.10, wave=0.03, 
             # one side of the rim folded up and over
             near = max(0.0, math.cos(a - fold_at)) ** 3
             lift = fold * radius * near * max(0.0, rho - 0.55) ** 1.5 * 2.6
+            if LEAF_FOLD_SOFT > 0:
+                # (twenty-second step) a curl, not a fold: lower, and rising from the navel with no crease (rho^3 reaches
+                # the same height at the rim as the creased profile), the rim drawn in less
+                soft_ = fold * radius * math.sqrt(near) * 0.785 * rho ** 3       # (and wider round the rim: cos^1.5)
+                lift = (lift + (soft_ - lift) * LEAF_FOLD_SOFT) * (1.0 - 0.4 * LEAF_FOLD_SOFT)
             z += lift
-            r -= lift * 0.55
+            r -= lift * 0.55 * (1.0 - 0.6 * LEAF_FOLD_SOFT)
             # an old leaf hangs from its navel like a shut umbrella
             z -= droop * radius * rho ** 1.6
             r *= 1.0 - droop * 0.45 * rho
+            if notch and LEAF_ROUND > 0 and LEAF_NOTCH_ROUND > 0:
+                # (twenty-first step) the lips of the pad's notch rounded: the rim draws back near the cut
+                w_ = math.tau / 40
+                ad = min(a, max(0.0, a - w_), math.tau - a) if a >= w_ else 0.0
+                r *= 1.0 - LEAF_NOTCH_ROUND * LEAF_ROUND * rho ** 3 * math.exp(-(ad / 0.12) ** 2)
             row.append(batch.bm.verts.new(Vector(at) + rot @ Vector((math.cos(a) * r, math.sin(a) * r, z))))
             row_c.append(mix(dark, light, 0.2 + 0.8 * rho * (0.6 + 0.4 * math.sin(a + ph))))
+        if rec:
+            row_ix = list(range(len(mv), len(mv) + seg))
+            mv += [tuple(v.co) for v in row]
         for i in range(seg):
-            if notch and i == 0:
+            if notch and (i == 0 if seg == 40 else i < seg / 40.0):
                 continue
             j = (i + 1) % seg
+            if rec:
+                if prev is None:
+                    mf.append((0, row_ix[i], row_ix[j]))
+                else:
+                    mf += [(prev_ix[i], row_ix[i], row_ix[j]), (prev_ix[i], row_ix[j], prev_ix[j])]
             u0, u1 = i / seg, (i + 1) / seg
             if prev is None:
                 f = batch.face([centre, row[i], row[j]], [dark, row_c[i], row_c[j]], [((u0 + u1) * 0.5, 0.0), (u0, rho), (u1, rho)], flat=flat_tone)
@@ -1135,10 +1498,27 @@ def leaf(batch, at, radius, colour, tilt=0.0, heading=0.0, cup=0.10, wave=0.03, 
                     for lay, val in zip(info_layers, leaf_info):
                         loop[lay].uv = val
         prev, prev_c = row, row_c
+        if rec:
+            prev_ix = row_ix
+    if rec:
+        LEAF_MESH.append((idx, mv, mf, tuple(at), tilt, heading, radius, batch.name, fold, droop))
+    CUR_ID[0] = _id_before
 
 
 def tube(batch, points, colours, width, sides=5, taper=0.4, flat=None):
     """A thin tube through the points (a stem, a thread). `flat`: its one tone for the flat look."""
+    _id_before = CUR_ID[0]
+    if _id_before == 0:
+        CUR_ID[0] = 300000 + STEM_OWNER[0]
+    if args.leaf_table and batch.name == "stems":
+        TUBES_REC.append((CUR_ID[0] - 300000, [tuple(p) for p in points], width))
+    try:
+        _tube(batch, points, colours, width, sides, taper, flat)
+    finally:
+        CUR_ID[0] = _id_before
+
+
+def _tube(batch, points, colours, width, sides, taper, flat):
     n = len(points)
     rings = []
     for k, p in enumerate(points):
@@ -1164,6 +1544,7 @@ def stem(batch, foot, top, colour, width=0.05):
     tube(batch, pts, cols, width, flat=FLAT_TONE_OF.get(colour))
     if batch.name != "discard":
         note_stem_foot(pts, width)
+        STEMS_REC.append((STEM_OWNER[0], [tuple(q) for q in pts], width))
     return pts
 
 
@@ -1182,7 +1563,7 @@ def note_stem_foot(pts, width):
             return
 
 
-def standing_leaf(leaves, x, y, height, radius, tones, lean=0.5, tilt=0.35, stem_w=0.05, old=0.0):
+def standing_leaf(leaves, x, y, height, radius, tones, lean=0.5, tilt=0.35, stem_w=0.05, old=0.0, face=0.0):
     off = Vector((R(-1, 1), R(-1, 1), 0)) * lean * height * 0.25
     top = Vector((x, y, height)) + off
     # the boat's lane stays open: a leaf below the roof's height does not hang into the middle of the stream
@@ -1195,22 +1576,33 @@ def standing_leaf(leaves, x, y, height, radius, tones, lean=0.5, tilt=0.35, stem
             top.x += push
             x += push
     to_stream = math.atan2(-6.0, centre_x(y) - x) + R(-0.7, 0.7)
+    if face:
+        # (twenty-second step) turned part of the way to face down the stream (-y), where every camera stands looking up it:
+        # an upright leaf facing straight across the stream is seen edge on from there, a thin spike
+        to_stream += face * ((-math.pi / 2 - to_stream + math.pi) % math.tau - math.pi)
     gz = ground_z(x, y)
+    # (twenty-first step) this leaf's number, and LEAF_MOVE / LEAF_SKIP for it: the stem follows the moved navel
+    idx = LEAF_N[0]
+    off, dt, dh, skip, sc = leaf_place(idx)
+    top = top + off
+    lb, sb = (discard, discard) if skip else (None, stems)
+    STEM_OWNER[0] = idx
     if rnd.random() < old:
         # an old leaf: rust, shut, hanging
-        leaf(old_leaves, top, radius * R(0.5, 0.8), rnd.choice(OLD), tilt=R(0.1, 0.5), heading=to_stream, cup=0.0, wave=0.07, droop=R(0.7, 1.3))
-        stem(stems, (x, y, gz - 0.3), top, STEM[4], width=stem_w * 0.8)
+        leaf(lb or old_leaves, top, radius * R(0.5, 0.8) * sc, rnd.choice(OLD), tilt=R(0.1, 0.5) + dt, heading=to_stream + dh, cup=0.0, wave=0.07, droop=R(0.7, 1.3), placed=True)
+        stem(sb, (x, y, gz - 0.3), top, STEM[4], width=stem_w * 0.8)
     else:
-        leaf(leaves, top, radius, rnd.choice(tones), tilt=tilt * R(0.5, 1.2), heading=to_stream, cup=R(0.06, 0.16), wave=R(0.02, 0.06), fold=R(0.2, 0.6) if rnd.random() < 0.3 else 0.0)
-        stem(stems, (x, y, gz - 0.3), top + Vector((0, 0, -0.04)), rnd.choice(STEM[:4]), width=stem_w * (0.7 + radius * 0.25))
+        leaf(lb or leaves, top, radius * sc, rnd.choice(tones), tilt=tilt * R(0.5, 1.2) + dt, heading=to_stream + dh, cup=R(0.06, 0.16), wave=R(0.02, 0.06), fold=R(0.2, 0.6) if rnd.random() < 0.3 else 0.0, placed=True)
+        stem(sb, (x, y, gz - 0.3), top + Vector((0, 0, -0.04)), rnd.choice(STEM[:4]), width=stem_w * (0.7 + radius * 0.25))
         # from the taller leaves a vine hangs, and ends in a curl
         if height > 3.4 and rnd.random() < 0.22:
-            vine(top + Vector((R(-1, 1), R(-1, 1), 0)) * radius * 0.6, R(1.0, min(3.2, height - 1.0)))
+            vine(top + Vector((R(-1, 1), R(-1, 1), 0)) * radius * 0.6, R(1.0, min(3.2, height - 1.0)), skip=skip)
+    STEM_OWNER[0] = -1
     if layout_z(x, y) < 0.0 and rnd.random() < 0.5:          # (v4's land decides: the random sequence must not move)
         ring(x, y, R(0.18, 0.5))
 
 
-def vine(start, drop):
+def vine(start, drop, skip=False):
     """A thin vine hanging from under a leaf: it sways out as it falls and ends in a small curl."""
     start = Vector(start)
     sway = Vector((R(-1, 1), R(-1, 1), 0)).normalized() * drop * R(0.08, 0.25)
@@ -1220,10 +1612,10 @@ def vine(start, drop):
         a = k / 8 * math.pi * 1.7
         pts.append(end + sway.normalized() * math.sin(a) * turn * (1 - k / 12) + Vector((0, 0, -(1 - math.cos(a)) * turn * (1 - k / 12))))
     c = rnd.choice(STEM[:3])
-    tube(stems, pts, [mix(c, BLACK, 0.2)] * len(pts), 0.016, sides=4, taper=0.6)
+    tube(discard if skip else stems, pts, [mix(c, BLACK, 0.2)] * len(pts), 0.016, sides=4, taper=0.6)
     for k in (3, 5, 7, 9):                                   # small leaves along it
         if rnd.random() < 0.7:
-            leaf(details, pts[k] + Vector((R(-0.08, 0.08), R(-0.08, 0.08), 0)), R(0.07, 0.13), rnd.choice(MID + TALL), tilt=R(0.4, 1.2), heading=R(0, 6.28), cup=0.2, wave=0.0)
+            leaf(discard if skip else details, pts[k] + Vector((R(-0.08, 0.08), R(-0.08, 0.08), 0)), R(0.07, 0.13), rnd.choice(MID + TALL), tilt=R(0.4, 1.2), heading=R(0, 6.28), cup=0.2, wave=0.0)
 
 
 def fern(x, y, tall):
@@ -2868,7 +3260,7 @@ while y < Y1:
             standing_leaf(tall, edge + side * R(3.5, 10.0), y, R(4.6, 8.2), R(2.2, 3.8), TALL, tilt=0.95)
         # ---- the far wall: nearly upright, face on, big overlapping discs that shut out the sky
         for _ in range(2):
-            standing_leaf(far, edge + side * R(9.0, 22.0), y, R(3.0, 15.0), R(3.0, 5.5), FAR, tilt=1.25, stem_w=0.09)
+            standing_leaf(far, edge + side * R(9.0, 22.0), y, R(3.0, 15.0), R(3.0, 5.5), FAR, tilt=1.25, stem_w=0.09, face=LEAF_FAR_FACE)
         # (the upright strokes that stood behind the far wall are gone: from the boat they read as blocks of a
         # town on the skyline)
         # ---- flowers: by the water, where the boat passes them; in twos and threes, a bud beside an open one.
@@ -2900,8 +3292,13 @@ while y < Y1:
         fx = cx + side * (shore(y, side) + R(0.3, 2.0))
         foot = Vector((fx, y, ground_z(fx, y) - 0.3))
         top = Vector((cx + side * R(0.2, 2.4), y + R(-1, 1), R(4.4, 7.0)))
-        leaf(mid_, top, R(2.4, 3.6), rnd.choice(LOW + MID), tilt=R(0.1, 0.4), heading=-1.57 + R(-0.5, 0.5), fold=R(0.2, 0.5))
-        stem(stems, foot, top, rnd.choice(STEM[:4]), width=0.11)
+        _idx = LEAF_N[0]
+        _off, _dt, _dh, _skip, _sc = leaf_place(_idx)
+        top = top + _off
+        STEM_OWNER[0] = _idx
+        leaf(discard if _skip else mid_, top, R(2.4, 3.6) * _sc, rnd.choice(LOW + MID), tilt=R(0.1, 0.4) + _dt, heading=-1.57 + R(-0.5, 0.5) + _dh, fold=R(0.2, 0.5), placed=True)
+        stem(discard if _skip else stems, foot, top, rnd.choice(STEM[:4]), width=0.11)
+        STEM_OWNER[0] = -1
     # ---- shafts of light across the stream, and points of light in the air
     if rnd.random() < 0.05 and y > 8:
         sx, w = cx + R(-5, 5), R(0.6, 1.6)
@@ -2980,6 +3377,37 @@ if BUD_ASSET:
 
 # each layer lets through as much light as its place in the picture asks: the darks in front almost none, the
 # tall leaves at the back most of it
+if args.leaf_table:
+    import json
+    _cams = {
+        "boat": ((centre_x(-4.5), -4.5, 2.1), (centre_x(9), 9.0, 1.6)),
+        "low": ((centre_x(30), 30.0, 0.9), (centre_x(43), 43.0, 2.2)),
+        "side": ((centre_x(40), 40.0, 1.6), (centre_x(46) + 9.0, 47.0, 1.9)),
+        "close": ((centre_x(62), 62.0, 1.2), (centre_x(65) - 7.0, 66.0, 1.6)),
+    }
+    _path = os.path.abspath(f"{args.out}_leaves.json")
+    with open(_path, "w") as _f:
+        json.dump({"leaves": [[i, list(at), lr, list(nn), bn] for (at, lr, nn, bn), i in zip(LEAVES, LEAF_META)],
+                   "stems": [[o, pts, w] for o, pts, w in STEMS_REC],
+                   "cams": {k: [list(a), list(b)] for k, (a, b) in _cams.items()}, "fov_y": 44.0, "aspect": 16 / 9}, _f)
+    print(f"[scene_layers] leaf table: {len(LEAVES)} leaves, {len(STEMS_REC)} stems, written {_path}")
+    # (twenty-second step) every leaf's mesh and every stem tube, for Tools/diag/leaf_fix.py
+    import numpy as np
+    _nv = np.array([len(m[1]) for m in LEAF_MESH])
+    _nf = np.array([len(m[2]) for m in LEAF_MESH])
+    _nt = np.array([len(t[1]) for t in TUBES_REC])
+    np.savez_compressed(os.path.abspath(f"{args.out}_leafmesh.npz"),
+                        idx=np.array([m[0] for m in LEAF_MESH]), nv=_nv, nf=_nf,
+                        verts=np.array([v for m in LEAF_MESH for v in m[1]], dtype=np.float32),
+                        faces=np.array([f for m in LEAF_MESH for f in m[2]], dtype=np.int32),
+                        frame=np.array([(*m[3], m[4], m[5], m[6], m[8], m[9]) for m in LEAF_MESH], dtype=np.float64),
+                        batch=np.array([m[7] for m in LEAF_MESH]),
+                        tube_owner=np.array([t[0] for t in TUBES_REC]), tube_n=_nt,
+                        tube_pts=np.array([p for t in TUBES_REC for p in t[1]], dtype=np.float32),
+                        tube_w=np.array([t[2] for t in TUBES_REC]),
+                        cams=np.array([(*a_, *b_) for a_, b_ in _cams.values()]), cam_names=np.array(list(_cams)))
+    print(f"[scene_layers] leaf meshes: {len(LEAF_MESH)}, tubes {len(TUBES_REC)}, written {args.out}_leafmesh.npz")
+    sys.exit(0)
 if FLAT > 0 and DARK > 0:
     DARK_IMG = build_dark_map(os.path.abspath(args.out))
 if FLAT > 0 and (SUN_PATCH > 0 or SUN_THROUGH > 0 or (LIGHT > 0 and LIGHT_TRANS_SHADOW > 0)):
@@ -3931,7 +4359,7 @@ def brush_edges(g, image):
             fkeep = math("MULTIPLY", math("MULTIPLY", fgrow, 4.0, clamp=True), BRUSH_KEEP_FLOWERS, clamp=True)
             mask = math("MULTIPLY", mask, math("SUBTRACT", 1.0, fkeep))
             print(f"[scene_layers] brush: flowers kept out of the teeth ({len(heads)} heads)")
-    amount = math("MULTIPLY", math("MULTIPLY", bristle, mask), 5.0 * BRUSH_FRAY * BRUSH * k)   # ~ +-1 x BRUSH_FRAY px
+    amount = math("MULTIPLY", math("MULTIPLY", bristle, mask), 5.0 * BRUSH_FRAY * BRUSH * BRUSH_TEETH * k)   # ~ +-1 x BRUSH_FRAY px
     teeth = vmath("SCALE", dirn, scale=amount)
 
     push = vmath("ADD", wob, teeth)
@@ -4347,6 +4775,77 @@ shots = {
     "close": ((centre_x(62), 62.0, 1.2), (centre_x(65) - 7.0, 66.0, 1.6)),
 }
 wanted = [s.strip() for s in args.shots.split(",") if s.strip()]
+if args.id_pass:
+    # (twenty-second step) one Cycles sample a pixel, no filter, no compositor: every pixel's red is the number of what it
+    # shows (leaf number + 1; 300000 + leaf number for a stem; 20000.. a head; 0 anything else), its green how far it is
+    import numpy as np
+    for ob in scene.objects:
+        if ob.name in ("water_rings", "light_shafts", "lights", "ripples", "goldfish", "fish", "on_the_water", "strokes"):
+            ob.hide_render = True
+        for pre, base in (("flower_head_", 20000), ("bud_head_", 21000), ("seed_head_", 22000)):     # (pass_index stops at 32767)
+            if ob.name.startswith(pre):
+                ob.pass_index = base + int(ob.name[len(pre):])
+    idm = bpy.data.materials.new("id_pass")
+    idm.use_nodes = True
+    nt = idm.node_tree
+    nt.nodes.clear()
+    at_ = nt.nodes.new("ShaderNodeAttribute")
+    at_.attribute_type = "GEOMETRY"
+    at_.attribute_name = "lid"
+    oi_ = nt.nodes.new("ShaderNodeObjectInfo")
+    ad_ = nt.nodes.new("ShaderNodeMath")
+    ad_.operation = "ADD"
+    nt.links.new(at_.outputs["Fac"], ad_.inputs[0])
+    nt.links.new(oi_.outputs["Object Index"], ad_.inputs[1])
+    cd_ = nt.nodes.new("ShaderNodeCameraData")
+    cc_ = nt.nodes.new("ShaderNodeCombineXYZ")
+    nt.links.new(ad_.outputs[0], cc_.inputs[0])
+    nt.links.new(cd_.outputs["View Distance"], cc_.inputs[1])
+    em_ = nt.nodes.new("ShaderNodeEmission")
+    nt.links.new(cc_.outputs[0], em_.inputs["Color"])
+    em_.inputs["Strength"].default_value = 1.0
+    out_ = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(em_.outputs[0], out_.inputs["Surface"])
+    bpy.context.view_layer.material_override = idm
+    scene.world = None
+    r.engine = "CYCLES"
+    scene.cycles.samples = 1
+    scene.cycles.use_adaptive_sampling = False
+    scene.cycles.use_denoising = False
+    scene.cycles.max_bounces = 0
+    scene.cycles.filter_width = 0.01
+    scene.cycles.seed = 0
+    try:
+        _cp = bpy.context.preferences.addons["cycles"].preferences
+        _cp.compute_device_type = "OPTIX"
+        _cp.get_devices()
+        for _d in _cp.devices:
+            _d.use = True
+        scene.cycles.device = "GPU"
+    except Exception as _e:
+        print("[scene_layers] id pass: no GPU,", _e)
+    r.use_compositing = False
+    try:
+        scene.compositing_node_group = None
+    except Exception:
+        pass
+    scene.view_settings.view_transform = "Standard"
+    r.image_settings.file_format = "OPEN_EXR"
+    r.image_settings.color_depth = "32"
+    for name, (pos, target) in shots.items():
+        if name not in wanted:
+            continue
+        look(pos, target)
+        r.filepath = os.path.abspath(f"{args.out}_{name}_id.exr")
+        bpy.ops.render.render(write_still=True)
+        im_ = bpy.data.images.load(r.filepath)
+        px_ = np.empty(len(im_.pixels), dtype=np.float32)
+        im_.pixels.foreach_get(px_)
+        px_ = px_.reshape(im_.size[1], im_.size[0], im_.channels)[::-1, :, :2]      # top row first
+        np.save(os.path.abspath(f"{args.out}_{name}_id.npy"), px_)
+        bpy.data.images.remove(im_)
+        print("[scene_layers] id pass", name, px_.shape, "written", os.path.abspath(f"{args.out}_{name}_id.npy"))
+    sys.exit(0)
 for name, (pos, target) in shots.items():
     if name not in wanted:
         continue
