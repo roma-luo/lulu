@@ -65,32 +65,34 @@
 
 ---
 
-## 一 · 荒原
+## 一 · 草甸
+
+（2026-11-21 起是高山草甸：场景仍叫 `10_Wasteland`，脚本仍叫 `Chapter1Wasteland`；位置全部沿路线放，见 `Docs/ALPINE_UNITY.md`「接入第一章」。AP = `run_20261121_alpine_ch1_1` 的自动通关。）
 
 | 编号 | 行 | ▸ 原文摘要 | 题号 | 状态 | 代码位置 | 怎么验证 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1-01 | 195 | 开场约 25 秒一个连续镜头：黑屏风声、八音盒、贴地看干草、跟萤火虫穿过队列、落到背后、自动走 4 秒后交出控制 | H01 | 已做 | `Chapter1Wasteland.Run`、`OpeningPose` | 截图 ch1 前几张 |
-| 1-02 | 202 | 开场定为这一版 | 附录 B2 | 已做 | 同上 | 同上 |
-| 1-03 | 206 | 白塔是唯一地标，除塔内外每个场景都看得见 | — | 已做：除河的划船段（DECISIONS 的有意例外）和塔内，每个空间都看得见塔 | `SceneBuilder.BuildTower`（Boot 常驻） | 联系表：02–06 格看不见，07 格起看得见 |
-| 1-04 | 210 | 队列按 0.5 排，转到正面能看到全部 | D01 | 已做 | `Story.StartingQueue` | 截图 |
-| 1-05 | 214 | 教学：石缝 3 m 内渗光，双手抬起，唯一一次提示 | C08 | 已做 | `CalibrationManager.UpdateIdle/OnGUI` | 截图 |
-| 1-06 | 216 | 按住右键蹲下合拢，最简单的一次，约 5 秒 | C05 | 已做 | `CalibrationManager.Begin` | Bench Hum 3.9 秒；测试 `FA_TheFirstSoundNeverBreaks` |
-| 1-07 | 218 | 不调也能走；橘色事件要等这次调完 | — | 已做 | `Run` `WaitUntil(hum.collected)` | 读代码 |
-| 1-08 | 224 | 叮咚，形状缩成一只冷白萤火虫，飞进队列成为新列第一只 | D02 | 已做：调准后形状在掌心收成一点，再飞进队列 | `CalibrationManager.EndSession` | 截图（human 模式 `cal_*` 之后一帧，待真人确认看得清） |
-| 1-09 | 228 | 约 2 秒后，右侧约 5 m 草茎间碎音，一点橘光乱跳 | — | 已做 | `Run` 第 79–86 行 | AP |
-| 1-10 | 232 | 不捧它会自己飞来一直闪、跟着走；风滚草要等捧过它 | H03 | 已做 | `Run` 第 89–99 行 | 读代码 |
-| 1-11 | 234 | 第二次调音注定调不准，约 8 秒或松手结束 | C07 | 已做 | 各 `Method*` 的 `Impossible` 分支 | Bench「impossible ends after 8.0 s」 |
-| 1-12 | 241 | 「错误」不出字；默认系统提示音，备选无声 | G01 | 已做（实验室里可切换） | `Story.PlayError` | 听 |
-| 1-13 | 247 | 从指缝里漏出去（推近时看得到它钻出来），飞到队尾，不进列 | — | 已做：结束后特写多留 0.9 秒，橘色从合拢的手里出来再飞向队尾 | `Run` 第 102–104 行 | 真人确认（PLAYTEST_ASKS） |
-| 1-14 | 249 | 它就是那只能单独交互的实体 | A07 | 已做 | `FireflySwarm.First` | 读代码 |
-| 1-15 | 253 | 全片第一次起风：尘土和干草动起来，风底噪变成有方向的风 | — | 已做：起风后地上的干草跟着风倾斜、抖动（`WindSway`，起风前完全不动）；尘土粒子改小 | `MakeWindDust`，`Synth.WindLoop` | 联系表第一章起风前后各一格 |
-| 1-16 | 255 | 风滚草从左前方滚过，约 3 m/s，要小跑才跟得上 | H04 | 已做 | `SendTumbleweed` | AP |
-| 1-17 | 257 | 移动的声音：2 m 内按住，边跑边调，镜头跟着；跟丢再滚回一团；调完滚远 | — | 已做 | `Run` 第 113–124 行，`RollAway` | AP `Tumbleweed -> Success` |
-| 1-18 | 261 | 引路开始：橘色前方约 4 m 停下闪，等跟上再飞，方向指着塔 | C09 | 已做 | `Update` `guiding` | 截图 |
-| 1-19 | 263 | 可选浅沟两个声音（种荚、裂石）；进沟时橘色停在原地等 | H02 C11 | 已做 | `SceneBuilder.BuildWasteland`，`Update` `inGully` | 真人或 `-autopilot` 加可选（待补） |
-| 1-20 | 270 | 走路段约 200 m：脚下 2 m 变绿、草越长越高、身后绿痕到地平线；每约 5 步一个钢琴单音 | H05 | 已做 | `GreenTrail.cs`，`PianoStep` | 截图 |
-| 1-21 | 272 | 坡顶：图书馆圆顶入画，塔在后面；镜头拉高拉远约 3 秒；`LULU` 淡入停 4 秒淡出；控制不中断 | G02 | 已做 | `CrestShot` | 截图（定调画面 1） |
-| 1-22 | 274 | 走到图书馆门口进入第二章，不切镜头没有黑屏 | — | 已做 | `Run` 末尾，`SpaceStreamer` | AP `Chapter -> Library` |
+| 1-01 | 197 | 开场约 25 秒一个连续镜头：黑屏风声、八音盒、贴地看草、跟萤火虫穿过队列、落到背后、自动走 4 秒后交出控制 | H01 | 已做：镜头和自动走沿路线（S 弯分段 WalkTo）；开场期间不缩掉镜头前的草（`nearFadeOff`） | `Chapter1Wasteland.Run`、`OpeningPose`、`OpeningWalk` | AP `ch1_opening` |
+| 1-02 | 204 | 开场定为这一版 | 附录 B2 | 已做 | 同上 | 同上 |
+| 1-03 | 208 | 白塔是唯一地标 | — | 部分：第一章用草甸自己的远塔（雪山间一根远线），Boot 的塔在第一章里隐藏，交给第二章时恢复 | `AlpineDirector.Activate/Release` | AP `key1_crest`（塔太细，截图里没认出来，待看） |
+| 1-04 | 212 | 队列按 0.5 排，转到正面能看到全部 | D01 | 已做 | `Story.StartingQueue` | 截图 |
+| 1-05 | 216 | 教学：石缝 3 m 内渗光，双手抬起，唯一一次提示 | C08 | 已做：石缝在 s 45 偏右 1.5 m（一道贴地的暗土缝），周围不长花、草矮 | `BuildWasteland`、`AlpineFlora.clearings`、`CalibrationManager` | AP `ch1_tutorial` |
+| 1-06 | 218 | 按住右键蹲下合拢，最简单的一次，约 5 秒 | C05 | 已做 | `CalibrationManager.Begin` | 测试 `FA_TheFirstSoundNeverBreaks` |
+| 1-07 | 220 | 不调也能走；橘色事件要等这次调完 | — | 已做 | `Run` `WaitUntil(hum.collected)` | 读代码 |
+| 1-08 | 226 | 叮咚，形状缩成一只冷白萤火虫，飞进队列 | D02 | 已做 | `CalibrationManager.EndSession` | 截图 |
+| 1-09 | 230 | 约 2 秒后，右侧约 5 m 草茎间碎音，一点橘光乱跳 | — | 已做：s 46 偏右 6.5 m | `Run` | AP `ch1_orange` |
+| 1-10 | 234 | 不捧它会自己飞来；干草绒球要等捧过它 | H03 | 已做 | `Run` | 读代码 |
+| 1-11 | 236 | 第二次调音注定调不准 | C07 | 已做 | 各 `Method*` 的 `Impossible` 分支 | AP `— -> Done after 8.0s` |
+| 1-12 | 243 | 「错误」不出字 | G01 | 已做 | `Story.PlayError` | 听 |
+| 1-13 | 249 | 从指缝里漏出去，飞到队尾 | — | 已做 | `Run` | 真人确认（PLAYTEST_ASKS） |
+| 1-14 | 251 | 它就是那只能单独交互的实体 | A07 | 已做 | `FireflySwarm.First` | 读代码 |
+| 1-15 | 255 | 全片第一次起风：草和花苞动起来，风变成有方向的风 | — | 已做：起风前高山的风幅为 0，起风后 3 秒升到默认（`unity.wind`）；旧沙风默认关 | `AlpineDirector.Apply`（`Wind.Strength`），`Run` | 前后两张 AP 截图（静止画面里看不出摆动，待真人看） |
+| 1-16 | 257 | 干草绒球从左前方滚过，约 3 m/s，要小跑才跟得上 | H04 | 已做：路线沿着走，侧向留在可走宽度内（离边 ≥ 4 m）；有小跳 | `SendFluff`、`FluffBall`、`prop_fluffball` | AP `ch1_fluff` |
+| 1-17 | 259 | 移动的声音，跟丢再滚回一团；调完沿下山的路滚远 | — | 已做：调完沿路线再滚 60 m 后淡出 | `Run`，`RollAway` | AP `Fluff Ball -> Success` |
+| 1-18 | 263 | 引路：前方约 4 m 停下闪，等跟上再飞，方向沿着下山的路 | C09 | 已做：沿路线切线前 4 m，侧向取他当前侧向的一半 | `Update` `guiding`、`NextGuidePoint` | 截图 |
+| 1-19 | 265 | 可选浅沟两个声音；进沟时橘色停在原地等 | H02 C11 | 已做：原定 s 30 偏左 28 m 最陡 26°，建场景时自动挪到 s 21 偏左 30 m（最陡 24°）；沟里花少 | `BuildWasteland` `FindGully`，`Update` `inGully` | `run_20261121_alpine_ch1_opt1`（`-autopilot-optional`）：两个都 Success，第一章 6.41 分钟 |
+| 1-20 | 272 | 走路段：脚下约 2 m 合着的花开了，越走越盛；身后花路；花海本来全开；每约 5 步钢琴单音 | H05 | 已做：花路（`AlpineBloom`，半径 2 → 3.5 m，1.2 s 开放带一点回弹；路上草高一点亮一点）；s 150–200 花海自己全开 | `AlpineBloom`、`AlpinePlant.hlsl ALBloom`、`PianoStep` | AP `ch1_road_back`、`c1_t0165` |
+| 1-21 | 274 | 花海边沿：崖角、云海和雪山展开；镜头拉高拉远约 3 秒；`LULU` 淡入停 4 秒淡出；控制不中断 | G02 | 已做：坡顶区域 s 300，横跨全宽 | `CrestShot`（`extraDistance/extraHeight`，跟随镜头会加上） | AP `key1_crest` |
+| 1-22 | 276 | 走到崖尖，跳下去，穿过云层，落到下一个场景的起点；不切镜头，没有黑屏 | — | 部分：崖尖一朵大花（`plant_alpine_parasol`）；走到花旁、停一拍、把花拿到手里、抱着它走过崖沿、缓缓飘下（2.2 m/s）、镜头跟下去、云盖满屏；钩子 `OnEnteredClouds` 和 `DescentHandoff`（同事做落地和动画）。**临时**：云里加载第二章并把 Lulu 放到门口（藏在云里的换位，和 §4「不传送」冲突，Roma 暂时接受） | `Leap`、`PlayAnim`、`CloudVeil`、`EnteredClouds`、`TemporaryLanding` | AP `ch1_approach`、`ch1_grab`、`ch1_leave`、`ch1_midair`、`ch1_clouds`、`ch1_landing_ch2`（`run_20261121_alpine_full2`） |
 
 ## 二 · 图书馆
 

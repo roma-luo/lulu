@@ -42,6 +42,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--yes", action="store_true", help="delete (without it this only lists)")
     ap.add_argument("--keep", type=int, default=3, help="autopilot folders kept per scene (default 3)")
+    ap.add_argument("--older", type=float, default=0, help="also delete run folders and previews subfolders untouched for this many days")
     a = ap.parse_args()
     if not LOGS.is_dir():
         sys.exit("No Logs folder.")
@@ -70,6 +71,20 @@ def main():
         for f in previews.iterdir():
             if f.is_file() and not any(f.name.startswith(s + "_") for s in stems):
                 doomed.append(f)
+
+    # --older N: also every run folder and every previews subfolder nothing was written into for N days
+    # (CLAUDE.md "磁盘负载": Logs must not pile up; the per-scene rule keeps one-off names like run_..._sky_abc forever)
+    if a.older:
+        import time
+        limit = time.time() - a.older * 86400
+
+        def newest(folder):
+            return max((f.stat().st_mtime for f in folder.rglob("*") if f.is_file()), default=folder.stat().st_mtime)
+
+        stale = [d for d in runs if d is not full and d not in doomed and newest(d) < limit]
+        if previews.is_dir():
+            stale += [d for d in previews.iterdir() if d.is_dir() and newest(d) < limit]
+        doomed += stale
 
     for p in doomed:                                   # never leave Logs/, whatever the names look like
         if LOGS.resolve() not in p.resolve().parents:

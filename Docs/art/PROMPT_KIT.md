@@ -11,6 +11,29 @@
 
 ## 1. 风格块（每条提示词都带）
 
+**2026-11-19 改（Roma：「prompt 里面的，你改吧」）。** 上一版写的是「扁平、像剪纸、几乎不塑体积、不要光线、不要雾」，Roma 在荒原上连着否了：「过于卡通」「没有任何影子，没有任何渲染，非常扁平」「一点都不像」。现在的风格块要的是**真的光**：受光和背光、看得见的影子、透光、空气。
+
+```
+STYLE: painterly digital illustration, opaque gouache, like a background painting from a
+hand-painted animated film. Simple, rounded, stylised shapes with clean edges and soft gradients
+inside them, a few broad brush strokes visible. THE LIGHT IS REAL AND IT IS THE SUBJECT: one clear
+light direction; every form has a lit side and a shadow side; cast shadows are visible and have
+shapes; thin things (petals, leaves, grass) are translucent and glow, bright and saturated, when
+the light is behind them, and go one step deeper wherever two layers overlap or a shadow falls on
+them. Bright things are set against dark things: deep, pure, cool darks (ink green, deep crimson,
+blue-violet), never grey or black, frame the luminous middle of the picture. Air and depth: far
+things grow paler and melt into the colour of the light. Few hues, clear and saturated. Matte
+surfaces, no specular highlights, no outlines, no photorealism, no 3D-render look, no flat
+cut-paper or cartoon look. Sacred, meditative, quiet mood. Emotion carried by a few shapes and
+colours, not by piled-up detail.
+```
+
+- **画风样本**：每条提示词带这个场景自己的目标图当参考；这个场景还没有目标图时，带 `Docs/art/reference/target_desert_material_style.png`（逆光的花，管光和质感）。只取画法和光，不取构图和内容，写法见下面那段 `STYLE SAMPLE`（把里面描述河的那几个词换成当前样本的特点）。
+- **河是例外**：河的锚点图 `target_river_final.png` 是 Roma 点名喜欢的扁平画法，河自己的出图继续带它，用本节末尾「上一版风格块」里 11-14 那一版。别的场景不要再把河的锚点图当画风样本。
+- 第 2 节禁用块里没有禁「光线」和「雾」，不用改；但提示词正文里不要再写 `no light rays`、`no haze`、`flat`、`cut paper`。
+
+**2026-11-14 到 11-18 用过的扁平风格块（只留给河）：**
+
 ```
 STYLE: painterly digital illustration in the manner of a picture book, opaque gouache and
 body-colour watercolour, flat and graphic. Every object is one large flat shape of matte colour
@@ -24,7 +47,7 @@ Deep, pure darks, never grey. Sacred, meditative, quiet mood. Emotion carried by
 colours, not by piled-up detail.
 ```
 
-**画风样本（2026-11-14 起，每条提示词都带）：** 把 `Docs/art/reference/target_river_final.png` 当参考图传进去，并在提示词最前面写：
+**画风样本的写法（河用的原文，别的场景照着改词）：** 把样本图当参考图传进去，并在提示词最前面写：
 
 ```
 STYLE SAMPLE: the reference image named as the style sample shows the manner to paint in: its
@@ -173,6 +196,7 @@ FORMAT: 1:1 square.
 
 | 日期 | 改了什么 | 为什么 |
 | --- | --- | --- |
+| 2026-11-19 | 第 1 节的风格块从「扁平、像剪纸、不要光线和雾」改成「真的光：受光背光、看得见的影子、透光、暗衬亮、空气」；画风样本改成各场景自己的目标图，没有时用 `target_desert_material_style.png`；河保留扁平那一版当例外。第 3 节「一 · 荒原」两行调色板已经过时（第一章改成高山草甸、花海、雪山），用的时候按 `TASTE.md` 11-18 的记录写，表还没改 | Roma 11-18、11-19 在荒原上三次否掉扁平的结果，并说「prompt 里面的，你改吧……按照你的理解去改」。**会话 A 正在按旧风格块给图书馆、音乐厅、塔出图，下一轮起要换** |
 | 2026-11-14 | 第一版 | 按 Roma 的美学总纲、`STYLE.md` 第 4 节、`TASTE.md` 写成，未经出图验证 |
 | 2026-11-14 | **已改**（同一天晚些时候）：第 1 节的风格块换成扁平画法，加了「画风样本」一段；旧风格块留在第 1 节末尾。原因：Roma 看了换上生成荷花的 Blender 河，说「看起来不错，继续」，我把它当作下面这条待办的条件满足了。去掉的词：`Three to five clear value steps`（改成两三个）、`Stylised low-poly sense of form: large simple planes`（改成 large simple shapes，不提体积）、`held inside one colour family`（他接受黄绿到蓝的跨度，`TASTE.md` 第 6 节）、`shadows tinted by the sky`。想改回来：把旧风格块挪回去 | 见下一行 |
 | 2026-11-14 | 待办的原文（已完成，留作记录）：把第 1 节的风格块改成扁平画法，用到所有场景以后的出图上（场景概念图和资产设定图） | Roma：「这个扁平效果要是 blender 模型也好的话，也 apply 到别的图上（后续的生成），先做个记录」。**条件**：Blender 里的河做出扁平效果，Roma 看过说好。条件满足之前风格块不动。到时候要做的：① 风格块里加扁平的写法（现成的一版在 `Tools/concepts/river_round3.json` 的 `THE MANNER` 一段：每个形一大块哑光平色、里面两三个明度、边缘清楚带一点干笔触、叶脉是细的浅色线、不塑体积、不要渐变、光柱和雾都不要），去掉和它冲突的词；② 每个场景出图时把 `Docs/art/reference/target_river_final.png` 当画风样本传进去，并明说只取笔触和颜色、不取构图（不这么写模型会连构图一起抄，见 `01_source/generated/scenes/river/round_3/scores.md`）；③ 在这张表里记一行「已改」 |
