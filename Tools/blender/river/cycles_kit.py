@@ -170,7 +170,17 @@ def fog(n, shader, geo=None, always=False):
         sep = n.new("ShaderNodeSeparateXYZ")
         n.link(geo.outputs["Position"], sep.inputs[0])
         k = n.math("MULTIPLY", k, n.math("LESS_THAN", sep.outputs["Z"], 0.0))
-    return n.mixs(k, shader, n.emit(fog_colour(n)))
+    out = n.mixs(k, shader, n.emit(fog_colour(n)))
+    if not always and V("AIR") > 0:
+        # over the water: the air's colour by the distance from the camera (PAINTERLY_RECIPE 9.4: in the material, no volume)
+        far = n.math("MAXIMUM", n.math("SUBTRACT", cam.outputs["View Distance"], V("AIR_START")), 0.0)
+        fa = n.math("SUBTRACT", 1.0, n.math("EXPONENT", n.math("DIVIDE", n.math("MULTIPLY", far, -1.0),
+                                                              max(0.1, V("AIR_DIST")))))
+        ka = n.math("MULTIPLY", n.math("MULTIPLY", fa, V("AIR")),
+                    n.math("SUBTRACT", 1.0, n.math("MAXIMUM", lp.outputs["Is Diffuse Ray"], lp.outputs["Is Shadow Ray"])))
+        ka = n.math("MULTIPLY", ka, n.math("GREATER_THAN", sep.outputs["Z"], 0.0))
+        out = n.mixs(ka, out, n.emit(S(V("AIR_COLOUR"))))
+    return out
 
 
 def depth_dark(n, colour, geo):

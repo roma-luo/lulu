@@ -206,22 +206,49 @@ SINK_YAW = 6.0
 SINK_LENS = 24.0
 # swim: Lulu has swum part of the way to the boat; the camera follows behind him, low, looking up at the boat (the game's own
 # third-person relation). Lulu and the flower stand somewhere else for this camera only (under and sink do not change).
-SWIM_LULU_DIST = 4.0         # m from Lulu's middle to the boat's middle
-SWIM_LULU_DEPTH = 3.5       # m under the surface (his middle)
-SWIM_LULU_AZ = -165.0       # degrees: which side of the boat he is on, seen from above (0 = up the stream, 180 = down it)
-SWIM_LULU_LEAN = 40.0         # degrees his body leans from upright towards the boat (swimming up to it)
-SWIM_ARMS = 70.0            # degrees his arms are lifted out from his sides (the rig's arm bones; 0 = as the model is)
-SWIM_HEAD_UP = 15.0         # degrees his head tips back
-SWIM_CAM_BACK = 3.6          # m the camera is behind him, along the ground (away from the boat)
-SWIM_CAM_LOW = 1.0           # m it is lower than him
-SWIM_CAM_SIDE = 1.1         # m it is off to one side (+ = to his right)
-SWIM_PITCH = None           # degrees up; None = half way between where Lulu and the boat are seen (one low, one high)
-SWIM_PITCH_BIAS = -3.0       # degrees added to that
-SWIM_YAW_BIAS = 4.0         # degrees the camera turns away from looking straight at the boat (+ = right), so Lulu sits to a side
+# (round 9) Seen from straight below (round 8: the boat steep on the bright window) she is an unlit lump whatever is done to
+# her. So: the camera of the descent shot's last second, carried on: behind her and lower, looking up ~30 degrees past her at
+# the boat. Her sunlit top and back show; the boat sits at the edge of the bright window, not on it.
+SWIM_ALONG = 0.3            # share of the way (along the ground) from where she hung after the fall to under the boat
+SWIM_LULU_DEPTH = 1.7       # m under the water: her middle (she has started up towards the boat)
+SWIM_CAM_BACK = 3.3         # m: the camera behind her (away from the boat), along the ground
+SWIM_CAM_ROUND = 45.0       # degrees it is swung round her from straight behind (+ = to her right). From straight behind
+                            # (tried -12) she is a foreshortened lump over the boat; from her right the boat stands clear on
+                            # the right, the flower on the left, her arms show
+SWIM_CAM_DOWN = 1.6         # m it is lower than her middle (with SWIM_CAM_BACK: how steeply she is seen from below)
+SWIM_LOOK = (0.0, 1.0, 1.0) # the point it looks at, from her middle: m to her right, m on towards the boat, m up
+SWIM_LULU_LEAN = 25.0       # degrees her body leans from upright towards the boat (swimming up to it; 40: all feet)
+SWIM_ARMS = 80.0            # degrees her arms are lifted out from her sides (the rig's arm bones)
+SWIM_HEAD_UP = 30.0         # degrees her head tips back (looking up at the boat)
 SWIM_LENS = 24.0            # mm
-SWIM_FLOWER_OFF = (-2.2, 4.0, -0.2)   # the flower from Lulu: m to his right, m on towards the boat (along the ground), m up
-                            # (it has sunk; far and small. Much lower than this and it falls out of the bottom of the picture)
-SWIM_CLEAR = 0.9            # m: stems, leaves and fish within this of the camera-Lulu-boat lines are hidden for this camera only
+SWIM_EXPOSURE = 0.45        # stops (the descent shot's under-water exposure)
+SWIM_GRADE = 1.0            # 0..1 of the descent shot's under-water grade (ANIM_UW_GAIN), so the two join
+SWIM_FLOWER_OFF = (-1.6, -0.6, 0.7)   # the flower from Lulu: m to her right, m on towards the boat, m up (left behind, sinking)
+SWIM_FLOWER_TILT = 35.0     # degrees the sinking flower has tipped over
+SWIM_CLEAR = 1.4            # m: stems, leaves and fish within this of the camera-Lulu-boat lines are hidden for this camera only
+SWIM_CLEAR_BEHIND = 5.0     # m: the clear line goes on this far past her (away from the camera), behind her silhouette
+SWIM_FILL = 0.0            # W: the soft light on her from beside the camera (round 8 tried 400: the water eats it)
+SWIM_FILL_TINT = (0.75, 1.0, 0.92)
+SWIM_FILL_CONE = 28.0      # degrees: wide enough for her, not for the leaves round her
+SWIM_FILL_SIDE = 1.5       # m to the side of the camera it sits (+ = to the camera's right), so she keeps a lit and a dark side
+SWIM_CLEAR_CAM = 2.0      # m: ... and any within this of the camera itself
+# boat: the stream's own picture (scene_layers.py's "boat" camera, behind the boat, over the water) under this script's real
+# light, to set beside the flat-painted river. For the stream as it is elsewhere (no gap, the boat along the stream, crew in
+# it) run with: --set GAP_R=0.01 --set BOAT_TURN=0 --set BOAT_CREW=True --set DROP_UNDERWATER_DETAILS=False --set SHOW_FLOATS=True
+# and the over-water light of 2026-11-22 (Docs/shots/river/current_boatlight.png): a lower sun against the camera, so the far
+# leaves are lit through (PAINTERLY_RECIPE 9.1; the default 63 degrees is for the under-water opening and lights them flat):
+#   --set SUN_ELEV=40 --set SUN_AZ=25 --set BOATCAM_EXPOSURE=0.15 --set DESC_WATER_SCATTER=0.45
+#   --set "FLOWER_TRANS_TINT=(1.0,0.68,0.62)" --set AIR=0.45 --set DESC_SKY_SUN_GLOW=0.2
+AIR = 0.0                   # 0..1: over the water, how far things go into the air's colour with distance (0 = none: every
+                            # picture before `boat` was made without it)
+AIR_START = 7.0             # m: nothing nearer than this takes any (AIR 0.6 from 0 m: the whole picture milky)
+AIR_DIST = 22.0             # m past that at which ~63 % of AIR has come in
+AIR_COLOUR = (0.72, 0.92, 0.66)     # the air under the leaves, as on screen: warm yellow-green (sunlight through the roof)
+BOAT_CREW = False           # True = the Lulu and dog scene_layers.py seats in the boat stay (the under-water pictures: False)
+BOATCAM_POS = (0.0, -6.0, 2.1)      # the camera, from the boat: m across (from the stream's centre there), along, over the water
+BOATCAM_LOOK = (0.0, 7.5, 1.6)      # the point it looks at, the same way
+BOATCAM_LENS = 24.0         # mm
+BOATCAM_EXPOSURE = -0.15    # stops (the descent shot's over-water exposure)
 # -- the descent (desc1..desc4): Lulu comes down holding the flower over his head, through the gap, into the water, and sinks to
 # where he hangs in the under picture. Same world, sun and materials; each camera has its own Lulu, flower and camera.
 # Positions are metres from DESC_E, the point on the water straight over where he hangs in `under` (x, y, then height of his
@@ -665,7 +692,7 @@ if _det:
 # its own middle (oars with it): moored along the stream it is seen end-on from the camera, a short pointed plate
 for _nm in ("lulu", "dog"):
     _r = bpy.data.objects.get(_nm)
-    if _r:
+    if _r and not BOAT_CREW:
         for _o in [_r] + list(_r.children_recursive):
             _o.hide_render = True
             _o.hide_viewport = True
@@ -824,13 +851,13 @@ K.render_settings(args.res)
 
 # ---------------------------------------------------------------- 5b. the swim camera's own Lulu, flower and clear line
 BOAT_C = Vector((BX, BOAT_Y, -0.1))
-_az = math.radians(SWIM_LULU_AZ)
-_hor = math.sqrt(max(0.0, SWIM_LULU_DIST ** 2 - (SWIM_LULU_DEPTH - 0.1) ** 2))
-SW_L = BOAT_C + Vector((math.sin(_az), math.cos(_az), 0.0)) * _hor
-SW_L.z = -SWIM_LULU_DEPTH                                        # Lulu's middle
-_h = Vector((BOAT_C.x - SW_L.x, BOAT_C.y - SW_L.y, 0.0)).normalized()  # along the ground, towards the boat
-_side = Vector((_h.y, -_h.x, 0.0))                               # to his right
-SW_C = SW_L - _h * SWIM_CAM_BACK + Vector((0, 0, -SWIM_CAM_LOW)) + _side * SWIM_CAM_SIDE
+SW_L = Vector((LP.x + (BOAT_C.x - LP.x) * SWIM_ALONG, LP.y + (BOAT_C.y - LP.y) * SWIM_ALONG, -SWIM_LULU_DEPTH))  # her middle
+_h = Vector((BOAT_C.x - SW_L.x, BOAT_C.y - SW_L.y, 0.0)).normalized()    # her -> the boat, along the ground (the way she faces)
+_side = Vector((_h.y, -_h.x, 0.0))                               # to her right
+_cr = math.radians(SWIM_CAM_ROUND)
+_back = -_h * math.cos(_cr) + _side * math.sin(_cr)
+SW_C = SW_L + _back * SWIM_CAM_BACK - Vector((0, 0, SWIM_CAM_DOWN))
+SW_T = SW_L + _side * SWIM_LOOK[0] + _h * SWIM_LOOK[1] + Vector((0, 0, SWIM_LOOK[2]))
 SW_F = SW_L + _side * SWIM_FLOWER_OFF[0] + _h * SWIM_FLOWER_OFF[1] + Vector((0, 0, SWIM_FLOWER_OFF[2]))
 
 
@@ -841,10 +868,10 @@ def _elev_az(frm, to):
 
 _el_b, _az_b = _elev_az(SW_C, BOAT_C)
 _el_l, _ = _elev_az(SW_C, SW_L)
-SW_PITCH = (SWIM_PITCH if SWIM_PITCH is not None else (_el_b + _el_l) * 0.5) + SWIM_PITCH_BIAS
-SW_YAW = _az_b + SWIM_YAW_BIAS
+_el_t, _ = _elev_az(SW_C, SW_T)
 print(f"[underwater] swim: Lulu ({SW_L.x:.2f}, {SW_L.y:.2f}, {SW_L.z:.2f}), camera ({SW_C.x:.2f}, {SW_C.y:.2f}, {SW_C.z:.2f}), "
-      f"boat seen {_el_b:.0f} deg up, Lulu {_el_l:.0f} deg, pitch {SW_PITCH:.0f}, flower ({SW_F.x:.2f}, {SW_F.y:.2f}, {SW_F.z:.2f})")
+      f"boat seen {_el_b:.0f} deg up, Lulu {_el_l:.0f} deg, looking {_el_t:.0f} deg up, {(BOAT_C - SW_L).length:.1f} m from her "
+      f"to the boat, flower ({SW_F.x:.2f}, {SW_F.y:.2f}, {SW_F.z:.2f})")
 
 
 def split_near(ob, segs, radius):
@@ -897,14 +924,31 @@ def split_near(ob, segs, radius):
     return ob2
 
 
-_segs = [(SW_C, SW_L), (SW_L, BOAT_C), (SW_C, BOAT_C)]
+# (and the line on past her, so nothing clutters the water right behind her silhouette)
+_segs = [(SW_C, SW_L), (SW_L, BOAT_C), (SW_C, BOAT_C), (SW_C, SW_F),
+         (SW_L, SW_L + (SW_L - SW_C).normalized() * SWIM_CLEAR_BEHIND)]
 SWIM_BLOCK = []
 for _o in list(scene.objects):
     if _o.type == "MESH" and not _o.hide_render and (_o.name.startswith(("stems", "pads", "leaves_", "details", "uw_fish"))):
-        _b = split_near(_o, _segs, SWIM_CLEAR)
-        if _b:
-            SWIM_BLOCK.append(_b)
+        for _sg, _rad in ((_segs, SWIM_CLEAR), ([(SW_C, SW_C + Vector((0, 0, 0.01)))], SWIM_CLEAR_CAM)):
+            _b = split_near(_o, _sg, _rad)
+            if _b:
+                SWIM_BLOCK.append(_b)
 print(f"[underwater] swim: hidden for its camera: {', '.join(o.name for o in SWIM_BLOCK) or 'nothing'}")
+# seen from under and behind against the bright surface she is a black lump: a narrow soft light from beside the camera (the
+# light the pale bed throws back up) gives her back its colour and form. On for the swim camera only.
+_fl = bpy.data.lights.new("swim_fill", "SPOT")
+_fl.energy = SWIM_FILL
+_fl.color = SWIM_FILL_TINT
+_fl.spot_size = math.radians(SWIM_FILL_CONE)
+_fl.spot_blend = 0.8
+_fl.shadow_soft_size = 0.6
+SWIM_FILL_OB = bpy.data.objects.new("swim_fill", _fl)
+scene.collection.objects.link(SWIM_FILL_OB)
+_fp = SW_C + (SW_L - SW_C).cross(Vector((0, 0, 1))).normalized() * SWIM_FILL_SIDE
+SWIM_FILL_OB.location = _fp
+SWIM_FILL_OB.rotation_euler = (SW_L - _fp).to_track_quat("-Z", "Y").to_euler()
+SWIM_FILL_OB.hide_render = True
 # (their own location / rotation / scale, not matrix_world: that is only brought up to date by a depsgraph update, and was
 # stale here, which put Lulu in the wrong place in `under` once the cameras began moving him)
 _lulu_home = (lulu.location.copy(), lulu.rotation_euler.copy(), lulu.scale.copy())
@@ -979,8 +1023,23 @@ def put_lulu(shot):
     swim = shot == "swim"
     for o in SWIM_BLOCK:
         o.hide_render = swim
+    SWIM_FILL_OB.hide_render = not swim or SWIM_FILL <= 0
+    if "grade" in K.POST:
+        K.POST["grade"].inputs[0].default_value = SWIM_GRADE if swim else 0.0
     if shot in DESC:
         put_desc(shot)
+        return
+    if shot == "boat":
+        # over the water: the sky, the matte water and exposure of the descent's over-water part; the swimmer out of sight
+        lulu.location = Vector((BX, BOAT_Y, -60.0))
+        flower.location = Vector((BX, BOAT_Y, -60.0))
+        _set_wind(0.0)
+        K.set_scatter(DESC_WATER_SCATTER)
+        K.set_sky(True, DESC_SKY_TOP, DESC_SKY_HORIZON, DESC_SKY_LIGHT, DESC_SKY_SEEN)
+        K.set_rings(0.0, 0.0, 0.0)
+        if "beams_add" in K.POST:
+            K.POST["beams_add"].inputs[0].default_value = 0.0
+        scene.view_settings.exposure = BOATCAM_EXPOSURE
         return
     # (every other camera: the defaults, whatever ran before)
     K.set_sky(False)
@@ -1000,6 +1059,7 @@ def put_lulu(shot):
         life.pose_reset(lulu)
         life.pose_lulu(lulu)
         return
+    scene.view_settings.exposure = SWIM_EXPOSURE
     life.pose_reset(lulu)
     # facing the boat, leaning towards it; his middle at SW_L
     face = math.atan2(_h.x, -_h.y)                                # (the model faces -y before it is turned)
@@ -1010,9 +1070,11 @@ def put_lulu(shot):
     lulu.location = SW_L - up.normalized() * 0.55 - Vector((0, 0, foot))
     life.pose_lulu(lulu, arms=SWIM_ARMS, head=SWIM_HEAD_UP)
     flower.location = SW_F
+    # tipped over SWIM_FLOWER_TILT (sinking), and turned part of the way to show the camera its lit-through face
+    tl = math.radians(SWIM_FLOWER_TILT)
+    own = (Vector((0, 0, 1)) * math.cos(tl) + _side * math.sin(tl)).normalized()
     away = (SW_F - SW_C).normalized()
-    own = Vector((0.3, -0.2, 1.0)).normalized()
-    flower.rotation_euler = own.lerp(away, FLOWER_FACE_CAM).normalized().to_track_quat("Z", "Y").to_euler()
+    flower.rotation_euler = own.lerp(away, 0.5).normalized().to_track_quat("Z", "Y").to_euler()
 
 # ---------------------------------------------------------------- 6. the cameras
 cam = bpy.data.cameras.new("uw_cam")
@@ -1037,7 +1099,10 @@ def boat_pos():
 SHOTS = {
     "under": lambda: aim(Vector((GX + UNDER_POS[0], GY + UNDER_POS[1], UNDER_POS[2])), UNDER_PITCH, UNDER_YAW, UNDER_LENS),
     "sink": lambda: aim(LP + Vector(SINK_BACK), SINK_PITCH, SINK_YAW, SINK_LENS),
-    "swim": lambda: aim(SW_C, SW_PITCH, SW_YAW, SWIM_LENS),
+    "swim": lambda: look_at(SW_C, SW_T, SWIM_LENS),
+    "boat": lambda: look_at(Vector((centre_x(BOAT_Y + BOATCAM_POS[1]) + BOATCAM_POS[0], BOAT_Y + BOATCAM_POS[1], BOATCAM_POS[2])),
+                            Vector((centre_x(BOAT_Y + BOATCAM_LOOK[1]) + BOATCAM_LOOK[0], BOAT_Y + BOATCAM_LOOK[1],
+                                    BOATCAM_LOOK[2])), BOATCAM_LENS),
 }
 for _k in DESC:
     SHOTS[_k] = lambda: None                                     # (put_desc places the camera)
