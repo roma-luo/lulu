@@ -251,12 +251,14 @@ STREAM = {
     # the petals pale pink, lit through (gain 1.2: orange-red; 2.0 with a cream tint: yellow lamps)
     "FLOWER_TRANS_TINT": (1.0, 0.66, 0.70), "FLOWER_TRANS_GAIN": 1.6,
     "BOAT_OWN": 0.4,
+    "BANK_ROLL": 1.1,           # (Roma 2026-11-22: the banks are a flat plate; they should rise and fall. 0.6: "更明显一点")
 }
 AIR = 0.0                   # 0..1: over the water, how far things go into the air's colour with distance (0 = none: every
                             # picture before `boat` was made without it)
 AIR_START = 7.0             # m: nothing nearer than this takes any (AIR 0.6 from 0 m: the whole picture milky)
 AIR_DIST = 22.0             # m past that at which ~63 % of AIR has come in
 AIR_COLOUR = (0.72, 0.92, 0.66)     # the air under the leaves, as on screen: warm yellow-green (sunlight through the roof)
+BANK_ROLL = 0.0             # m: slow humps on the banks (scene_layers.py's BANK_ROLL; its size and start are set there). 0 = flat
 STREAM_LIFE = False         # True = scene_layers.py's goldfish and rings on the water stay (from below they are specks: False)
 BOAT_CREW = False           # True = the Lulu and dog scene_layers.py seats in the boat stay (the under-water pictures: False)
 BOATCAM_POS = (0.0, -6.0, 2.1)      # the camera, from the boat: m across (from the stream's centre there), along, over the water
@@ -422,7 +424,7 @@ _argv = sys.argv
 # (with the painted stand-ins off scene_layers.py writes no file of its own: no sun map, no dark map, no reflection)
 sys.argv = [_argv[0], "--", "--out", os.path.join(OUT, "_layers"), "--shots", "none", "--size", str(args.res),
             "--id-pass", "--debug-albedo"]
-for _s in UW_LAYERS_SET:
+for _s in UW_LAYERS_SET + [f"BANK_ROLL={BANK_ROLL}"]:
     sys.argv += ["--set", _s]
 L = {"__name__": "scene_layers_in_underwater", "__file__": LAYERS}
 try:

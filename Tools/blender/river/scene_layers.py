@@ -653,6 +653,9 @@ REFL_SKY = ((0.92, 0.98, 0.95), (0.80, 0.93, 0.91))  # the sky the reflection re
                                     # SKY_SEEN): what makes the open water milky (REFL_LIGHT). Darker = darker water mid-stream
 # -- the bank (flat-paint blocks; the old vertex-colour gradient is used at FLAT 0)
 BANK_LIFT = 0.35        # height of the steps of the bank, relative to v4 (1 = v4's two steps; 0 = one flat shelf a hand above water)
+BANK_ROLL = 0.0         # m: height of slow humps on the land (0 = the flat steps only, every picture before 2026-11-22)
+BANK_ROLL_SIZE = 3.2    # m: their size (a hump is about three times this across)
+BANK_ROLL_FROM = 0.5    # m past the shore line where they begin (the mud shelf at the water stays as it is)
 BANK_MUD_W = 0.9        # where the wet mud ends, metres past the shore line (up = wider dark strip at the water)
 BANK_EARTH_W = 1.7      # where the ochre earth ends and the moss begins (up = more earth)
 BANK_FRAY = 1.4         # how ragged the edges between the blocks are, metres (up = deeper bites, 0 = parallel bands)
@@ -1323,7 +1326,18 @@ def ground_z(x, y):
     LULU-river.jpg, target_river_5_bank.png, river/3.jpg). Low, never a mound: wet mud shelving out of the water,
     then a step up to a flat of earth and moss, then another, each with its own ragged edge. In the fifth version
     the steps are cut to BANK_LIFT: the target's bank is low and flat."""
-    return _bank(x, y, BANK_LIFT)
+    z = _bank(x, y, BANK_LIFT)
+    if BANK_ROLL > 0:
+        # (Roma, 2026-11-22: "所有的地面其实全部都是平的……应该是有一些高低起伏的……长荷叶的那个岸边，它应该也是有些高高低低的")
+        # slow humps and shallow dips on the land, none at the water's edge (the mud shelf stays), growing a little inland
+        d = shore_dist(x, y)
+        if d > BANK_ROLL_FROM:
+            s = BANK_ROLL_SIZE
+            n = (math.sin(x / s + 0.7 * math.sin(y / (s * 1.3))) * math.sin(y / (s * 0.8) + 1.9)
+                 + 0.5 * math.sin(x / (s * 0.45) + y / (s * 0.6) + 0.4))             # about -1.5..1.5
+            hump = max(-0.2, n / 1.5)                                                # humps full, dips shallow (no puddles)
+            z += BANK_ROLL * hump * smooth(BANK_ROLL_FROM, BANK_ROLL_FROM + 2.5, d) * (1.0 + 0.04 * min(d, 12.0))
+    return z
 
 
 def ground_colour(x, y, z):
