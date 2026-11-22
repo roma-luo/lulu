@@ -9,7 +9,7 @@ namespace Lulu
     /// failure, a phrase instead of the ding-dong); orange fireflies multiply into a ribbon that drives the
     /// boat; the reflection memory; the wind he holds and does not calibrate; the rush to the tower.
     /// </summary>
-    public class Chapter3River : ChapterScript
+    public partial class Chapter3River : ChapterScript
     {
         public override Chapter Id => Chapter.River;
 
@@ -32,7 +32,8 @@ namespace Lulu
 
         // (jumping in for a test starts at the library's back door, not on the dock: the way down through the tall
         // plants is part of this chapter's picture)
-        public override Vector3 JumpInPosition => new Vector3(0f, dock.y + 2.2f, 461.7f);
+        public override Vector3 JumpInPosition => FallMode ? FallStart() : new Vector3(0f, dock.y + 2.2f, 461.7f);
+        public override float JumpInYaw => FallMode ? Quaternion.LookRotation(RiverCourse.Tangent(RiverCourse.DropAt)).eulerAngles.y : 0f;
 
         public override void PrepareJumpIn()
         {
@@ -55,7 +56,9 @@ namespace Lulu
             Cal.overrideSuccess = OnJoined;
             if (Dog != null) { Dog.mode = DogMode.Guide; Dog.route.Clear(); Dog.route.Add(boat.bow.position); Dog.routeIndex = 0; }
 
-            yield return new WaitUntil(() => boatZone.Inside);
+            // (§11.13, test only for now: -river-fall) he comes down out of the sky into the drop stretch, sinks, swims up to the boat
+            if (FallMode) yield return Fall();
+            else yield return new WaitUntil(() => boatZone.Inside);
 
             // aboard: he sits, the dog hops onto the bow
             Lulu.Attach(boat.seat, MoveMode.Boat);

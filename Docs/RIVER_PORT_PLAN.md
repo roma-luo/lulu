@@ -876,3 +876,33 @@ Roma：「河道挖深」。
 - **以后落水段用 `Glide_Land`**（HANDOFF 第 8 节）：Lulu 从缺口（`RiverCourse.DropPoint`）落下来时，`Glide_Loop` 在整周期处（normalizedTime 为整数那一帧，0 s 淡入）切到 `Glide_Land`，`GlideFlower.Play("Glide_Land", 0)`
   同时切；开始时下降 1.0 m/s、前进 1.2 m/s；位移 = 进入时位置 + face × `GlidePath.Load("Glide_Land_root_path").At(t)`，全程下降 1.263 m、前进 1.176 m，所以在离水面 1.263 m、水平离落点 1.176 m 处开始切。
   不过 Glide_Land 是落在地上（脚落到 y = 0、蹦两下），落进 5 m 深的水里要在脚碰水时接下沉（U4 的事），不一定播完整段。
+
+### 11.13 第八趟：水下的画面和落水到上船的骨架（2026-11-22，U4 第一段）
+
+**水下怎么做的**（不加后处理，不加 package）：`RiverLight` 每帧（`[DefaultExecutionOrder(2000)]`，在镜头之后）按 `Camera.main` 的 y 和 `RiverCourse.WaterTop` 算全局 `_RiverUnder`（0..1，水面上 2 cm 到水面下 10 cm 过渡；只在第三章、`under.on` 为 1 时）。
+- `LuluRiver.hlsl` 的 `LRUnder(col, pos)`：只对视线在水下的那一段加水雾（`under.visibility`），按深度从浅色到深色（`under.fog_depth`、`under.depth_darken`），朝太阳一侧加一层亮雾（`under.glow*`），再沿太阳方向在水面点上用暗图 `LRCoverOver` 取 4 个样点出光束，乘一层慢噪声（`under.beam_scale`），所以是一条条宽的软光带，不是一整片。`LRFinish` 的末尾调用它，所以荷叶、茎、花都有；`LuluToon`（Lulu、船、机器人）、`LuluRiverFish`、`LuluRiverGround`（河床颜色往 `under.bed` 靠）也接了。
+- `LuluWaterPass.hlsl`：镜头在水下、看到的是水面的下面时，取屏幕颜色加水纹的偏折（`under.refract`），窗口内（`under.window`，|cos| 阈值）是水上的东西 ×`under.surface_gain`，天空（深度 > 300 m）换成 `under.opening` ×`opening_k`，窗口外是深水色，再过 `LRUnder`。
+- 水上的画面不变：`_RiverUnder` 是 0 时这些分支都不走（river43 没开关跑过，截图和第七趟一样）。
+
+**`under.*`**（`river_tune.json`，运行时可调）：on 1；shallow [0.02,0.32,0.42]；deep [0.004,0.07,0.14]；visibility 7；fog_depth 5；depth_darken 0.65；glow [0.40,0.90,0.88]、glow_k 0.5、glow_width 0.28；sun_elev 63、sun_az 8（水下太阳，水上仍是 sun.*）；shaft [0.45,1,0.92]、shaft_k 0.5、shaft_reach 8、shaft_fall 3、shaft_open 1.5、beam_scale 0.45；opening [0.82,0.98,0.95]、opening_k 1.6；surface_gain 1.25；window 0.66；refract 0.015；bed [0.30,0.38,0.26]。
+
+**落水流程**（`-river-fall` 打开，`Chapter3River.Fall.cs`；不加开关开场照旧）：从落点上方 `fall.height` 25 m、往回退一段开始，花在右手，`Glide_Loop`，下降 `fall.descent` 1.0 m/s、前进 `fall.forward` 1.2 m/s → 脚到水面「enter」：`GlideFlower.Release()`（花脱手、停掉它自己的 Animator，留在原处浮着）→ 下沉 `fall.sink` 2.5 m / `sink_time` 3 s 悬住 → 花浮 `flower_float` 2 s 后以 `flower_sink` 0.6 m/s 从他身边沉下去，镜头 yaw 被花拉 `flower_pull` 0.6 →「flower」：花在脚下时发 S04 钩子 → 游：W 朝镜头方向（三维），A/D 横移，`swim_speed` 1.4、`swim_accel` 1.8（惯性）、`buoyancy` 0.12，倾斜 `swim_lean` 35°；不会淹，软边界（床上 0.35 m、水面下 1 m、落水段前后、两岸）→ 到船底 1.5 m 内发 E02–E04 钩子 → 离船舷 `board_dist` 1 m 内、离水面 2 m 内：`board_time` 1.2 s 补间到座位，坐下，接回原有的划船镜头和流程。船放在落点下游 `boat_ahead` 5 m。下落时把水面那块的碰撞关掉（不然镜头的球形检测撞水面），上船后开回。镜头：`fall.cam_dist` 6 / `cam_pitch` 25；水下 `swim_cam_dist` 3.6 / `swim_cam_pitch` -40。
+- 事件：`Chapter3River.FlowerBelow`（S04）、`Chapter3River.UnderBoat`（E02–E04），都打一行 `[Lulu] river fall: hook …`。
+- **动画接口**（同事的动作按状态名接，`PlayRiverAnim`；状态不存在就用占位并打 `no animator state … yet`）：`AnimHooks.Drift = Glide_Loop`（有）、`Enter = Water_Enter`、`Hang = Water_Hang`、`Swim = Water_Swim`（占位 Stand，身体由脚本倾斜和起伏）、`Board = Boat_Climb`（占位 Sit）。
+- 自动通关：`Autopilot.River()` 在 `FallActive` 时交给 `Chapter3River.AutoSwim()`（先游到船底，再上到船舷），每个节拍 `Autopilot.BeatShot("fall_<名字>")`：fall、enter、sink、flower、swim、under_boat、board。
+- 小狗：`river.dog` 0，第三章里只关它的 Renderer，对象和逻辑不动（第四章照常找得到），离开第三章打开。
+
+**还不对的（下一段要调）**：船底读成浅橙色，不是暗的橄榄色（船走 `LuluToon`，水下雾没有压住它的亮度）；深处比 Blender 浅、整体偏一层青灰，缺 Blender 那种深蓝的底和亮顶的反差；花沉下去时看起来是暗红的一团，花瓣张开没看出来；进水那一下镜头穿过 0.1 m 的水面板可能有一帧没上雾，没逐帧查。
+
+**第八趟退回一（同日）**，按退回的七条改：
+- **落水段成了一个池**：`RiverCourse.DropWideHalf` 6.75（水面约 13.5 m 宽）、`DropWideRamp` 9，`DropWideAmount(z)` 在 z 478–487 放宽、512–520 收回；码头（< 470）、码头的门、船的航线不变。池底改成 smoothstep 的剖面（平底、缓壁）。`BuildRiver` 只重建了 30_River（`river_valley.asset` 和场景变了）。
+- **池里的茎**：`RiverLife.Ground()` 在池里一直到底；另加 `PoolStems()`（自己的随机序列，别处的布局不动）：`under.pool_stems` 70 根，大多顶着一片浮叶，其余是光杆。
+- **水的颜色按视线方向**：往上看 `under.up`、平视 `under.shallow`、往下看 `under.deep`（近黑的深蓝），朝缺口方向一层亮雾；水下的东西先只留 `under.obj_k` 的自身光，再被水吃掉；河床和池壁的雾 ×`under.bed_fog`（几米外就融进水里，`LRUnderBed`）。
+- **LuluToon 的水下分支**：按水下的光重新算：四周光 `under.toon_amb`、上方光 `under.toon_top`（乘往上看的水色，所以橙色的船底成了暗的橄榄色）、贴着亮顶的轮廓光 `under.toon_rim`、对着光看时薄的部分透光 `under.toon_through` ×材质的 `_Translucency`。
+- **花**：脱手后 `GlideFlower.Underwater()` 把它的材质换成 Lulu/Toon、花瓣透光（`fall.flower_through` 1.2，珊瑚色 `fall.flower_tint`）；`Bloom()` 找到 `Flower_Head` 下的 8 片花瓣，沉的时候各自往外张开 `fall.flower_bloom` 55°，用 `fall.flower_bloom_time` 3 s。
+- **从下面看水面**：5 个样点柔化（`under.surface_blur` 5 px），缺口周围一圈柔和的亮（`under.gap_glow_w` 1.6 ×缺口半径、`under.gap_glow_k` 0.35）。
+- **光束**：每个像素 2 个样点，用两道交叉的慢波纹代替噪声（4 个样点加噪声在水下要掉约 25 fps）。
+- **提示**：`-river-fall` 测试入口里把 `CalibrationManager.HintShown` 设为已出过，正式流程不变。
+- **水下帧率**：落水流程里单独记（相机在水面下 0.1 m 以下的帧），打一行 `under-water fps`。
+
+**还不像的**：光束读成一块块柔的亮斑，不是从缺口斜着扇开的光柱；从下面看，缺口一带是一条乳白的带子，缺口里叶子透亮的黄绿色读不出来；池壁在镜头边上仍是一大块平的形；水面上浮叶从下面看是灰的圆影，缺 Blender 里亮黄绿的那一面。另外，不带开关的第三章帧率从 137 降到 107（去掉池里的茎回到 115，其余原因没查）。

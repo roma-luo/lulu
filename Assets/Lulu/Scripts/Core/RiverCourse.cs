@@ -69,7 +69,9 @@ namespace Lulu
         static float BaseHalf(float z)
         {
             float dock = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(470f, 500f, z));      // a small pool at the dock
-            return Mathf.Lerp(Mathf.Lerp(NarrowHalf, GardenHalf, Openness(z)), WideHalf, Pool(z)) + dock * 3f;
+            float b = Mathf.Lerp(Mathf.Lerp(NarrowHalf, GardenHalf, Openness(z)), WideHalf, Pool(z)) + dock * 3f;
+            // (§11.13) the drop stretch opens into a pool (Lulu sinks and swims here: under the water it is a body of water, not a ditch)
+            return Mathf.Lerp(b, Mathf.Max(b, DropWideHalf), DropWideAmount(z));
         }
 
         /// <summary>How far the water reaches from the middle of the stream on one side at z (side −1 = left, +1 = right).
@@ -185,7 +187,8 @@ namespace Lulu
                 float t = Mathf.Clamp01(e / Mathf.Max(hw, 0.5f));
                 float drop = DropAmount(z);
                 float deepest = Mathf.Lerp(BedDeep, DropDeep, drop);
-                float depth = BedShore + (deepest - BedShore) * Mathf.Pow(t, Mathf.Lerp(BedPow, DropPow, drop))
+                float prof = Mathf.Lerp(Mathf.Pow(t, Mathf.Lerp(BedPow, DropPow, drop)), Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.75f)), DropWideAmount(z));
+                float depth = BedShore + (deepest - BedShore) * prof
                               + (Mathf.PerlinNoise(x * 0.23f + 5f, z * 0.17f) - 0.5f) * 2f * BedNoise * t;
                 float dug = WaterTop - Mathf.Max(depth, BedShore);
                 bed = Mathf.Lerp(bed, Mathf.Min(bed, dug), BedDig * (1f - Pool(z)));
@@ -232,6 +235,13 @@ namespace Lulu
         /// <summary>0..1: how much of the drop stretch's depth is at z.</summary>
         public static float DropAmount(float z) =>
             Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(DropZ0 - DropRamp, DropZ0, z)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(DropZ1, DropZ1 + DropRamp, z)));
+
+        /// <summary>(§11.13) The drop stretch's pool: DropWideHalf metres from the stream's line to each bank (the rowing
+        /// stretch is RowHalf 2.75), reached over DropWideRamp metres inside DropZ0..DropZ1 (the dock and its gates are before
+        /// it, the boat's line is the same). DropWideHalf 0 = no pool. Rebuild 30_River after changing.</summary>
+        public static float DropWideHalf = 6.75f, DropWideRamp = 9f;
+        public static float DropWideAmount(float z) => DropWideHalf <= 0f ? 0f :
+            Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(DropZ0, DropZ0 + DropWideRamp, z)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(DropZ1 - DropWideRamp * 0.5f, DropZ1 + DropWideRamp * 0.5f, z)));
 
         /// <summary>1 = the ground meets the water at the shore line (SideWidth), 0 = the old wide drowned shelf.</summary>
         public const float BankLip = 1f;

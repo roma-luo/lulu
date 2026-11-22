@@ -53,9 +53,82 @@ namespace Lulu
 
         public void Hide() => gameObject.SetActive(false);
 
+        bool released;
+        /// <summary>(River, §11.13) He lets go: the flower stops following his hand and is handed back (taken out of the glide
+        /// FBX's hierarchy, so its Animator no longer moves it; its skinned petals keep their last pose). The caller moves it.</summary>
+        public Transform Release()
+        {
+            if (fRoot == null) return null;
+            released = true;
+            foreach (var smr in GetComponentsInChildren<SkinnedMeshRenderer>(true)) smr.updateWhenOffscreen = true;
+            if (glide != null) glide.enabled = false;     // (its Animator keeps the flower bones bound: left on, it went on writing their local pose under the new parent)
+            fRoot.SetParent(null, true);
+            return fRoot;
+        }
+
+        Transform[] petals; Quaternion[] petalRest; Vector3[] petalAxis;
+
+        /// <summary>(River, §11.13) After Release: its materials become Lulu/Toon (so the water lights it like Lulu and the boat), the
+        /// petals letting light through (through = _Translucency, tint its colour); and its petals are found for Bloom.</summary>
+        public void Underwater(float through, Color tint)
+        {
+            var sh = Shader.Find("Lulu/Toon");
+            if (sh != null)
+                foreach (var smr in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    if (smr.name.StartsWith("Lulu")) continue;
+                    var src = smr.sharedMaterials; var mats = new Material[src.Length];
+                    for (int m = 0; m < src.Length; m++)
+                    {
+                        var o = src[m]; var n = new Material(sh) { name = (o != null ? o.name : "flower") + "_river" };
+                        if (o != null)
+                        {
+                            Texture tex = o.HasProperty("_BaseMap") ? o.GetTexture("_BaseMap") : o.HasProperty("_MainTex") ? o.GetTexture("_MainTex") : null;
+                            if (tex != null) n.SetTexture("_BaseMap", tex);
+                            Color c = o.HasProperty("_BaseColor") ? o.GetColor("_BaseColor") : o.HasProperty("_Color") ? o.GetColor("_Color") : Color.white;
+                            n.SetColor("_BaseColor", c);
+                        }
+                        n.SetFloat("_Translucency", through); n.SetColor("_TransTint", tint);
+                        mats[m] = n;
+                    }
+                    smr.sharedMaterials = mats;
+                }
+            // the petals: the children of the flower bone with the most Flower_ children
+            Transform head = null; int best = 0;
+            foreach (var b in fRoot.GetComponentsInChildren<Transform>(true))
+            {
+                int c = 0; foreach (Transform ch in b) if (ch.name.StartsWith("Flower_")) c++;
+                if (c > best) { best = c; head = b; }
+            }
+            if (head == null || best < 3) { Debug.Log("[Lulu] GlideFlower: no petals found"); return; }
+            var list = new System.Collections.Generic.List<Transform>();
+            foreach (Transform ch in head) if (ch.name.StartsWith("Flower_")) list.Add(ch);
+            petals = list.ToArray(); petalRest = new Quaternion[petals.Length]; petalAxis = new Vector3[petals.Length];
+            Vector3 Tip(Transform t) => t.childCount > 0 ? t.GetChild(0).position : t.position + t.up * 0.05f;
+            Vector3 upW = Vector3.zero; foreach (var t in petals) upW += Tip(t) - head.position;
+            upW = upW.sqrMagnitude > 1e-8f ? upW.normalized : head.up;
+            for (int k = 0; k < petals.Length; k++)
+            {
+                Vector3 outW = Vector3.ProjectOnPlane(Tip(petals[k]) - head.position, upW);
+                if (outW.sqrMagnitude < 1e-8f) outW = Vector3.ProjectOnPlane(petals[k].position - head.position, upW);
+                Vector3 ax = Vector3.Cross(upW, outW);
+                petalAxis[k] = ax.sqrMagnitude > 1e-10f ? head.InverseTransformDirection(ax.normalized) : Vector3.zero;
+                petalRest[k] = petals[k].localRotation;
+            }
+            Debug.Log($"[Lulu] GlideFlower: {petals.Length} petals on {head.name} ({petals[0].name} ...)");
+        }
+
+        /// <summary>Opens the petals by degrees (0 = as they were when it was let go).</summary>
+        public void Bloom(float degrees)
+        {
+            if (petals == null) return;
+            for (int k = 0; k < petals.Length; k++)
+                if (petals[k] != null && petalAxis[k] != Vector3.zero) petals[k].localRotation = Quaternion.AngleAxis(degrees, petalAxis[k]) * petalRest[k];
+        }
+
         void LateUpdate()
         {
-            if (lulu == null || fRoot == null || gRH == null || oRH == null || gHips == null || gHead == null || oHips == null || oHead == null) return;
+            if (released || lulu == null || fRoot == null || gRH == null || oRH == null || gHips == null || gHead == null || oHips == null || oHead == null) return;
             if (k < 0f) k = Vector3.Distance(gHead.position, gHips.position) / Mathf.Max(Vector3.Distance(oHead.position, oHips.position), 1e-4f);
             fRoot.localScale = baseScale;
             Quaternion dq = gRH.rotation * Quaternion.Inverse(oRH.rotation);   // same bone axes in both files

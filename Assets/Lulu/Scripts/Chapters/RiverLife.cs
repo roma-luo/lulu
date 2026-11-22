@@ -226,6 +226,7 @@ namespace Lulu
             RiverLight.ApplyGeometry();      // (§11.7) the banks' humps, before anything stands on them
             RollProps();
             Generate();
+            PoolStems();             // (§11.13) the pool's stems and pads, its own random sequence (nothing else moves)
             CutDropGap();            // (§11.11) the gap in the roof over the drop stretch, after the layout (no random number used)
             GoldfishLeap();
             // (untangled now from the cache, or later on a worker thread: FinishUntangle makes the buckets and the dark map again)
@@ -611,11 +612,48 @@ namespace Lulu
         /// <summary>The land's height, but never below the water by much (a stem starts under the surface; the painted
         /// water hides what is below it).</summary>
         // (§11.11: 1.5 m, was 0.6: in the dug, see-through stream a stem's foot 0.6 m down showed, hanging in the water)
-        static float Ground(Vector3 p) => Mathf.Max(RiverCourse.GroundHeight(p.x, p.z), RiverCourse.WaterY - 1.5f);
+        // (§11.13: in the drop stretch's pool all the way to the floor: under the water the stems standing up from the bed are what
+        // says "under the leaves")
+        static float Ground(Vector3 p) => Mathf.Max(RiverCourse.GroundHeight(p.x, p.z), RiverCourse.WaterY - Mathf.Lerp(1.5f, 30f, RiverCourse.DropWideAmount(p.z)));
 
         /// <summary>(§11.11) The gap in the roof over the drop stretch (Blender scene_underwater.py GAP_*): every leaf and head
         /// higher than drop.gap_min_z over the water whose disc is inside a ragged circle round RiverCourse.DropPoint is taken
         /// out, and its stem with it (the stem is kept as a zero-length entry so no index moves). The pads stay.</summary>
+        void PoolStems()
+        {
+            if (!painted || RiverCourse.DropWideHalf <= 0f) return;
+            int n = Mathf.RoundToInt(RiverLight.Static("under.pool_stems")[0]);
+            var rp = new System.Random(71);
+            float R(float lo, float hi) => lo + (float)rp.NextDouble() * (hi - lo);
+            int made = 0;
+            for (int k = 0; k < n * 4 && made < n; k++)
+            {
+                float z = R(RiverCourse.DropZ0, RiverCourse.DropZ1);
+                if (RiverCourse.DropWideAmount(z) < 0.4f) continue;
+                Vector3 p = RiverCourse.At(z, R(-0.95f, 0.95f));
+                float r = R(0.35f, 1.1f);
+                bool lane = Mathf.Abs(RiverCourse.Across(p)) - r * 0.9f < padLane;
+                float bed = RiverCourse.GroundHeight(p.x, p.z);
+                if (bed > RiverCourse.WaterY - 0.8f) continue;
+                Vector3 foot = new Vector3(p.x + R(-0.3f, 0.3f), bed - 0.2f, p.z + R(-0.3f, 0.3f));
+                if (!lane && rp.NextDouble() < 0.75)
+                {
+                    // a pad on its own stem (the Blender under-water picture: bright discs overhead, each held up from the bed)
+                    p.y = RiverCourse.WaterY + 0.045f;
+                    leaves.Add(new Leaf { pos = p, rot = Quaternion.Euler(0f, R(0f, 360f), 0f), radius = r, mesh = 4, mat = MPad, phase = R(0f, 6.28f), stem = -1 });
+                    stems.Add(new Stem { foot = foot, top = p + Vector3.down * 0.03f, width = 0.035f, mat = 0 });
+                }
+                else
+                {
+                    // a bare stem, its leaf somewhere overhead
+                    Vector3 top = p; top.y = RiverCourse.WaterY + R(-0.6f, 0.4f);
+                    stems.Add(new Stem { foot = foot, top = top, width = 0.03f, mat = 0 });
+                }
+                made++;
+            }
+            Debug.Log($"[Lulu] RiverLife: the pool: {made} stems");
+        }
+
         void CutDropGap()
         {
             if (RiverLight.Static("drop.gap")[0] < 0.5f) return;
@@ -750,6 +788,7 @@ namespace Lulu
             Shader.SetGlobalFloat(LuluTimeId, t);
             Shader.SetGlobalFloat(CheapFromId, perfOld ? 0f : perfCheapFrom);
             UpdateHeroes();
+            HideDog();
             UpdateDarks();
             UpdateNear();
             if (painted && !perfOld) FastDraw(cz, t);
@@ -2082,6 +2121,21 @@ namespace Lulu
             var dog = FindFirstObjectByType<MechDog>();
             TagHero(dog != null ? dog.gameObject : null, real && rl != null ? rl.F("dog.own") : 1f);
         }
+
+        // (11.13) Roma 2026-11-22: the dog is cut from the whole game. In the river chapter it is hidden (river.dog 0): its
+        // renderers off, the object and its logic left alone (chapter 4 still finds it); shown again outside the chapter.
+        bool dogHidden; float dogLook;
+        void HideDog()
+        {
+            if (Time.unscaledTime < dogLook) return;
+            dogLook = Time.unscaledTime + 0.5f;
+            bool hide = Game.I != null && Game.I.chapter == Chapter.River && RiverLight.Static("river.dog")[0] < 0.5f;
+            if (hide == dogHidden && !hide) return;
+            var dog = FindFirstObjectByType<MechDog>();
+            if (dog == null) return;
+            foreach (var r in dog.GetComponentsInChildren<Renderer>(true)) r.enabled = !hide;
+            dogHidden = hide;
+        }
         bool heroReal;
 
         void TagHero(GameObject go, float value)
@@ -2097,6 +2151,7 @@ namespace Lulu
 
         void OnDisable()
         {
+            if (dogHidden) { var dg = FindFirstObjectByType<MechDog>(); if (dg != null) foreach (var r in dg.GetComponentsInChildren<Renderer>(true)) r.enabled = true; dogHidden = false; }
             Shader.SetGlobalVector(HeroId, Vector4.zero);
             heroNow = 0f;
             Shader.SetGlobalVector(NearShapeId, Vector4.zero);

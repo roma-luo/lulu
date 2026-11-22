@@ -122,6 +122,25 @@
   // (7th pass) the gap in the roof over the drop stretch (at load), and the dug river's deep water colour
   "drop.gap": 1, "drop.gap_r": 7.5, "drop.gap_irreg": 0.38, "drop.gap_reach": 0.35, "drop.gap_min_z": 1.0,
   "water.abyss": [0.04, 0.22, 0.24], "water.abyss_k": 0.75, "water.abyss_depth": 2.2,
+  // (8th pass) under the water (live): the Blender under-water picture
+  "under.on": 1, "under.shallow": [0.02, 0.19, 0.25], "under.deep": [0.003, 0.025, 0.07], "under.visibility": 6, "under.fog_depth": 4,
+  "under.depth_darken": 0.8, "under.glow": [0.40, 0.90, 0.88], "under.glow_k": 0.15, "under.glow_width": 0.15,
+  "under.sun_elev": 63, "under.sun_az": 8,
+  "under.shaft": [0.45, 1.0, 0.92], "under.shaft_k": 0.3, "under.beam_scale": 0.45, "under.shaft_reach": 8, "under.shaft_fall": 5, "under.shaft_open": 1.5,
+  "under.opening": [0.82, 0.98, 0.95], "under.opening_k": 0.9, "under.surface_gain": 1.25, "under.window": 0.66, "under.refract": 0.015,
+  "under.bed": [0.03, 0.09, 0.11],
+  // (8th pass, retour 1) the look up / along / down, things lit by the water, the bed melting in, the soft top, the pool's stems, the flower
+  "under.up": [0.22, 0.66, 0.62], "under.obj_k": 0.45, "under.bed_fog": 3.5,
+  "under.toon_amb": 0.08, "under.toon_top": 0.9, "under.toon_rim": 0.5, "under.toon_through": 2.0,
+  "under.gap_glow_w": 1.6, "under.gap_glow_k": 0.12, "under.surface_blur": 2, "under.pool_stems": 70,
+  "fall.flower_bloom": 55, "fall.flower_bloom_time": 3, "fall.flower_through": 1.2, "fall.flower_tint": [1.0, 0.55, 0.48],
+  // (8th pass) the fall into the water (-river-fall; read when it starts) and the dog (hidden in the river chapter)
+  "fall.height": 25, "fall.descent": 1.0, "fall.forward": 1.2, "fall.cam_dist": 6, "fall.cam_pitch": 25,
+  "fall.swim_cam_dist": 3.6, "fall.swim_cam_pitch": -40, "fall.sink": 2.5, "fall.sink_time": 3,
+  "fall.flower_float": 2, "fall.flower_sink": 0.6, "fall.flower_pull": 0.6,
+  "fall.swim_speed": 1.4, "fall.swim_accel": 1.8, "fall.buoyancy": 0.12, "fall.swim_lean": 35,
+  "fall.boat_ahead": 5, "fall.board_dist": 1.0, "fall.board_time": 1.2,
+  "river.dog": 0,
   "fish.deep_dark": 0.65,            // a fish's brightness at full depth
   "fish.see": 1, "fish.see_depth": 1.8, "fish.see_blur": 4,   // a fish shows through the water by its own curve (apart from the shallows)
   "water.see_refract": 0.35, "water.see_refract_near": 4,      // the bending of what shows through: x the material's; less nearer than this (m)

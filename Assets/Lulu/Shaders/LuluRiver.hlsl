@@ -330,6 +330,91 @@ float3 LRAir(float3 col, float3 positionWS, float k)
     return lerp(col, air, saturate(a));
 }
 
+// ---- (§11.13) under the water: the camera below the surface (_RiverUnder, set by RiverLight from the camera's height).
+// The Blender under-water picture (Tools/blender/river/scene_underwater.py LOOK block, cycles_kit.fog / fog_colour): along
+// the stretch of the eye's ray that is in the water, things go into the water's own colour (WATER_SHALLOW near the top ..
+// WATER_DEEP down, looking flat along the water counts as deep), with a glow towards the sun; things deep down are darker
+// (DEPTH_DARKEN). The shafts: a few points along the ray each look up the sun's line to the top; where no leaf is over
+// that spot (the darks' map, soft) the light comes down and is scattered back: wide soft shafts from the gap, no grain.
+float _RiverUnder;
+float4 _RiverUnderShallow, _RiverUnderDeep;   // rgb (linear)
+float4 _RiverUnderA;                          // x VISIBILITY (m), y FOG_DEPTH (m), z DEPTH_DARKEN, w the water's top (world y)
+float4 _RiverUnderGlow;                       // rgb x GLOW, w GLOW_WIDTH
+float4 _RiverUnderSun;                        // xyz towards the sun under the water, w -
+float4 _RiverUnderShaft;                      // rgb x strength
+float4 _RiverUnderB;                          // x shaft reach (m along the ray), y shaft fall-off (m down), z how open a spot must be (m of leaf over it for none), w the beams' noise scale (per m)
+
+float4 _RiverUnderUp;                         // rgb looking up into the water (linear)
+float4 _RiverUnderD;                          // x things under the water: their own light kept (the rest is the water's), y toon: light all round, z toon: light from above, w toon: rim against the top
+float4 _RiverUnderE;                          // x the bed's fog (x VISIBILITY's rate), y toon: light through thin parts (x _Translucency), z the gap's glow width (x its radius), w the gap's glow on the top
+float4 _RiverUnderGap;                        // xyz the gap's middle on the top, w its radius (m)
+
+// the water's own colour along a ray: bright looking up, deep teal looking along, deep blue-black looking down; a glow towards the gap
+float3 LRUnderColour(float3 dir, float z)
+{
+    // (the bright only near straight up; the deep already a little below level)
+    float up = LRramp(dir.y, 0.3, 1.0);
+    float down = LRramp(-dir.y, -0.15, 0.55);
+    float3 wc = lerp(_RiverUnderShallow.rgb, _RiverUnderUp.rgb, up * up);
+    wc = lerp(wc, _RiverUnderDeep.rgb, down);
+    float3 toGap = _RiverUnderGap.w > 0.0 ? normalize(_RiverUnderGap.xyz - _WorldSpaceCameraPos) : _RiverUnderSun.xyz;
+    float g = LRramp(dot(dir, toGap), 1.0 - 1.6 * max(0.02, _RiverUnderGlow.w), 1.0);
+    return wc + _RiverUnderGlow.rgb * g * g;
+}
+
+// objK: how much of a thing's own colour is kept under the water (it is lit by the water, not by the sun); fogK: x the fog's rate
+float3 LRUnderCore(float3 col, float3 positionWS, float objK, float fogK)
+{
+    float3 cam = _WorldSpaceCameraPos;
+    float3 v = positionWS - cam;
+    float dist = length(v);
+    float3 dir = v / max(dist, 1e-4);
+    float top = _RiverUnderA.w;
+    float under = LRramp(top - positionWS.y, -0.02, 0.12);          // the point itself is under the water
+    // only the part of the ray under the water counts (a leaf over the water is seen through the surface)
+    float distW = positionWS.y > top ? dist * saturate((top - cam.y) / max(positionWS.y - cam.y, 1e-4)) : dist;
+    float3 c = col * lerp(1.0, objK, under);
+    c *= lerp(1.0, 1.0 - _RiverUnderA.z, saturate((top - min(positionWS.y, top)) / max(_RiverUnderA.y, 0.1)));
+    float f = 1.0 - exp(-distW * fogK / max(_RiverUnderA.x, 0.1));
+    c = lerp(c, LRUnderColour(dir, min(positionWS.y, top) - top), f);
+    // the shafts
+    if (dot(_RiverUnderShaft.rgb, float3(1, 1, 1)) > 0.0)
+    {
+        float reach = min(distW, max(_RiverUnderB.x, 0.1));
+        float3 L = _RiverUnderSun.xyz;
+        float sh = 0.0;
+        [unroll] for (int k = 0; k < 2; k++)
+        {
+            float3 q = cam + dir * (reach * (k + 0.5) / 2.0);
+            float down = max(top - q.y, 0.0);
+            float3 s = q + L * (down / max(L.y, 0.2));
+            s.y = top;
+            float open = 1.0 - LRramp(LRCoverOver(s), 0.2, max(_RiverUnderB.z, 0.3));
+            // beams, not a sheet: the light comes through in wide soft bands (a slow noise on the top)
+            // (two cheap crossing waves, not noise: two taps of it cost ~25 fps under the water)
+            float2 bw = s.xz * _RiverUnderB.w;
+            float beam = LRramp(sin(bw.x * 2.1 + bw.y * 0.7 + _LuluTime * 0.08) * sin(bw.x * 0.6 - bw.y * 1.7 + 1.3 - _LuluTime * 0.05), 0.3, 0.75);
+            sh += open * beam * exp(-down / max(_RiverUnderB.y, 0.1));
+        }
+        sh *= 0.5;
+        c += _RiverUnderShaft.rgb * sh * (1.0 - exp(-reach / max(_RiverUnderB.x * 0.5, 0.1)));
+    }
+    return c;
+}
+
+float3 LRUnder(float3 col, float3 positionWS)
+{
+    if (_RiverUnder <= 0.001) return col;
+    return lerp(col, LRUnderCore(col, positionWS, _RiverUnderD.x, 1.0), _RiverUnder);
+}
+// the bed and the banks: thicker water (they melt into it a few metres off)
+float3 LRUnderBed(float3 col, float3 positionWS)
+{
+    if (_RiverUnder <= 0.001) return col;
+    return lerp(col, LRUnderCore(col, positionWS, _RiverUnderD.x, max(_RiverUnderE.x, 0.1)), _RiverUnder);
+}
+
+
 // The air (same as LuluToon's LuluAerial), the dark depth, and the screen match, as the last steps of every river shader.
 // Globals set by TimeOfDay: _LuluAerial, _LuluAerialSun, _LuluSunDir, _LuluMist (declared by the including shader).
 // In real light (_LuluRiverLit) the Blender stream's air takes over (LRAir), and only _RiverAirB.x of the old air stays.
@@ -351,7 +436,7 @@ float3 LRFinish(float3 col, float3 positionWS, float airMax, float screenMatch)
         r = LRAir(r, positionWS, 1.0);
         col = lerp(col, r, _LuluRiverLit);
     }
-    return col;
+    return LRUnder(col, positionWS);       // (§11.13) the camera under the water
 }
 
 #endif

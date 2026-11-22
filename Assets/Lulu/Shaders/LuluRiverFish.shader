@@ -92,9 +92,10 @@ Shader "Lulu/RiverFish"
                 // (§11.9) a deep fish reads as deep: darker (fish.deep_dark at full depth), then into the water's colour (lower
                 // contrast, bluer)
                 col *= lerp(1.0, _RiverFishC.z, kd);
-                col = lerp(col, _RiverFishWater.rgb, k);
+                col = lerp(col, _RiverFishWater.rgb, k * (1.0 - _RiverUnder));   // (under the water LRUnder does it)
                 // the air, as over the water (the flat paint's air outside the real light)
                 col = _LuluRiverLit > 0.001 ? lerp(col, LRAir(col, i.positionWS, _RiverFishC.y), _LuluRiverLit) : LRFinish(col, i.positionWS, 1.0, 0.0);
+                if (_LuluRiverLit > 0.001) col = LRUnder(col, i.positionWS);     // (LRFinish does it in the flat paint)
                 col = MixFog(col, i.fog);
                 return half4(col, 1.0);
             }

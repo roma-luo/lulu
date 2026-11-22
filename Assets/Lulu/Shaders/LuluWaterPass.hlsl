@@ -50,6 +50,8 @@
             float4 _RiverWaterE;
             // (§11.11) the deep water in real light: rgb its colour, a how far; _RiverWaterAbyssDepth metres for ~63 %
             float4 _RiverWaterAbyss; float _RiverWaterAbyssDepth;
+            // (§11.13) the top seen from under the water: x window edge (|cos|), y what is above x, z -, w ripple bending; opening rgb, a how much
+            float4 _RiverUnderC, _RiverUnderOpen;
 
             struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float fogFactor : TEXCOORD1; float eyeDepth : TEXCOORD2; };
@@ -96,6 +98,35 @@
                 float h0 = surface(p, t);
                 float2 slope = float2(surface(p + float2(e, 0), t) - h0, surface(p + float2(0, e), t) - h0) / e;     // about ±1
                 float3 n = normalize(float3(-slope.x * _RippleAmount * 0.35, 1.0, -slope.y * _RippleAmount * 0.35));
+
+                // ---- (§11.13) seen from under the water (the sheet's underside): a bright, gently swaying top. What is over
+                // the water (the leaves lit through from behind, the sky in the gap) through the window, bent by the ripples,
+                // the sky the brightest; outside the window (looking flat along the top) the mirror goes to the deep colour
+                if (_RiverUnder > 0.5 && _WorldSpaceCameraPos.y < i.positionWS.y)
+                {
+                    float2 suv = i.positionCS.xy / _ScaledScreenParams.xy + slope * _RiverUnderC.w;
+                    // soft: a ring of taps (under.surface_blur pixels at 1080 lines), so the gap and the leaves' edges are not cut
+                    float2 bpx = _RiverUnderC.z * (_ScaledScreenParams.y / 1080.0) / _ScaledScreenParams.xy;
+                    float3 above = 0; float sky = 0;
+                    [unroll] for (int k = 0; k < 5; k++)
+                    {
+                        float a = k * 1.5708 + 0.7854;
+                        float2 o = k == 0 ? float2(0, 0) : float2(cos(a), sin(a));
+                        float2 tuv = suv + o * bpx;
+                        above += SampleSceneColor(tuv);
+                        sky += step(300.0, LinearEyeDepth(SampleSceneDepth(tuv), _ZBufferParams));
+                    }
+                    above /= 5.0; sky /= 5.0;
+                    float3 view = normalize(i.positionWS - _WorldSpaceCameraPos);
+                    float window = LRramp(abs(view.y), _RiverUnderC.x, _RiverUnderC.x + 0.12);
+                    float3 c = lerp(above * _RiverUnderC.y, _RiverUnderOpen.rgb, sky * _RiverUnderOpen.a);
+                    // the gap: the brightest, fading out softly over the leaves round it
+                    float dg = length(i.positionWS.xz - _RiverUnderGap.xz) / max(_RiverUnderGap.w * _RiverUnderE.z, 0.5);
+                    c += _RiverUnderOpen.rgb * exp(-dg * dg) * _RiverUnderE.w;
+                    c = lerp(LRUnderColour(view, -_RiverUnderA.y), c, window);
+                    c = LRUnderCore(c, i.positionWS, 1.0, 1.0);
+                    return half4(c, 1.0);
+                }
 
                 float3 toEye = _WorldSpaceCameraPos - i.positionWS;
                 float dist = length(toEye);

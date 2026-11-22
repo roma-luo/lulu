@@ -265,6 +265,20 @@ Shader "Lulu/Toon"
                 col = LuluAerial(col, i.positionWS);
                 // (the stream, §11.7) its air (LRAir) instead, as far as _LuluToonRiver.y says (0 elsewhere)
                 if (_LuluToonRiver.y > 0.001) col = lerp(col, LRAir(preAir, i.positionWS, 1.0), _LuluToonRiver.y);
+                // (the stream, §11.13) under the water (0 everywhere else: skipped)
+                // lit by the water, not by the sun: light from above (the water's bright top), dark below, a rim where it stands
+                // against the top, light through thin parts (the petals: _Translucency) when looking towards the light; then the water
+                if (_RiverUnder > 0.001)
+                {
+                    float3 vd = normalize(i.positionWS - _WorldSpaceCameraPos);
+                    float tl = saturate(n.y * 0.5 + 0.5); tl *= tl;
+                    float3 uc = albedo * (_RiverUnderD.y * _RiverUnderShallow.rgb * 4.0 + _RiverUnderD.z * tl * _RiverUnderUp.rgb);
+                    float fr = pow(1.0 - saturate(dot(n, -vd)), 3.0) * saturate(n.y + 0.4);
+                    uc += _RiverUnderUp.rgb * fr * _RiverUnderD.w;
+                    float thr = pow(saturate(dot(vd, _RiverUnderSun.xyz) * 0.5 + 0.5), 3.0) * _Translucency * _RiverUnderE.y;
+                    uc += _TransTint.rgb * (0.25 + albedo) * thr;
+                    col = lerp(col, LRUnderCore(uc, i.positionWS, 1.0, 1.0), _RiverUnder);
+                }
                 col = MixFog(col, i.fog);
                 // the tower is the one thing the air never quite takes: two kilometres off it is still a faint
                 // shape in the haze (§10: a destination always in sight), where anything else would be gone

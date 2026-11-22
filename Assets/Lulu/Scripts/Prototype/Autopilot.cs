@@ -55,6 +55,7 @@ namespace Lulu
 
         void Start()
         {
+            I = this;
             // a relative folder means "from where the game was started": ScreenCapture would otherwise put it under Lulu_Data
             folder = Path.GetFullPath(folder);
             Directory.CreateDirectory(folder);
@@ -245,6 +246,10 @@ namespace Lulu
             ui.ShowForTest(0);
             Log($"screens shot ({(emptyBookPage ? "book with an emptied page" : "pause, settings, book")}); paused: {Game.Paused}");
         }
+
+        /// <summary>The run now (null outside -autopilot): story scripts can ask for a picture at a beat (the river fall, §11.13).</summary>
+        public static Autopilot I { get; private set; }
+        public void BeatShot(string name) { StartCoroutine(Shot(name)); Log("beat " + name); }
 
         IEnumerator Shot(string name)
         {
@@ -564,6 +569,8 @@ namespace Lulu
         void River(Vector3 l)
         {
             var c3 = FindAnyObjectByType<Chapter3River>();
+            // (§11.13, -river-fall) the fall into the water drives itself; while swimming the chapter steers (AutoSwim)
+            if (c3 != null && c3.FallActive) { target = null; phase = "fall " + c3.FallBeat; var sw = c3.AutoSwim(); if (sw.HasValue) moveOverride = sw; return; }
             if (G.lulu.mode != MoveMode.Boat) { target = new Vector3(0, 5.5f, 476f); targetName = "boat"; phase = "to boat"; return; }
             var boat = c3.boat;
             phase = "boat " + boat.state;

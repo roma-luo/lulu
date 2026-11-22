@@ -85,6 +85,7 @@ Shader "Lulu/RiverGround"
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "LuluRiverLight.hlsl"
+            float4 _RiverUnderBed;
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv2 : TEXCOORD1; };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 normalWS : TEXCOORD1; float fog : TEXCOORD2; float shore : TEXCOORD3; };
@@ -255,7 +256,7 @@ Shader "Lulu/RiverGround"
                 {
                     // the Blender bank; under the water the bed takes the water's own colour (h below the surface)
                     float3 bank = PaintedBank(i.positionWS, i.shore);
-                    bank = lerp(bank, _UnderColour.rgb, LRramp(h, -0.02, -0.18));
+                    bank = lerp(bank, lerp(_UnderColour.rgb, _RiverUnderBed.rgb, _RiverUnder), LRramp(h, -0.02, -0.18));   // (§11.13: from under the water, the bed's own colour)
                     float3 painted = lerp(bank * max(lightCol, shade) * lerp(1.0, lit, 0.5), bank, _Unlit);
                     // the dark under the leaves above (§9, DARK_GROUND)
                     float darkG = LRDarkAmount(i.positionWS, _LuluDarkD.x, false, false);
@@ -286,6 +287,7 @@ Shader "Lulu/RiverGround"
                     r = LRAir(LRDepth(r, dist), i.positionWS, 1.0);
                     col = lerp(col, r, _LuluRiverLit * _Painted);
                 }
+                col = lerp(col, LRUnderBed(col, i.positionWS), _Painted);    // (§11.13)
                 col = MixFog(col, i.fog);
                 return half4(col, 1);
             }

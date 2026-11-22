@@ -28,6 +28,7 @@ namespace Lulu
     /// (looked at once a second), so a running game can be tuned. -river-tune-dump "&lt;path&gt;" writes every name and value.
     /// -river-light flat|real overrides `realLight`.
     /// </summary>
+    [DefaultExecutionOrder(2000)]       // (11.13) after LuluCamera: whether the camera is under the water this frame
     public class RiverLight : MonoBehaviour
     {
         public static RiverLight Current;
@@ -193,6 +194,66 @@ namespace Lulu
             ("water.abyss", new[] { 0.04f, 0.22f, 0.24f }, "(11.11) sRGB: the deep water's colour (where the bed is far down)"),
             ("water.abyss_k", new[] { 0.6f }, "how far the deep water goes to it"),
             ("water.abyss_depth", new[] { 2.5f }, "m of depth for ~63 % of that"),
+            // (11.13) under the water (the Blender under-water picture: scene_underwater.py LOOK block); live
+            ("under.on", new[] { 1f }, "1 = the camera under the water sees the under-water picture"),
+            ("under.up", new[] { 0.22f, 0.66f, 0.62f }, "sRGB: the water looking up (towards the bright top)"),
+            ("under.obj_k", new[] { 0.45f }, "how much of a thing's own light is kept under the water (leaves, stems, fish: the rest is the water's)"),
+            ("under.bed_fog", new[] { 3.5f }, "x the fog's rate on the bed and banks (they melt into the water a few metres off)"),
+            ("under.toon_amb", new[] { 0.08f }, "Lulu, the boat (Lulu/Toon) under the water: light from all round (x the water's colour)"),
+            ("under.toon_top", new[] { 0.9f }, "their light from above (x the up colour; underneath gets none: the boat's bottom is dark)"),
+            ("under.toon_rim", new[] { 0.5f }, "their rim where they stand against the bright top"),
+            ("under.toon_through", new[] { 2.0f }, "light through thin parts looking towards the light (x the material's _Translucency: the flower's petals)"),
+            ("under.gap_glow_w", new[] { 1.6f }, "the top seen from below: the glow round the gap, x the gap's radius"),
+            ("under.gap_glow_k", new[] { 0.35f }, "its strength"),
+            ("under.surface_blur", new[] { 5f }, "pixels (at 1080 lines) the top seen from below is softened over"),
+            ("under.pool_stems", new[] { 70f }, "stems (most with a pad) standing up from the pool's floor (read at load)"),
+            ("fall.flower_bloom", new[] { 55f }, "degrees each petal opens as the flower sinks"),
+            ("fall.flower_bloom_time", new[] { 3f }, "s that takes"),
+            ("fall.flower_through", new[] { 1.2f }, "the petals' light through them (Lulu/Toon _Translucency)"),
+            ("fall.flower_tint", new[] { 1.0f, 0.55f, 0.48f }, "sRGB: that light (coral)"),
+            ("under.shallow", new[] { 0.02f, 0.19f, 0.25f }, "sRGB: the water colour just under the top (WATER_SHALLOW)"),
+            ("under.deep", new[] { 0.003f, 0.025f, 0.07f }, "sRGB: deep down / looking along the water (WATER_DEEP)"),
+            ("under.visibility", new[] { 6f }, "m for ~63 % of a thing's colour gone into the water (VISIBILITY)"),
+            ("under.fog_depth", new[] { 4f }, "m of depth from the shallow colour to the deep (FOG_DEPTH)"),
+            ("under.depth_darken", new[] { 0.8f }, "how much darker things are at fog_depth (DEPTH_DARKEN)"),
+            ("under.glow", new[] { 0.40f, 0.90f, 0.88f }, "sRGB: the haze towards the sun (WATER_GLOW)"),
+            ("under.glow_k", new[] { 0.25f }, "its strength (GLOW)"),
+            ("under.glow_width", new[] { 0.15f }, "how wide round the sun (GLOW_WIDTH)"),
+            ("under.sun_elev", new[] { 63f }, "degrees: the sun under the water (SUN_ELEV; over the water it is sun.elevation)"),
+            ("under.sun_az", new[] { 8f }, "degrees from the way the boat goes towards +x (SUN_AZ)"),
+            ("under.shaft", new[] { 0.45f, 1.0f, 0.92f }, "sRGB: the shafts (BEAMS_TINT)"),
+            ("under.shaft_k", new[] { 0.9f }, "the shafts' strength (0 = none)"),
+            ("under.shaft_reach", new[] { 8f }, "m along the eye's ray the shafts are gathered over"),
+            ("under.shaft_fall", new[] { 5f }, "m down over which a shaft fades (SHAFT_FALLOFF)"),
+            ("under.shaft_open", new[] { 1.5f }, "m of leaf over a spot of the top for no light through it (up = softer edges)"),
+            ("under.beam_scale", new[] { 0.45f }, "the beams: their size (per m on the top; up = narrower, more of them)"),
+            ("under.opening", new[] { 0.82f, 0.98f, 0.95f }, "sRGB: the sky seen through the top from under the water (OPENING_COLOUR)"),
+            ("under.opening_k", new[] { 1.3f }, "its brightness (OPENING)"),
+            ("under.surface_gain", new[] { 1.0f }, "x what is over the water seen through the top (the leaves lit through)"),
+            ("under.window", new[] { 0.66f }, "|cos| of the angle to the vertical past which the top mirrors the deep (the window; SURFACE_DEEP_AT)"),
+            ("under.refract", new[] { 0.015f }, "the top's ripples bend what is seen through it"),
+            ("under.bed", new[] { 0.03f, 0.09f, 0.11f }, "sRGB: the bed seen from under the water (BED_COLOUR)"),
+            // (11.13) the fall into the water (-river-fall); read when the fall starts
+            ("fall.height", new[] { 25f }, "m over the water he starts drifting down from"),
+            ("fall.descent", new[] { 1.0f }, "m/s down under the flower"),
+            ("fall.forward", new[] { 1.2f }, "m/s forward under the flower"),
+            ("fall.cam_dist", new[] { 6f }, "m: the camera behind him while he drifts down"),
+            ("fall.cam_pitch", new[] { 25f }, "degrees down"),
+            ("fall.swim_cam_dist", new[] { 3.6f }, "m: the camera behind him under the water"),
+            ("fall.swim_cam_pitch", new[] { -40f }, "degrees (negative = looking up)"),
+            ("fall.sink", new[] { 2.5f }, "m he sinks before he hangs"),
+            ("fall.sink_time", new[] { 3f }, "s that takes"),
+            ("fall.flower_float", new[] { 2f }, "s the flower floats before it sinks"),
+            ("fall.flower_sink", new[] { 0.6f }, "m/s it sinks"),
+            ("fall.flower_pull", new[] { 0.6f }, "how strongly the camera is drawn to the flower as it passes"),
+            ("fall.swim_speed", new[] { 1.4f }, "m/s swimming"),
+            ("fall.swim_accel", new[] { 1.8f }, "how fast he gets up to speed and slows (inertia: down = more)"),
+            ("fall.buoyancy", new[] { 0.12f }, "m/s he drifts up when not swimming"),
+            ("fall.swim_lean", new[] { 35f }, "degrees he leans into the swim"),
+            ("fall.boat_ahead", new[] { 5f }, "m down the stream from the drop point the boat waits"),
+            ("fall.board_dist", new[] { 1.0f }, "m from the boat side within which he is put into it"),
+            ("fall.board_time", new[] { 1.2f }, "s the move into the boat takes (until the climb animation)"),
+            ("river.dog", new[] { 0f }, "1 = the dog shows in the river chapter (Roma: the dog is cut; 0 hides it there only)"),
             ("koi.length", new[] { 0.55f, 0.8f }, "m nose to tail of a koi school"),
             ("koi.count", new[] { 5f, 10f }, "koi in a school"),
             ("koi.speed", new[] { 0.6f }, "x the koi's swimming speed (slow and steady)"),
@@ -455,7 +516,7 @@ namespace Lulu
             BounceWaterId = Shader.PropertyToID("_RiverBounceWater"), BounceBId = Shader.PropertyToID("_RiverBounceB"),
             WaterBId = Shader.PropertyToID("_RiverWaterB"), WaterDeepId = Shader.PropertyToID("_RiverWaterDeep"), KeySoftId = Shader.PropertyToID("_RiverFlowerKeySoft"), AbyssId = Shader.PropertyToID("_RiverWaterAbyss"), AbyssDepthId = Shader.PropertyToID("_RiverWaterAbyssDepth"), FaceSoftId = Shader.PropertyToID("_RiverFaceSoft"),
             NearId = Shader.PropertyToID("_RiverNear"), NearBId = Shader.PropertyToID("_RiverNearB"), WaterCId = Shader.PropertyToID("_RiverWaterC"), ToonRiverId = Shader.PropertyToID("_LuluToonRiver"),
-            RollAId = Shader.PropertyToID("_RiverRollA"), RollZId = Shader.PropertyToID("_RiverRollZ"),
+            RollAId = Shader.PropertyToID("_RiverRollA"), UnderId = Shader.PropertyToID("_RiverUnder"), UnderShallowId = Shader.PropertyToID("_RiverUnderShallow"), UnderDeepId = Shader.PropertyToID("_RiverUnderDeep"), UnderAId = Shader.PropertyToID("_RiverUnderA"), UnderGlowId = Shader.PropertyToID("_RiverUnderGlow"), UnderSunId = Shader.PropertyToID("_RiverUnderSun"), UnderShaftId = Shader.PropertyToID("_RiverUnderShaft"), UnderBId = Shader.PropertyToID("_RiverUnderB"), UnderCId = Shader.PropertyToID("_RiverUnderC"), UnderOpenId = Shader.PropertyToID("_RiverUnderOpen"), UnderBedId = Shader.PropertyToID("_RiverUnderBed"), UnderUpId = Shader.PropertyToID("_RiverUnderUp"), UnderDId = Shader.PropertyToID("_RiverUnderD"), UnderEId = Shader.PropertyToID("_RiverUnderE"), UnderGapId = Shader.PropertyToID("_RiverUnderGap"), RollZId = Shader.PropertyToID("_RiverRollZ"),
             FishAId = Shader.PropertyToID("_RiverFishA"), FishBId = Shader.PropertyToID("_RiverFishB"), FishCId = Shader.PropertyToID("_RiverFishC"), FishWaterId = Shader.PropertyToID("_RiverFishWater"), WaterDId = Shader.PropertyToID("_RiverWaterD"), WaterEId = Shader.PropertyToID("_RiverWaterE");
 
         static Vector4 V(Color c, float w = 0f) => new Vector4(c.r, c.g, c.b, w);
@@ -463,9 +524,19 @@ namespace Lulu
         /// <summary>Towards the sun, world (Unity: y up, +z the way the boat goes).</summary>
         public Vector3 ToSun()
         {
-            float e = F("sun.elevation") * Mathf.Deg2Rad, a = F("sun.azimuth") * Mathf.Deg2Rad;
+            Vector3 above = Dir(F("sun.elevation"), F("sun.azimuth"));
+            // (11.13) under the water the sun is the Blender under-water picture's (63 / 8 degrees: it comes down through the gap)
+            return under > 0f ? Vector3.Slerp(above, Dir(F("under.sun_elev"), F("under.sun_az")), under).normalized : above;
+        }
+        static Vector3 Dir(float elevDeg, float azDeg)
+        {
+            float e = elevDeg * Mathf.Deg2Rad, a = azDeg * Mathf.Deg2Rad;
             return new Vector3(Mathf.Sin(a) * Mathf.Cos(e), Mathf.Sin(e), Mathf.Cos(a) * Mathf.Cos(e)).normalized;
         }
+
+        float under;
+        /// <summary>(11.13) 0..1: the camera is under the water (in the river chapter only).</summary>
+        public static float Under => Current != null ? Current.under : 0f;
 
         void LateUpdate()
         {
@@ -489,6 +560,30 @@ namespace Lulu
             Shader.SetGlobalVector(WaterEId, new Vector4(realFishOn ? F("fish.see") : 0f, F("fish.see_depth"), F("fish.see_blur"), 0f));
             Shader.SetGlobalVector(FishCId, new Vector4(F("fish.own"), F("fish.air_k"), F("fish.deep_dark"), 0f));
             Shader.SetGlobalVector(FishWaterId, V(Lin("fish.water"), RiverCourse.WaterY + 0.05f));
+            // (11.13) the camera under the water: the water's underside, the fog and shafts in every river shader
+            var cm = Camera.main;
+            float topY = RiverCourse.WaterTop;
+            under = F("under.on") > 0.5f && cm != null && g != null && g.chapter == Chapter.River ? Mathf.InverseLerp(topY + 0.02f, topY - 0.1f, cm.transform.position.y) : 0f;
+            Shader.SetGlobalFloat(UnderId, under);
+            if (under > 0f)
+            {
+                Shader.SetGlobalVector(UnderShallowId, V(Lin("under.shallow")));
+                Shader.SetGlobalVector(UnderDeepId, V(Lin("under.deep")));
+                Shader.SetGlobalVector(UnderAId, new Vector4(F("under.visibility"), F("under.fog_depth"), F("under.depth_darken"), topY));
+                Shader.SetGlobalVector(UnderGlowId, V(Lin("under.glow") * F("under.glow_k"), F("under.glow_width")));
+                Vector3 us = Dir(F("under.sun_elev"), F("under.sun_az"));
+                Shader.SetGlobalVector(UnderSunId, new Vector4(us.x, us.y, us.z, 0f));
+                Shader.SetGlobalVector(UnderShaftId, V(Lin("under.shaft") * F("under.shaft_k")));
+                Shader.SetGlobalVector(UnderBId, new Vector4(F("under.shaft_reach"), F("under.shaft_fall"), F("under.shaft_open"), F("under.beam_scale")));
+                Shader.SetGlobalVector(UnderCId, new Vector4(F("under.window"), F("under.surface_gain"), F("under.surface_blur"), F("under.refract")));
+                Shader.SetGlobalVector(UnderOpenId, V(Lin("under.opening") * F("under.opening_k"), 1f));
+                Shader.SetGlobalVector(UnderBedId, V(Lin("under.bed")));
+                Shader.SetGlobalVector(UnderUpId, V(Lin("under.up")));
+                Shader.SetGlobalVector(UnderDId, new Vector4(F("under.obj_k"), F("under.toon_amb"), F("under.toon_top"), F("under.toon_rim")));
+                Shader.SetGlobalVector(UnderEId, new Vector4(F("under.bed_fog"), F("under.toon_through"), F("under.gap_glow_w"), F("under.gap_glow_k")));
+                Vector3 gc = RiverCourse.DropPoint; gc.y = topY;
+                Shader.SetGlobalVector(UnderGapId, new Vector4(gc.x, gc.y, gc.z, F("drop.gap") > 0.5f ? F("drop.gap_r") : 0f));
+            }
             if (lit <= 0f)
             {
                 Shader.SetGlobalVector(ToonRiverId, Vector4.zero);       // (Lulu/Toon exactly as everywhere else)
@@ -606,6 +701,7 @@ namespace Lulu
             Shader.SetGlobalVector(RollAId, Vector4.zero);
             Shader.SetGlobalVector(WaterDId, Vector4.zero);
             Shader.SetGlobalVector(WaterEId, Vector4.zero);
+            Shader.SetGlobalFloat(UnderId, 0f); under = 0f;
             if (vol != null) vol.weight = 0f;
             RestoreShared();
         }
