@@ -214,10 +214,61 @@ float3 LRDepth(float3 col, float dist)
     return lerp(col, _LuluRiverDepthColour.rgb, k);
 }
 
+// ---- the real light (Docs/RIVER_PORT_PLAN.md §11, 2026-11-22). Every global here is set by RiverLight (C#) from its
+// defaults (the Blender stream, Tools/blender/river/scene_underwater.py STREAM) and the -river-tune file; all linear.
+// _LuluRiverLit is the switch: 0 = the flat paint above, exactly as before (and everywhere outside the river chapter),
+// 1 = lit for real; between, the two are mixed (the 1.5 s fade in and out of the chapter). It is a global number, not a
+// shader keyword, so no variant can be stripped from a build. The parts that need the shadow map are in
+// LuluRiverLight.hlsl (forward passes only).
+float _LuluRiverLit;
+float4 _RiverSunDir;                              // xyz: towards the sun
+float4 _RiverSunCol;                              // the sun on a white face square to it (Cycles: strength / pi x colour)
+float4 _RiverSkyUp, _RiverSkySide, _RiverSkyDown; // the sky's light on a face looking up / sideways / down (colour x strength)
+float4 _RiverSkyCover;                            // x: share of the sky's light left under a leaf, y: margin (m), z: soft (m), w: 1 = on
+float4 _RiverSkyCoverTint;                        // the colour of what is left (sky through leaves: blue-green)
+float4 _RiverAirA;                                // x: AIR, y: AIR_START (m), z: AIR_DIST (m), w: AIR_LOW_TOP (m over the water)
+float4 _RiverAirCol, _RiverAirLow;                // AIR_COLOUR (high), AIR_LOW (at the water)
+float4 _RiverAirB;                                // x: how much the old canopy air is kept in real light (0 = none), y: the water's share of the air
+
+// the sky's light on a face whose normal is n
+float3 LRSkyAt(float3 n)
+{
+    return n.y >= 0.0 ? lerp(_RiverSkySide.rgb, _RiverSkyUp.rgb, n.y) : lerp(_RiverSkySide.rgb, _RiverSkyDown.rgb, -n.y);
+}
+
+// how far a point is under the leaves (0 open .. 1 covered), from the darks' map (the highest leaf over each spot);
+// it takes away the sky's light there, as the roof does in Cycles. Independent of the darks' own strength.
+float LRSkyCover(float3 positionWS)
+{
+    if (_RiverSkyCover.w < 0.5) return 0.0;
+    float2 uv = (positionWS.xz - _LuluDarkBox.xy) * _LuluDarkBox.zw;
+    if (any(uv < 0.0) || any(uv > 1.0)) return 0.0;
+    float hh = SAMPLE_TEXTURE2D_LOD(_LuluDarkMap, sampler_LuluDarkMap, uv, 0).r;
+    float over = hh - (positionWS.y - _LuluDarkC.z);
+    return LRramp(over, _RiverSkyCover.y, _RiverSkyCover.y + max(_RiverSkyCover.z, 1e-3));
+}
+float3 LRSkyK(float3 positionWS)
+{
+    return lerp(float3(1, 1, 1), _RiverSkyCoverTint.rgb * _RiverSkyCover.x, LRSkyCover(positionWS));
+}
+
+// the Blender stream's air (cycles_kit.fog(), over the water): by the distance from the eye past AIR_START, AIR of the
+// way to the air's colour, deep blue-green low among the stems going to the warm yellow-green higher up
+float3 LRAir(float3 col, float3 positionWS, float k)
+{
+    float dist = distance(positionWS, _WorldSpaceCameraPos);
+    float far = max(dist - _RiverAirA.y, 0.0);
+    float a = (1.0 - exp(-far / max(_RiverAirA.z, 0.1))) * _RiverAirA.x * k;
+    float3 air = lerp(_RiverAirLow.rgb, _RiverAirCol.rgb, LRramp(positionWS.y - _LuluDarkC.z, 0.0, max(_RiverAirA.w, 0.1)));
+    return lerp(col, air, saturate(a));
+}
+
 // The air (same as LuluToon's LuluAerial), the dark depth, and the screen match, as the last steps of every river shader.
 // Globals set by TimeOfDay: _LuluAerial, _LuluAerialSun, _LuluSunDir, _LuluMist (declared by the including shader).
+// In real light (_LuluRiverLit) the Blender stream's air takes over (LRAir), and only _RiverAirB.x of the old air stays.
 float3 LRFinish(float3 col, float3 positionWS, float airMax, float screenMatch)
 {
+    float3 lit = col;
     float3 toSurface = positionWS - _WorldSpaceCameraPos;
     float dist = length(toSurface);
     float amount = min(1.0 - exp(-max(dist - _LuluMist.w, 0.0) * _LuluAerial.a), airMax);
@@ -225,7 +276,15 @@ float3 LRFinish(float3 col, float3 positionWS, float airMax, float screenMatch)
     float3 air = lerp(_LuluAerial.rgb, _LuluAerialSun.rgb, pow(towardsSun, 5.0) * _LuluAerialSun.a);
     col = lerp(col, air, amount);
     col = LRDepth(col, dist);
-    return lerp(col, LRNeutralInverse(col), screenMatch);
+    col = lerp(col, LRNeutralInverse(col), screenMatch);
+    if (_LuluRiverLit > 0.001)
+    {
+        float3 r = lerp(lit, air, amount * _RiverAirB.x);
+        r = LRDepth(r, dist);                     // (RiverLife scales the depth down in real light)
+        r = LRAir(r, positionWS, 1.0);
+        col = lerp(col, r, _LuluRiverLit);
+    }
+    return col;
 }
 
 #endif

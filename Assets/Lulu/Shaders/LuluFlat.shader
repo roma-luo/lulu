@@ -44,6 +44,7 @@ Shader "Lulu/Flat"
         _NearFade ("Dissolves nearer than x metres to the eye, solid beyond y (0, 0 = never)", Vector) = (0.8, 2.2, 0, 0)
         _ScreenMatch ("Undo the Neutral tonemapper here (0: PostFX switches it off on the river instead)", Range(0, 1)) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 0
+        _LitKind ("Real light (§11): 0 = stays flat (the fish), 1 = a thin stem / blade (stem numbers), 2 = a petal (flower numbers), 3 = solid (the seed heads)", Float) = 1
     }
     SubShader
     {
@@ -54,7 +55,7 @@ Shader "Lulu/Flat"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseColor, _Tone0, _Tone1, _Tone2, _Tone3, _KeyA, _KeyB, _KeyC, _OutA, _OutB, _OutC, _TipColour, _Toward, _NearFade;
             float _VColour, _ToneCount, _Remap, _TipAmount, _TipFrom, _TipTo, _TipLen, _Bow, _Bow2, _TowardAmount, _AirMax, _ScreenMatch, _Cull;
-            float _DarkK, _DarkStem;
+            float _DarkK, _DarkStem, _LitKind;
         CBUFFER_END
         float4 _LuluMist, _LuluAerial, _LuluAerialSun, _LuluSunDir;
         #include "LuluRiver.hlsl"
@@ -88,12 +89,15 @@ Shader "Lulu/Flat"
             #pragma multi_compile_instancing
             #pragma multi_compile_fog
             #pragma multi_compile_local _ _NEARFADE_ON
+            // (the real light, §11: the sun's cast shadows; the flat paint ignores them)
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #include "LuluRiverLight.hlsl"
 
-            struct Attributes { float4 positionOS : POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 color : COLOR; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings
             {
                 float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float4 color : COLOR; float tip : TEXCOORD1;
-                nointerpolation float tone : TEXCOORD2; float fog : TEXCOORD3;
+                nointerpolation float tone : TEXCOORD2; float fog : TEXCOORD3; float3 normalWS : TEXCOORD4;
             };
 
             Varyings vert (Attributes v)
@@ -106,10 +110,11 @@ Shader "Lulu/Flat"
                 o.tip = length(v.positionOS.xyz) / max(_TipLen, 1e-3);
                 o.tone = LRhash3(TransformObjectToWorld(float3(0, 0, 0)), 21u);
                 o.fog = ComputeFogFactor(o.positionCS.z);
+                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 return o;
             }
 
-            half4 frag (Varyings i) : SV_Target
+            half4 frag (Varyings i, bool front : SV_IsFrontFace) : SV_Target
             {
                 #if defined(_NEARFADE_ON)
                     LRNearFade(i.positionWS, i.positionCS, _NearFade.x, _NearFade.y);
@@ -135,7 +140,21 @@ Shader "Lulu/Flat"
                     }
                 }
                 col = lerp(col, _Toward.rgb, _TowardAmount);
-                col = LRDark(col, LRDarkAmount(i.positionWS, _DarkK, false, false), _LuluDarkColour.rgb, _DarkStem > 0.5);
+                float3 albedo = col;
+                float darkK = LRDarkAmount(i.positionWS, _DarkK, false, false);
+                col = LRDark(col, darkK, _LuluDarkColour.rgb, _DarkStem > 0.5);
+                // (§11) the real light: the colour above is the albedo; stems and blades and petals are thin sheets
+                // (cycles_kit.thin()), the seed heads solid; the fish (_LitKind 0) stay as they are
+                if (_LuluRiverLit > 0.001 && _LitKind > 0.5)
+                {
+                    float3 n = LRFaceEye(i.normalWS, i.positionWS);
+                    float3 lit;
+                    if (_LitKind > 2.5) lit = LRSolid(albedo * _RiverSolidA.y, n, i.positionWS, _RiverOwn.w);
+                    else if (_LitKind > 1.5) lit = LRThin(albedo, n, i.positionWS, _RiverFlowerA, _RiverFlowerTint.rgb, _RiverFlowerPassTint.rgb, 0.0, _RiverOwn.z);
+                    else lit = LRThin(albedo, n, i.positionWS, _RiverStemA, _RiverLeafTint.rgb, _RiverLeafPassTint.rgb, 0.0, _RiverOwn.y);
+                    lit = LRDark(lit, darkK, _LuluDarkColour.rgb, _DarkStem > 0.5);
+                    col = lerp(col, lit, _LuluRiverLit);
+                }
                 col = LRFinish(col, i.positionWS, _AirMax, _ScreenMatch);
                 col = MixFog(col, i.fog);
                 return half4(col, 1);

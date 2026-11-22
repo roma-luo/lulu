@@ -84,6 +84,7 @@ Shader "Lulu/RiverGround"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "LuluRiverLight.hlsl"
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv2 : TEXCOORD1; };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 normalWS : TEXCOORD1; float fog : TEXCOORD2; float shore : TEXCOORD3; };
@@ -256,7 +257,15 @@ Shader "Lulu/RiverGround"
                     bank = lerp(bank, _UnderColour.rgb, LRramp(h, -0.02, -0.18));
                     float3 painted = lerp(bank * max(lightCol, shade) * lerp(1.0, lit, 0.5), bank, _Unlit);
                     // the dark under the leaves above (§9, DARK_GROUND)
-                    painted = LRDark(painted, LRDarkAmount(i.positionWS, _LuluDarkD.x, false, false), _LuluDarkColour.rgb, false);
+                    float darkG = LRDarkAmount(i.positionWS, _LuluDarkD.x, false, false);
+                    painted = LRDark(painted, darkG, _LuluDarkColour.rgb, false);
+                    // (§11) the real light: the painted bank is the albedo of a diffuse ground (cycles_kit.solid())
+                    if (_LuluRiverLit > 0.001)
+                    {
+                        float3 real = LRSolid(bank * _RiverSolidA.x, n, i.positionWS, _RiverOwn.w);
+                        real = LRDark(real, darkG, _LuluDarkColour.rgb, false);
+                        painted = lerp(painted, real, _LuluRiverLit);
+                    }
                     col = lerp(col, painted, _Painted);
                 }
 
@@ -265,9 +274,17 @@ Shader "Lulu/RiverGround"
                 float amount = min(1.0 - exp(-max(dist - _LuluMist.w, 0.0) * _LuluAerial.a), _AirMax);
                 float towardsSun = saturate(dot(toSurface / max(dist, 1e-4), normalize(_LuluSunDir.xyz)));
                 float3 air = lerp(_LuluAerial.rgb, _LuluAerialSun.rgb, pow(towardsSun, 5.0) * _LuluAerialSun.a);
+                float3 preAir = col;
                 col = lerp(col, air, amount);
                 col = lerp(col, LRDepth(col, dist), _Painted);
                 col = lerp(col, LRNeutralInverse(col), _ScreenMatch * _Painted);
+                // (§11) real light: the Blender stream's air instead (LRFinish's rule)
+                if (_LuluRiverLit > 0.001 && _Painted > 0.001)
+                {
+                    float3 r = lerp(preAir, air, amount * _RiverAirB.x);
+                    r = LRAir(LRDepth(r, dist), i.positionWS, 1.0);
+                    col = lerp(col, r, _LuluRiverLit * _Painted);
+                }
                 col = MixFog(col, i.fog);
                 return half4(col, 1);
             }

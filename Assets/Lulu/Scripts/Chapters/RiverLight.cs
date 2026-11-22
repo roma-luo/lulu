@@ -1,0 +1,429 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace Lulu
+{
+    /// <summary>
+    /// The stream's real light (Docs/RIVER_PORT_PLAN.md §11, 2026-11-22). Roma: the stream's shapes, assets, layout and flow
+    /// stay; its rendering, colour and light go the way of chapter 1 (PAINTERLY_RECIPE §9): a real sun with lit and shaded
+    /// sides, cast shadows, light through the leaves, air. The numbers are the Blender stream's (scene_underwater.py --stream:
+    /// STREAM over its LOOK block; cycles_kit.py thin() / solid() / fog()), which Roma passed for Unity.
+    ///
+    /// What this does, every LateUpdate (after TimeOfDay has set the hour), mixed in by `Lit` (0..1, faded over `fade`
+    /// seconds in and out of the river chapter; 0 = the flat paint, exactly as before):
+    ///   · the river shaders' globals (_LuluRiverLit and _River*: LuluRiver.hlsl, LuluRiverLight.hlsl);
+    ///   · TimeOfDay's one sun (Boot's, CLAUDE.md §4: nothing is added, it is steered the way the chapter 1 director steers it)
+    ///     turned to the stream's sun, with its URP shadows on: the leaves' shadows fall on the water, the bank and the boat;
+    ///   · a Volume of its own (no tonemapping, no bloom, the exposure; as chapter 1, RECIPE 9.7), PostFX's base vignette,
+    ///     the brush radius, the sky the camera sees, the old toon shader's shadow colour (Lulu, the boat).
+    /// RiverLife reads `Lit` and the shadow / hero / darks numbers below.
+    ///
+    /// Tuning without a new build: Lulu.exe -river-tune "&lt;absolute path&gt;.json" (a flat JSON object, // comments allowed;
+    /// the default file is Tools/river/river_tune.json). The file is read at start and again whenever it changes on disk
+    /// (looked at once a second), so a running game can be tuned. -river-tune-dump "&lt;path&gt;" writes every name and value.
+    /// -river-light flat|real overrides `realLight`.
+    /// </summary>
+    public class RiverLight : MonoBehaviour
+    {
+        public static RiverLight Current;
+        /// <summary>0 = the flat paint, 1 = the real light (eased). 0 when no river is loaded.</summary>
+        public static float Lit => Current != null ? Current.lit : 0f;
+        /// <summary>The switch itself (not eased): the real light is chosen.</summary>
+        public static bool RealOn => Current != null && Current.F("realLight") > 0.5f;
+
+        float lit;
+        string tunePath; System.DateTime tuneStamp; float nextLook;
+        readonly Dictionary<string, float[]> P = new Dictionary<string, float[]>();
+        readonly HashSet<string> overridden = new HashSet<string>();
+        Volume vol; Tonemapping tone; Bloom bloomFx; ColorAdjustments color;
+        float savedShadowDistance = -1f, savedVignette = -1f;
+
+        // ---------------------------------------------------------------- the defaults (the Blender stream)
+        // Colours are as on screen (sRGB), like the LOOK block; they are made linear here. Cycles' sun of strength S lights a
+        // white diffuse face square to it to S / pi: that division is done here (sun.strength stays Blender's number).
+        static readonly (string name, float[] v, string what)[] Defaults =
+        {
+            ("realLight", new[] { 1f }, "1 = the real light, 0 = the flat paint (as before)"),
+            ("fade", new[] { 1.5f }, "seconds the switch takes in and out of the river chapter"),
+            // the sun
+            ("sun.elevation", new[] { 40f }, "degrees above the horizon (STREAM SUN_ELEV)"),
+            ("sun.azimuth", new[] { 25f }, "degrees from the way the boat goes (+z) towards +x (STREAM SUN_AZ: from +y towards +x)"),
+            ("sun.strength", new[] { 4.5f }, "Cycles W/m2 (SUN_STRENGTH); the shaders get strength / pi"),
+            ("sun.colour", new[] { 1.0f, 0.95f, 0.80f }, "sRGB (SUN_COLOUR)"),
+            ("sun.plant_k", new[] { 1f }, "x the sun on the river's own shaders (leaves, stems, petals, bank, water)"),
+            ("sun.unity_k", new[] { 1f }, "x the URP light (intensity = strength / pi x this): Lulu, the boat, the dog (Lulu/Toon)"),
+            // the sky as light
+            ("sky.top", new[] { 0.50f, 0.72f, 0.95f }, "sRGB, the sky overhead (DESC_SKY_TOP)"),
+            ("sky.horizon", new[] { 0.80f, 0.90f, 0.95f }, "sRGB, at the horizon (DESC_SKY_HORIZON)"),
+            ("sky.light", new[] { 1.2f }, "how strongly the sky lights things (STREAM DESC_SKY_LIGHT)"),
+            ("sky.up_mix", new[] { 0.6f }, "a face looking up sees this much top against horizon"),
+            ("sky.ground", new[] { 0.30f, 0.50f, 0.45f }, "sRGB, the light from below (water and bank bounce)"),
+            ("sky.ground_light", new[] { 0.35f }, "its strength"),
+            ("sky.cover_on", new[] { 1f }, "1 = the sky's light is taken away under the leaves (from the darks' map: the highest leaf over a spot)"),
+            ("sky.cover", new[] { 0.3f }, "share of the sky's light left under a leaf (Cycles' roof does this by itself)"),
+            ("sky.cover_tint", new[] { 0.55f, 0.85f, 0.75f }, "sRGB, the colour of what is left (sky through leaves; STREAM LEAF_SHADOW_TINT is blue-green)"),
+            ("sky.cover_margin", new[] { 0.45f }, "m a leaf must be over a point before it counts"),
+            ("sky.cover_soft", new[] { 0.6f }, "m over which it comes in"),
+            ("sky.seen_on", new[] { 1f }, "1 = the sky the camera sees is set to the two below (0 = TimeOfDay's)"),
+            ("sky.seen_top", new[] { 0.50f, 0.72f, 0.95f }, "sRGB, the seen sky overhead"),
+            ("sky.seen_horizon", new[] { 0.80f, 0.90f, 0.95f }, "sRGB, at the horizon"),
+            // shadows
+            ("shadow.strength", new[] { 1f }, "how much the cast shadows count on the river's shaders (0 none .. 1)"),
+            ("shadow.offset", new[] { 0.06f }, "m the shadow lookup moves out of a sheet on its sunny side (no self shadow)"),
+            ("shadow.along", new[] { 0.02f }, "m it moves along the sun's direction"),
+            ("shadow.range", new[] { 45f }, "m along the river round the camera within which leaves cast shadows"),
+            ("shadow.near", new[] { 1f }, "NEAR leaves cast (1/0)"), ("shadow.low", new[] { 1f }, "LOW leaves cast"),
+            ("shadow.mid", new[] { 1f }, "MID leaves (and the roof) cast"), ("shadow.tall", new[] { 1f }, "TALL leaves cast"),
+            ("shadow.far", new[] { 0f }, "FAR leaves cast"), ("shadow.old", new[] { 1f }, "the old hanging leaves cast"),
+            ("shadow.pad", new[] { 0f }, "the pads cast"),
+            ("shadow.stems", new[] { 0f }, "the leaves' stems cast"), ("shadow.heads", new[] { 0f }, "flowers, buds, seed heads and their stems cast"),
+            ("shadow.distance", new[] { 90f }, "URP shadow distance in m while on the river (0 = leave the project's)"),
+            // thin sheets (cycles_kit.thin(): diffuse + translucent; a share of the light passes on shadow rays, tinted)
+            ("leaf.trans", new[] { 0.72f }, "LEAF_TRANS: share of the light through a leaf against what it reflects"),
+            ("leaf.mix", new[] { 0.35f }, "STREAM LEAF_TRANS_MIX: how far the light through goes from the leaf's colour to leaf.tint"),
+            ("leaf.gain", new[] { 1.5f }, "LEAF_TRANS_GAIN: brightness of the light through"),
+            ("leaf.tint", new[] { 0.80f, 0.92f, 0.22f }, "sRGB, LEAF_TRANS_TINT"),
+            ("leaf.pass", new[] { 0.15f }, "LEAF_SHADOW_PASS: share of the sun a leaf's shadow lets through"),
+            ("leaf.pass_tint", new[] { 0.40f, 0.85f, 0.70f }, "sRGB, STREAM LEAF_SHADOW_TINT: its colour"),
+            ("leaf.own", new[] { 0f }, "share of the leaf's painted colour shown unlit (0 = Blender)"),
+            ("leaf.veins", new[] { 18f }, "LEAF_VEINS"), ("leaf.vein_dark", new[] { 0.55f }, "LEAF_VEIN_DARK (0 = none)"),
+            ("leaf.vein_width", new[] { 0.06f }, "LEAF_VEIN_WIDTH"),
+            ("stem.trans", new[] { 0.45f }, "STEM_TRANS (the leaves' tint, mix and gain; stem.mix / stem.gain to differ)"),
+            ("stem.mix", new[] { 0.35f }, "as leaf.mix"), ("stem.gain", new[] { 1.5f }, "as leaf.gain"),
+            ("stem.pass", new[] { 0.075f }, "LEAF_SHADOW_PASS x 0.5"), ("stem.own", new[] { 0f }, "unlit share"),
+            ("flower.trans", new[] { 0.80f }, "FLOWER_TRANS"), ("flower.mix", new[] { 0.5f }, "FLOWER_TRANS_MIX"),
+            ("flower.gain", new[] { 1.6f }, "STREAM FLOWER_TRANS_GAIN"), ("flower.tint", new[] { 1.0f, 0.66f, 0.70f }, "sRGB, STREAM FLOWER_TRANS_TINT"),
+            ("flower.pass", new[] { 0.55f }, "FLOWER_SHADOW_PASS"), ("flower.pass_tint", new[] { 1.0f, 0.55f, 0.55f }, "sRGB, FLOWER_SHADOW_TINT"),
+            ("flower.own", new[] { 0f }, "unlit share"),
+            ("bank.albedo_k", new[] { 1f }, "x the painted bank's colour as albedo"), ("bank.own", new[] { 0f }, "unlit share of bank (and seed heads)"),
+            ("seed.albedo_k", new[] { 1f }, "x the seed heads' colour"),
+            // air
+            ("air.amount", new[] { 0.45f }, "STREAM AIR"), ("air.start", new[] { 7f }, "AIR_START m"), ("air.dist", new[] { 22f }, "AIR_DIST m"),
+            ("air.colour", new[] { 0.72f, 0.92f, 0.66f }, "sRGB, AIR_COLOUR (high up)"), ("air.low", new[] { 0.20f, 0.46f, 0.44f }, "sRGB, STREAM AIR_LOW (at the water)"),
+            ("air.low_top", new[] { 3f }, "AIR_LOW_TOP m over the water"),
+            ("air.old_k", new[] { 0f }, "how much of the old canopy air (TimeOfDay) is kept on top (0 = none)"),
+            ("air.water_k", new[] { 1f }, "the water's share of the air"),
+            // water
+            ("water.matte", new[] { 0.3f }, "STREAM DESC_WATER_SCATTER: share of matte murk lit by sun and sky"),
+            ("water.murk", new[] { 0.45f, 0.74f, 0.70f }, "sRGB, STREAM DESC_WATER_MURK"),
+            ("water.shadow", new[] { 0.55f }, "the painted water's brightness in a leaf's full shadow"),
+            ("water.cover", new[] { 0.8f }, "... under the roof"),
+            ("water.tint", new[] { 1f, 1f, 1f }, "sRGB, x the painted water in real light"),
+            // the boat and the crew (Lulu/Toon: _Hero = share of own colour unlit)
+            ("boat.own", new[] { 0.4f }, "BOAT_OWN: the boat's (and oars') own colour unlit"),
+            ("lulu.own", new[] { 0f }, "Lulu's"), ("dog.own", new[] { 0f }, "the dog's"),
+            ("toon.shade_on", new[] { 1f }, "1 = the toon shader's shadow colour is set to toon.shade"),
+            ("toon.shade", new[] { 0.42f, 0.55f, 0.55f }, "sRGB (passed as TimeOfDay passes it)"),
+            // the painted darks of the flat river, in real light
+            ("dark.keep", new[] { 0f }, "how much of the painted darks under the leaves stays (0: real shadows instead)"),
+            ("depth.keep", new[] { 0f }, "how much of the flat river's dark far colour (LIGHT_DEPTH) stays (0: the air instead)"),
+            // post
+            ("post.exposure", new[] { 0.15f }, "stops (BOATCAM_EXPOSURE)"),
+            ("post.tonemap", new[] { 0f }, "0 none (Blender Standard), 1 Neutral, 2 ACES"),
+            ("post.bloom", new[] { 0f }, "bloom intensity"),
+            ("post.vignette", new[] { 0f }, "PostFX's base vignette while on the river (the calibration close-up adds its own)"),
+            ("post.kuwahara_radius", new[] { 2.4f }, "brush radius, px at 1080 rows (Blender KUWAHARA 2 px at 1600 wide); 0 = leave TimeOfDay's"),
+        };
+
+        /// <summary>Lulu/Flat _LitKind per river material (also written into the assets by RiverLook.Setup).</summary>
+        public static readonly (string mat, float kind)[] LitKinds =
+        {
+            ("flower", 2f), ("bud", 2f), ("seed", 3f), ("fish_0", 0f), ("fish_1", 0f), ("fish_2", 0f), ("fish_3", 0f),
+            ("stem", 1f), ("stem_dark", 1f), ("stem_old", 1f), ("grass", 1f), ("cattail", 1f),
+            ("thicket_0", 1f), ("thicket_1", 1f), ("thicket_2", 1f), ("thicket_cattail", 1f),
+        };
+
+        // ---------------------------------------------------------------- reading
+        public float F(string name) => P.TryGetValue(name, out var v) && v.Length > 0 ? v[0] : 0f;
+        Color Srgb(string name) { var v = P.TryGetValue(name, out var a) ? a : null; return v != null && v.Length >= 3 ? new Color(v[0], v[1], v[2], 1f) : Color.white; }
+        Color Lin(string name) => Srgb(name).linear;
+
+        void ResetDefaults()
+        {
+            P.Clear(); overridden.Clear();
+            foreach (var d in Defaults) P[d.name] = (float[])d.v.Clone();
+        }
+
+        static string ArgOf(string name)
+        {
+            var a = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < a.Length - 1; i++) if (a[i] == name) return a[i + 1];
+            return null;
+        }
+
+        void Awake()
+        {
+            Current = this;
+            ResetDefaults();
+            tunePath = ArgOf("-river-tune");
+            ReadTune(true);
+            ApplyArgs();
+            SetMaterialKinds();
+            MakeVolume();
+            string dump = ArgOf("-river-tune-dump");
+            if (!string.IsNullOrEmpty(dump)) Dump(dump);
+        }
+
+        void ApplyArgs()
+        {
+            string mode = ArgOf("-river-light");
+            if (mode == "flat") P["realLight"] = new[] { 0f };
+            else if (mode == "real") P["realLight"] = new[] { 1f };
+        }
+
+        void ReadTune(bool first)
+        {
+            if (string.IsNullOrEmpty(tunePath)) return;
+            if (!File.Exists(tunePath)) { if (first) Debug.LogWarning($"[Lulu] RiverLight: no tune file at {tunePath}"); return; }
+            try
+            {
+                tuneStamp = File.GetLastWriteTimeUtc(tunePath);
+                var parsed = ParseFlatJson(File.ReadAllText(tunePath));
+                ResetDefaults();
+                int n = 0;
+                foreach (var kv in parsed)
+                {
+                    if (!P.ContainsKey(kv.Key)) { Debug.LogWarning($"[Lulu] RiverLight: unknown name in the tune file: {kv.Key}"); continue; }
+                    P[kv.Key] = kv.Value; overridden.Add(kv.Key); n++;
+                }
+                ApplyArgs();
+                Debug.Log($"[Lulu] RiverLight: {(first ? "read" : "re-read")} {n} values from {tunePath}; realLight {F("realLight")}");
+            }
+            catch (System.Exception e) { Debug.LogWarning($"[Lulu] RiverLight: could not read {tunePath}: {e.Message}"); }
+        }
+
+        void Dump(string path)
+        {
+            var sb = new StringBuilder();
+            sb.Append("// RiverLight: every name, its value now (* = from the tune file), what it does\n");
+            foreach (var d in Defaults)
+            {
+                var v = P[d.name];
+                sb.Append(overridden.Contains(d.name) ? "* " : "  ").Append(d.name).Append(" = ");
+                for (int i = 0; i < v.Length; i++) sb.Append(i > 0 ? ", " : "").Append(v[i].ToString("0.###", CultureInfo.InvariantCulture));
+                sb.Append("    // ").Append(d.what).Append('\n');
+            }
+            try { File.WriteAllText(path, sb.ToString()); Debug.Log($"[Lulu] RiverLight: dumped the names to {path}"); }
+            catch (System.Exception e) { Debug.LogWarning($"[Lulu] RiverLight: could not write {path}: {e.Message}"); }
+        }
+
+        /// <summary>A flat JSON object of numbers, arrays of numbers and true / false; // and /* */ comments allowed.</summary>
+        static Dictionary<string, float[]> ParseFlatJson(string s)
+        {
+            var sb = new StringBuilder(s.Length);
+            bool inStr = false;
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (inStr) { sb.Append(c); if (c == '"' && s[i - 1] != '\\') inStr = false; continue; }
+                if (c == '"') { inStr = true; sb.Append(c); continue; }
+                if (c == '/' && i + 1 < s.Length && s[i + 1] == '/') { while (i < s.Length && s[i] != '\n') i++; continue; }
+                if (c == '/' && i + 1 < s.Length && s[i + 1] == '*') { i += 2; while (i + 1 < s.Length && !(s[i] == '*' && s[i + 1] == '/')) i++; i++; continue; }
+                sb.Append(c);
+            }
+            string t = sb.ToString();
+            var outp = new Dictionary<string, float[]>();
+            int p = t.IndexOf('{');
+            if (p < 0) throw new System.FormatException("no {");
+            p++;
+            while (true)
+            {
+                int q = t.IndexOf('"', p);
+                if (q < 0) break;
+                int q2 = t.IndexOf('"', q + 1);
+                string key = t.Substring(q + 1, q2 - q - 1);
+                int colon = t.IndexOf(':', q2);
+                int v0 = colon + 1;
+                while (v0 < t.Length && char.IsWhiteSpace(t[v0])) v0++;
+                var vals = new List<float>();
+                int end;
+                if (t[v0] == '[')
+                {
+                    end = t.IndexOf(']', v0);
+                    foreach (var part in t.Substring(v0 + 1, end - v0 - 1).Split(','))
+                        if (part.Trim().Length > 0) vals.Add(Num(part));
+                    end++;
+                }
+                else
+                {
+                    end = v0;
+                    while (end < t.Length && t[end] != ',' && t[end] != '}') end++;
+                    vals.Add(Num(t.Substring(v0, end - v0)));
+                }
+                outp[key] = vals.ToArray();
+                p = end;
+            }
+            return outp;
+        }
+
+        static float Num(string x)
+        {
+            x = x.Trim();
+            if (x == "true") return 1f;
+            if (x == "false") return 0f;
+            return float.Parse(x, NumberStyles.Float, CultureInfo.InvariantCulture);
+        }
+
+        // ---------------------------------------------------------------- the materials' kind (Lulu/Flat _LitKind)
+        public static void SetMaterialKinds()
+        {
+            foreach (var (mat, kind) in LitKinds)
+            {
+                var m = Resources.Load<Material>("Materials/River/" + mat);
+                if (m != null && m.HasProperty("_LitKind")) m.SetFloat("_LitKind", kind);
+            }
+        }
+
+        void MakeVolume()
+        {
+            var go = new GameObject("RiverLightVolume");
+            go.transform.SetParent(transform, false);
+            vol = go.AddComponent<Volume>();
+            vol.isGlobal = true; vol.priority = 60; vol.weight = 0f;
+            var p = ScriptableObject.CreateInstance<VolumeProfile>();
+            tone = p.Add<Tonemapping>(true);
+            bloomFx = p.Add<Bloom>(true);
+            color = p.Add<ColorAdjustments>(false);
+            color.postExposure.overrideState = true;
+            vol.sharedProfile = p;
+        }
+
+        // ---------------------------------------------------------------- every frame
+        static readonly int LitId = Shader.PropertyToID("_LuluRiverLit"), SunDirId = Shader.PropertyToID("_RiverSunDir"),
+            SunColId = Shader.PropertyToID("_RiverSunCol"), SkyUpId = Shader.PropertyToID("_RiverSkyUp"), SkySideId = Shader.PropertyToID("_RiverSkySide"),
+            SkyDownId = Shader.PropertyToID("_RiverSkyDown"), SkyCoverId = Shader.PropertyToID("_RiverSkyCover"), SkyCoverTintId = Shader.PropertyToID("_RiverSkyCoverTint"),
+            AirAId = Shader.PropertyToID("_RiverAirA"), AirColId = Shader.PropertyToID("_RiverAirCol"), AirLowId = Shader.PropertyToID("_RiverAirLow"),
+            AirBId = Shader.PropertyToID("_RiverAirB"), ShadowKId = Shader.PropertyToID("_RiverShadowK"),
+            LeafAId = Shader.PropertyToID("_RiverLeafA"), LeafTintId = Shader.PropertyToID("_RiverLeafTint"), LeafPassId = Shader.PropertyToID("_RiverLeafPassTint"),
+            StemAId = Shader.PropertyToID("_RiverStemA"), FlowerAId = Shader.PropertyToID("_RiverFlowerA"), FlowerTintId = Shader.PropertyToID("_RiverFlowerTint"),
+            FlowerPassId = Shader.PropertyToID("_RiverFlowerPassTint"), VeinsId = Shader.PropertyToID("_RiverVeins"), OwnId = Shader.PropertyToID("_RiverOwn"),
+            SolidAId = Shader.PropertyToID("_RiverSolidA"), WaterAId = Shader.PropertyToID("_RiverWaterA"), WaterMurkId = Shader.PropertyToID("_RiverWaterMurk"),
+            WaterTintId = Shader.PropertyToID("_RiverWaterTint"), ShadeId = Shader.PropertyToID("_LuluShadeColor"),
+            RadiusId = Shader.PropertyToID("_LuluPainterlyRadius");
+
+        static Vector4 V(Color c, float w = 0f) => new Vector4(c.r, c.g, c.b, w);
+
+        /// <summary>Towards the sun, world (Unity: y up, +z the way the boat goes).</summary>
+        public Vector3 ToSun()
+        {
+            float e = F("sun.elevation") * Mathf.Deg2Rad, a = F("sun.azimuth") * Mathf.Deg2Rad;
+            return new Vector3(Mathf.Sin(a) * Mathf.Cos(e), Mathf.Sin(e), Mathf.Cos(a) * Mathf.Cos(e)).normalized;
+        }
+
+        void LateUpdate()
+        {
+            if (!string.IsNullOrEmpty(tunePath) && Time.unscaledTime > nextLook)
+            {
+                nextLook = Time.unscaledTime + 1f;
+                if (File.Exists(tunePath) && File.GetLastWriteTimeUtc(tunePath) != tuneStamp) ReadTune(false);
+            }
+            var g = Game.I;
+            float target = F("realLight") > 0.5f && g != null && g.chapter == Chapter.River ? 1f : 0f;
+            lit = Mathf.MoveTowards(lit, target, Time.unscaledDeltaTime / Mathf.Max(F("fade"), 0.01f));
+            Shader.SetGlobalFloat(LitId, lit);
+            vol.weight = lit;
+            if (lit <= 0f) { RestoreShared(); return; }
+
+            Vector3 toSun = ToSun();
+            float S = F("sun.strength");
+            Shader.SetGlobalVector(SunDirId, new Vector4(toSun.x, toSun.y, toSun.z, 0f));
+            Shader.SetGlobalVector(SunColId, V(Lin("sun.colour") * (S / Mathf.PI * F("sun.plant_k"))));
+            // the sky as light (linear): up / sideways / down
+            Color top = Lin("sky.top"), hor = Lin("sky.horizon"), ground = Lin("sky.ground");
+            float sl = F("sky.light"), gl = F("sky.ground_light");
+            Shader.SetGlobalVector(SkyUpId, V(Color.Lerp(hor, top, F("sky.up_mix")) * sl));
+            Shader.SetGlobalVector(SkySideId, V(hor * (sl * 0.5f) + ground * (gl * 0.5f)));
+            Shader.SetGlobalVector(SkyDownId, V(ground * gl));
+            Shader.SetGlobalVector(SkyCoverId, new Vector4(F("sky.cover"), F("sky.cover_margin"), F("sky.cover_soft"), F("sky.cover_on")));
+            Shader.SetGlobalVector(SkyCoverTintId, V(Lin("sky.cover_tint")));
+            Shader.SetGlobalVector(AirAId, new Vector4(F("air.amount"), F("air.start"), F("air.dist"), F("air.low_top")));
+            Shader.SetGlobalVector(AirColId, V(Lin("air.colour")));
+            Shader.SetGlobalVector(AirLowId, V(Lin("air.low")));
+            Shader.SetGlobalVector(AirBId, new Vector4(F("air.old_k"), F("air.water_k"), 0f, 0f));
+            Shader.SetGlobalVector(ShadowKId, new Vector4(F("shadow.strength"), F("shadow.offset"), F("shadow.along"), 0f));
+            Shader.SetGlobalVector(LeafAId, new Vector4(F("leaf.trans"), F("leaf.mix"), F("leaf.gain"), F("leaf.pass")));
+            Shader.SetGlobalVector(LeafTintId, V(Lin("leaf.tint")));
+            Shader.SetGlobalVector(LeafPassId, V(Lin("leaf.pass_tint")));
+            Shader.SetGlobalVector(StemAId, new Vector4(F("stem.trans"), F("stem.mix"), F("stem.gain"), F("stem.pass")));
+            Shader.SetGlobalVector(FlowerAId, new Vector4(F("flower.trans"), F("flower.mix"), F("flower.gain"), F("flower.pass")));
+            Shader.SetGlobalVector(FlowerTintId, V(Lin("flower.tint")));
+            Shader.SetGlobalVector(FlowerPassId, V(Lin("flower.pass_tint")));
+            Shader.SetGlobalVector(VeinsId, new Vector4(F("leaf.veins"), F("leaf.vein_dark"), F("leaf.vein_width"), 0f));
+            Shader.SetGlobalVector(OwnId, new Vector4(F("leaf.own"), F("stem.own"), F("flower.own"), F("bank.own")));
+            Shader.SetGlobalVector(SolidAId, new Vector4(F("bank.albedo_k"), F("seed.albedo_k"), 0f, 0f));
+            Shader.SetGlobalVector(WaterAId, new Vector4(F("water.matte"), F("water.shadow"), F("water.cover"), 0f));
+            Shader.SetGlobalVector(WaterMurkId, V(Lin("water.murk")));
+            Shader.SetGlobalVector(WaterTintId, V(Lin("water.tint")));
+
+            // TimeOfDay's sun, turned to the stream's (TimeOfDay set it this frame in Update; this is after it)
+            var sun = g != null && g.timeOfDay != null ? g.timeOfDay.sun : RenderSettings.sun;
+            if (sun != null)
+            {
+                sun.transform.rotation = Quaternion.Slerp(sun.transform.rotation, Quaternion.LookRotation(-toSun), lit);
+                sun.color = Color.Lerp(sun.color, Srgb("sun.colour"), lit);
+                sun.intensity = Mathf.Lerp(sun.intensity, S / Mathf.PI * F("sun.unity_k"), lit);
+                if (sun.shadows == LightShadows.None) sun.shadows = LightShadows.Hard;
+                sun.shadowStrength = Mathf.Lerp(sun.shadowStrength, 1f, lit);
+            }
+            var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (asset != null && F("shadow.distance") > 0f)
+            {
+                if (savedShadowDistance < 0f) savedShadowDistance = asset.shadowDistance;
+                asset.shadowDistance = Mathf.Lerp(savedShadowDistance, F("shadow.distance"), lit);
+            }
+            // post: as chapter 1 (RECIPE 9.7)
+            int tm = (int)F("post.tonemap");
+            tone.mode.Override(tm == 1 ? TonemappingMode.Neutral : tm == 2 ? TonemappingMode.ACES : TonemappingMode.None);
+            bloomFx.intensity.Override(F("post.bloom"));
+            color.postExposure.Override(F("post.exposure"));
+            if (PostFX.I != null)
+            {
+                if (savedVignette < 0f) savedVignette = PostFX.I.vignetteBase;
+                PostFX.I.vignetteBase = Mathf.Lerp(savedVignette, F("post.vignette"), lit);
+            }
+            if (F("post.kuwahara_radius") > 0f)
+            {
+                float r = Shader.GetGlobalFloat(RadiusId);
+                Shader.SetGlobalFloat(RadiusId, Mathf.Lerp(r, F("post.kuwahara_radius"), lit));
+            }
+            // the sky the camera sees
+            var sky = RenderSettings.skybox;
+            if (F("sky.seen_on") > 0.5f && sky != null && sky.HasProperty("_Horizon"))
+            {
+                sky.SetColor("_Horizon", Color.Lerp(sky.GetColor("_Horizon"), Srgb("sky.seen_horizon"), lit));
+                if (sky.HasProperty("_Zenith")) sky.SetColor("_Zenith", Color.Lerp(sky.GetColor("_Zenith"), Srgb("sky.seen_top"), lit));
+                var cam = Camera.main;
+                if (cam != null) cam.backgroundColor = Color.Lerp(cam.backgroundColor, Srgb("sky.seen_horizon"), lit);
+            }
+            // the old toon shader's shadow colour (Lulu, the boat, the dog), passed as TimeOfDay passes it
+            if (F("toon.shade_on") > 0.5f)
+                Shader.SetGlobalColor(ShadeId, Color.Lerp(Shader.GetGlobalColor(ShadeId), Srgb("toon.shade"), lit));
+        }
+
+        void RestoreShared()
+        {
+            var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (asset != null && savedShadowDistance >= 0f) { asset.shadowDistance = savedShadowDistance; savedShadowDistance = -1f; }
+            if (PostFX.I != null && savedVignette >= 0f) { PostFX.I.vignetteBase = savedVignette; savedVignette = -1f; }
+        }
+
+        void OnDisable()
+        {
+            lit = 0f;
+            Shader.SetGlobalFloat(LitId, 0f);
+            if (vol != null) vol.weight = 0f;
+            RestoreShared();
+        }
+
+        void OnDestroy()
+        {
+            if (Current == this) Current = null;
+            if (vol != null && vol.sharedProfile != null) Destroy(vol.sharedProfile);
+        }
+    }
+}

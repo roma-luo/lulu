@@ -82,6 +82,15 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
   - 我看到的不足：鱼是僵直的（没有摆尾的弯）；低、近机位里鱼小而淡；两群交叉时方向相反有点乱；**水下仰看那几帧里的鱼还是原来的深色剪影，没换**；游戏里要会游的真鱼（减面、FBX、Prefab、群游）没做。
   - 花费（会话 D 累计）：出图约 0.4 美元（估），Tripo 60 点。都在报过的数里（≤ 4 美元、≤ 120 点）。
 - **（11-22）Roma：鱼「好多了；我觉得这个阶段可以进unity了，开始吧」。溪流进 Unity 开始。** 我定的分段（一次只做一段，每段过了自评再给他）：**U1 换光**（叶、茎、花、浮叶、船、水、空气，形和摆放不动；做一个不用重新出包就能调的覆盖文件）→ **U2 岸的起伏** → **U3 真的鱼**（减面、FBX、Prefab、群游）→ **U4 落水段**（河道挖深、水下、游泳、演出、接第一章；依赖同事的动作和会话 B 的草甸抬高）。目标图：`Docs/shots/river/compare_20261122.jpg` 下排、`current_boatlight.png`、`current_fish.png`；Blender 的参数是 `scene_underwater.py` 的 `STREAM` 字典和 `cycles_kit.py`。**U1 已派给 Opus 子 agent（在跑，用 Unity）**：这期间主会话不起 Blender、不出包。它交回后我自己看截图、调参数。
+- **（11-22）U1 换光做完，已给 Roma 看、已提交推送，等他回。** 图：`Docs/shots/river/compare_20261122_game.jpg`（左上 Blender 目标，其余三张游戏）、`current_game_rowing.png`。
+  - 子 agent 搭的（做法、86 个参数的表都在 `Docs/RIVER_PORT_PLAN.md` 第 11 节）：`RiverLight.cs`（读覆盖文件、每帧设全局量、把 `00_Boot` 的同一个太阳在第三章期间转到仰角 40 方位 25、自己的后处理 Volume）、`LuluRiverLight.hlsl`（薄片光照）、`LuluLeaf/Flat/Water/RiverGround` 加真光分支。§4 没碰。旧的平涂一个开关切回（`"realLight": 0` 或 `-river-light flat`）。
+  - **怎么调（不用出包）**：改 `Tools/river/river_tune.json`，然后 `Builds/Lulu/Lulu.exe -autopilot "<绝对路径>/Logs/run_<日期>_river<N>" -autopilot-speed 4 -autopilot-novsync -chapter 3 -autopilot-stop river -river-tune "<绝对路径>/Tools/river/river_tune.json"`，约两分钟，13 张截图。游戏开着时改文件一秒后生效。
+  - 我调的（`river_tune.json` 里现在的值）：`sky.cover` 0.3→0.55、`shadow.strength` 1→0.88、`leaf.pass` 0.15→0.25、`leaf.own` 0→0.10（影子里的叶子原来黑成一团）；花 `flower.mix` 0.5→0.85、`gain` 1.6→1.0、`tint` (1,0.50,0.48)（游戏里花的固有色是淡奶色，照 Blender 的数会爆成白色）；水 `water.matte` 0.3→0.45、`murk` (0.36,0.74,0.72)；曝光 0.15→0.05。
+  - 检查：编译干净、测试 18/18、出包 0 错误、`run_20261122_river5` 走到第四章干净。帧率（子 agent 量的，河段平均）：改前 169，真光 150。
+  - 我看到的不足：近处的大花上明暗是硬的色块（一瓣亮一瓣暗，有条纹）；码头高草逆光很亮、地面偏淡黄；前景浮叶整片在影子里偏暗；水面的颗粒在真光下有点脏。**船上还有小狗**（砍小狗没落实）。倒影里的叶子没有影子，没专门查。
+  - 未提交的遗留：`Assets/Lulu/Animation/Lulu.controller` 被 Unity 重新生成过（366 行，不是这一趟的改动），我没提交它，等确认是不是别的会话的事。
+  - `Logs\` 5.5 GB，超了 5 GB 的线；`clean_logs.py` 清了 79 MB，其余是它保留的 60 个自动通关文件夹（多数是别的会话的），要 Roma 定清不清。
+  - 下一步：他认可后做 U2 岸的起伏。
 - 报的预算（会话 D）：出图 ≤ 4 美元，Tripo ≤ 120 点。
 - 他回了以后的顺序：出一轮 8 张 1K 概念图（出云俯看、水下仰看、花沉、船底）→ Blender 定三张画面 → Unity（落水潭的河道、水下的渲染、游泳、演出、接第一章）。**进 Unity 和出包之前先问 Roma 排队。**
 

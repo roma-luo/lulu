@@ -274,6 +274,14 @@ namespace Lulu.EditorTools
                 }
             }
             DarkLook();
+            // (§11) how each flat material takes the real light (the same table RiverLight sets at run time)
+            foreach (var (mat, kind) in RiverLight.LitKinds)
+            {
+                var m = AssetDatabase.LoadAssetAtPath<Material>($"{Dir}/{mat}.mat");
+                if (m == null || !m.HasProperty("_LitKind")) continue;
+                m.SetFloat("_LitKind", kind);
+                EditorUtility.SetDirty(m);
+            }
             AssetDatabase.SaveAssets();
             Debug.Log("[Lulu] river look: materials written to " + Dir + "; the darks to " + DarkLookPath);
         }

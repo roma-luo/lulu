@@ -513,3 +513,107 @@ LOOK 块里的颜色都是「屏幕上的颜色」。原计划是新着色器最
   190 ms）、音乐厅 231、塔 210、尾声 363。
 - 图：`Logs/previews/round/game_vs_approved.jpg`（左通过版、右 river25）、`Logs/previews/round/game_before_after.jpg`（左 river14、右 river25，
   同样的时刻；t0045 那张两次拍到的不是同一个镜头）、`Logs/previews/round/nearfade_settings.jpg`（近叶的四档，同一帧）。
+
+## 11. 真光（2026-11-22）
+
+Roma 否了溪流的渲染、颜色、光影（不受光的平涂），要第一章那样的真光；形、资产、摆放、流程不动。主管在 Blender（Cycles）里定了「真光的溪流」
+（`Tools/blender/river/scene_underwater.py --stream`：`STREAM` 盖在 LOOK 块上；材质是 `cycles_kit.py` 的 `thin()`、`solid()`、`fog()`），
+Roma 说可以进 Unity。这一节是 U1：把游戏里的溪流换成这套光。岸的起伏（U2）、真的鱼（U3）、落水（U4）不在这一节。
+
+### 11.1 做法
+
+- **总开关是一个全局数 `_LuluRiverLit`**（0 = 平涂，和以前完全一样；1 = 真光；中间混合），不是 shader keyword，包里不会剥掉变体。
+  由 `RiverLight` 每帧设：只在第三章里升到 1（`fade` 1.5 秒进出），别的章、河卸载以后都是 0。
+- **平涂算出来的颜色当 albedo**（Blender 里也是：`cycles_kit.convert()` 拿 `scene_layers` 的平涂色当底色，`DARK=0` 等画出来的暗关掉），
+  再手算光照，不走 URP 的光照（同第一章 `AlpinePlant.hlsl ALThin`）：
+  - 薄片（叶、浮叶、枯叶、茎、草、香蒲、花、花苞）：`(1 − trans) × albedo × (看得见那一面的太阳 + 天光) + trans × (albedo 往 tint 混 mix) × gain × (背面来的太阳 + 背面的天光)`；
+    叶子的透光里有 `LEAF_VEINS` 的深色叶脉。在影子里太阳还剩 `pass × pass_tint`（Cycles 里阴影射线上带颜色的透过）。
+  - 实体（岸、莲蓬）：`albedo × (太阳 + 天光)`，可留 `own` 份不受光的固有色。
+  - 水：平涂的水（倒影、笔触、横纹、颗粒都保留）当作「玻璃」，在叶影里压到 `water.shadow`、在叶顶下压到 `water.cover`；上面盖 `water.matte`
+    份被太阳和天光照的哑光水色 `water.murk`（Blender `DESC_WATER_SCATTER` / `DESC_WATER_MURK`），叶影完整地落在这一份上。`copyDepthMode` 没动。
+  - 鱼（`fish_*`，`_LitKind` 0）不变（U3 的事）。涟漪不变。
+- **落影**：URP 主光阴影（4 级级联，4096，硬阴影：工程没开软阴影）。查找点沿薄片朝太阳的一面挪 `shadow.offset` 米，薄片不自己挡自己。
+  投影的叶层：NEAR、LOW、MID、TALL、枯叶（`shadow.*` 可开关），镜头前后 `shadow.range` 米的桶。
+- **天光被叶顶挡掉**：Cycles 的叶顶自己会挡天光，游戏里没有。用 §9 的暗图（每个点上方最高的叶面）判断头上有没有叶，有就把天光乘
+  `sky.cover × sky.cover_tint`。暗图照画（`dark.keep` 0 时它只给天光用，不再压色）。
+- **空气**：Blender 的 `fog()`：离眼睛 `air.start` 米以外按 `(1 − exp(−(d − start)/dist)) × amount` 混进空气色，空气色从水面的 `air.low`（深青绿）
+  到 `air.low_top` 米高的 `air.colour`（暖黄绿）。在片元里算（`LuluRiver.hlsl LRAir`），不用体积雾。旧的荷叶下空气（TimeOfDay）留 `air.old_k`（默认 0），
+  §9 的远处深色（LIGHT_DEPTH）留 `depth.keep`（默认 0）。
+- **太阳（调查结果）**：全片只有一个太阳，`00_Boot` 的平行光，挂在 `TimeOfDay.sun`。`TimeOfDay.Apply()` 每帧（`Update`）按钟点设它的方向、颜色、强度、
+  `shadowStrength`（第三章钟点目标 0.45）。它本来就有实时阴影（URP 阴影距离 90 米），但河的着色器不受光，以前影子只落在船、Lulu、小狗上（MID/TALL 叶 35 米内投影）。
+  第一章是 `AlpineDirector` 接管（`TimeOfDay.external = true`，自己设太阳，`Release` 时还原）。**这一趟没动 `TimeOfDay`，也没加光**：`RiverLight` 在 `LateUpdate`
+  （TimeOfDay 的 `Update` 之后、渲染之前）把同一个太阳转到溪流的方向（仰角 40°，方位从前进方向 +z 往 +x 偏 25°），按 `Lit` 混合；`Lit` 回到 0 后 TimeOfDay
+  下一帧自己设回去。§4 没碰。
+- **后处理**（照第一章，RECIPE 9.7）：`RiverLight` 自己的 Volume（priority 60，权重 = `Lit`）：不做色调映射、泛光 0、曝光 +0.15 档（`BOATCAM_EXPOSURE`）。
+  暗角不在 Volume 里盖（会盖掉调音特写的暗角），而是把 `PostFX.vignetteBase` 在河上降到 `post.vignette`（默认 0），离开时还原。厚涂半径 `post.kuwahara_radius` 2.4
+  （Blender 1600 宽上 2 px）。看得见的天换成 Blender 的浅蓝（`sky.seen_*`）。原来河上已经关色调映射（`PostFX.riverPaint`）、泛光阈值 8，这些没动。
+- **船、Lulu、小狗**（`Lulu/Toon`，材质没动）：真光里受光、收叶子的影子；每个 renderer 的 `_Hero` 当作「不受光的固有色份额」：船和桨 `boat.own` 0.4
+  （Blender `BOAT_OWN`），Lulu `lulu.own` 0、小狗 `dog.own` 0；全局 `_LuluHero` = (1, 1)。Toon 的影子色 `_LuluShadeColor` 在河上换成 `toon.shade`。
+  平涂模式还是原来的 `heroFlat` / `heroShade`。
+
+### 11.2 文件
+
+| 文件 | 做什么 |
+| --- | --- |
+| `Assets/Lulu/Scripts/Chapters/RiverLight.cs`（新） | 默认参数表（Blender 的数）、读覆盖文件（启动时读，之后每秒看一次文件改没改，改了重读）、每帧设全局量、转太阳、Volume、暗角、天、Toon 影子色；Flat 材质的 `_LitKind` 表 |
+| `Assets/Lulu/Shaders/LuluRiverLight.hlsl`（新） | `LRShadow`、`LRThin`、`LRSolid`、`LRVeinLine`（要阴影图的部分，只在 forward pass 里 include） |
+| `Assets/Lulu/Shaders/LuluRiver.hlsl` | 真光的全局量、`LRSkyAt`、`LRSkyCover`、`LRAir`；`LRFinish` 在真光里换成 Blender 的空气 |
+| `LuluLeaf.shader`、`LuluFlat.shader` | 加法线、主光阴影的 multi_compile、真光分支；Flat 加 `_LitKind`（0 不变 = 鱼，1 茎/草/香蒲，2 花瓣，3 实体 = 莲蓬） |
+| `LuluWater.shader`、`LuluRiverGround.shader` | 真光分支和空气（只在 `_Painted` 的部分） |
+| `RiverLife.cs` | 建 `RiverLight`；真光里按 `shadow.*` 投影；暗图和远处深色按 `dark.keep` / `depth.keep` 缩；英雄的 `_Hero` |
+| `Assets/Lulu/Editor/RiverLook.cs` | 把 `_LitKind` 也写进材质（运行时 `RiverLight` 也设，同一张表） |
+| `Tools/river/river_tune.json`（新） | 默认覆盖文件：全部参数，值等于默认值 |
+
+### 11.3 怎么用
+
+- 带覆盖文件启动：`Builds/Lulu/Lulu.exe -chapter 3 -river-tune "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Tools/river/river_tune.json"`。
+  扁平 JSON（可写 `//` 注释），删掉一行就回到默认。**游戏开着时改文件、存盘，一秒内生效**（Player.log 里有 `RiverLight: re-read`）。不认识的名字在 Player.log 里警告。
+- 切回平涂：覆盖文件里 `"realLight": 0`，或命令行 `-river-light flat`（优先于文件）；`-river-light real` 强制真光。
+- 列出所有名字和当前值：`-river-tune-dump "<绝对路径>.txt"`（带 `*` 的是覆盖文件给的）。
+- 改默认值：改 `RiverLight.cs` 的 `Defaults` 表并同步 `river_tune.json`，要重新出包。
+
+### 11.4 参数
+
+颜色都是屏幕上的颜色（sRGB，同 LOOK 块），`RiverLight` 转成线性。Cycles 里强度 S 的太阳把白色漫反射面照成 S/π：`sun.strength` 写 Blender 的数，代码里除以 π。
+
+| 名字 | 默认 | 管什么（Blender 出处） |
+| --- | --- | --- |
+| `realLight` / `fade` | 1 / 1.5 | 总开关；进出第三章的过渡秒数 |
+| `sun.elevation` / `sun.azimuth` | 40 / 25 | `STREAM SUN_ELEV / SUN_AZ`。方位：从前进方向 +z 往 +x 的度数（Blender 从 +y 往 +x，+y 是镜头看的方向 = Unity +z） |
+| `sun.strength` / `sun.colour` | 4.5 / (1, 0.95, 0.80) | `SUN_STRENGTH`、`SUN_COLOUR`；着色器拿 strength/π ≈ 1.43 |
+| `sun.plant_k` / `sun.unity_k` | 1 / 1 | 河自己的着色器受的太阳 ×；URP 平行光（Toon：Lulu、船、小狗）强度 = strength/π × 它 |
+| `sky.top` / `sky.horizon` / `sky.light` / `sky.up_mix` | (0.50,0.72,0.95) / (0.80,0.90,0.95) / 1.2 / 0.6 | `DESC_SKY_TOP`、`DESC_SKY_HORIZON`、`STREAM DESC_SKY_LIGHT`。朝上的面 = lerp(地平线, 头顶, up_mix) × light；侧面 = 地平线 × light/2 + 地面光/2；朝下 = 地面光 |
+| `sky.ground` / `sky.ground_light` | (0.30,0.50,0.45) / 0.35 | 从下面来的光（水和岸的反光）。估的：Cycles 路径追踪自带 |
+| `sky.cover_on` / `sky.cover` / `sky.cover_tint` / `sky.cover_margin` / `sky.cover_soft` | 1 / 0.3 / (0.55,0.85,0.75) / 0.45 / 0.6 | 叶顶下天光剩多少、什么颜色；上方的叶高出多少米才算、多少米内渐进。估的 |
+| `sky.seen_on` / `sky.seen_top` / `sky.seen_horizon` | 1 / 同 sky.top / 同 sky.horizon | 镜头看到的天 |
+| `shadow.strength` / `shadow.offset` / `shadow.along` | 1 / 0.06 / 0.02 | 落影算多少；查找点挪出薄片多少米、沿太阳挪多少米（防自阴影） |
+| `shadow.range` / `shadow.near,low,mid,tall,far,old,pad` / `shadow.stems` / `shadow.heads` | 45 / 1,1,1,1,0,1,0 / 0 / 0 | 投影的范围和叶层；叶茎；花头和花茎 |
+| `shadow.distance` | 90 | 河上的 URP 阴影距离（0 = 工程的） |
+| `leaf.trans` / `leaf.mix` / `leaf.gain` / `leaf.tint` | 0.72 / 0.35 / 1.5 / (0.80,0.92,0.22) | `LEAF_TRANS`、`STREAM LEAF_TRANS_MIX`、`LEAF_TRANS_GAIN`、`LEAF_TRANS_TINT` |
+| `leaf.pass` / `leaf.pass_tint` | 0.15 / (0.40,0.85,0.70) | 影子里透下来的光：`LEAF_SHADOW_PASS`、`STREAM LEAF_SHADOW_TINT`（影子的深浅主要靠它和 `sky.cover`） |
+| `leaf.own` | 0 | 叶子画的颜色不受光的份额 |
+| `leaf.veins` / `leaf.vein_dark` / `leaf.vein_width` | 18 / 0.55 / 0.06 | `LEAF_VEINS`、`LEAF_VEIN_DARK`、`LEAF_VEIN_WIDTH` |
+| `stem.trans` / `stem.mix` / `stem.gain` / `stem.pass` / `stem.own` | 0.45 / 0.35 / 1.5 / 0.075 / 0 | `STEM_TRANS`；颜色同叶子；pass = `LEAF_SHADOW_PASS` × 0.5（`convert()` 里这样写）。草、香蒲、码头高草也用这一组 |
+| `flower.trans` / `flower.mix` / `flower.gain` / `flower.tint` | 0.80 / 0.5 / 1.6 / (1,0.66,0.70) | `FLOWER_TRANS`、`FLOWER_TRANS_MIX`、`STREAM FLOWER_TRANS_GAIN`、`STREAM FLOWER_TRANS_TINT` |
+| `flower.pass` / `flower.pass_tint` / `flower.own` | 0.55 / (1,0.55,0.55) / 0 | `FLOWER_SHADOW_PASS`、`FLOWER_SHADOW_TINT` |
+| `bank.albedo_k` / `bank.own` / `seed.albedo_k` | 1 / 0 / 1 | 岸的画色当 albedo 的倍数、不受光份额（莲蓬共用）；莲蓬的倍数 |
+| `air.amount` / `air.start` / `air.dist` | 0.45 / 7 / 22 | `STREAM AIR`、`AIR_START`、`AIR_DIST` |
+| `air.colour` / `air.low` / `air.low_top` | (0.72,0.92,0.66) / (0.20,0.46,0.44) / 3 | `AIR_COLOUR`、`STREAM AIR_LOW`、`AIR_LOW_TOP` |
+| `air.old_k` / `air.water_k` | 0 / 1 | 旧的荷叶下空气留多少；水上的空气份额 |
+| `water.matte` / `water.murk` | 0.3 / (0.45,0.74,0.70) | `STREAM DESC_WATER_SCATTER`、`STREAM DESC_WATER_MURK` |
+| `water.shadow` / `water.cover` / `water.tint` | 0.55 / 0.8 / (1,1,1) | 平涂的水在叶影里、叶顶下的亮度；乘的颜色（估的：Blender 的水是玻璃，没有对应的数） |
+| `boat.own` / `lulu.own` / `dog.own` | 0.4 / 0 / 0 | 不受光的固有色份额（`BOAT_OWN`） |
+| `toon.shade_on` / `toon.shade` | 1 / (0.42,0.55,0.55) | Toon 的影子色（Lulu、船、小狗的背光面和影子） |
+| `dark.keep` / `depth.keep` | 0 / 0 | §9 画出来的叶下暗、远处深色在真光里留多少 |
+| `post.exposure` / `post.tonemap` / `post.bloom` / `post.vignette` / `post.kuwahara_radius` | 0.15 / 0 / 0 / 0 / 2.4 | `BOATCAM_EXPOSURE`；0 无、1 Neutral、2 ACES；泛光；基础暗角；厚涂半径（0 = 不管，用 TimeOfDay 的 3） |
+
+### 11.5 记录（2026-11-22）
+
+- 检查：编译 0 error、无新 warning；测试 18/18；出包 0 error（第一次出包时 `Lulu/Leaf`、`Lulu/Flat` 报 `LerpWhiteTo` 未定义：`LuluRiverLight.hlsl` 先 include
+  `CommonMaterial.hlsl` 修好；新 `.cs` 的过时 CS0246 在同一次出包里重跑后消失）。
+- 自动通关（1920×1080，4 倍速，`-chapter 3`）：`run_20261122_river1`（真光，一路跑到尾声）：无 STUCK/ERROR/Exception/Fail，有 `route complete`；
+  `run_20261122_river3`（改了法线朝向以后的最终包，`-autopilot-stop river`）干净；`run_20261122_river2`（`-river-light flat`）的划船关键帧和改之前的包
+  （`run_20261122_river0`）看上去一样。`run_20261122_river4` 是诊断：阴影和叶顶挡天光都关掉，确认前景浮叶发暗是落影不是法线。
+- 帧率（河段平均）：改之前的包 169；新包平涂 154；新包真光 149（river1）/ 150（river3）。真光最差一帧 river1 297 ms（第一次进河，新变体编译或避让换布局，没查），river3 76 ms。
+- 看图发现、留给调的：水在叶影里压得比浮叶轻（浮叶整片深绿，水只暗一点）；花偏奶白、逆光时一片瓣发红，不够珊瑚粉；码头高草逆光是很亮的柠檬绿；
+  开阔段水偏薄荷白。

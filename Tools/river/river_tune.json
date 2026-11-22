@@ -1,0 +1,79 @@
+// The stream's real light (Docs/RIVER_PORT_PLAN.md §11). Every name RiverLight reads, at its default value: the Blender
+// stream's (Tools/blender/river/scene_underwater.py --stream: STREAM over its LOOK block). Delete a line to fall back to
+// the default; the file is re-read while the game runs, a second after it is saved.
+//   Builds/Lulu/Lulu.exe -chapter 3 -river-tune "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Tools/river/river_tune.json"
+// Colours are as on screen (sRGB), like the LOOK block. Cycles' sun of strength S lights a white face square to it to S / pi:
+// RiverLight divides by pi, so sun.strength stays Blender's number.
+{
+  "realLight": 1,                    // 1 = real light, 0 = the flat paint as before (or -river-light flat|real)
+  "fade": 1.5,                       // s, in and out of the river chapter
+
+  // the sun (SUN_ELEV, SUN_AZ, SUN_STRENGTH, SUN_COLOUR). Azimuth: degrees from the way the boat goes (+z) towards +x
+  "sun.elevation": 40,
+  "sun.azimuth": 25,
+  "sun.strength": 4.5,
+  "sun.colour": [1.0, 0.95, 0.80],
+  "sun.plant_k": 1,                  // x the sun on the river's own shaders
+  "sun.unity_k": 1,                  // x the URP light (Lulu/Toon: Lulu, boat, dog): intensity = strength / pi x this
+
+  // the sky as light (DESC_SKY_TOP, DESC_SKY_HORIZON, STREAM DESC_SKY_LIGHT)
+  "sky.top": [0.50, 0.72, 0.95],
+  "sky.horizon": [0.80, 0.90, 0.95],
+  "sky.light": 1.2,
+  "sky.up_mix": 0.6,                 // a face looking up: this much top against horizon
+  "sky.ground": [0.30, 0.50, 0.45],  // light from below (bounce)
+  "sky.ground_light": 0.35,
+  "sky.cover_on": 1,                 // the sky's light taken away under the leaves (the darks' map)
+  "sky.cover": 0.55,                 // share left under a leaf (0.3: the leaves in shadow were black-green lumps)
+  "sky.cover_tint": [0.55, 0.85, 0.75],
+  "sky.cover_margin": 0.45,          // m
+  "sky.cover_soft": 0.6,             // m
+  "sky.seen_on": 1,                  // the sky the camera sees
+  "sky.seen_top": [0.50, 0.72, 0.95],
+  "sky.seen_horizon": [0.80, 0.90, 0.95],
+
+  // shadows
+  "shadow.strength": 0.88,           // 0 none .. 1
+  "shadow.offset": 0.06,             // m out of a sheet towards the sun (no self shadow)
+  "shadow.along": 0.02,              // m along the sun
+  "shadow.range": 45,                // m along the river round the camera where leaves cast
+  "shadow.near": 1, "shadow.low": 1, "shadow.mid": 1, "shadow.tall": 1, "shadow.far": 0, "shadow.old": 1, "shadow.pad": 0,
+  "shadow.stems": 0,
+  "shadow.heads": 0,
+  "shadow.distance": 90,             // URP shadow distance (m) on the river; 0 = the project's
+
+  // thin sheets: (1 - trans) x albedo x light on our side + trans x (albedo -> tint by mix) x gain x light from behind
+  "leaf.trans": 0.72, "leaf.mix": 0.35, "leaf.gain": 1.5, "leaf.tint": [0.80, 0.92, 0.22],
+  "leaf.pass": 0.25, "leaf.pass_tint": [0.40, 0.85, 0.70],   // the sun a leaf's shadow lets through, and its colour
+  "leaf.own": 0.10,                  // painted colour unlit
+  "leaf.veins": 18, "leaf.vein_dark": 0.55, "leaf.vein_width": 0.06,
+  "stem.trans": 0.45, "stem.mix": 0.35, "stem.gain": 1.5, "stem.pass": 0.075, "stem.own": 0,
+  // (in the game the petals' own colour is pale cream: at Blender's mix 0.5 / gain 1.6 they clipped to white with odd red petals.
+  // Roma, 2026-11-22: coral pink)
+  "flower.trans": 0.80, "flower.mix": 0.85, "flower.gain": 1.0, "flower.tint": [1.0, 0.50, 0.48],
+  "flower.pass": 0.55, "flower.pass_tint": [1.0, 0.55, 0.55], "flower.own": 0,
+  "bank.albedo_k": 1, "bank.own": 0,
+  "seed.albedo_k": 1,
+
+  // air (STREAM AIR, AIR_START, AIR_DIST, AIR_COLOUR, AIR_LOW, AIR_LOW_TOP)
+  "air.amount": 0.45, "air.start": 7, "air.dist": 22,
+  "air.colour": [0.72, 0.92, 0.66], "air.low": [0.20, 0.46, 0.44], "air.low_top": 3,
+  "air.old_k": 0,                    // the old canopy air kept on top
+  "air.water_k": 1,                  // the water's share of the air
+
+  // water (STREAM DESC_WATER_SCATTER, DESC_WATER_MURK)
+  "water.matte": 0.45, "water.murk": [0.36, 0.74, 0.72],
+  "water.shadow": 0.55,              // the painted water's brightness in a full leaf shadow
+  "water.cover": 0.8,                // ... under the roof
+  "water.tint": [1, 1, 1],
+
+  // the boat and the crew (Lulu/Toon, lit; this share of their own colour unlit)
+  "boat.own": 0.4, "lulu.own": 0, "dog.own": 0,
+  "toon.shade_on": 1, "toon.shade": [0.42, 0.55, 0.55],
+
+  // the flat river's painted darks and dark far colour, kept in real light (0 = real shadows and air instead)
+  "dark.keep": 0, "depth.keep": 0,
+
+  // post (BOATCAM_EXPOSURE; Blender's Standard view: no tonemapping, no bloom, no vignette; KUWAHARA 2 px at 1600 wide)
+  "post.exposure": 0.05, "post.tonemap": 0, "post.bloom": 0, "post.vignette": 0, "post.kuwahara_radius": 2.4
+}

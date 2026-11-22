@@ -53,6 +53,9 @@ namespace Lulu
         [Tooltip("The water's painted reflection (RiverReflection: a second camera mirrored in the water, rendering to a texture; Roma 2026-11-14, \"可以\").")]
         public bool reflection = true;
         RiverReflection refl;
+        [Tooltip("Build the real light's rig (RiverLight, Docs/RIVER_PORT_PLAN.md §11). Whether it is on is RiverLight's realLight (-river-tune, -river-light flat|real).")]
+        public bool realLightRig = true;
+        RiverLight riverLight;
 
         Mesh sphere, capsule;
         readonly Matrix4x4[] buf = new Matrix4x4[1023];
@@ -186,6 +189,7 @@ namespace Lulu
             for (int k = 0; k < MatCount; k++) leafMats[k] = River(MatNames[k]);
             stemMats[0] = River("stem"); stemMats[1] = River("stem_dark"); stemMats[2] = River("stem_old");
             headMats[KFlower] = River("flower"); headMats[KBud] = River("bud"); headMats[KSeed] = River("seed");
+            RiverLight.SetMaterialKinds();      // (§11: before the near copies are made, so they carry it)
             for (int k = 0; k < MatCount; k++) leafMatsNear[k] = NearCopy(leafMats[k]);
             for (int k = 0; k < 3; k++) { stemMatsNear[k] = NearCopy(stemMats[k]); headMatsNear[k] = NearCopy(headMats[k]); }
             rippleMat = River("ripple"); wakeMat = River("wake"); quad = MakeQuad();
@@ -764,6 +768,7 @@ namespace Lulu
             public Matrix4x4[] ripples;
         }
         Bucket[] buckets;
+        readonly bool[] realCast = new bool[MatCount];      // (§11) which leaf layers cast in the real light
         Material[] leafMatsNear = new Material[MatCount], stemMatsNear = new Material[3], headMatsNear = new Material[3];
         Material rippleMat, wakeMat; Mesh quad;
         readonly List<Matrix4x4> oarRings = new List<Matrix4x4>(16);
@@ -892,20 +897,31 @@ namespace Lulu
         {
             float zLo = cz - drawBehind, zHi = cz + drawAhead;
             var big = new Bounds(new Vector3(0, 10, (z0 + z1) * 0.5f), new Vector3(240, 120, z1 - z0 + 100));
+            // (§11) in the real light the leaves' shadows are the picture: which layers cast, and how far, are RiverLight's
+            var rl = RiverLight.Lit > 0f ? RiverLight.Current : null;
+            float range = rl != null ? rl.F("shadow.range") : shadowRange;
+            if (rl != null)
+            {
+                realCast[MNear] = rl.F("shadow.near") > 0.5f; realCast[MLow] = rl.F("shadow.low") > 0.5f; realCast[MMid] = rl.F("shadow.mid") > 0.5f;
+                realCast[MTall] = rl.F("shadow.tall") > 0.5f; realCast[MFar] = rl.F("shadow.far") > 0.5f; realCast[MPad] = rl.F("shadow.pad") > 0.5f;
+                realCast[MOld] = rl.F("shadow.old") > 0.5f;
+            }
+            bool stemsCast = rl != null && rl.F("shadow.stems") > 0.5f;
             foreach (var bk in buckets)
             {
                 if (!bk.any || bk.z1 < zLo || bk.z0 > zHi) continue;
                 bool near = perfClipAll || (bk.z1 > cz - nearBehind && bk.z0 < cz + nearAhead);
-                bool shadowsHere = perfShadows == "all" || (perfShadows == "near" && bk.z1 > cz - shadowRange && bk.z0 < cz + shadowRange);
+                bool shadowsHere = perfShadows == "all" || (perfShadows == "near" && bk.z1 > cz - range && bk.z0 < cz + range);
                 Bounds bounds = perfNoBuckets ? big : bk.bounds;
                 for (int s = 0; s < 6 * MatCount; s++)
                 {
                     if (bk.leaf[s] == null) continue;
                     int mesh = s / MatCount, mat = s % MatCount;
                     Mesh m = mesh < 4 ? discMesh[mesh] : mesh == 4 ? padMesh : oldMesh;
-                    DrawArray(m, near ? leafMatsNear[mat] : leafMats[mat], bk.leaf[s], bounds, leafShadows && shadowsHere && (mat == MMid || mat == MTall));
+                    bool cast = rl != null ? realCast[mat] : (mat == MMid || mat == MTall);
+                    DrawArray(m, near ? leafMatsNear[mat] : leafMats[mat], bk.leaf[s], bounds, leafShadows && shadowsHere && cast);
                 }
-                for (int s = 0; s < 3; s++) DrawArray(stemMesh, near ? stemMatsNear[s] : stemMats[s], bk.stem[s], bounds, false);
+                for (int s = 0; s < 3; s++) DrawArray(stemMesh, near ? stemMatsNear[s] : stemMats[s], bk.stem[s], bounds, stemsCast && shadowsHere);
                 if (bk.z0 < cz + rippleAhead && bk.z1 > cz - 15f && rippleMat != null)
                     DrawArray(quad, rippleMat, bk.ripples, new Bounds(bounds.center, bounds.size + Vector3.one * 4f), false);
             }
@@ -930,8 +946,9 @@ namespace Lulu
                 if (len > 0.05f) stemLists[st.mat].Add(Matrix4x4.TRS(st.foot, Quaternion.FromToRotation(Vector3.up, span / len), new Vector3(st.width, len, st.width)) * stemRoot);
             }
             bool nearAll = perfClipAll;
-            for (int k = 0; k < 3; k++) Draw(stemMesh, nearAll ? stemMatsNear[k] : stemMats[k], stemLists[k]);
-            for (int k = 0; k < 3; k++) Draw(headMesh[k], headMatsNear[k], headLists[k]);
+            bool headsCast = rl != null && rl.F("shadow.heads") > 0.5f;
+            for (int k = 0; k < 3; k++) Draw(stemMesh, nearAll ? stemMatsNear[k] : stemMats[k], stemLists[k], headsCast);
+            for (int k = 0; k < 3; k++) Draw(headMesh[k], headMatsNear[k], headLists[k], headsCast);
 
             // the boat: a ring where an oar's blade meets the water, and the faint V it trails
             if (boat == null) boat = FindFirstObjectByType<Boat>();
@@ -1758,7 +1775,13 @@ namespace Lulu
             darkNow = Mathf.MoveTowards(darkNow, target, Time.unscaledDeltaTime / Mathf.Max(d != null ? d.fade : 1.5f, 0.01f));
             float k = darkCompare >= 0 ? darkCompare * target : darkNow;
             if (d == null) { Shader.SetGlobalVector(DarkAId, Vector4.zero); Shader.SetGlobalVector(DepthId, Vector4.zero); return; }
-            Shader.SetGlobalVector(DarkAId, new Vector4(d.strength * k, d.margin, d.soft, d.reach));
+            // (§11) in the real light the painted darks and the dark far colour give way to real shadows and the air
+            // (RiverLight dark.keep, depth.keep); the map itself is still drawn: the sky's light under the leaves reads it
+            float litK = RiverLight.Lit;
+            var rl = RiverLight.Current;
+            float darkKeep = rl != null ? Mathf.Lerp(1f, rl.F("dark.keep"), litK) : 1f;
+            float depthKeep = rl != null ? Mathf.Lerp(1f, rl.F("depth.keep"), litK) : 1f;
+            Shader.SetGlobalVector(DarkAId, new Vector4(d.strength * k * darkKeep, d.margin, d.soft, d.reach));
             Shader.SetGlobalVector(DarkBId, new Vector4(d.lowZ.x, d.lowZ.y, d.zFade.x, d.zFade.y));
             Shader.SetGlobalVector(DarkCId, new Vector4(d.high, d.keep, RiverCourse.WaterY, 0f));
             Shader.SetGlobalVector(DarkDId, new Vector4(d.ground, d.water, 0f, 0f));
@@ -1767,7 +1790,7 @@ namespace Lulu
             Shader.SetGlobalVector(DarkColId, (Vector4)d.colour.linear);
             Shader.SetGlobalVector(DarkWaterColId, (Vector4)d.waterColour.linear);
             Shader.SetGlobalVector(DarkStemLitId, (Vector4)d.stemLit.linear);
-            Shader.SetGlobalVector(DepthId, new Vector4(d.depth * k, d.depthRange.x, d.depthRange.y, 0f));
+            Shader.SetGlobalVector(DepthId, new Vector4(d.depth * k * depthKeep, d.depthRange.x, d.depthRange.y, 0f));
             Shader.SetGlobalVector(DepthColId, (Vector4)d.depthColour.linear);
         }
 
@@ -1784,27 +1807,35 @@ namespace Lulu
         void UpdateHeroes()
         {
             // only in the river chapter (the river scene is also loaded during the library's end)
-            float target = Game.I != null && Game.I.chapter == Chapter.River ? heroFlat : 0f;
+            // (§11) in the real light they are lit (Lulu/Toon under the stream's sun, the leaves' shadows on them); each keeps
+            // a share of its own colour unlit (_Hero per renderer: RiverLight boat.own 0.4 = Blender BOAT_OWN, lulu.own, dog.own)
+            // and the global share is 1. In the flat paint: every one 1, the global heroFlat, as before.
+            bool real = RiverLight.RealOn;
+            float target = Game.I != null && Game.I.chapter == Chapter.River ? (real ? 1f : heroFlat) : 0f;
             heroNow = Mathf.MoveTowards(heroNow, target, Time.unscaledDeltaTime * 1.5f);
-            Shader.SetGlobalVector(HeroId, new Vector4(heroNow, heroShade, 0f, 0f));
-            if (heroNow <= 0f || Time.unscaledTime < heroRetag) return;
+            Shader.SetGlobalVector(HeroId, new Vector4(heroNow, real ? 1f : heroShade, 0f, 0f));
+            if (heroNow <= 0f || (Time.unscaledTime < heroRetag && real == heroReal)) return;
             heroRetag = Time.unscaledTime + 2f;         // look again now and then: the models can be swapped (ArtSlots)
+            heroReal = real;
             heroBlock ??= new MaterialPropertyBlock();
+            var rl = RiverLight.Current;
             if (boat == null) boat = FindFirstObjectByType<Boat>();
-            TagHero(boat != null ? boat.gameObject : null);
-            TagHero(Game.I != null && Game.I.lulu != null ? Game.I.lulu.gameObject : null);
+            // (the order matters: Lulu and the dog ride in the boat, as its children; theirs is written last)
+            TagHero(boat != null ? boat.gameObject : null, real && rl != null ? rl.F("boat.own") : 1f);
+            TagHero(Game.I != null && Game.I.lulu != null ? Game.I.lulu.gameObject : null, real && rl != null ? rl.F("lulu.own") : 1f);
             var dog = FindFirstObjectByType<MechDog>();
-            TagHero(dog != null ? dog.gameObject : null);
+            TagHero(dog != null ? dog.gameObject : null, real && rl != null ? rl.F("dog.own") : 1f);
         }
+        bool heroReal;
 
-        void TagHero(GameObject go)
+        void TagHero(GameObject go, float value)
         {
             if (go == null) return;
             foreach (var r in go.GetComponentsInChildren<Renderer>(true))
             {
                 if (r is ParticleSystemRenderer) continue;
                 r.GetPropertyBlock(heroBlock);             // keep what ArtSlots / MechDog put there (tint, glow)
-                if (heroBlock.GetFloat(HeroPropId) < 0.5f) { heroBlock.SetFloat(HeroPropId, 1f); r.SetPropertyBlock(heroBlock); }
+                if (Mathf.Abs(heroBlock.GetFloat(HeroPropId) - value) > 0.001f) { heroBlock.SetFloat(HeroPropId, value); r.SetPropertyBlock(heroBlock); }
             }
         }
 
@@ -1830,6 +1861,13 @@ namespace Lulu
         void OnEnable()
         {
             Current = this;
+            // the real light (§11): its globals, the sun, the post; only while the river is loaded (it goes with it)
+            if (realLightRig && riverLight == null && Application.isPlaying)
+            {
+                var lg = new GameObject("RiverLight");
+                lg.transform.SetParent(transform, false);
+                riverLight = lg.AddComponent<RiverLight>();
+            }
             // the water's reflection: only while the river is loaded (its camera goes with it)
             if (reflection && refl == null && Application.isPlaying)
             {

@@ -12,6 +12,9 @@
 // interpolator, so none of the wood grain PROGRESS warns of.
 // Drawn instanced (RiverLife, Graphics.RenderMeshInstanced): the materials in Resources/Materials/River have
 // instancing on so the instanced variant is kept in a build (CLAUDE.md §4).
+// (2026-11-22, §11 of the plan) The real light: while the global _LuluRiverLit is up (RiverLight), the colour above is
+// taken as the albedo and lit as a thin sheet (LuluRiverLight.hlsl LRThin: diffuse + light through, the sun's cast
+// shadows, the sky), then the Blender stream's air. At 0 everything is exactly the flat paint described above.
 Shader "Lulu/Leaf"
 {
     Properties
@@ -141,11 +144,14 @@ Shader "Lulu/Leaf"
             #pragma multi_compile_instancing
             #pragma multi_compile_fog
             #pragma multi_compile_local _ _NEARFADE_ON
+            // (the real light, §11: the sun's cast shadows; the flat paint ignores them)
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #include "LuluRiver.hlsl"
+            #include "LuluRiverLight.hlsl"
 
             #define TAU 6.2831853
 
-            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
@@ -156,6 +162,7 @@ Shader "Lulu/Leaf"
                 nointerpolation float4 leafB : TEXCOORD4;    // h1, h2, h3, which own tone (0..1)
                 nointerpolation float leafC : TEXCOORD5;     // where the main fan points, in turns round the leaf
                 float fog : TEXCOORD6;
+                float3 normalWS : TEXCOORD7;                 // (real light) the upper face's normal
             };
 
             Varyings vert (Attributes v)
@@ -176,6 +183,7 @@ Shader "Lulu/Leaf"
                 float3 ld = mul(normalize(_MainDir.xyz), m) / radius;
                 o.leafC = frac(atan2(ld.z, ld.x) / TAU);
                 o.fog = ComputeFogFactor(o.positionCS.z);
+                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 return o;
             }
 
@@ -338,8 +346,20 @@ Shader "Lulu/Leaf"
                     under = lerp(under, _RimColour.rgb, rl * _RimLight * _RimUnder);
                 }
                 col = front ? col : under;
+                float3 albedo = col;
                 // the dark under the leaves above (§9; in the reflection too: the darks show in the water as in Blender's)
-                col = LRDark(col, LRDarkAmount(i.positionWS, _DarkK, _DarkLow > 0.5, _DarkReach > 0.5), _LuluDarkColour.rgb, false);
+                float darkK = LRDarkAmount(i.positionWS, _DarkK, _DarkLow > 0.5, _DarkReach > 0.5);
+                col = LRDark(col, darkK, _LuluDarkColour.rgb, false);
+                // (§11) the real light: the painted colour above is the albedo (as the Blender stream takes scene_layers'
+                // flat colour with its painted darks off), lit as a thin sheet; the darks stay only as far as RiverLight
+                // leaves their strength (dark.keep)
+                if (_LuluRiverLit > 0.001)
+                {
+                    float3 n = LRFaceEye(i.normalWS, i.positionWS);
+                    float3 lit = LRThin(albedo, n, i.positionWS, _RiverLeafA, _RiverLeafTint.rgb, _RiverLeafPassTint.rgb, LRVeinLine(ang, v), _RiverOwn.x);
+                    lit = LRDark(lit, darkK, _LuluDarkColour.rgb, false);
+                    col = lerp(col, lit, _LuluRiverLit);
+                }
                 col = LRFinish(col, i.positionWS, _AirMax, _ScreenMatch);
                 col = MixFog(col, i.fog);
                 return half4(col, 1);

@@ -139,6 +139,11 @@ Shader "Lulu/Water"
             float4 _LuluSunDir;
             float4 _LuluMist;            // w = how many metres from the eye the air starts
             #include "LuluRiver.hlsl"
+            #include "LuluRiverLight.hlsl"
+            // (§11) the real light on the painted water (Blender: glass with DESC_WATER_SCATTER of matte murk lit by the sun
+            // and the sky, so the leaves' shadows fall on it): x: the matte share, y: the painted part's brightness in a full
+            // shadow, z: ... under the leaves (where the sky is covered), w: -
+            float4 _RiverWaterA, _RiverWaterMurk, _RiverWaterTint;
 
             struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float fogFactor : TEXCOORD1; float eyeDepth : TEXCOORD2; };
@@ -352,6 +357,19 @@ Shader "Lulu/Water"
                     paint = lerp(paint, _PaintStroke.rgb, LRramp(stn, _StreakThr, _StreakThr + 0.10, 0.0, _Streaks));
                     // the dark under the low leaves (§9, DARK_WATER: deep teal; as in Blender after the reflection, before the grain)
                     paint = LRDark(paint, LRDarkAmount(i.positionWS, _LuluDarkD.y, true, false), _LuluDarkWaterColour.rgb, false);
+                    // (§11) the real light: the painted water (its reflection and strokes) stands for the glass, darkened
+                    // where a leaf's shadow lies (y) and under the roof (z); over it a share (x) of matte murk lit by the
+                    // sun and the sky, which takes the shadows fully (cycles_kit.water_surface() + set_scatter())
+                    if (_LuluRiverLit > 0.001)
+                    {
+                        float3 up = float3(0, 1, 0);
+                        float sh = LRShadow(i.positionWS, up);
+                        float cover = LRSkyCover(i.positionWS);
+                        float3 irr = _RiverSunCol.rgb * saturate(_RiverSunDir.y) * sh + LRSkyAt(up) * LRSkyK(i.positionWS);
+                        float3 glass = paint * _RiverWaterTint.rgb * lerp(_RiverWaterA.y, 1.0, sh) * lerp(1.0, _RiverWaterA.z, cover);
+                        float3 real = lerp(glass, _RiverWaterMurk.rgb * irr, _RiverWaterA.x);
+                        paint = lerp(paint, real, _LuluRiverLit);
+                    }
                     // the grain (GRAIN*, water_grain()): fine pale specks in soft horizontal bands, only on the water. The
                     // water is drawn after the painterly pass (it is transparent), so the specks are not smeared by it.
                     float gMode = _LuluGrainOverride > 0.5 ? _LuluGrainOverride - 2.0 : _GrainWhere;    // -1 off, 0 screen, 1 surface
@@ -419,9 +437,18 @@ Shader "Lulu/Water"
                 float3 toSurface = -toEye;
                 float sunward = saturate(dot(toSurface / max(dist, 1e-4), normalize(_LuluSunDir.xyz)));
                 float3 air = lerp(_LuluAerial.rgb, _LuluAerialSun.rgb, pow(sunward, 5.0) * _LuluAerialSun.a);
-                col = lerp(col, air, 1.0 - exp(-max(dist - _LuluMist.w, 0.0) * _LuluAerial.a));
+                float3 preAir = col;
+                float airAmount = 1.0 - exp(-max(dist - _LuluMist.w, 0.0) * _LuluAerial.a);
+                col = lerp(col, air, airAmount);
                 col = lerp(col, LRDepth(col, dist), painted);
                 col = lerp(col, LRNeutralInverse(col), _ScreenMatch * painted);
+                // (§11) real light: the Blender stream's air instead (LRFinish's rule; _RiverAirB.y of it on the water)
+                if (_LuluRiverLit > 0.001 && painted > 0.001)
+                {
+                    float3 r = lerp(preAir, air, airAmount * _RiverAirB.x);
+                    r = LRAir(LRDepth(r, dist), i.positionWS, _RiverAirB.y);
+                    col = lerp(col, r, _LuluRiverLit * painted);
+                }
                 col = MixFog(col, i.fogFactor);
                 return half4(col, 1.0);
             }
