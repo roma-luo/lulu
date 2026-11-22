@@ -52,6 +52,7 @@ Shader "Lulu/Toon"
         // (the stream, Docs/RIVER_PORT_PLAN.md §11.7) x: how far the cast shadow is the stream's soft one (LRShadow), y: how far the
         // air is the stream's (LRAir), z: x the soft shadow's radius. Set by RiverLight only while the river chapter is lit for
         // real; 0 everywhere else (never set = 0), and at 0 the code below is skipped: the output is exactly as before.
+        // w: the soft shadow's taps (whole part) and jitter (fraction x 2).
         float4 _LuluToonRiver;
         // set every frame by TimeOfDay for the whole world
         float4 _LuluShadeColor;      // what a shadow looks like right now: the sky, towards blue-violet
@@ -174,7 +175,7 @@ Shader "Lulu/Toon"
                 Light light = GetMainLight(shadowCoord);
                 // (the stream, §11.7) its soft shadow instead of URP's hard one, as far as _LuluToonRiver.x says (0 elsewhere)
                 if (_LuluToonRiver.x > 0.001)
-                    light.shadowAttenuation = lerp(light.shadowAttenuation, LRShadow(i.positionWS, dot(n, light.direction) >= 0.0 ? n : -n, _LuluToonRiver.z), _LuluToonRiver.x);
+                    light.shadowAttenuation = lerp(light.shadowAttenuation, LRShadowEx(i.positionWS, dot(n, light.direction) >= 0.0 ? n : -n, _LuluToonRiver.z, floor(_LuluToonRiver.w), frac(_LuluToonRiver.w) * 2.0), _LuluToonRiver.x);
                 // Sand (Journey's "diffuse contrast": Edwards, GDC 2013): the normal is flattened towards the
                 // horizontal before lighting and the result steepened, so a gentle dune under a low sun still has a
                 // clear lit face and a clear shaded face. On a plain Lambert slope they are almost the same grey.

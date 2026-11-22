@@ -74,11 +74,13 @@ float LRShadowTap(float3 q)
 // across the sun's direction, its radius growing with how far the leaf over the point is (from the darks' map): a leaf just
 // over a pad throws a crisp shadow, the roof 4 m up a wide soft one (Cycles: the sun's 2 degrees plus the light through and
 // bounced off the leaves). radiusK: x the radius here (the water's own, water.shadow_soft).
-float LRShadow(float3 p, float3 nSun, float radiusK)
+// (4th pass) taps and jitter given: Lulu/Toon's banded light turned the jittered grain into white specks, so it asks for more
+// taps in a fixed pattern (jitter 0)
+float LRShadowEx(float3 p, float3 nSun, float radiusK, float tapsF, float jitter)
 {
     float3 L = _RiverSunDir.xyz;
     float3 q = p + nSun * _RiverShadowK.y + L * _RiverShadowK.z;
-    int taps = (int)round(_RiverShadowSoft.z);
+    int taps = (int)round(tapsF);
     float r = min(_RiverShadowSoft.x + LRCoverOver(p) * _RiverShadowSoft.y, _RiverShadowSoft.w) * radiusK;
     float s;
     if (taps <= 1 || r <= 1e-3) s = LRShadowTap(q);
@@ -87,7 +89,7 @@ float LRShadow(float3 p, float3 nSun, float radiusK)
         float3 t = normalize(cross(L, abs(L.y) < 0.99 ? float3(0, 1, 0) : float3(1, 0, 0)));
         float3 b = cross(L, t);
         // turned per spot (a fine world-space hash, so it does not crawl with the camera); the painterly pass melts the grain
-        float rot = LRhash3(p * 3.1, 77u) * 6.2831853;
+        float rot = LRhash3(p * 3.1, 77u) * 6.2831853 * jitter;
         float sum = 0.0;
         [loop] for (int i = 0; i < 16; i++)
         {
@@ -100,6 +102,7 @@ float LRShadow(float3 p, float3 nSun, float radiusK)
     }
     return lerp(1.0, s, _RiverShadowK.x);
 }
+float LRShadow(float3 p, float3 nSun, float radiusK) { return LRShadowEx(p, nSun, radiusK, _RiverShadowSoft.z, 1.0); }
 float LRShadow(float3 p, float3 nSun) { return LRShadow(p, nSun, 1.0); }
 
 // the light that does not come straight from the sun, on a face with normal n: the sky (taken away under the roof), the

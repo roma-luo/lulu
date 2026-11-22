@@ -273,6 +273,7 @@ namespace Lulu.EditorTools
                     EditorUtility.SetDirty(m);
                 }
             }
+            SetupFish();
             DarkLook();
             // (§11) how each flat material takes the real light (the same table RiverLight sets at run time)
             foreach (var (mat, kind) in RiverLight.LitKinds)
@@ -284,6 +285,22 @@ namespace Lulu.EditorTools
             }
             AssetDatabase.SaveAssets();
             Debug.Log("[Lulu] river look: materials written to " + Dir + "; the darks to " + DarkLookPath);
+        }
+
+        /// <summary>(§11.8, U3) Only the goldfish's material (Lulu/RiverFish: RiverLife draws river_goldfish_a / _c with it,
+        /// instanced, before the water, which shows them through its surface). Batch: -executeMethod Lulu.EditorTools.RiverLook.SetupFish</summary>
+        public static void SetupFish()
+        {
+            GB.Dir(Dir);
+            var fishShader = Shader.Find("Lulu/RiverFish");
+            if (fishShader == null) { Debug.LogError("[Lulu] RiverLook: Lulu/RiverFish not found"); return; }
+            var m = Mat("fish3d", fishShader);
+            m.SetColor("_BaseColor", Color.white);
+            m.enableInstancing = true;
+            m.renderQueue = -1;          // (the shader's: Geometry+10, opaque, before the water, which lets it show through)
+            EditorUtility.SetDirty(m);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Lulu] river look: fish3d written");
         }
 
         static Material Mat(string name, Shader shader)

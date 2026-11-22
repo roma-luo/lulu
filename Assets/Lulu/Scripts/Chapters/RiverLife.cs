@@ -139,6 +139,10 @@ namespace Lulu
         struct Swimmer { public Vector3 off; public float size, depth; }
         School[] schools; Swimmer[] swimmers;
         Mesh fishMesh; Matrix4x4 fishRoot; bool hasFish; Material[] fishMats;
+        // (§11.8, U3) the generated goldfish under the water: two kinds (a: red, orange and white; c: white with red patches), one
+        // material (Lulu/RiverFish); a school is one kind and one size (School.tone 0/1 = kind when real)
+        bool realFish; readonly Mesh[] gfMesh = new Mesh[2]; readonly Matrix4x4[] gfRoot = new Matrix4x4[2]; Material gfMat;
+        float fishSpeedK = 1f, fishAvoid = 2.2f; Vector2 fishDepth = new Vector2(0.05f, 0.4f);
         readonly List<Matrix4x4>[] fishLists = { new List<Matrix4x4>(1024), new List<Matrix4x4>(1024), new List<Matrix4x4>(1024), new List<Matrix4x4>(1024) };
         Boat boat;
         readonly Mesh[] mossMesh = new Mesh[2], grassMesh = new Mesh[2];
@@ -219,6 +223,7 @@ namespace Lulu
             RiverLight.ApplyGeometry();      // (§11.7) the banks' humps, before anything stands on them
             RollProps();
             Generate();
+            GoldfishLeap();
             // (untangled now from the cache, or later on a worker thread: FinishUntangle makes the buckets and the dark map again)
             bool ready = !(painted && untangle) || Untangle();
             if (painted) BuildBuckets();
@@ -415,7 +420,55 @@ namespace Lulu
             // the goldfish colours of the Blender river (GOLDFISH_COLOURS), drawn over the painted water. The flat
             // goldfish silhouettes themselves are stage 3 (Docs/RIVER_PORT_PLAN.md).
             hasFish = AssetLibrary.Mesh("prop_fish", out fishMesh, out var fishShared, out fishRoot);
-            if (hasFish)
+            // (§11.8) the real goldfish, if they are there and asked for (fish.real; read as the river loads)
+            gfMat = River("fish3d");
+            realFish = RiverLight.Static("fish.real")[0] > 0.5f && gfMat != null
+                       && AssetLibrary.Mesh("river_goldfish_a", out gfMesh[0], out _, out gfRoot[0])
+                       && AssetLibrary.Mesh("river_goldfish_c", out gfMesh[1], out _, out gfRoot[1]);
+            RiverLight.realFishOn = realFish;
+            if (realFish)
+            {
+                hasFish = true;
+                var rf = new System.Random(47);
+                float F(float lo, float hi) => lo + (float)rf.NextDouble() * (hi - lo);
+                float[] cnt = RiverLight.Static("fish.count"), len = RiverLight.Static("fish.length"), spr = RiverLight.Static("fish.spread"), dep = RiverLight.Static("fish.depth");
+                fishSpeedK = RiverLight.Static("fish.speed")[0]; fishAvoid = RiverLight.Static("fish.avoid")[0];
+                fishDepth = new Vector2(dep[0], dep.Length > 1 ? dep[1] : dep[0]);
+                int nSchools = Mathf.Max(1, Mathf.RoundToInt(RiverLight.Static("fish.schools")[0]));
+                int cLo = Mathf.Max(1, Mathf.RoundToInt(cnt[0])), cHi = Mathf.Max(cLo, Mathf.RoundToInt(cnt.Length > 1 ? cnt[1] : cnt[0]));
+                float along = spr[0], across = spr.Length > 1 ? spr[1] : 0.55f;
+                var sc = new List<School>(); var sw = new List<Swimmer>();
+                for (int i = 0; i < nSchools; i++)
+                {
+                    int n = rf.Next(cLo, cHi + 1);
+                    float size = F(len[0], len.Length > 1 ? len[1] : len[0]);
+                    sc.Add(new School
+                    {
+                        z = Mathf.Lerp(z0 + 6f, z1 - 6f, (i + F(0f, 1f)) / nSchools), across = F(-0.5f, 0.5f),
+                        along = F(3f, 8f), wide = F(0.2f, 0.6f), speed = F(0.08f, 0.2f) * (rf.Next(2) * 2 - 1), ratio = F(0.5f, 1.6f),
+                        phase = F(0f, 6.28f), first = sw.Count, count = n, tone = rf.Next(2),
+                    });
+                    // a school is a loose formation that keeps its shape along its way (Blender's school: strung out along the
+                    // line, FISH3D_SPREAD, fuller in the middle, narrower at the ends; no two fish closer than their size), each fish
+                    // its own depth and its own size within 12 % of the school's
+                    var got = new List<Vector2>();
+                    for (int tries = 0; got.Count < n && tries < n * 20; tries++)
+                    {
+                        float u = (float)(rf.NextDouble() + rf.NextDouble() - 1.0);                  // -1..1, more in the middle
+                        float v = Mathf.Clamp(((float)(rf.NextDouble() + rf.NextDouble()) - 1f) * 1.4f, -1f, 1f) * (1f - 0.6f * Mathf.Abs(u));
+                        var o = new Vector2(v * across, u * along);
+                        bool clash = false;
+                        foreach (var g in got) if ((g - o).sqrMagnitude < size * size * 0.8f) { clash = true; break; }
+                        if (clash) continue;
+                        got.Add(o);
+                        sw.Add(new Swimmer { off = new Vector3(o.x, 0f, o.y), size = size * F(0.88f, 1.12f), depth = F(0f, 1f) });
+                    }
+                    var schl = sc[sc.Count - 1]; schl.count = got.Count; sc[sc.Count - 1] = schl;
+                }
+                schools = sc.ToArray(); swimmers = sw.ToArray();
+                Debug.Log($"[Lulu] RiverLife: {swimmers.Length} goldfish in {schools.Length} schools");
+            }
+            else if (hasFish)
             {
                 fishMats = new Material[4];
                 for (int k = 0; k < 4; k++) fishMats[k] = River("fish_" + k);
@@ -655,6 +708,9 @@ namespace Lulu
                 if (boat == null) boat = FindFirstObjectByType<Boat>();
                 Vector3 bp = boat != null ? boat.transform.position : new Vector3(0f, -999f, -9999f);
                 foreach (var list in fishLists) list.Clear();
+                var rlx = RiverLight.Current;
+                float faceK = rlx != null ? rlx.F("fish.face") : 0f;
+                float waterTop = RiverCourse.WaterY + 0.05f;
                 for (int s = 0; s < schools.Length; s++)
                 {
                     var sch = schools[s];
@@ -665,7 +721,8 @@ namespace Lulu
                     for (int k = sch.first; k < sch.first + sch.count; k++)
                     {
                         var f = swimmers[k];
-                        float ph = sch.phase + (t - f.off.z) * sch.speed * 4f / Mathf.Max(sch.along, 1f);
+                        float ph = realFish ? sch.phase + t * fishSpeedK * sch.speed * 4f / Mathf.Max(sch.along, 1f)
+                                            : sch.phase + (t - f.off.z) * sch.speed * 4f / Mathf.Max(sch.along, 1f);
                         float ca = Mathf.Cos(ph), sa = Mathf.Sin(ph), cb = Mathf.Cos(ph * sch.ratio + 1.3f), sb = Mathf.Sin(ph * sch.ratio + 1.3f);
                         Vector3 p = home + tan * (sa * sch.along) + right * (sb * sch.wide * room);
                         Vector3 heading = tan * (ca * sch.along) + right * (cb * sch.ratio * sch.wide * room);
@@ -673,11 +730,30 @@ namespace Lulu
                         if (heading.sqrMagnitude < 1e-4f) heading = tan;
                         heading.Normalize();
                         Vector3 side = new Vector3(heading.z, 0f, -heading.x);
-                        p += side * (f.off.x + Mathf.Sin(t * 0.7f + k * 1.9f) * 0.06f);
+                        if (realFish)
+                        {
+                            // (§11.8) its place in the formation, and a little drift of its own in it
+                            p += heading * (f.off.z + Mathf.Sin(t * 0.9f + k * 2.3f) * 0.08f) + side * (f.off.x + Mathf.Sin(t * 0.7f + k * 1.9f) * 0.06f);
+                            heading = Quaternion.Euler(0f, Mathf.Sin(t * 0.8f + k * 1.3f) * 6f, 0f) * heading;
+                        }
+                        else p += side * (f.off.x + Mathf.Sin(t * 0.7f + k * 1.9f) * 0.06f);
                         Vector2 away = new Vector2(p.x - bp.x, p.z - bp.z);
                         float dist = away.magnitude;
-                        if (dist < 2.2f) { away = dist > 0.01f ? away / dist : Vector2.right; p += new Vector3(away.x, 0f, away.y) * (2.2f - dist) * 0.8f; }
+                        float avoid = realFish ? fishAvoid : 2.2f;
+                        if (dist < avoid) { away = dist > 0.01f ? away / dist : Vector2.right; p += new Vector3(away.x, 0f, away.y) * (avoid - dist) * 0.8f; }
                         float bed = RiverCourse.GroundHeight(p.x, p.z);
+                        if (realFish)
+                        {
+                            // (§11.8) under the surface, each at its own depth, never in the bed; head along its way, a little nose up
+                            // or down as it rises and sinks
+                            float want = Mathf.Lerp(fishDepth.x, fishDepth.y, f.depth) + f.size * 0.2f;
+                            float y = Mathf.Max(waterTop - want, bed + f.size * 0.3f);
+                            if (y > waterTop - f.size * 0.12f) continue;           // too shallow for this fish here
+                            p.y = y;
+                            float pitch = Mathf.Sin(t * 0.4f + k * 1.7f) * 5f;
+                            fishLists[sch.tone & 1].Add(Matrix4x4.TRS(p, Quaternion.LookRotation(heading) * Quaternion.Euler(pitch, faceK, 0f), Vector3.one * f.size) * gfRoot[sch.tone & 1]);
+                            continue;
+                        }
                         if (RiverCourse.WaterY - bed < 0.3f) continue;
                         // just under the surface: they are drawn over the painted water (fish_* materials, queue 3001)
                         p.y = RiverCourse.WaterY - 0.03f - f.depth * 0.08f;
@@ -686,7 +762,8 @@ namespace Lulu
                     }
                 }
                 // (on the Water layer: they lie on the surface and are not in its reflection)
-                for (int k = 0; k < fishLists.Length; k++) Draw(fishMesh, fishMats[k], fishLists[k], false, RiverReflection.HiddenLayer);
+                if (realFish) { for (int k = 0; k < 2; k++) Draw(gfMesh[k], gfMat, fishLists[k], false, RiverReflection.HiddenLayer); }
+                else for (int k = 0; k < fishLists.Length; k++) Draw(fishMesh, fishMats[k], fishLists[k], false, RiverReflection.HiddenLayer);
             }
             if (hasShaft && Game.I != null && Game.I.timeOfDay != null && Game.I.timeOfDay.sun != null)
             {
@@ -774,6 +851,7 @@ namespace Lulu
         Material[] leafMatsNear = new Material[MatCount], stemMatsNear = new Material[3], headMatsNear = new Material[3];
         Material rippleMat, wakeMat; Mesh quad;
         readonly List<Matrix4x4> oarRings = new List<Matrix4x4>(16);
+        float wakeBase = -1f;
         float nextOarRing;
 
         // test only (like -chapter): parts of the fast path switched off, to measure them (Logs/previews/port/stage3a_fps.md)
@@ -974,7 +1052,11 @@ namespace Lulu
                     var arr = oarRings.ToArray();
                     DrawArray(quad, rippleMat, arr, new Bounds(boat.transform.position, Vector3.one * 12f), false);
                 }
-                if (wakeMat != null && boat.Speed > 0.2f)
+                // (§11.8, a) the wake's strength: RiverLight water.wake (x the material's own; 0 = none)
+                float wakeK = RiverLight.Current != null ? RiverLight.Current.F("water.wake") : 1f;
+                if (wakeMat != null && wakeBase < 0f) wakeBase = wakeMat.GetFloat("_WakeAlpha");
+                if (wakeMat != null) wakeMat.SetFloat("_WakeAlpha", wakeBase * wakeK);
+                if (wakeMat != null && boat.Speed > 0.2f && wakeK > 0f)
                 {
                     Vector3 fwd = boat.transform.forward; fwd.y = 0f; fwd.Normalize();
                     // (Blender WAKE_LEN 5, seen from above; from the low camera behind the boat 5 m of V reached the bottom
@@ -1707,6 +1789,28 @@ namespace Lulu
                 }
             }
             Debug.Log($"[Lulu] RiverLife: banks' humps {RiverCourse.RollAmp} m; {n} props lifted onto them");
+        }
+
+        /// <summary>(§11.8) The leaping fish at the sound "Leaping Fish" (FishLeap, the old prop_fish model under Lulu/Toon) becomes
+        /// a goldfish too: its mesh is swapped for river_goldfish_a (vertex colour: the toon material shows it), 0.4 m long.</summary>
+        void GoldfishLeap()
+        {
+            if (!realFish || gfMesh[0] == null) return;
+            int n = 0;
+            foreach (var leap in FindObjectsByType<FishLeap>(FindObjectsSortMode.None))
+                foreach (var mf in leap.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    mf.sharedMesh = gfMesh[0];
+                    var tr = mf.transform;
+                    // the goldfish mesh is 1 m nose to tail along +Z about its middle: undo the old model's own turn and scale
+                    tr.localRotation = Quaternion.identity;
+                    Vector3 ls = leap.transform.lossyScale;
+                    float k = 0.4f / Mathf.Max(ls.x, 1e-3f);
+                    tr.localScale = Vector3.one * k;
+                    tr.localPosition = Vector3.zero;
+                    n++;
+                }
+            if (n > 0) Debug.Log($"[Lulu] RiverLife: {n} leaping fish are goldfish now");
         }
 
         // ---------------------------------------------------------------- the cattails (§10)

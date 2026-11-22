@@ -98,7 +98,21 @@
 
   // (3rd pass, U2) the banks rise and fall (Blender BANK_ROLL / _SIZE / _FROM; --stream 1.1). Read when the river is laid out:
   // restart the game (or reload the chapter) after changing them. roll.on 0 = flat as before
-  "roll.on": 1, "roll.height": 1.5, "roll.size": 4.0, "roll.from": 0.5,
+  "roll.on": 1, "roll.height": 3.0, "roll.size": 6.0, "roll.from": 1.0,
+
+  // (4th pass, U3) the goldfish in the water. Laid out when the river loads (restart after changing real / schools / count /
+  // length / depth / spread); the rest is live. fish.real 0 = the old flat fish on the water
+  "fish.real": 1, "fish.schools": 90, "fish.count": [14, 26], "fish.length": [0.34, 0.46],
+  "fish.depth": [0.04, 0.28], "fish.spread": [1.6, 0.55], "fish.speed": 1, "fish.avoid": 2.2, "fish.face": 0,
+  "fish.wag": 0.06, "fish.wag_freq": 2.2, "fish.wag_wave": 0.8, "fish.wag_from": 0.15,   // tail: sway (share of length), beats/s, waves along it, where it starts
+  "fish.own": 0.7,                   // own colour unlit (FISH3D_OWN)
+  "fish.water": [0.10, 0.40, 0.40], "fish.water_k": 0.6, "fish.water_depth": 0.3, "fish.water_dist": 45,   // sinking into the water
+  "water.see": 0.9, "water.see_depth": 0.45,   // what lies just under the surface shows through the painted water (fish, hull, shallows)
+  "fish.air_k": 1,
+  // (4th pass, a) the boat's wake: the rows of short white dashes behind it (x its own; 0 = none)
+  "water.wake": 0.4,
+  // (4th pass) Lulu/Toon's soft shadow: 16 lookups in a fixed pattern (8 jittered ones were white specks on Lulu and the boat)
+  "toon.taps": 16, "toon.jitter": 0,
 
   // the flat river's painted darks and dark far colour, kept in real light (0 = real shadows and air instead)
   "dark.keep": 0, "depth.keep": 0,

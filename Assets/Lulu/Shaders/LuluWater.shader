@@ -149,6 +149,9 @@ Shader "Lulu/Water"
             float4 _RiverWaterB, _RiverWaterDeep;
             // (§11.7, B) x: the pale horizontal streaks in real light (x _Streaks: they were the light bands across the water), y: the pale strokes along the stream (x _Strokes)
             float4 _RiverWaterC;
+            // (§11.8) x: how much of what lies just under the surface shows through the painted water (the goldfish, the boat's
+            // hull, the shallows), y: metres under the surface for ~63 % of it gone (by how deep it is, not how far the eye looks)
+            float4 _RiverWaterD;
 
             struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float fogFactor : TEXCOORD1; float eyeDepth : TEXCOORD2; };
@@ -379,6 +382,10 @@ Shader "Lulu/Water"
                         float3 real = lerp(glass, _RiverWaterMurk.rgb * irr, _RiverWaterA.x);
                         paint = lerp(paint, real, _LuluRiverLit);
                     }
+                    // (§11.8) the goldfish just under the surface show through (drawn before the water, opaque, so they are in
+                    // the scene's colour under it); they fade by how deep they are, so the deep bed stays painted water
+                    if (_RiverWaterD.x > 0.001 && through > 0.001)
+                        paint = lerp(paint, below, _RiverWaterD.x * exp(-deep / max(_RiverWaterD.y, 0.01)));
                     // the grain (GRAIN*, water_grain()): fine pale specks in soft horizontal bands, only on the water. The
                     // water is drawn after the painterly pass (it is transparent), so the specks are not smeared by it.
                     float gMode = _LuluGrainOverride > 0.5 ? _LuluGrainOverride - 2.0 : _GrainWhere;    // -1 off, 0 screen, 1 surface

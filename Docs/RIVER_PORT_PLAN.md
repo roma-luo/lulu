@@ -719,3 +719,55 @@ Roma 认可了第二趟的光影（「对的」）。主管之后把 `river_tune
 `run_20261122_river17` 是起伏关掉（`roll.on` 0）的对照，`run_20261122_river18` 是起伏关掉 + `-river-light flat`：和第二趟的平涂跑（river13）同一时刻的
 三张图（近景 Lulu、划船、换章）看上去一样，平均灰度差 4–11/255，来自镜头和桨的时机。帧率（河段平均）：第二趟 138；第一段 143；第二段 138；平涂 148。
 最差一帧 river16 377 ms、river17 1073 ms（都在进河的头几秒，避让在工作线程上算完换布局的那一下；这一趟没查）。
+
+### 11.8 第四趟：真的金鱼进溪流（U3，2026-11-22）
+
+Roma 否了贴在水面上的平面鱼（「完全都不是真正的在水中渲染出来的感觉，完全是扁平的」），要成群的、真的在水里的立体鱼；Blender 里的立体金鱼他说「好多了」。
+
+- **资产**：`Tools/blender/river/prep_goldfish.py`（共用 `lotus_prep.py`）把 `01_source/generated/assets/fish_goldfish/fish_goldfish_a.glb`、`_c.glb`（Tripo，约 139 万面）
+  先焊缝，再按整模记下贴图颜色，collapse 减到 **2400 三角形**（a：1203 顶点，6 条开边；c：1200 顶点，0 开边），头朝向按形状判断（长轴上最粗的一端，同 `scene_underwater.py`），
+  转到 Blender −Y（= Unity +Z，同 `boat.py` 的约定），鼻到尾 1 单位，轴心在包围盒中心；贴图颜色写成每个角的顶点色（sRGB），贴图和 UV 丢掉（项目的模型都用顶点色，
+  `AssetTool`）。出 `Assets/Art/Generated/river/river_goldfish_a_v1.fbx`、`_c_v1.fbx`；`AssetTool.Sync` 建了 `Prefabs/river/river_goldfish_a/_c.prefab`、AssetLibrary 和
+  ASSETS.md 的自动表。预览：`Logs/previews/river_goldfish_a_v1_sheet.png`、`_c_v1_sheet.png`（圆胖身体、大尾鳍都在，没有折角）。
+  （Sync 顺带把所有 Prefab 重新序列化了一遍、还往 `prop_fluffball` 里塞了 toon 的 Model（ALPINE_UNITY 写过这个坑）；这些文件已按 HEAD 原样写回，只留了新的鱼。）
+- **着色**（`Lulu/RiverFish`，`LuluRiverFish.shader` + `LuluRiverFishWag.hlsl`）：真光里 `LRSolid`（受光面、背光面、软影、叶顶下的天光），留 `fish.own`（Blender `FISH3D_OWN` 0.7）
+  份固有色；按在水面下多深（`fish.water_depth`）和多远（`fish.water_dist`）融进水色 `fish.water`（最多 `fish.water_k`）；然后空气（`fish.air_k`）。平涂模式：固有色 + 同样的水色 + 平涂的空气。
+  尾巴：顶点着色器里沿身体往后的正弦波（`fish.wag*`），相位按每条鱼的位置错开。材质 `Resources/Materials/River/fish3d`（`RiverLook.SetupFish`），开实例化。
+- **水下可见怎么做的**：原来的平面鱼画在水之后（队列 3001）、贴在水面上，所以水的不透明平涂盖不住它。立体鱼改成**不透明、画在水之前**（Geometry+10，在 Water 层，不进倒影，
+  有 DepthOnly pass，水的深度图里有它），再让平涂的水**按水下那一点有多深**透出它：`LuluWater` 在真光块之后 `paint = lerp(paint, below, water.see × exp(−深 / water.see_depth))`
+  （`below` 是水本来就采的不透明画面、带折射扰动）。所以鱼在水面以下、被水色吃掉、上面还盖着倒影和涟漪；深处的河床仍是平涂的水。代价：离水面 0.3 m 以内的东西都会
+  透出来一点（船体水下那截、浅岸的泥、桨叶），这是「清水」的样子，`water.see` 0 = 回到完全不透的平涂水。只在真鱼开着时生效（`RiverLight.realFishOn`），平涂模式也透。
+- **群游**（`RiverLife`）：90 群（`fish.schools`），每群 14–26 条（`fish.count`，按「不挤在一起」的条件放，实际 1423 条），一群一种鱼、一个大小（`fish.length` 0.34–0.46 m，个体 ±12%），
+  队形按 Blender `FISH3D_SPREAD`（沿路线 ±1.6 m、横向 ±0.55 m，中间密两头窄），整群沿原来那套缓缓弯的循环路线游（`fish.speed`），头朝游的方向，个体在队形里有小的漂移和转向；
+  深度 0.05–0.4 m（`fish.depth`，每条自己的，不进河床、太浅就不画）；离船 `fish.avoid` 米内被推开（原来的避让）。实例化绘制，只画镜头前后 75 m 内的群。
+  跳鱼（声源 Leaping Fish 的 `FishLeap`，原来是 `prop_fish`）的网格在载入时换成 `river_goldfish_a`（0.4 m，Toon 材质显示顶点色）。
+- `fish.real` 0 = 回到原来的平面鱼（重启生效）；旧的平面鱼资产没删。
+- **顺手改的**：Toon 的软影在第三趟是 8 个点、每个像素转一下，Toon 的分级光照把那点颗粒变成了 Lulu 和船上的白点（04 特写里看得到）：Toon 改用 `toon.taps` 16 个点、
+  `toon.jitter` 0（固定的点阵，没有颗粒）。
+
+**查的两件事（只查、加了参数，默认不变）**
+- a. 船周围水面上一格格的白色短线：是船的尾迹（`Lulu/Ripple` 的 `wake` 材质，`RiverLife` 在船速 > 0.2 时画的 V 形，按 Blender `wake_line()` 由一段段短划组成）。加了 `water.wake`（乘它的
+  `_WakeAlpha`，默认 1；0 = 不画）。
+- b. 上船前在岸上走的两帧：那段是码头的高草（`Thicket`：草、枯叶、香蒲用 `Lulu/Flat` 的 `thicket_*` 材质，真光里按薄片受光；花头用 `flower` / `bud`），脚下是图书馆后门的台阶和
+  地面（`GB.Box`，`GreyLit` = `Lulu/Toon`，浅石色）。都吃真光（Toon 也吃河的软影和空气）。比船上亮、平，是因为那里在荷叶区之外（z 461–470，荷叶从 476 起）：头顶没有叶子
+  投影、暗图不覆盖那里所以天光不被挡（`sky.cover` 不起作用），草又是逆光透亮的薄片。
+
+**新增参数**（`RiverLight.cs`、`river_tune.json`）
+
+| 名字 | 默认 | 管什么 |
+| --- | --- | --- |
+| `fish.real` | 1 | 1 = 立体金鱼；0 = 原来的平面鱼（载入时读） |
+| `fish.schools` / `fish.count` | 90 / [14, 26] | 群数、每群条数（载入时读） |
+| `fish.length` / `fish.depth` / `fish.spread` | [0.34, 0.46] / [0.05, 0.4] / [1.6, 0.55] | 一群的大小（m，鼻到尾）；在水面下的深浅（m）；队形沿路线和横向的散布（m）（载入时读） |
+| `fish.speed` / `fish.avoid` / `fish.face` | 1 / 2.2 / 0 | 游速 ×；离船多远被推开（m）；所有鱼再绕上轴转几度（头朝错时修） |
+| `fish.wag` / `fish.wag_freq` / `fish.wag_wave` / `fish.wag_from` | 0.06 / 2.2 / 0.8 / 0.15 | 摆尾幅度（鱼长的份额）、每秒几下、沿身体几个波、从哪开始摆（鼻 +0.5、尾 −0.5） |
+| `fish.own` | 0.7 | 不受光的固有色份额（`FISH3D_OWN`） |
+| `fish.water` / `fish.water_k` / `fish.water_depth` / `fish.water_dist` | (0.10, 0.40, 0.40) / 0.75 / 0.3 / 30 | 融进的水色（sRGB）、最多多少、按深度（m 到约 63%）、按距离（m 到约 63%） |
+| `fish.air_k` | 1 | 鱼吃空气的份额 |
+| `water.see` / `water.see_depth` | 0.85 / 0.35 | 平涂水透出水面下东西的程度；按深度多少米淡到约 37%（0 = 不透） |
+| `water.wake` | 1 | 船尾迹的强度 ×（0 = 不画） |
+| `toon.taps` / `toon.jitter` | 16 / 0 | Toon 软影的点数、每处转动的程度（0 = 固定点阵，没有颗粒） |
+
+**记录**：编译 0 error 0 warning；`AssetTool.Sync` 64 个资产；测试 18/18；出包 0 error，河、Toon、鱼的着色器 0 warning。自动通关（`-chapter 3 -autopilot-stop river`，带覆盖文件）：
+`run_20261122_river22` 是第一版（透明的鱼画在水之后：鱼像浮在水面上、挤成一团，作废）；`run_20261122_river23` 是最终包，没有 STUCK/ERROR/Exception/Fail，日志「1423 goldfish in 90 schools」
+「2 leaping fish are goldfish now」；`run_20261122_river24` 是 `-river-light flat`，鱼照样在水下看得见。帧率（河段平均）：第三趟 138；最终真光 146；平涂 157。

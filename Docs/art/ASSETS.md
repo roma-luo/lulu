@@ -81,9 +81,12 @@
 | prop_boat | prop | `Assets/Lulu/Prefabs/prop/prop_boat.prefab` | `Assets/Art/Generated/prop/prop_boat_v1.fbx` | v1 | `Tools/blender/river/boat.py` | 1044 |
 | prop_book_open | prop | `Assets/Lulu/Prefabs/prop/prop_book_open.prefab` | `Assets/Art/Generated/prop/prop_book_open_v1.fbx` | v1 | `Tools/blender/library/table.py` | 32 |
 | prop_fish | prop | `Assets/Lulu/Prefabs/prop/prop_fish.prefab` | `Assets/Art/Generated/prop/prop_fish_v1.fbx` | v1 | `Tools/blender/river/fish.py` | 125 |
+| prop_fluffball | prop | `Assets/Lulu/Prefabs/prop/prop_fluffball.prefab` | `Assets/Art/Generated/prop/prop_fluffball_v2.fbx` | v2 | — | 3999 |
 | prop_oar | prop | `Assets/Lulu/Prefabs/prop/prop_oar.prefab` | `Assets/Art/Generated/prop/prop_oar_v1.fbx` | v1 | `Tools/blender/river/oar.py` | 132 |
 | prop_table | prop | `Assets/Lulu/Prefabs/prop/prop_table.prefab` | `Assets/Art/Generated/prop/prop_table_v1.fbx` | v1 | `Tools/blender/library/table.py` | 96 |
 | prop_tumbleweed | prop | `Assets/Lulu/Prefabs/prop/prop_tumbleweed.prefab` | `Assets/Art/Generated/prop/prop_tumbleweed_v1.fbx` | v1 | `Tools/blender/wasteland/dead_shrub.py` | 1404 |
+| river_goldfish_a | river | `Assets/Lulu/Prefabs/river/river_goldfish_a.prefab` | `Assets/Art/Generated/river/river_goldfish_a_v1.fbx` | v1 | — | 2400 |
+| river_goldfish_c | river | `Assets/Lulu/Prefabs/river/river_goldfish_c.prefab` | `Assets/Art/Generated/river/river_goldfish_c_v1.fbx` | v1 | — | 2400 |
 
 <!-- generated: end -->
 

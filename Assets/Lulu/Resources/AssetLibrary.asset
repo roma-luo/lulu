@@ -129,9 +129,15 @@ MonoBehaviour:
     prefab: {fileID: 5262732461646203054, guid: f718fb603fa7fd84eb058b6c112d9f1d, type: 3}
   - id: prop_fish
     prefab: {fileID: 3076492576749453744, guid: d96ba6e0bdc344a49806582fdd1e4dc2, type: 3}
+  - id: prop_fluffball
+    prefab: {fileID: 5369469454533166850, guid: 6f4497357c146ca409d57e743e6515c6, type: 3}
   - id: prop_oar
     prefab: {fileID: 1047782832454204956, guid: 51ee458b1cf5ab741bbdd88d1ae22d87, type: 3}
   - id: prop_table
     prefab: {fileID: 9204686212551291647, guid: 0c0cd7af80ea27e4b9d3fac377d4a435, type: 3}
   - id: prop_tumbleweed
     prefab: {fileID: 1188117325495325485, guid: 519fe4fc44c9e894cba61cb9d678b19d, type: 3}
+  - id: river_goldfish_a
+    prefab: {fileID: 570219595553858080, guid: 1d3102a1300fa6c4098b726f76af6153, type: 3}
+  - id: river_goldfish_c
+    prefab: {fileID: 4536509558349677785, guid: f7ed3445e13b0d24d94de0ed91cea466, type: 3}

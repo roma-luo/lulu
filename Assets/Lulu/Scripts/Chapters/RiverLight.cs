@@ -37,6 +37,8 @@ namespace Lulu
         public static bool RealOn => Current != null && Current.F("realLight") > 0.5f;
 
         float lit;
+        /// <summary>(§11.8) The river laid out the real goldfish (RiverLife sets it): the water lets them show through.</summary>
+        public static bool realFishOn;
         string tunePath; System.DateTime tuneStamp; float nextLook;
         readonly Dictionary<string, float[]> P = new Dictionary<string, float[]>();
         readonly HashSet<string> overridden = new HashSet<string>();
@@ -163,6 +165,33 @@ namespace Lulu
             ("roll.height", new[] { 1.1f }, "m: their height (BANK_ROLL; dips go to a fifth of it)"),
             ("roll.size", new[] { 3.2f }, "m: their size (BANK_ROLL_SIZE: a hump is about three times this across)"),
             ("roll.from", new[] { 0.5f }, "m past the shore line where they begin (BANK_ROLL_FROM; the mud shelf at the water stays)"),
+            // (§11.8, U3) the goldfish in the water (river_goldfish_a / _c, Lulu/RiverFish). The schools are laid out when the river
+            // loads (as roll.*: restart to change fish.real / count / schools / length / depth / spread); the look is live
+            ("fish.real", new[] { 1f }, "1 = the generated goldfish under the water; 0 = the old flat fish on it"),
+            ("fish.schools", new[] { 90f }, "schools along the whole stream"),
+            ("fish.count", new[] { 14f, 26f }, "fish in a school (FISH3D_COUNT)"),
+            ("fish.length", new[] { 0.34f, 0.46f }, "m nose to tail: a school's size is drawn from this, each fish within 12 % (FISH3D_LEN)"),
+            ("fish.depth", new[] { 0.05f, 0.4f }, "m under the surface: the shallowest and deepest a fish swims"),
+            ("fish.spread", new[] { 1.6f, 0.55f }, "m: how far a school strings out along its way, and across it (FISH3D_SPREAD)"),
+            ("fish.speed", new[] { 1f }, "x how fast the schools swim their loops"),
+            ("fish.avoid", new[] { 2.2f }, "m: the fish keep this far from the boat"),
+            ("fish.face", new[] { 0f }, "degrees more to turn every fish about its up (if the heads ever point the wrong way)"),
+            ("fish.wag", new[] { 0.06f }, "the tail's sway, share of the fish's length"),
+            ("fish.wag_freq", new[] { 2.2f }, "tail beats a second"),
+            ("fish.wag_wave", new[] { 0.8f }, "waves along the fish (0 = the whole tail swings as one)"),
+            ("fish.wag_from", new[] { 0.15f }, "where on the fish the sway starts (nose +0.5 .. tail -0.5)"),
+            ("fish.own", new[] { 0.7f }, "share of the fish's own colour shown unlit (FISH3D_OWN): it keeps its red in the shade"),
+            ("fish.water", new[] { 0.10f, 0.40f, 0.40f }, "sRGB: the water's colour the fish sink into"),
+            ("fish.water_k", new[] { 0.75f }, "the most of a fish the water takes"),
+            ("fish.water_depth", new[] { 0.3f }, "m under the surface for ~63 % of that"),
+            ("fish.water_dist", new[] { 30f }, "m off for ~63 % of it by distance (FISH3D_FOG)"),
+            ("water.see", new[] { 0.85f }, "how much of what lies just under the surface shows through the painted water (the goldfish, the boat's hull, the shallows; 0 = opaque paint as before)"),
+            ("water.see_depth", new[] { 0.35f }, "m under the surface for ~63 % of that gone (the deep bed stays painted water)"),
+            ("fish.air_k", new[] { 1f }, "the fish's share of the air"),
+            // (§11.8, a) the boat's wake (the short white dashes behind it)
+            ("toon.taps", new[] { 16f }, "Lulu/Toon's soft shadow: lookups (its banded light made the 8-tap grain into white specks on Lulu and the boat)"),
+            ("toon.jitter", new[] { 0f }, "Lulu/Toon's soft shadow: how much the taps turn per spot (0 = a fixed pattern, no grain; 1 = as the plants)"),
+            ("water.wake", new[] { 1f }, "x the boat's wake (the rows of short white dashes behind the boat; 0 = none)"),
             // the boat and the crew (Lulu/Toon: _Hero = share of own colour unlit)
             ("boat.own", new[] { 0.4f }, "BOAT_OWN: the boat's (and oars') own colour unlit"),
             ("lulu.own", new[] { 0f }, "Lulu's"), ("dog.own", new[] { 0f }, "the dog's"),
@@ -207,7 +236,15 @@ namespace Lulu
 
         /// <summary>(§11.7) The banks' humps into RiverCourse, from the defaults, the -river-tune file and -river-light: called by
         /// RiverLife before it lays the river out (before this component exists), and again here.</summary>
-        public static void ApplyGeometry()
+        static Dictionary<string, float[]> staticP;
+        /// <summary>The numbers as they are when the river loads (defaults, the -river-tune file, -river-light), for what is laid
+        /// out once (the banks, the fish schools), before this component exists. Read again by every ApplyGeometry.</summary>
+        public static float[] Static(string name)
+        {
+            if (staticP == null) LoadStatic();
+            return staticP.TryGetValue(name, out var v) ? v : new[] { 0f };
+        }
+        static void LoadStatic()
         {
             var v = new Dictionary<string, float[]>();
             foreach (var d in Defaults) v[d.name] = d.v;
@@ -215,8 +252,15 @@ namespace Lulu
             if (!string.IsNullOrEmpty(path) && File.Exists(path))
             {
                 try { foreach (var kv in ParseFlatJson(File.ReadAllText(path))) if (v.ContainsKey(kv.Key)) v[kv.Key] = kv.Value; }
-                catch (System.Exception e) { Debug.LogWarning($"[Lulu] RiverLight: could not read {path} for the banks: {e.Message}"); }
+                catch (System.Exception e) { Debug.LogWarning($"[Lulu] RiverLight: could not read {path} at load: {e.Message}"); }
             }
+            staticP = v;
+        }
+
+        public static void ApplyGeometry()
+        {
+            LoadStatic();
+            var v = staticP;
             float G(string n) => v[n].Length > 0 ? v[n][0] : 0f;
             RiverCourse.RollAmp = G("roll.on") > 0.5f ? G("roll.height") : 0f;
             RiverCourse.RollSize = G("roll.size");
@@ -378,7 +422,8 @@ namespace Lulu
             BounceWaterId = Shader.PropertyToID("_RiverBounceWater"), BounceBId = Shader.PropertyToID("_RiverBounceB"),
             WaterBId = Shader.PropertyToID("_RiverWaterB"), WaterDeepId = Shader.PropertyToID("_RiverWaterDeep"), KeySoftId = Shader.PropertyToID("_RiverFlowerKeySoft"), FaceSoftId = Shader.PropertyToID("_RiverFaceSoft"),
             NearId = Shader.PropertyToID("_RiverNear"), NearBId = Shader.PropertyToID("_RiverNearB"), WaterCId = Shader.PropertyToID("_RiverWaterC"), ToonRiverId = Shader.PropertyToID("_LuluToonRiver"),
-            RollAId = Shader.PropertyToID("_RiverRollA"), RollZId = Shader.PropertyToID("_RiverRollZ");
+            RollAId = Shader.PropertyToID("_RiverRollA"), RollZId = Shader.PropertyToID("_RiverRollZ"),
+            FishAId = Shader.PropertyToID("_RiverFishA"), FishBId = Shader.PropertyToID("_RiverFishB"), FishCId = Shader.PropertyToID("_RiverFishC"), FishWaterId = Shader.PropertyToID("_RiverFishWater"), WaterDId = Shader.PropertyToID("_RiverWaterD");
 
         static Vector4 V(Color c, float w = 0f) => new Vector4(c.r, c.g, c.b, w);
 
@@ -404,6 +449,12 @@ namespace Lulu
             // (§11.7) the banks' humps: geometry, so in the flat paint too, as long as the river is loaded (the values it was laid out with)
             Shader.SetGlobalVector(RollAId, new Vector4(RiverCourse.RollAmp, RiverCourse.RollSize, RiverCourse.RollFrom, 0f));
             Shader.SetGlobalVector(RollZId, RiverCourse.RollZ);
+            // (§11.8) the goldfish: in the flat paint too
+            Shader.SetGlobalVector(FishAId, new Vector4(F("fish.wag"), F("fish.wag_freq"), F("fish.wag_wave"), F("fish.wag_from")));
+            Shader.SetGlobalVector(FishBId, new Vector4(F("fish.water_k"), F("fish.water_depth"), F("fish.water_dist"), 0f));
+            Shader.SetGlobalVector(WaterDId, new Vector4(realFishOn ? F("water.see") : 0f, F("water.see_depth"), 0f, 0f));
+            Shader.SetGlobalVector(FishCId, new Vector4(F("fish.own"), F("fish.air_k"), 0f, 0f));
+            Shader.SetGlobalVector(FishWaterId, V(Lin("fish.water"), RiverCourse.WaterY + 0.05f));
             if (lit <= 0f)
             {
                 Shader.SetGlobalVector(ToonRiverId, Vector4.zero);       // (Lulu/Toon exactly as everywhere else)
@@ -414,7 +465,7 @@ namespace Lulu
             Shader.SetGlobalVector(NearId, new Vector4(F("near.smooth") * lit, nc[0], nc.Length > 1 ? nc[1] : nc[0] + 1f, F("near.min_scale")));
             Shader.SetGlobalVector(NearBId, new Vector4(ne[0], ne.Length > 1 ? ne[1] : ne[0] + 1f, F("near.reach"), F("near.soft")));
             Shader.SetGlobalVector(WaterCId, new Vector4(F("water.streaks"), F("water.strokes"), 0f, 0f));
-            Shader.SetGlobalVector(ToonRiverId, new Vector4(F("toon.soft") * lit, F("toon.air") * lit, F("toon.soft_k"), 0f));
+            Shader.SetGlobalVector(ToonRiverId, new Vector4(F("toon.soft") * lit, F("toon.air") * lit, F("toon.soft_k"), Mathf.Clamp(F("toon.taps"), 1f, 16f) + Mathf.Clamp01(F("toon.jitter")) * 0.5f));
 
             Vector3 toSun = ToSun();
             float S = F("sun.strength");
@@ -517,6 +568,7 @@ namespace Lulu
             Shader.SetGlobalVector(ToonRiverId, Vector4.zero);
             Shader.SetGlobalVector(NearId, Vector4.zero);
             Shader.SetGlobalVector(RollAId, Vector4.zero);
+            Shader.SetGlobalVector(WaterDId, Vector4.zero);
             if (vol != null) vol.weight = 0f;
             RestoreShared();
         }
