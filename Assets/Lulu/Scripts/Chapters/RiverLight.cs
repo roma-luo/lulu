@@ -143,6 +143,26 @@ namespace Lulu
             ("water.deep_k", new[] { 0.5f }, "how far (0 = the flat paint's milky turquoise)"),
             ("water.shadow_soft", new[] { 1.0f }, "x the shadow's penumbra on the water"),
             ("water.shadow_k", new[] { 0.85f }, "how much of a leaf's shadow lies on the water (0 none .. 1)"),
+            // (§11.7, A) near leaves: in real light they shrink smoothly instead of dissolving into holes
+            ("near.smooth", new[] { 1f }, "1 = near leaves / heads shrink about their navel and stems thin (clean edges); 0 = the old dissolve (holes)"),
+            ("near.centre", new[] { 1.6f, 3.4f }, "m from the eye to the leaf's nearest edge: gone at x, whole at y, in the middle of the picture (where the boat is)"),
+            ("near.edge", new[] { 0.5f, 1.3f }, "the same at the picture's edges (a leaf there stays a frame)"),
+            ("near.min_scale", new[] { 0f }, "the smallest a near leaf shrinks to (share of its size)"),
+            ("near.reach", new[] { 0.9f }, "share of a leaf's radius that counts for its nearest edge"),
+            ("near.soft", new[] { 1f }, "the ease's shape: 1 = smoothstep; up = it stays fuller longer and goes later and faster"),
+            // (§11.7, B) the light bands across the water were the flat water's pale streaks
+            ("water.streaks", new[] { 0f }, "the flat water's pale horizontal streaks in real light (x its own; they were the light bands across the water)"),
+            ("water.strokes", new[] { 1f }, "the flat water's pale strokes along the stream in real light (x its own)"),
+            // (§11.7, C) Lulu/Toon (the boat, Lulu, the dog, cypresses, rocks): the stream's soft shadow and air
+            ("toon.soft", new[] { 1f }, "how far Lulu/Toon's cast shadow is the stream's soft one (0 = URP's hard one)"),
+            ("toon.soft_k", new[] { 1f }, "x its penumbra radius"),
+            ("toon.air", new[] { 1f }, "how far Lulu/Toon takes the stream's air (0 = the old air: far cypresses stand out)"),
+            // (§11.7, U2) the banks rise and fall (Blender BANK_ROLL; --stream 1.1). Read when the river is laid out (chapter start):
+            // editing them in a running game does nothing until the river loads again
+            ("roll.on", new[] { 1f }, "1 = humps on the banks; 0 = flat as before"),
+            ("roll.height", new[] { 1.1f }, "m: their height (BANK_ROLL; dips go to a fifth of it)"),
+            ("roll.size", new[] { 3.2f }, "m: their size (BANK_ROLL_SIZE: a hump is about three times this across)"),
+            ("roll.from", new[] { 0.5f }, "m past the shore line where they begin (BANK_ROLL_FROM; the mud shelf at the water stays)"),
             // the boat and the crew (Lulu/Toon: _Hero = share of own colour unlit)
             ("boat.own", new[] { 0.4f }, "BOAT_OWN: the boat's (and oars') own colour unlit"),
             ("lulu.own", new[] { 0f }, "Lulu's"), ("dog.own", new[] { 0f }, "the dog's"),
@@ -185,9 +205,28 @@ namespace Lulu
             return null;
         }
 
+        /// <summary>(§11.7) The banks' humps into RiverCourse, from the defaults, the -river-tune file and -river-light: called by
+        /// RiverLife before it lays the river out (before this component exists), and again here.</summary>
+        public static void ApplyGeometry()
+        {
+            var v = new Dictionary<string, float[]>();
+            foreach (var d in Defaults) v[d.name] = d.v;
+            string path = ArgOf("-river-tune");
+            if (!string.IsNullOrEmpty(path) && File.Exists(path))
+            {
+                try { foreach (var kv in ParseFlatJson(File.ReadAllText(path))) if (v.ContainsKey(kv.Key)) v[kv.Key] = kv.Value; }
+                catch (System.Exception e) { Debug.LogWarning($"[Lulu] RiverLight: could not read {path} for the banks: {e.Message}"); }
+            }
+            float G(string n) => v[n].Length > 0 ? v[n][0] : 0f;
+            RiverCourse.RollAmp = G("roll.on") > 0.5f ? G("roll.height") : 0f;
+            RiverCourse.RollSize = G("roll.size");
+            RiverCourse.RollFrom = G("roll.from");
+        }
+
         void Awake()
         {
             Current = this;
+            ApplyGeometry();
             ResetDefaults();
             tunePath = ArgOf("-river-tune");
             ReadTune(true);
@@ -337,7 +376,9 @@ namespace Lulu
             ShadowSoftId = Shader.PropertyToID("_RiverShadowSoft"), WrapId = Shader.PropertyToID("_RiverWrap"), FlattenId = Shader.PropertyToID("_RiverFlatten"),
             SkyDepthId = Shader.PropertyToID("_RiverSkyDepth"), BounceLeafId = Shader.PropertyToID("_RiverBounceLeaf"),
             BounceWaterId = Shader.PropertyToID("_RiverBounceWater"), BounceBId = Shader.PropertyToID("_RiverBounceB"),
-            WaterBId = Shader.PropertyToID("_RiverWaterB"), WaterDeepId = Shader.PropertyToID("_RiverWaterDeep"), KeySoftId = Shader.PropertyToID("_RiverFlowerKeySoft"), FaceSoftId = Shader.PropertyToID("_RiverFaceSoft");
+            WaterBId = Shader.PropertyToID("_RiverWaterB"), WaterDeepId = Shader.PropertyToID("_RiverWaterDeep"), KeySoftId = Shader.PropertyToID("_RiverFlowerKeySoft"), FaceSoftId = Shader.PropertyToID("_RiverFaceSoft"),
+            NearId = Shader.PropertyToID("_RiverNear"), NearBId = Shader.PropertyToID("_RiverNearB"), WaterCId = Shader.PropertyToID("_RiverWaterC"), ToonRiverId = Shader.PropertyToID("_LuluToonRiver"),
+            RollAId = Shader.PropertyToID("_RiverRollA"), RollZId = Shader.PropertyToID("_RiverRollZ");
 
         static Vector4 V(Color c, float w = 0f) => new Vector4(c.r, c.g, c.b, w);
 
@@ -360,7 +401,20 @@ namespace Lulu
             lit = Mathf.MoveTowards(lit, target, Time.unscaledDeltaTime / Mathf.Max(F("fade"), 0.01f));
             Shader.SetGlobalFloat(LitId, lit);
             vol.weight = lit;
-            if (lit <= 0f) { RestoreShared(); return; }
+            // (§11.7) the banks' humps: geometry, so in the flat paint too, as long as the river is loaded (the values it was laid out with)
+            Shader.SetGlobalVector(RollAId, new Vector4(RiverCourse.RollAmp, RiverCourse.RollSize, RiverCourse.RollFrom, 0f));
+            Shader.SetGlobalVector(RollZId, RiverCourse.RollZ);
+            if (lit <= 0f)
+            {
+                Shader.SetGlobalVector(ToonRiverId, Vector4.zero);       // (Lulu/Toon exactly as everywhere else)
+                Shader.SetGlobalVector(NearId, Vector4.zero);
+                RestoreShared(); return;
+            }
+            var nc = P["near.centre"]; var ne = P["near.edge"];
+            Shader.SetGlobalVector(NearId, new Vector4(F("near.smooth") * lit, nc[0], nc.Length > 1 ? nc[1] : nc[0] + 1f, F("near.min_scale")));
+            Shader.SetGlobalVector(NearBId, new Vector4(ne[0], ne.Length > 1 ? ne[1] : ne[0] + 1f, F("near.reach"), F("near.soft")));
+            Shader.SetGlobalVector(WaterCId, new Vector4(F("water.streaks"), F("water.strokes"), 0f, 0f));
+            Shader.SetGlobalVector(ToonRiverId, new Vector4(F("toon.soft") * lit, F("toon.air") * lit, F("toon.soft_k"), 0f));
 
             Vector3 toSun = ToSun();
             float S = F("sun.strength");
@@ -460,6 +514,9 @@ namespace Lulu
         {
             lit = 0f;
             Shader.SetGlobalFloat(LitId, 0f);
+            Shader.SetGlobalVector(ToonRiverId, Vector4.zero);
+            Shader.SetGlobalVector(NearId, Vector4.zero);
+            Shader.SetGlobalVector(RollAId, Vector4.zero);
             if (vol != null) vol.weight = 0f;
             RestoreShared();
         }

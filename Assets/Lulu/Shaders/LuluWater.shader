@@ -147,6 +147,8 @@ Shader "Lulu/Water"
             // (2nd pass) x: the grain in real light (x _Grain), y: the reflection in real light (x _Refl), z: how far the painted
             // water goes to _RiverWaterDeep, w: how much of a leaf's shadow lies on the water (0 none .. 1)
             float4 _RiverWaterB, _RiverWaterDeep;
+            // (§11.7, B) x: the pale horizontal streaks in real light (x _Streaks: they were the light bands across the water), y: the pale strokes along the stream (x _Strokes)
+            float4 _RiverWaterC;
 
             struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float fogFactor : TEXCOORD1; float eyeDepth : TEXCOORD2; };
@@ -260,7 +262,7 @@ Shader "Lulu/Water"
                     float2 xz = i.positionWS.xz;
                     // the fifth version's water: one milky turquoise, paler strokes drawn out along the stream
                     float sn = LRnoise(float3(xz.x, xz.y / max(_StrokeStretch, 0.01), 0.0) * 1.1, 2.0);
-                    float3 paint = lerp(_PaintBase.rgb, _PaintStroke.rgb, LRramp(sn, _StrokeThr - 0.01, _StrokeThr + 0.01) * _Strokes);
+                    float3 paint = lerp(_PaintBase.rgb, _PaintStroke.rgb, LRramp(sn, _StrokeThr - 0.01, _StrokeThr + 0.01) * _Strokes * lerp(1.0, _RiverWaterC.y, _LuluRiverLit));
                     // soft clouds in the water's plane, half to the deeper teal, half to the pale; gone far off
                     float cl = LRnoise(float3(xz / max(_CloudSize, 0.1), 0.0), 1.0);
                     float farK = LRramp(dist, _CloudFar * 0.5, _CloudFar, _Cloud, 0.0);
@@ -360,7 +362,7 @@ Shader "Lulu/Water"
                     // pale horizontal streaks over it all, laid along world x (across the stream: they stay put when the
                     // camera turns, unlike the Blender picture's camera-axis streaks)
                     float stn = LRnoise(float3(xz.x / max(_StreakLen.x, 0.01), xz.y / max(_StreakLen.y, 0.01), 7.3), 1.0);
-                    paint = lerp(paint, _PaintStroke.rgb, LRramp(stn, _StreakThr, _StreakThr + 0.10, 0.0, _Streaks));
+                    paint = lerp(paint, _PaintStroke.rgb, LRramp(stn, _StreakThr, _StreakThr + 0.10, 0.0, _Streaks * lerp(1.0, _RiverWaterC.x, _LuluRiverLit)));
                     // the dark under the low leaves (§9, DARK_WATER: deep teal; as in Blender after the reflection, before the grain)
                     paint = LRDark(paint, LRDarkAmount(i.positionWS, _LuluDarkD.y, true, false), _LuluDarkWaterColour.rgb, false);
                     // (§11) the real light: the painted water (its reflection and strokes) stands for the glass, darkened

@@ -83,10 +83,22 @@
   "water.grain": 0.1, "water.refl": 1,
   "water.deep": [0.08, 0.36, 0.36], "water.deep_k": 0.85,
   "water.shadow_soft": 1.0, "water.shadow_k": 1.0,
+  // (3rd pass, B) the light bands across the water were the flat water's pale streaks; its strokes along the stream (x their own)
+  "water.streaks": 0, "water.strokes": 0,
 
   // the boat and the crew (Lulu/Toon, lit; this share of their own colour unlit)
   "boat.own": 0.4, "lulu.own": 0, "dog.own": 0,
   "toon.shade_on": 1, "toon.shade": [0.42, 0.55, 0.55],
+  // (3rd pass, C) Lulu/Toon (boat, Lulu, dog, cypresses, rocks) in the stream: its soft shadow (radius x soft_k) and its air
+  "toon.soft": 1, "toon.soft_k": 1, "toon.air": 1,
+
+  // (3rd pass, A) near leaves shrink about their navel and stems thin, instead of dissolving into holes (near.smooth 0 = the old
+  // dissolve). Distances (m) from the eye to the nearest edge: gone at the first, whole at the second; centre = middle of the picture
+  "near.smooth": 1, "near.centre": [2.4, 4.8], "near.edge": [0.5, 1.3], "near.min_scale": 0, "near.reach": 0.9, "near.soft": 1,
+
+  // (3rd pass, U2) the banks rise and fall (Blender BANK_ROLL / _SIZE / _FROM; --stream 1.1). Read when the river is laid out:
+  // restart the game (or reload the chapter) after changing them. roll.on 0 = flat as before
+  "roll.on": 1, "roll.height": 1.5, "roll.size": 4.0, "roll.from": 0.5,
 
   // the flat river's painted darks and dark far colour, kept in real light (0 = real shadows and air instead)
   "dark.keep": 0, "depth.keep": 0,

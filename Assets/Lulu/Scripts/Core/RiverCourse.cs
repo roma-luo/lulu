@@ -126,8 +126,41 @@ namespace Lulu
             return Center(z) + right * (u * SideWidth(z, u < 0f ? -1 : 1));
         }
 
-        /// <summary>Ground height of the valley at (x, z): the bed under the water, banks to each side.</summary>
-        public static float GroundHeight(float x, float z)
+        // ---- (2026-11-22, Docs/RIVER_PORT_PLAN.md §11.7, U2) the banks rise and fall: Roma "所有的地面其实全部都是平的……长荷叶的那个岸边，
+        // 它应该也是有些高高低低的", then "更明显一点". The Blender stream's BANK_ROLL (scene_layers.py ground_z(): slow humps and shallow
+        // dips on the land, none at the water's edge, growing a little inland), Blender (x, y) -> Unity (x, z). Set at run time by
+        // RiverLight (roll.* in the -river-tune file) before the river is laid out; 0 (the default, and in the editor, so the baked
+        // valley mesh and the props SceneBuilder places stay flat) = no humps. The valley mesh is lifted by the same function in
+        // its shader (Lulu/RiverGround, LuluRiver.hlsl LRBankRoll), the river's plants by GroundHeight here, the props on the banks
+        // by RiverLife.RollProps.
+        public static float RollAmp = 0f, RollSize = 3.2f, RollFrom = 0.5f;
+
+        /// <summary>How far the humps lift the land at (x, z) (0 in the water, at the dock and in the pool; RollAmp 0 = none).</summary>
+        public static float BankRoll(float x, float z)
+        {
+            if (RollAmp <= 0f) return 0f;
+            float across = (x - CenterX(z)) * Tangent(z).z;
+            float d = Mathf.Abs(across) - SideWidth(z, across < 0f ? -1 : 1);
+            return BankRollAt(x, z, d);
+        }
+        /// <summary>The same, given d = metres past the shore line (the valley mesh carries it in uv2.x).</summary>
+        public static float BankRollAt(float x, float z, float d)
+        {
+            if (RollAmp <= 0f || d <= RollFrom) return 0f;
+            float s = Mathf.Max(RollSize, 0.1f);
+            float n = Mathf.Sin(x / s + 0.7f * Mathf.Sin(z / (s * 1.3f))) * Mathf.Sin(z / (s * 0.8f) + 1.9f)
+                      + 0.5f * Mathf.Sin(x / (s * 0.45f) + z / (s * 0.6f) + 0.4f);
+            float hump = Mathf.Max(-0.2f, n / 1.5f);
+            return RollAmp * hump * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(RollFrom, RollFrom + 2.5f, d)) * (1f + 0.04f * Mathf.Min(d, 12f)) * Wild(z);
+        }
+        /// <summary>Where the humps are along the river (Wild's z ramps: in, out), for the shader.</summary>
+        public static Vector4 RollZ => new Vector4(500f, 530f, PoolZ - 40f, PoolZ);
+
+        /// <summary>Ground height of the valley at (x, z): the bed under the water, banks to each side (and the humps, §11.7).</summary>
+        public static float GroundHeight(float x, float z) => GroundHeightFlat(x, z) + BankRoll(x, z);
+
+        /// <summary>The valley without the humps (as it is baked into the valley mesh).</summary>
+        public static float GroundHeightFlat(float x, float z)
         {
             float across = (x - CenterX(z)) * Tangent(z).z;               // distance from the middle, across the stream
             float d = Mathf.Abs(across);

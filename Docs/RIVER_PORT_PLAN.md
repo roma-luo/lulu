@@ -668,3 +668,54 @@ Roma 看了第一趟：「整体的光影感觉跟 blender 你给我看的对不
 （最终包）无 STUCK/ERROR/Exception/Fail；`run_20261122_river13`（`-river-light flat`）的划船关键帧和第一趟的平涂跑（river2）一样。帧率（河段平均）：改之前 169，
 第一趟真光 149–150，第二趟真光 138（river12；river6–10 在 132–142 之间），平涂 151。最差一帧 river12 242 ms（第一次进河时，第一趟也有，没查）。
 中间的试跑：river6（第二趟第一版，叶下太亮）、river7、river8、river10（参数试调）、river11（诊断：阴影关掉，花瓣尖的锯齿还在，确认是面翻转）。
+
+### 11.7 第三趟：近叶、水上的浅带、Toon 接进软影和空气、岸的起伏（2026-11-22）
+
+Roma 认可了第二趟的光影（「对的」）。主管之后把 `river_tune.json` 整体压深过，这一趟只往里加行。
+
+**第一段：光的收尾**（开关见各参数）
+
+- **A · 近叶淡出的蚀洞**。原因：近处的叶子（RiverLife 的近处桶用的 `_NEARFADE_ON` 材质副本）按 `LRNearFade` 淡出：用 24 px 的两层值噪声当阈值
+  `clip()`（§10.4），叶子在镜头前 2.2–3.2 m（画面中间）里被一块块噪声蚀掉，深色叶子上是一个个洞。不透明的叶子没法真的半透明（也不能挪进透明队列：
+  会跳过厚涂滤镜）。做法：真光里不再 clip，改成几何上的退：整片叶（花头同理）按「叶缘最近点到眼睛的距离」围着叶脐平滑地缩小，茎按每个顶点到眼睛的距离往
+  茎轴收细，所以边永远是干净的画出来的边。和原来一样分两档：画面中间（船所在）`near.centre`，画面边上 `near.edge`（边上的叶子留着做前景框）。
+  `near.smooth` 0 = 回到原来的蚀洞淡出；平涂模式不变。只在顶点着色器里（`LuluRiver.hlsl LRNearScale`），影子不跟着缩（叶子的影子还在）。
+- **B · 水面左侧的浅色横带**。原因：平涂水的 `_Streaks`（`WATER_STREAKS`，沿世界 x 的浅色横条纹，`_StreakLen` 8 × 0.6 m，§7 起就有），镜头朝 +z 看时正好是
+  横的。真光里乘 `water.streaks`（默认 0 = 去掉）；顺流的浅色笔触 `_Strokes` 也露成 `water.strokes`（默认 1，不变）。
+- **C · Lulu/Toon 的硬影子和空气**。`LuluToon.shader` 加全局 `_LuluToonRiver`（x 软影权重、y 空气权重、z 软影半径 ×），由 `RiverLight` 在第三章真光时设
+  `toon.soft × Lit`、`toon.air × Lit`，`Lit` 为 0、河卸载（`OnDisable`）时设回 0；从没设过的全局量也是 0。权重为 0 时两段代码都被 `if (w > 0.001)` 跳过，
+  输出逐像素和原来一样（别的章节、第一章不受影响；第一章的文件没碰）。权重为 1 时：主光阴影换成 `LRShadow`（同河里的多点软影），`LuluAerial` 之后换成
+  `LRAir`（同河里的空气）。船、Lulu、小狗、花园段的柏树、岸上的石头都是 Toon。
+
+**第二段：岸的起伏（U2）**
+
+- 函数照 Blender `scene_layers.py ground_z()` 的 `BANK_ROLL`（Blender (x, y) → Unity (x, z)）：离岸线 `roll.from` 米以外，`roll.size` 尺度的慢起伏，鼓包满高、
+  凹处只到五分之一（没有水坑），往岸里略增高；水边的泥滩不动。沿河在码头和水池里不起（`RiverCourse.Wild` 的 z 渐变：z 500–530 进、PoolZ−40 到 PoolZ 出）。
+  `RiverCourse.BankRoll` / `BankRollAt`（C#）和 `LuluRiver.hlsl LRBankRoll`（着色器）是同一个公式、同一组数。
+- **不用重建场景**：地面网格（`river_valley`）在 `Lulu/RiverGround` 的顶点着色器里按同一函数抬起（`uv2.x` 本来就存着离岸线的米数），法线按坡度改，阴影和深度 pass
+  也一样抬（水读深度判断浅水，船和叶子的影子落在起伏上）。`RiverCourse.GroundHeight` = 原来的（改名 `GroundHeightFlat`）+ `BankRoll`，所以 RiverLife 运行时
+  摆的东西（叶茎的脚、草、花、莲蓬、立叶随地抬起的 70%）自动跟着地面；场景里 SceneBuilder 摆在平岸上的道具（`BankCattails`、`BankRocks`、`GardenTrees` 里
+  的香蒲、石头、柏树）由 `RiverLife.RollProps` 在载入时按各自位置的起伏抬起（日志：`banks' humps 1.1 m; 714 props lifted`）。编辑器里 `RollAmp` 是 0，
+  所以烘出来的网格和道具位置都和原来一样，重建场景也不会把起伏烘进去。
+- 水面、河道内、船的航线、Z 范围、交互不变（起伏只在岸线 0.5 m 以外）。地面的碰撞体没跟着抬（玩家在河段不上岸）。
+- `roll.*` 在河载入、摆放之前读一次（`RiverLight.ApplyGeometry`，RiverLife.Awake 调），**游戏开着时改它们不生效，重启或重新进这一章才行**（叶子的避让和暗图
+  都按摆放时的高度算过）。`roll.on` 0 = 回到平的。
+
+**新增参数**（`RiverLight.cs` `Defaults`、`Tools/river/river_tune.json`）
+
+| 名字 | 默认 | 管什么 |
+| --- | --- | --- |
+| `near.smooth` | 1 | 1 = 近叶 / 花头围着中心缩小、茎收细（干净的边）；0 = 原来的噪声蚀洞淡出 |
+| `near.centre` | [1.6, 3.4] | 画面中间：叶缘离眼睛 x 米时完全退掉，y 米时完整 |
+| `near.edge` | [0.5, 1.3] | 画面边上同上（边上的叶子留作前景框） |
+| `near.min_scale` / `near.reach` / `near.soft` | 0 / 0.9 / 1 | 最小缩到多少；叶半径算进「最近点」的份额；缓动形状（1 = smoothstep，大 = 先撑住再快退） |
+| `water.streaks` / `water.strokes` | 0 / 1 | 真光里平涂水的浅色横条纹（就是那几道浅带）/ 顺流浅笔触，乘它们自己的量 |
+| `toon.soft` / `toon.soft_k` / `toon.air` | 1 / 1 | Toon 在溪流里用河的软影的程度、软影半径 ×；用河的空气的程度 |
+| `roll.on` / `roll.height` / `roll.size` / `roll.from` | 1 / 1.1 / 3.2 / 0.5 | 岸的起伏开关；高度（m，`BANK_ROLL`，Blender `--stream` 1.1）；尺度（m，`BANK_ROLL_SIZE`）；离岸线多远开始（m，`BANK_ROLL_FROM`） |
+
+**记录**：编译 0 error 0 warning（第一次出包有一条 `pow` 负数的 shader warning，已改）；测试 18/18；出包 0 error，河和 Toon 的着色器 0 warning。
+没有重建场景（`30_River` 不在手工场景里，但这一趟不需要）。
+自动通关（`-chapter 3 -autopilot-stop river`，带覆盖文件）：第一段 `run_20261122_river15`、第二段 `run_20261122_river16` 都没有 STUCK/ERROR/Exception/Fail。
+`run_20261122_river17` 是起伏关掉（`roll.on` 0）的对照，`run_20261122_river18` 是起伏关掉 + `-river-light flat`：和第二趟的平涂跑（river13）同一时刻的
+三张图（近景 Lulu、划船、换章）看上去一样，平均灰度差 4–11/255，来自镜头和桨的时机。帧率（河段平均）：第二趟 138；第一段 143；第二段 138；平涂 148。
+最差一帧 river16 377 ms、river17 1073 ms（都在进河的头几秒，避让在工作线程上算完换布局的那一下；这一趟没查）。

@@ -49,6 +49,10 @@ Shader "Lulu/Toon"
         // x: how far the heroes are painted flat instead of lit (RiverLife sets it on the river, 0 everywhere else);
         // y: their shaded side as a share of their own colour (the Blender river paints them flat, a little form only)
         float4 _LuluHero;
+        // (the stream, Docs/RIVER_PORT_PLAN.md §11.7) x: how far the cast shadow is the stream's soft one (LRShadow), y: how far the
+        // air is the stream's (LRAir), z: x the soft shadow's radius. Set by RiverLight only while the river chapter is lit for
+        // real; 0 everywhere else (never set = 0), and at 0 the code below is skipped: the output is exactly as before.
+        float4 _LuluToonRiver;
         // set every frame by TimeOfDay for the whole world
         float4 _LuluShadeColor;      // what a shadow looks like right now: the sky, towards blue-violet
         float4 _LuluSkyColor;        // the sky overhead (rim light)
@@ -89,6 +93,8 @@ Shader "Lulu/Toon"
             #pragma multi_compile_instancing
             #pragma multi_compile_local _ _EMISSION     // multi_compile, not shader_feature: materials made at run time switch it on
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "LuluRiver.hlsl"
+            #include "LuluRiverLight.hlsl"
 
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
 
@@ -166,6 +172,9 @@ Shader "Lulu/Toon"
                 // one main light, banded, with the cast shadow folded into the bands
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 Light light = GetMainLight(shadowCoord);
+                // (the stream, §11.7) its soft shadow instead of URP's hard one, as far as _LuluToonRiver.x says (0 elsewhere)
+                if (_LuluToonRiver.x > 0.001)
+                    light.shadowAttenuation = lerp(light.shadowAttenuation, LRShadow(i.positionWS, dot(n, light.direction) >= 0.0 ? n : -n, _LuluToonRiver.z), _LuluToonRiver.x);
                 // Sand (Journey's "diffuse contrast": Edwards, GDC 2013): the normal is flattened towards the
                 // horizontal before lighting and the result steepened, so a gentle dune under a low sun still has a
                 // clear lit face and a clear shaded face. On a plain Lambert slope they are almost the same grey.
@@ -251,7 +260,10 @@ Shader "Lulu/Toon"
                 float distW = length(_WorldSpaceCameraPos - i.positionWS);
                 mist *= saturate(distW / 80.0);
                 col = lerp(col, unity_FogColor.rgb, mist);
+                float3 preAir = col;
                 col = LuluAerial(col, i.positionWS);
+                // (the stream, §11.7) its air (LRAir) instead, as far as _LuluToonRiver.y says (0 elsewhere)
+                if (_LuluToonRiver.y > 0.001) col = lerp(col, LRAir(preAir, i.positionWS, 1.0), _LuluToonRiver.y);
                 col = MixFog(col, i.fog);
                 // the tower is the one thing the air never quite takes: two kilometres off it is still a faint
                 // shape in the haze (§10: a destination always in sight), where anything else would be gone

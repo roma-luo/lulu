@@ -172,6 +172,15 @@ Shader "Lulu/Leaf"
                 UNITY_SETUP_INSTANCE_ID(v);
                 float3 origin = TransformObjectToWorld(float3(0, 0, 0));
                 o.positionWS = LRSway(TransformObjectToWorld(v.positionOS.xyz), origin, _Sway);
+                #if defined(_NEARFADE_ON)
+                {
+                    // (§11.7) the real light's near leaves shrink about the navel instead of dissolving
+                    float3x3 mm = (float3x3)UNITY_MATRIX_M;
+                    float rad = length(float3(mm[0][0], mm[1][0], mm[2][0]));
+                    float sk = LRNearScale(max(distance(origin, _WorldSpaceCameraPos) - rad * _RiverNearB.z, 0.0), origin);
+                    o.positionWS = origin + (o.positionWS - origin) * sk;
+                }
+                #endif
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.positionOS = v.positionOS.xyz;
                 o.uv = v.uv;
@@ -269,7 +278,7 @@ Shader "Lulu/Leaf"
             half4 frag (Varyings i, bool front : SV_IsFrontFace) : SV_Target
             {
                 #if defined(_NEARFADE_ON)
-                    LRNearFade(i.positionWS, i.positionCS, _NearFade.x, _NearFade.y);
+                    if (LRNearDissolve()) LRNearFade(i.positionWS, i.positionCS, _NearFade.x, _NearFade.y);
                 #endif
                 float3 origin = i.leafA.xyz; float radius = i.leafA.w;
                 // far off the leaf takes the cheap path: the grade without its lumps, no wash, no paint texture, no pale

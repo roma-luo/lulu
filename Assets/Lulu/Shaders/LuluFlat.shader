@@ -104,7 +104,25 @@ Shader "Lulu/Flat"
             {
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(v);
-                o.positionWS = BendStem(TransformObjectToWorld(v.positionOS.xyz), v.uv.y);
+                float3 wsRaw = TransformObjectToWorld(v.positionOS.xyz);
+                #if defined(_NEARFADE_ON)
+                {
+                    // (§11.7) the real light: a stem thins to its axis near the eye, a head shrinks about its origin
+                    if (_Bow > 0.0 || _Bow2 > 0.0)
+                    {
+                        float3 axis = TransformObjectToWorld(float3(0, v.positionOS.y, 0));
+                        wsRaw = axis + (wsRaw - axis) * LRNearScale(distance(axis, _WorldSpaceCameraPos), axis);
+                    }
+                    else
+                    {
+                        float3 org = TransformObjectToWorld(float3(0, 0, 0));
+                        float3x3 mm = (float3x3)UNITY_MATRIX_M;
+                        float rad = length(float3(mm[0][0], mm[1][0], mm[2][0])) * 0.5;
+                        wsRaw = org + (wsRaw - org) * LRNearScale(max(distance(org, _WorldSpaceCameraPos) - rad, 0.0), org);
+                    }
+                }
+                #endif
+                o.positionWS = BendStem(wsRaw, v.uv.y);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.color = v.color;
                 o.tip = length(v.positionOS.xyz) / max(_TipLen, 1e-3);
@@ -118,7 +136,7 @@ Shader "Lulu/Flat"
             half4 frag (Varyings i, bool front : SV_IsFrontFace) : SV_Target
             {
                 #if defined(_NEARFADE_ON)
-                    LRNearFade(i.positionWS, i.positionCS, _NearFade.x, _NearFade.y);
+                    if (LRNearDissolve()) LRNearFade(i.positionWS, i.positionCS, _NearFade.x, _NearFade.y);
                 #endif
                 float3 vc = SRGBToLinear(i.color.rgb);
                 float3 col;

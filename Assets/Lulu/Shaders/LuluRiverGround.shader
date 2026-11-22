@@ -93,8 +93,9 @@ Shader "Lulu/RiverGround"
             {
                 Varyings o;
                 o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
-                o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                LRBankRollVertex(o.positionWS, o.normalWS, v.uv2.x);        // (§11.7) the banks' humps
+                o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.fog = ComputeFogFactor(o.positionCS.z);
                 o.shore = v.uv2.x;
                 return o;
@@ -303,13 +304,14 @@ Shader "Lulu/RiverGround"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/CommonMaterial.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
             float3 _LightDirection;
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv2 : TEXCOORD1; };
             struct Varyings { float4 positionCS : SV_POSITION; };
             Varyings vert (Attributes v)
             {
                 Varyings o;
                 float3 ws = TransformObjectToWorld(v.positionOS.xyz);
                 float3 nws = TransformObjectToWorldNormal(v.normalOS);
+                LRBankRollVertex(ws, nws, v.uv2.x);
                 float4 cs = TransformWorldToHClip(ApplyShadowBias(ws, nws, _LightDirection));
                 #if UNITY_REVERSED_Z
                     cs.z = min(cs.z, UNITY_NEAR_CLIP_VALUE);
@@ -332,12 +334,15 @@ Shader "Lulu/RiverGround"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            struct Attributes { float4 positionOS : POSITION; };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv2 : TEXCOORD1; };
             struct Varyings { float4 positionCS : SV_POSITION; };
             Varyings vert (Attributes v)
             {
                 Varyings o;
-                o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
+                float3 ws = TransformObjectToWorld(v.positionOS.xyz);
+                float3 nws = TransformObjectToWorldNormal(v.normalOS);
+                LRBankRollVertex(ws, nws, v.uv2.x);
+                o.positionCS = TransformWorldToHClip(ws);
                 return o;
             }
             half4 frag (Varyings i) : SV_Target { return 0; }

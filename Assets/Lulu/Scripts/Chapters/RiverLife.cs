@@ -216,6 +216,8 @@ namespace Lulu
                 sphereMats[i] = bm;
             }
             PaintCattails();
+            RiverLight.ApplyGeometry();      // (§11.7) the banks' humps, before anything stands on them
+            RollProps();
             Generate();
             // (untangled now from the cache, or later on a worker thread: FinishUntangle makes the buckets and the dark map again)
             bool ready = !(painted && untangle) || Untangle();
@@ -1682,6 +1684,29 @@ namespace Lulu
                     for (int j = 0; j < H; j++) img[j * W + i] = tmp[j];
                 }
             }
+        }
+
+        // ---------------------------------------------------------------- the banks' humps (§11.7, U2)
+        /// <summary>The props SceneBuilder stood on the flat banks (cattails, rocks, the garden's cypresses) are lifted onto the
+        /// humps (RiverCourse.BankRoll; nothing moves when the humps are off). Once per load: they are the scene's own objects.</summary>
+        void RollProps()
+        {
+            if (RiverCourse.RollAmp <= 0f || transform.parent == null) return;
+            int n = 0;
+            foreach (var group in new[] { "BankCattails", "BankRocks", "GardenTrees" })
+            {
+                var g = transform.parent.Find(group);
+                if (g == null) continue;
+                foreach (Transform c in g)
+                {
+                    var p = c.position;
+                    float up = RiverCourse.BankRoll(p.x, p.z);
+                    if (up == 0f) continue;
+                    c.position = p + Vector3.up * up;
+                    n++;
+                }
+            }
+            Debug.Log($"[Lulu] RiverLife: banks' humps {RiverCourse.RollAmp} m; {n} props lifted onto them");
         }
 
         // ---------------------------------------------------------------- the cattails (§10)

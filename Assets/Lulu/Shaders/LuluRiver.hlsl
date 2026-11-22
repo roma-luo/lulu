@@ -158,6 +158,63 @@ void LRNearFade(float3 positionWS, float4 positionCS, float a, float b)
     clip(k - h);
 }
 
+// (§11.7, A) In the real light the near leaves do not dissolve (the grain of holes read as eaten-away patches on the dark
+// leaves): a whole leaf (or flower head) shrinks smoothly about its own navel / origin as its nearest edge comes close to
+// the eye, and a stem thins to its axis, so every edge stays a clean painted edge. Same two tiers as LRNearFade: further
+// off in the middle of the picture (where the boat is), close at the edges (a leaf there stays a frame).
+//   _RiverNear: x on (0 = the old dissolve; RiverLight sets on x the light's weight), y / z the middle's a..b (m), w the
+//   smallest it shrinks to (share); _RiverNearB: x / y the edges' a..b (m), z how much of the radius counts for the nearest
+//   edge, w how soft (power on the ease: 1 = smoothstep, up = it stays fuller longer then goes faster)
+float4 _RiverNear, _RiverNearB;
+float LRNearMask(float3 positionWS)
+{
+    if (_LuluNearShape.w < 0.5) return 0.0;
+    float4 cs = TransformWorldToHClip(positionWS);
+    if (cs.w <= 1e-3) return 0.0;
+    float2 uv = cs.xy / cs.w * 0.5 + 0.5;
+    if (_ProjectionParams.x < 0.0) uv.y = 1.0 - uv.y;
+    float2 e = (uv - _LuluNearCentre.zw) / max(_LuluNearShape.xy, 1e-3);
+    return 1.0 - smoothstep(1.0 - _LuluNearShape.z, 1.0, length(e));
+}
+// the scale (1 = whole) for something whose nearest part is dNear metres from the eye, its middle at `at`
+float LRNearScale(float dNear, float3 at)
+{
+    if (_RiverNear.x <= 1e-3) return 1.0;
+    float m = LRNearMask(at);
+    float a = lerp(_RiverNearB.x, _RiverNear.y, m), b = lerp(_RiverNearB.y, _RiverNear.z, m);
+    float k = saturate((dNear - a) / max(b - a, 1e-3));
+    k = 1.0 - pow(max(1.0 - k * k * (3.0 - 2.0 * k), 0.0), max(_RiverNearB.w, 0.1));
+    return lerp(1.0, lerp(_RiverNear.w, 1.0, k), saturate(_RiverNear.x));
+}
+bool LRNearDissolve() { return _RiverNear.x < 0.5; }
+
+// (§11.7, U2) the banks' humps: RiverCourse.BankRollAt, the same numbers (RiverLight hands over RiverCourse.Roll*):
+// _RiverRollA x height (m, 0 = flat), y size (m), z metres past the shore line where they begin; _RiverRollZ: Wild's z ramps
+float4 _RiverRollA, _RiverRollZ;
+float LRBankRoll(float x, float z, float d)
+{
+    if (_RiverRollA.x <= 0.0 || d <= _RiverRollA.z) return 0.0;
+    float s = max(_RiverRollA.y, 0.1);
+    float n = sin(x / s + 0.7 * sin(z / (s * 1.3))) * sin(z / (s * 0.8) + 1.9) + 0.5 * sin(x / (s * 0.45) + z / (s * 0.6) + 0.4);
+    float hump = max(-0.2, n / 1.5);
+    float wild = LRramp(z, _RiverRollZ.x, _RiverRollZ.y) * (1.0 - LRramp(z, _RiverRollZ.z, _RiverRollZ.w));
+    return _RiverRollA.x * hump * LRramp(d, _RiverRollA.z, _RiverRollA.z + 2.5) * (1.0 + 0.04 * min(d, 12.0)) * wild;
+}
+// lifts a valley vertex (world) and turns its normal to the humps' slope
+void LRBankRollVertex(inout float3 positionWS, inout float3 normalWS, float d)
+{
+    if (_RiverRollA.x <= 0.0) return;
+    float h = LRBankRoll(positionWS.x, positionWS.z, d);
+    if (h == 0.0 && d <= _RiverRollA.z) return;
+    const float e = 0.25;
+    float gx = (LRBankRoll(positionWS.x + e, positionWS.z, d) - LRBankRoll(positionWS.x - e, positionWS.z, d)) / (2.0 * e);
+    float gz = (LRBankRoll(positionWS.x, positionWS.z + e, d) - LRBankRoll(positionWS.x, positionWS.z - e, d)) / (2.0 * e);
+    positionWS.y += h;
+    float3 n = normalize(normalWS);
+    float ny = max(n.y, 0.2);
+    normalWS = normalize(float3(n.x / ny - gx, 1.0, n.z / ny - gz));
+}
+
 // ---- the darks under the leaves (Docs/RIVER_PORT_PLAN.md §9; the Blender river's build_dark_map() / dark_apply())
 // RiverLife draws a map straight down over the river: R = the height (above the water) of the highest leaf plane over a
 // spot, G = the same for the leaves whose navel is lower than DARK_LOW_CUT (empty: -2 m). A surface lower than that by
