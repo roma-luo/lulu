@@ -57,8 +57,10 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 - 第 2 步第 1 轮：8 张 1K，`../../01_source/generated/scenes/ending/round_1/`（`sheet.jpg`、`scores.md`），批量文件 `Tools/concepts/ending_round1.json`。我定的事在 DECISIONS_LOG 72。我的推荐：攀登取 02；山顶氛围取 05、冰山的形和光取 06；03 当地形示意。通病：Lulu 偏大、浮冰成等大的圆点、银河出成照片、机器人造型不稳。
 - **Roma 否了第 1 轮：「都不对，整体场景不符合我的设想，我觉得整体场景应当更简单」**，给了两张《风之旅人》截图（`Docs/art/reference/target_ending_simple_green.png`、`target_ending_simple_gold.png`；他消息里有四个图位，只收到这两张）。原话和我的分析在 `TASTE.md` 第 1 节最后一行、第 6 节最后一行。第 1 轮作废；银河夜景不再当主调。
 - **第 2 轮 8 张出了，等 Roma 打分：`../../01_source/generated/scenes/ending/round_2/sheet.jpg`、`scores.md`**（`Tools/concepts/ending_round2.json`，风格块整段重写：三四个大形、一个色系、高明度、山顶一处光）。我的推荐：远看 02、攀登 05、湖 06。没解决：Lulu 偏大和造型不稳；01、03 离《风之旅人》太近。
-- 花费（会话 E）：两轮约 2.2 美元（估，没核对账单）。
-- 等 Roma：第 2 轮每张打分；色系（薄荷绿加淡粉、冰蓝、暖金、淡紫蓝）；湖上冰的多少（06 还是 07）；白塔还在不在远景里；这个场景里 Lulu 做什么（只是走到湖心，还是有收集、有萤火虫）。
+- **Roma 看了第 2 轮：「感觉7是比较对的，但是白塔确实是不在远景里面的」；《风之旅人》那两张只管氛围和简单，他第一次说的那些仍然算数**（`TASTE.md` 第 1 节最后一行）。第 2 轮 07（冰蓝、浮冰成带、雾里的冰山淡影）是现在的画风样本；白塔不在这个场景的远景里（DECISIONS_LOG 73）。
+- **第 3 轮 8 张出了，等 Roma 打分：`../../01_source/generated/scenes/ending/round_3/sheet.jpg`、`scores.md`**（`Tools/concepts/ending_round3.json`，每张带第 2 轮 07，逐条对应他最初的要求）。我的推荐：湖 02 加 01、到达 07、攀登 06 加 05。坑：带 `ea1ed1ec`（有人物）当参考会被图像服务拦（`PROHIBITED_CONTENT`），改用文字描述构图。`Logs/commit_msg.txt` 会话 D 也在用，这个会话的提交信息写在 `Logs/commit_msg_ending.txt`。
+- 花费（会话 E）：三轮约 3.3 美元（估，没核对账单）。
+- 等 Roma：第 3 轮每张打分；湖上冰的多少（01 还是 02）；要不要夜和银河那种大天空（03 没做好）；这个场景里 Lulu 做什么（只是走到湖心，还是有收集、有萤火虫）。
 - 他回了以后：按最高分出第 2 轮；定了目标图出 2K 存 `target_ending_final.png`；然后 Blender 白模（山的整体、窄路的路线、山口、湖），进 Unity 前要和别的会话排队。
 
 **2026-11-21 · 溪流 · 会话 D：第 1 步审视完，提案已交给 Roma，等他回（没动任何代码、没跑 Unity、没花钱）**
