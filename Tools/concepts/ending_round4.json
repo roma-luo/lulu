@@ -1,0 +1,82 @@
+{
+  "model": "gemini-3-pro-image",
+  "aspect": "16:9",
+  "size": "1K",
+  "out": "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/ending/round_4",
+  "style": "This is a concept painting for the LAST scene of a quiet, wordless game: a small robot climbs a lone mountain of ice, slowly, by one very narrow path, and finds a still lake in the centre of its summit, covered with floating ice and standing icebergs.\n\nTHE FIRST TWO REFERENCE IMAGES ARE THE STYLE SAMPLES. Sample 1: a small robot on a floe in a lake crowded with floes, a winding lead of open water, many tall slab icebergs receding into mist, a pale ice wall behind, a soft low light. Sample 2: a small robot on a snowy shore, bands of ice across a misty lake, pale iceberg silhouettes, a soft low light. The new picture must look as if the same painter made it, in the same place, in the same weather. Match them closely:\n- ONE COLOUR FAMILY for the whole frame, pale ice blue, in a high luminous key: blue-white ice and snow in the light, soft blue-grey and periwinkle shade, slate-blue still water, a pale blue-white sky; the only warm note is one soft pale-gold light and its glow.\n- DEPTH IN LAYERS: the viewer stands inside the place, low, looking forward. Near things are clear and solid; behind them stand more, and more behind those, each layer paler, until the farthest are faint marks in the mist. There is always a foreground, several middle layers and a far layer.\n- CALM: the many pieces are grouped into broad masses with quiet areas of water, snow or mist between them; sizes are very unequal; spacing is irregular; never rows, rings or evenly sized pieces.\n- Thick luminous air: mist lies low; the feet of far things are lost in it.\n- Simple, slightly rounded forms with a few clean planes, soft gradients inside clean shapes, a few broad visible brush strokes; matte.\n- The light is real: one direction, a lit side and a soft shadow side on every form, soft cast shadows, soft reflections in still water; thin edges of ice let a little light through.\nDo NOT copy the samples' compositions.\n\nTHE PLACE: one enormous mountain of ice standing alone above a sea of cloud. One narrow path, only as wide as the robot, climbs it. Its summit is a wide crater ringed by a pale wall of ice, and the centre of the crater is a round, perfectly still lake. On the lake float very many pieces of ice: flat floes from the size of a plate to the size of a room, with small broken ice between. In the lake stand many icebergs shaped as tall, narrow, upright slabs with slanted flat tops, like standing stones, very different in size, a few of them huge. Over the centre of the lake hangs one soft pale-gold light, the only warm thing; from the climb it is seen as a soft glow above the summit. There is NO tower, no building, no road, no tree, no person, no animal.\n\nLULU: a small child-sized robot, 1.1 m tall: a rounded cream-white box-shaped head with a round amber disc on each side like ears, a plump cream-white barrel body, short thin dark-brown arms and legs, chunky cream-white hands and feet. No hair, no clothes, no bag. Always seen from behind, painted with a few strokes, SMALL in the frame: about 5 percent of the frame height unless the shot says otherwise. Where a reference image shows the robot in a desert next to a small dog, take only the look of the robot from it; no dog, no desert.\n\nAVOID: an empty bare slope with nothing else, bird's-eye overviews, clutter, polka-dot patterns of ice, rings or rows of icebergs, spiky crystals, icicles, stars drawn as four-pointed sparkles, aurora, photographic Milky Way, neon colours, heavy black darks, dust specks, falling snow, lens flare, film grain, noise texture, outlines, cel shading, 3D-render look, photorealism, flat vector look, text, logos, watermarks, UI, borders, black bars, human figures, animals, birds, buildings, towers, trees, roads, wheel ruts.\n\nFORMAT: 16:9 wide frame, the painting fills the whole frame.",
+  "shots": [
+    {
+      "id": "01_lake_the_key_picture",
+      "prompt": "THE SUMMIT LAKE: THE KEY PICTURE OF THE SCENE. What this picture tests: sample 1's world with sample 2's calm, with the robot the right size.\n\nCOMPOSITION: low camera a few metres behind Lulu, who stands on a broad floe in the lower left third, seen from behind, 5 percent of the frame height. Around him a field of floes of very unequal size, with broken ice in the gaps. A winding lead of dark still water starts at the bottom right, passes him, and curves away toward the centre of the lake, where it widens into open water glowing under the soft pale-gold light. Icebergs stand through the field in layers: one huge slab near on the right, rising out of the top of the frame; a tall one middle-left; a loose group of five or six of mixed sizes beyond; then more and more, smaller and paler, into the mist. Behind everything, the pale ice wall of the crater rim, low and soft, and above it a plain luminous sky. Soft reflections in the lead.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/ending/round_3/02_lake_much_more_ice.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/ending/round_3/01_lake_shore_rim_and_cloud.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "02_lake_from_the_shore_wide",
+      "prompt": "THE SUMMIT LAKE FROM THE SHORE, WIDE. What this picture tests: the first moment at the water's edge, the lake very wide, the icebergs many and far.\n\nCOMPOSITION: Lulu stands on smooth snow at the water's edge in the lower right third, seen from behind, 5 percent of the frame height. The snow shore curves away to the left in the foreground. Before him: first a strip of calm water with a few large separate floes; then a broad band of packed floes and broken ice across the whole width; then open water again; then another, paler band; then mist. Icebergs rise at every depth: one very large slab middle-left with its reflection in the first strip of water, three medium ones to the right at different distances, and twelve or more small pale ones scattered far across the lake, irregularly. The soft pale-gold light hangs low over the centre, with a long soft glow down the water. The far crater wall is a faint pale band. One long soft cloud in a plain luminous sky.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/ending/round_3/02_lake_much_more_ice.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/ending/round_3/01_lake_shore_rim_and_cloud.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "03_lake_deep_among_the_icebergs",
+      "prompt": "DEEP IN THE LAKE, AMONG THE ICEBERGS. What this picture tests: the icebergs as towering presences on both sides, a way through them toward the light.\n\nFrom the third reference image (tall dark slab-shaped rock towers of very different sizes standing in glowing mist) take only the shapes, the difference in size and the loose grouping of the towers, for the icebergs.\n\nCOMPOSITION: low camera behind Lulu, who walks away from us across a long floe in the lower centre-left, 5 percent of the frame height. He is in a passage between icebergs: on the left a huge slab in soft shade whose top leaves the frame, on the right two tall ones, one behind the other, lit on their left faces, their thin edges faintly translucent. Between them the way ahead is a chain of floes of unequal size on dark still water, and beyond the passage more icebergs stand in layers, paler and paler, around a clearing of open water that glows under the soft pale-gold light. Broken ice lies in soft drifts against the feet of the near icebergs. Long soft reflections. Mist in the distance takes a little of the warm colour of the light.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/ending/round_3/02_lake_much_more_ice.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/ending/round_3/01_lake_shore_rim_and_cloud.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/01_source/reference-for-claude/ending/65a2e608acd5a3130d37a1084e29745b.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "04_lake_last_light",
+      "prompt": "THE SAME LAKE AT THE VERY END. What this picture tests: the last minutes of the game, the same place and the same simplicity as the daylight comes down, still luminous, not a dark night.\n\nCOMPOSITION: the same kind of view as style sample 1: low camera behind Lulu, who stands on a broad floe a little left of centre in the lower third, seen from behind, 5 percent of the frame height. Floes around him, a lead of still water running to the centre of the lake, icebergs in layers on both sides receding into mist, the pale crater wall far behind. The soft light over the centre of the lake is now the main light of the whole picture: its glow spreads wide and warm through the mist, the near faces of the icebergs that turn toward it are touched with pale gold and rose, and their far sides are in deeper blue. Its reflection is a long path of light down the lead to Lulu's floe. The sky is deeper at the top.\n\nPALETTE FOR THIS SHOT: the same ice-blue family, one step deeper, with soft periwinkle and blue-violet shade, and pale gold and rose only around the light. A few small soft round stars high up, plain dots, very few.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/ending/round_3/02_lake_much_more_ice.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/ending/round_3/01_lake_shore_rim_and_cloud.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "05_climb_start_ice_in_layers",
+      "prompt": "THE CLIMB, AT ITS START. What this picture tests: the foot of the mountain painted with the same layered depth as the lake, the robot small under an immense mountain.\n\nCOMPOSITION: low camera behind Lulu, who stands in the lower left third, seen from behind, 5 percent of the frame height, at the beginning of the path. The path is a narrow ledge of smooth ice only as wide as he is, with no ruts, that leaves his feet, climbs along the mountainside to the right, and disappears behind a great shoulder of ice; higher up it shows again, twice, as a thin pale line, each time smaller, before it is lost in mist. The mountainside is built in layers: near, on the right, a tall cliff of ice in soft shade leaving the top of the frame; behind it a second buttress, paler; behind that a third; and far above them all, half dissolved in mist and cloud, the summit, immense, with a soft pale-gold glow in the mist above it. Tall slabs of ice stand beside the path here and there like the icebergs of the lake. On the left the ground falls away to a sea of cloud under a plain luminous sky.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/ending/round_3/02_lake_much_more_ice.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/ending/round_3/01_lake_shore_rim_and_cloud.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "06_climb_ledge_between_ice_and_cloud",
+      "prompt": "THE CLIMB, HALFWAY. What this picture tests: the narrowness of the path, with a wall of ice on one side and the drop into cloud on the other.\n\nCOMPOSITION: the camera is a few metres behind Lulu on the path, low. He is in the lower centre, seen from behind, 5 percent of the frame height, walking away and upward. The path is a ledge about one metre wide cut across a steep face of ice: on the right the face rises sheer, in soft periwinkle shade, with a few clean planes and soft translucent edges; on the left the ledge ends in a clean edge and beyond it is nothing but a sea of soft cloud far below. The ledge climbs ahead in a slow curve to the left around the mountain, and where it turns out of sight three tall slabs of ice stand at its edge against the sky, one large, two small. Beyond and above them, layer behind layer, higher buttresses of the mountain fade into mist, and high over them is the soft pale-gold glow of the summit. A plain luminous sky on the left.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/ending/round_3/02_lake_much_more_ice.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/ending/round_3/01_lake_shore_rim_and_cloud.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "07_climb_cleft_just_below_the_rim",
+      "prompt": "THE CLIMB, ALMOST AT THE TOP. What this picture tests: the last, narrowest part of the path, a cleft through the crater wall, with the light of the lake ahead.\n\nCOMPOSITION: low camera behind Lulu, who is in the lower centre-right, seen from behind, 5 percent of the frame height, climbing. The path, still only as wide as he is, rises through a narrow cleft between two great walls of ice that fill the left and right thirds of the frame and leave its top: the left wall in soft shade, the right wall catching light on its upper edge, both with simple clean planes and thin translucent edges that glow a little. Smaller slabs of ice lean in the cleft at different depths, so that the way winds between them. At the top of the cleft, in the centre of the frame, the walls open in a notch full of pale luminous mist and soft pale-gold light: the lake is just beyond, not yet seen; through the notch only the tips of two far icebergs show, very pale. This opening is the one bright area; everything else is quiet blue shade, not dark.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/ending/round_3/02_lake_much_more_ice.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/ending/round_3/01_lake_shore_rim_and_cloud.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "08_arrival_through_the_notch",
+      "prompt": "ARRIVAL. What this picture tests: the first sight of the lake at eye level, stepping out of the cleft, not from above.\n\nCOMPOSITION: Lulu has just come out of the cleft and stands at the top of a short smooth snow slope that runs down to the water. He is in the lower left third, seen from behind, 5 percent of the frame height. The dark-free, soft blue edges of the cleft's two ice walls still frame the left and right edges of the picture, out of focus. In front of him the lake opens, at his own level, wide and still: near the shore a few big floes; then bands of packed ice; a winding lead of open water toward the centre; and icebergs standing everywhere in layers, a huge one near on the right, many more beyond of every size, fading into mist. The soft pale-gold light hangs over the centre of the lake straight ahead, and its glow comes toward him along the water. The far crater wall is a faint pale band under a plain luminous sky.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/ending/round_3/02_lake_much_more_ice.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/ending/round_3/01_lake_shore_rim_and_cloud.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    }
+  ]
+}
