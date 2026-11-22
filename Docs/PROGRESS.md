@@ -49,6 +49,16 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 
 ## 接力段（下一次会话从这里读）
 
+**2026-11-22 · 结尾场景（冰山和山顶的湖）· 会话 E：第 1 轮概念图出了，等 Roma 打分**
+
+- 任务（Roma 11-22，原话在 `TASTE.md` 第 1 节最后一行）：高塔的结尾去掉，换成攀登冰山：一条很窄的路慢慢走上去，山顶中心是一个湖，湖面很多浮冰、碎冰和冰山。前面接哪个场景没定，**先当独立场景做**。溪流归会话 D，不碰。
+- 参考图（原件在 `../../01_source/reference-for-claude/ending/`，点名的四张复制成 `Docs/art/reference/target_ending_{climb,crater_lake,atmosphere,iceberg_forms}.jpg`）：攀登时人在大山下；山顶中心是湖；氛围和大背景（夜、银河、镜面、圆浮冰）；冰山形态（高而窄的板状、斜切的顶）。同一个文件夹里另有三张他没点名（`b8b8cbbc` 草地上的机器人、`075daaf7` 俯看浮冰、`2d9cde80` 蓝紫的夜），没用。
+- §8.3 第 1 步跳过：他已经定了推翻，新场景是从零做。现有的 `Chapter5Tower`、尾声、叙事都没动。
+- 第 2 步第 1 轮：8 张 1K，`../../01_source/generated/scenes/ending/round_1/`（`sheet.jpg`、`scores.md`），批量文件 `Tools/concepts/ending_round1.json`。我定的事在 DECISIONS_LOG 72。我的推荐：攀登取 02；山顶氛围取 05、冰山的形和光取 06；03 当地形示意。通病：Lulu 偏大、浮冰成等大的圆点、银河出成照片、机器人造型不稳。
+- 花费（会话 E）：约 1.1 美元（估，没核对账单）。
+- 等 Roma：每张打分；白塔还在不在远景里；山顶是夜还是日出前；这个场景里 Lulu 做什么（只是走到湖心，还是有收集、有萤火虫）。
+- 他回了以后：按最高分出第 2 轮；定了目标图出 2K 存 `target_ending_final.png`；然后 Blender 白模（山的整体、窄路的路线、山口、湖），进 Unity 前要和别的会话排队。
+
 **2026-11-21 · 溪流 · 会话 D：第 1 步审视完，提案已交给 Roma，等他回（没动任何代码、没跑 Unity、没花钱）**
 
 - 任务（Roma 11-21）：图书馆场景删掉，第一章之后直接是溪流。新开场：抱着大花降落 → 落进溪流、沉下去一点 → 花也沉下来（Lulu 看见）→ 水下看到船底、游过去 → 接现有的河。水下的目标图：`../../01_source/reference-for-claude/river/1b917868977b6603f7b81cb6e6854cc4.jpg`（只点名了视角；画风仍按河的 MVP 通过版）。和第一章的分界：`Chapter1Wasteland.OnEnteredClouds` / `DescentHandoff`（`Docs/ALPINE_UNITY.md`），第一章的文件不改。
