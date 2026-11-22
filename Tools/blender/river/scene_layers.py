@@ -763,6 +763,12 @@ GOLDFISH_LEN = (0.16, 0.26)         # metres, nose to tail tip (Lulu is 1.1 m; t
 GOLDFISH_SPREAD = (1.1, 0.5)        # metres: how far a school strings out along its heading and across it (each way)
 GOLDFISH_TURN = 22.0    # degrees each fish is turned from its school's heading, at most (0 = all parallel)
 GOLDFISH_BEND = 0.45    # how far a body bends, as if swimming (0 = straight; 0.8 = a strong curve)
+GOLDFISH_SCHOOLING = False          # True = each school is one kind moving as one (one colour, one size, all along one bending
+                                    # line, thick in the middle); False = the loose schools of 2026-11-14, every picture before 11-22
+GOLDFISH_SCHOOL_MULT = 2.6          # ... with this many times the fish in each (GOLDFISH_COUNT and HERO_FISH counts x this)
+GOLDFISH_SCHOOL_LONG = 1.5          # ... strung out this many times GOLDFISH_SPREAD[0] along its line
+GOLDFISH_SCHOOL_CURVE = 40.0        # degrees: how far, at most, the school's line has turned from its middle to each end
+GOLDFISH_SCHOOL_TURN = 6.0          # degrees a fish strays from the line's direction where it is, at most
 GOLDFISH_FROM_SHORE = 0.5           # metres a fish keeps from the shore line
 GOLDFISH_COLOURS = [    # (weight, body, second colour, pattern: 0 = one colour, 1 = the second from the middle back), as on screen.
                         # The orange is of the boat's family (on screen about 0.82, 0.47, 0.21), brighter
@@ -3931,6 +3937,34 @@ def place_school(batch, rr, x, y, heading, count, scale=1.0):
     s = Vector((-d.y, d.x, 0.0))
     placed, noses = [], []
     tries = 0
+    if GOLDFISH_SCHOOLING:
+        # (Roma, 2026-11-22: "现在的鱼群，似乎没有群体行为", with a picture of schools under water.) One school = one kind:
+        # one colour, one size, every fish along the school's own line, which bends (they are turning together); thick in
+        # the middle, thinning to the ends; empty water between schools. More fish in each, fewer strays.
+        count = int(round(count * GOLDFISH_SCHOOL_MULT))
+        colour = _gold_colour(rr)
+        base = rr.uniform(*GOLDFISH_LEN) * scale
+        k = math.radians(rr.uniform(-1.0, 1.0) * GOLDFISH_SCHOOL_CURVE)        # how far the line has turned at each end
+        L, W = GOLDFISH_SPREAD[0] * GOLDFISH_SCHOOL_LONG, GOLDFISH_SPREAD[1]
+        body_bend = (1.0 if k >= 0 else -1.0) * GOLDFISH_BEND * 0.5
+        while len(placed) < count and tries < count * 14:
+            tries += 1
+            u = rr.triangular(-1.0, 1.0, 0.25)                                 # (more of them towards the head of the school)
+            v = max(-1.0, min(1.0, rr.gauss(0.0, 0.45))) * (1.0 - 0.6 * abs(u))    # (narrowing to both ends)
+            hu = heading + k * u
+            du = Vector((math.cos(hu), math.sin(hu), 0.0))
+            c = Vector((x, y, 0.0)) + d * (u * L) + s * (0.5 * k * u * u * L) + Vector((-du.y, du.x, 0.0)) * (v * W)
+            if shore_dist(c.x, c.y) > -GOLDFISH_FROM_SHORE or _pad_over(c.x, c.y, 0.15) or _in_boat(c.x, c.y, 0.35):
+                continue
+            ln = base * rr.uniform(0.9, 1.1)
+            if any((c - p).length < (ln + l2) * 0.42 for p, l2 in placed):
+                continue
+            h = hu + math.radians(rr.uniform(-GOLDFISH_SCHOOL_TURN, GOLDFISH_SCHOOL_TURN))
+            z = 0.0022 + 0.0002 * (len(placed) % 12)
+            noses.append(goldfish(batch, c, h, ln, colour, body_bend + rr.uniform(-0.12, 0.12), z))
+            placed.append((c, ln))
+        GOLD_NOSES.append([(p, ln) for p, ln in zip(noses, [l2 for _, l2 in placed])])
+        return len(placed)
     while len(placed) < count and tries < count * 12:
         tries += 1
         c = Vector((x, y, 0.0)) + d * rr.uniform(-1, 1) * GOLDFISH_SPREAD[0] + s * rr.uniform(-1, 1) * GOLDFISH_SPREAD[1]

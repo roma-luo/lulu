@@ -251,6 +251,12 @@ STREAM = {
     # the petals pale pink, lit through (gain 1.2: orange-red; 2.0 with a cream tint: yellow lamps)
     "FLOWER_TRANS_TINT": (1.0, 0.66, 0.70), "FLOWER_TRANS_GAIN": 1.6,
     "BOAT_OWN": 0.4,
+    # the far air: deep blue-green low among the stems, warm and pale up where the sun comes through the roof
+    "AIR_LOW": (0.20, 0.46, 0.44),
+    # the lit water paler (the sun's patches on it read against the leaves' shadows)
+    "DESC_WATER_MURK": (0.45, 0.74, 0.70),
+    # (Roma 2026-11-22: "现在的鱼群，似乎没有群体行为") fewer schools, each one kind moving as one
+    "LAYERS_SET": ["GOLDFISH_SCHOOLING=True", "GOLDFISH_SCHOOLS=10"],
     "BANK_ROLL": 1.1,           # (Roma 2026-11-22: the banks are a flat plate; they should rise and fall. 0.6: "更明显一点")
 }
 AIR = 0.0                   # 0..1: over the water, how far things go into the air's colour with distance (0 = none: every
@@ -258,6 +264,10 @@ AIR = 0.0                   # 0..1: over the water, how far things go into the a
 AIR_START = 7.0             # m: nothing nearer than this takes any (AIR 0.6 from 0 m: the whole picture milky)
 AIR_DIST = 22.0             # m past that at which ~63 % of AIR has come in
 AIR_COLOUR = (0.72, 0.92, 0.66)     # the air under the leaves, as on screen: warm yellow-green (sunlight through the roof)
+LAYERS_SET = []             # more of scene_layers.py's own numbers to set, as "NAME=VALUE" strings (after UW_LAYERS_SET)
+AIR_LOW = None              # the air's colour at the ground, as on screen; None = AIR_COLOUR all the way up (one flat wall
+                            # behind the leaves where nothing stands)
+AIR_LOW_TOP = 3.0           # m over the water where it has become AIR_COLOUR
 BANK_ROLL = 0.0             # m: slow humps on the banks (scene_layers.py's BANK_ROLL; its size and start are set there). 0 = flat
 STREAM_LIFE = False         # True = scene_layers.py's goldfish and rings on the water stay (from below they are specks: False)
 BOAT_CREW = False           # True = the Lulu and dog scene_layers.py seats in the boat stay (the under-water pictures: False)
@@ -424,7 +434,7 @@ _argv = sys.argv
 # (with the painted stand-ins off scene_layers.py writes no file of its own: no sun map, no dark map, no reflection)
 sys.argv = [_argv[0], "--", "--out", os.path.join(OUT, "_layers"), "--shots", "none", "--size", str(args.res),
             "--id-pass", "--debug-albedo"]
-for _s in UW_LAYERS_SET + [f"BANK_ROLL={BANK_ROLL}"]:
+for _s in UW_LAYERS_SET + [f"BANK_ROLL={BANK_ROLL}"] + list(LAYERS_SET):
     sys.argv += ["--set", _s]
 L = {"__name__": "scene_layers_in_underwater", "__file__": LAYERS}
 try:

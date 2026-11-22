@@ -179,7 +179,10 @@ def fog(n, shader, geo=None, always=False):
         ka = n.math("MULTIPLY", n.math("MULTIPLY", fa, V("AIR")),
                     n.math("SUBTRACT", 1.0, n.math("MAXIMUM", lp.outputs["Is Diffuse Ray"], lp.outputs["Is Shadow Ray"])))
         ka = n.math("MULTIPLY", ka, n.math("GREATER_THAN", sep.outputs["Z"], 0.0))
-        out = n.mixs(ka, out, n.emit(S(V("AIR_COLOUR"))))
+        air = S(V("AIR_COLOUR"))
+        if V("AIR_LOW") is not None:
+            air = n.mixc(n.ramp(sep.outputs["Z"], 0.0, max(0.1, V("AIR_LOW_TOP"))), S(V("AIR_LOW")), air)
+        out = n.mixs(ka, out, n.emit(air))
     return out
 
 
