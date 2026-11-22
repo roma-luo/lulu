@@ -74,7 +74,14 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 - **（11-22）岸的起伏做了第一版，已给 Roma 看，等他回**（上一段的改动已提交推送 `9535c33`）。`scene_layers.py` 新参数 `BANK_ROLL`（米，默认 0，以前的图不变）、`BANK_ROLL_SIZE` 3.2、`BANK_ROLL_FROM` 0.5：岸上慢的土包和浅洼，水边的泥滩不动，越往里越高；茎和叶跟着地面走。`scene_underwater.py` 把它传过去，`--stream` 里设 0.6。图：`compare_20261122.jpg` 下排的低、侧、近三张换成了带起伏的（船后那张还是没起伏的）。我看到的：近机位读得出土包和背光的坡，低机位几乎看不出（岸被叶子挡住）；0.6 偏保守，没试更高的。还没修：侧、近远处的平雾、水面亮光斑。**起伏只在 Blender 里**，游戏里的河岸是另一套（`RiverCourse`、`SceneBuilder`），进 Unity 时要一起做。未提交：`scene_layers.py`、`scene_underwater.py`、本段、`compare_20261122.jpg`。
 - **（11-22）Roma：起伏「更明显一点」；提交推送以后不用问，每做完一轮就提交推送（已写进 `CLAUDE.md` §7、§8.1 和记忆）。** 起伏加到 `BANK_ROLL` 1.1（`--stream` 的默认），近机位读得出一个受光的土包；并排图下排的船后、侧、近换成了 1.1 的，低机位那张还是 0.6 的。砍小狗：他回的是「由我只改叙事原件」，「我」指他自己还是我没分清，已问，回之前不动叙事。还没修：侧、近远处的平雾、水面亮光斑。
 - **（11-22）Roma：「接着修」；鱼群「似乎没有群体行为」，给了一张水下鱼群的参考图（TASTE 已记）。这一轮做了三件，已给他看、已提交推送：** ① 锦鲤成群：`scene_layers.py` 新开关 `GOLDFISH_SCHOOLING`（默认关，旧图不变）加 `GOLDFISH_SCHOOL_MULT/LONG/CURVE/TURN`：一群一个颜色、一个大小，沿一条会弯的线同向，中间密两头稀，每群条数 ×2.6，群数 18→10；② 远处的空气分上下两色（`AIR_LOW`、`AIR_LOW_TOP`，低处深青绿、高处暖黄绿）；③ 受光的水更亮（`DESC_WATER_MURK`）。都在 `--stream` 里，`scene_underwater.py` 多了 `LAYERS_SET`（往 `scene_layers.py` 传别的参数）。并排图四张全换了。和 11-14 他说的「铺开，不要成团」怎么并存：群和群之间铺开、各朝各的方向，群里面是一起的。我看到的不足：近机位水面窄，那一群挤成一个结；深色小鱼（`fish_school`）没改；**水下的鱼（`uw_life` 里的，仰看那几帧）没改**；游戏里真正「一起游、一起转向」要在 Unity 里做（`RiverLife`）。
-- 报的预算（会话 D，未开始花）：出图 ≤ 4 美元，Tripo ≤ 120 点。
+- **（11-22）Roma 否了平面的鱼：「完全都不是真正的在水中渲染出来的感觉，完全是扁平的，你可以使用tripo去生成」，附厚涂金鱼的图（存成 `Docs/art/reference/target_river_goldfish_style.png`，TASTE 已记）。成群摆法的平面锦鲤作废（`GOLDFISH_SCHOOLING` 的代码留着，默认关，`--stream` 不再用）。改成真的鱼，已给他看、已提交推送：**
+  - 资产 `fish_goldfish`：设定图 3 张（`Tools/concepts/river_goldfish.json`，要加 `--model gemini-3-pro-image`，不加会报模型名错误），选了 a（红橙白）和 c（白底红斑）；Tripo **API**（余额有钱了：1610 → 1550）各 30 点出 GLB，在 `../../01_source/generated/assets/fish_goldfish/`；`render_preview.py` 现在能读 GLB。登记在 `ASSETS.md`。**只在 Blender 里用，没转 FBX、没减面、没进 Unity。**
+  - `scene_underwater.py` 的 `FISH3D_*`（`--stream` 里开）：直接读 GLB，实例摆在水面以下 0.16 米上下，一群一种鱼、一个大小、沿一条弯线同向；鱼头朝向从模型形状判断再加 `FISH3D_FACE -90`（这个值是看图定的：0 是横着游，90 是倒着游）。`cycles_kit.py`：`fish` 这一类材质（七成不受光的固有色 `FISH3D_OWN`，只吃一成五的水色 `FISH3D_FOG`）。水面的哑光份额 `DESC_WATER_SCATTER` 0.45 → 0.3（0.45 时鱼是白影子）。新机位 `--shots fish`（贴近水面看船边那一群）。
+  - 图：`Docs/shots/river/current_fish.png`（近看）、`current_boatlight.png`、`compare_20261122.jpg`（下排四张都是带真鱼的）。
+  - 踩的坑：改 `STREAM` 那一行时把注释写在行中间，后半行的 `AIR` 和 `DESC_SKY_SUN_GLOW` 被注释掉，渲了一轮没有空气的图才发现；看 `--stream:` 那行打印能查出来。
+  - 我看到的不足：鱼是僵直的（没有摆尾的弯）；低、近机位里鱼小而淡；两群交叉时方向相反有点乱；**水下仰看那几帧里的鱼还是原来的深色剪影，没换**；游戏里要会游的真鱼（减面、FBX、Prefab、群游）没做。
+  - 花费（会话 D 累计）：出图约 0.4 美元（估），Tripo 60 点。都在报过的数里（≤ 4 美元、≤ 120 点）。
+- 报的预算（会话 D）：出图 ≤ 4 美元，Tripo ≤ 120 点。
 - 他回了以后的顺序：出一轮 8 张 1K 概念图（出云俯看、水下仰看、花沉、船底）→ Blender 定三张画面 → Unity（落水潭的河道、水下的渲染、游泳、演出、接第一章）。**进 Unity 和出包之前先问 Roma 排队。**
 
 **2026-11-19/20 · 新 Lulu 导入 · 会话 C：机器人 Lulu 已经接进游戏（`char_lulu_v03`），没提交；详见本段最后的「11-20 导入」**

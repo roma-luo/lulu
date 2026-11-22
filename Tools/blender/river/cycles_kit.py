@@ -222,7 +222,7 @@ def thin(n, albedo, trans, tint, tmix, gain, spass, stint, veins=False, geo=None
     return fog(n, body, geo)
 
 
-def solid(n, albedo, geo=None, rim=0.0, rim_colour=None, own=0.0):
+def solid(n, albedo, geo=None, rim=0.0, rim_colour=None, own=0.0, fogk=1.0):
     geo = geo or n.new("ShaderNodeNewGeometry")
     diff = n.new("ShaderNodeBsdfDiffuse")
     n.link(depth_dark(n, albedo, geo), diff.inputs["Color"])
@@ -238,6 +238,8 @@ def solid(n, albedo, geo=None, rim=0.0, rim_colour=None, own=0.0):
         n.t.links.new(body, add.inputs[0])
         n.t.links.new(n.emit(n.scale(rim_colour or albedo, k)), add.inputs[1])
         body = add.outputs[0]
+    if fogk < 1.0:
+        return n.mixs(fogk, body, fog(n, body, geo))        # (only a share of the water's / air's colour laid over it)
     return fog(n, body, geo)
 
 
@@ -317,6 +319,8 @@ def convert(m, kind):
         sh = solid(n, bed_colour(n, alb, geo), geo)
     elif kind == "boat":
         sh = solid(n, alb, geo, rim=V("BOAT_RIM"), rim_colour=S((1.0, 0.55, 0.22)), own=V("BOAT_OWN"))
+    elif kind == "fish":
+        sh = solid(n, alb, geo, own=V("FISH3D_OWN"), fogk=V("FISH3D_FOG"))
     else:
         sh = solid(n, alb, geo)
     t.links.new(sh, out.inputs["Surface"])
@@ -342,6 +346,8 @@ def kind_of(name):
         return "bed"
     if name.startswith("game_vertex_colour"):
         return "boat"
+    if name.startswith("fish3d"):
+        return "fish"
     return "solid"
 
 

@@ -244,7 +244,8 @@ SWIM_CLEAR_CAM = 2.0      # m: ... and any within this of the camera itself
 STREAM = {
     "GAP_R": 0.01, "BOAT_TURN": 0.0, "BOAT_CREW": True, "DROP_UNDERWATER_DETAILS": False, "SHOW_FLOATS": True,
     "STREAM_LIFE": True,
-    "SUN_ELEV": 40.0, "SUN_AZ": 25.0, "DESC_WATER_SCATTER": 0.45, "DESC_SKY_SUN_GLOW": 0.2, "AIR": 0.45,
+    "SUN_ELEV": 40.0, "SUN_AZ": 25.0, "DESC_SKY_SUN_GLOW": 0.2, "AIR": 0.45,
+    "DESC_WATER_SCATTER": 0.3,  # (the water's matte share; at 0.45 the fish under it washed out)
     # the shade cool and deep against the lit-through yellow-green (the sky fills it; the light through a leaf onto the next
     # is blue-green, not yellow; the light through keeps more of each leaf's own colour): the flat river's teal / deep greens
     "DESC_SKY_LIGHT": 1.2, "LEAF_TRANS_MIX": 0.35, "LEAF_SHADOW_TINT": (0.40, 0.85, 0.70),
@@ -255,8 +256,8 @@ STREAM = {
     "AIR_LOW": (0.20, 0.46, 0.44),
     # the lit water paler (the sun's patches on it read against the leaves' shadows)
     "DESC_WATER_MURK": (0.45, 0.74, 0.70),
-    # (Roma 2026-11-22: "现在的鱼群，似乎没有群体行为") fewer schools, each one kind moving as one
-    "LAYERS_SET": ["GOLDFISH_SCHOOLING=True", "GOLDFISH_SCHOOLS=10"],
+    # (Roma 2026-11-22: the flat fish on the water "完全是扁平的": real generated fish under the surface, in schools)
+    "FISH3D": True,
     "BANK_ROLL": 1.1,           # (Roma 2026-11-22: the banks are a flat plate; they should rise and fall. 0.6: "更明显一点")
 }
 AIR = 0.0                   # 0..1: over the water, how far things go into the air's colour with distance (0 = none: every
@@ -264,6 +265,31 @@ AIR = 0.0                   # 0..1: over the water, how far things go into the a
 AIR_START = 7.0             # m: nothing nearer than this takes any (AIR 0.6 from 0 m: the whole picture milky)
 AIR_DIST = 22.0             # m past that at which ~63 % of AIR has come in
 AIR_COLOUR = (0.72, 0.92, 0.66)     # the air under the leaves, as on screen: warm yellow-green (sunlight through the roof)
+# -- real fish in the water (generated models, instanced under the surface, in schools)
+FISH3D = False              # True = they replace scene_layers.py's flat goldfish and dark fish
+FISH3D_MODELS = ["01_source/generated/assets/fish_goldfish/fish_goldfish_a.glb",      # (from w12-lulu/; red, orange and white)
+                 "01_source/generated/assets/fish_goldfish/fish_goldfish_c.glb"]      # (white with red patches)
+FISH3D_FACE = -90.0         # degrees: a correction about each fish's own up axis, on top of the head found from the model's
+                            # shape (printed: "fish model ..."). Found by looking (the `fish` camera, one school, FISH3D_SCHOOLS=0):
+                            # at 0 the school swims sideways, at 90 backwards, at -90 heads lead
+FISH3D_LEN = (0.34, 0.46)   # m, nose to tail: a school's own size is drawn from this (each fish then within 12 %). At
+                            # 0.24..0.32 and 0.26 m deep they were faint pink smudges from the boat camera
+FISH3D_FOG = 0.15           # 0..1: how much of the water's colour is laid over a fish by distance (1 = as everything else)
+FISH3D_SCHOOLS = 9          # schools along the whole stream, besides FISH3D_HERO
+FISH3D_COUNT = (14, 26)     # fish in a school
+FISH3D_SPREAD = (1.6, 0.55, 0.06)   # m: how far a school strings out along its line, across it, and in depth
+FISH3D_DEPTH = 0.16         # m under the surface: the middle of a school (the stream is 0.5 deep outside the pool)
+FISH3D_CURVE = 40.0         # degrees: how far, at most, a school's line has turned from its middle to each end
+FISH3D_TURN = 8.0           # degrees a fish strays from the line's direction, at most
+FISH3D_PITCH = 7.0          # degrees a fish noses up or down, at most
+FISH3D_OWN = 0.7            # (0.5 with the water's matte share 0.45: pale ghosts) 0..1: share of a fish's own colour shown unlit (they keep their red in the leaves' shade)
+FISH3D_SEED = 7
+FISH3D_HERO = [             # schools placed by hand: (m across from the stream's middle, y, heading degrees (90 = up the stream), fish)
+    (-1.5, 3.6, 75.0, 22),          # boat camera: ahead and to the left of the boat
+    (1.3, -0.6, 110.0, 16),         # boat camera: beside the boat, right
+    (0.3, 35.0, 160.0, 24),         # low camera: the water in front
+    (0.6, 64.5, 200.0, 14),         # close camera: the strip of water in front
+]
 LAYERS_SET = []             # more of scene_layers.py's own numbers to set, as "NAME=VALUE" strings (after UW_LAYERS_SET)
 AIR_LOW = None              # the air's colour at the ground, as on screen; None = AIR_COLOUR all the way up (one flat wall
                             # behind the leaves where nothing stands)
@@ -879,6 +905,88 @@ lulu, flower = life.lulu_and_flower(LP, FP, CAM_U)
 if BUBBLES:
     life.bubbles(LP)
 
+# ---------------------------------------------------------------- 4b. real fish in the water (FISH3D)
+# (Roma, 2026-11-22, of the flat goldfish lying on the water: "完全都不是真正的在水中渲染出来的感觉，完全是扁平的，你可以使用
+# tripo去生成", with Docs/art/reference/target_river_goldfish_style.png.) Generated goldfish (Tripo, from the concept pictures in
+# 01_source/generated/assets/fish_goldfish), instanced UNDER the surface at different depths, in schools: one school is one
+# kind and one size, along one bending line. They take the water's colour by distance and depth like everything else in it.
+if FISH3D:
+    for _nm in ("goldfish", "fish"):                     # (scene_layers.py's flat ones go)
+        _o = bpy.data.objects.get(_nm)
+        if _o:
+            _o.hide_render = True
+    _shore_dist = L["shore_dist"]
+    _models = []
+    for _i, _p in enumerate(FISH3D_MODELS):
+        _path = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "..", _p))
+        _before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=_path)
+        _new = [o for o in bpy.data.objects if o not in _before]
+        _mesh = next(o for o in _new if o.type == "MESH")
+        for _sl in _mesh.material_slots:
+            if _sl.material:
+                _sl.material.name = f"fish3d_{_i}"
+        # which way its head points, from its shape: the long axis (of x, y), and on it the end nearer the thickest slice
+        # (a goldfish's body sits in its front half; the tail is long and thin). Guessing this by eye went wrong twice.
+        import numpy as np
+        _co = np.empty(len(_mesh.data.vertices) * 3)
+        _mesh.data.vertices.foreach_get("co", _co)
+        _co = _co.reshape(-1, 3)
+        _ext = _co.max(axis=0) - _co.min(axis=0)
+        _la = 0 if _ext[0] > _ext[1] else 1                              # long axis
+        _ta = 1 - _la                                                    # across it
+        _t = (_co[:, _la] - _co[:, _la].min()) / max(1e-6, _ext[_la])
+        _thick = [np.ptp(_co[(_t >= k / 12) & (_t < (k + 1) / 12), _ta]) if ((_t >= k / 12) & (_t < (k + 1) / 12)).any() else 0.0
+                  for k in range(12)]
+        _kmax = int(np.argmax(_thick))
+        _sign = -1.0 if _kmax < 6 else 1.0                               # head towards the low or the high end of the axis
+        _head = math.atan2(_sign if _la == 1 else 0.0, _sign if _la == 0 else 0.0)   # the head's direction, as an angle from +x
+        print(f"[underwater] fish model {_i}: {_ext[0]:.2f} x {_ext[1]:.2f} x {_ext[2]:.2f} (data), long axis {'xy'[_la]}, "
+              f"thickest at slice {_kmax}/12, head towards {'-' if _sign < 0 else '+'}{'xy'[_la]}; thickness "
+              + " ".join(f"{v:.2f}" for v in _thick))
+        _models.append((_mesh.data, _head))
+        for o in _new:
+            o.hide_render = True
+            o.hide_viewport = True
+    _fr = random.Random(FISH3D_SEED)
+    _y0, _y1 = L.get("Y0", -10.0), L.get("Y1", 80.0)
+    _spots = [(centre_x(y) + dx, y, math.radians(h), n) for dx, y, h, n in FISH3D_HERO]
+    for _ in range(FISH3D_SCHOOLS):
+        y = _fr.uniform(_y0 + 4.0, _y1 - 4.0)
+        _spots.append((centre_x(y) + _fr.uniform(-1.6, 1.6), y, _fr.uniform(0, math.tau), _fr.randint(*FISH3D_COUNT)))
+    _n3 = 0
+    for sx, sy, hd, cnt in _spots:
+        me, head_at = _models[_fr.randrange(len(_models))]
+        base = _fr.uniform(*FISH3D_LEN)
+        kk = math.radians(_fr.uniform(-1.0, 1.0) * FISH3D_CURVE)
+        dv, sv = Vector((math.cos(hd), math.sin(hd), 0.0)), Vector((-math.sin(hd), math.cos(hd), 0.0))
+        zmid = -FISH3D_DEPTH * _fr.uniform(0.7, 1.3)
+        got, tries = [], 0
+        while len(got) < cnt and tries < cnt * 14:
+            tries += 1
+            u = _fr.triangular(-1.0, 1.0, 0.25)
+            v = max(-1.0, min(1.0, _fr.gauss(0.0, 0.45))) * (1.0 - 0.6 * abs(u))
+            hu = hd + kk * u
+            du = Vector((math.cos(hu), math.sin(hu), 0.0))
+            c = Vector((sx, sy, 0.0)) + dv * (u * FISH3D_SPREAD[0]) + sv * (0.5 * kk * u * u * FISH3D_SPREAD[0]) \
+                + Vector((-du.y, du.x, 0.0)) * (v * FISH3D_SPREAD[1])
+            if _shore_dist(c.x, c.y) > -0.45:
+                continue
+            ln = base * _fr.uniform(0.88, 1.12)
+            c.z = max(bed_z(c.x, c.y) + ln * 0.5, min(-ln * 0.45, zmid + _fr.gauss(0.0, FISH3D_SPREAD[2])))
+            if any((c - p).length < (ln + l2) * 0.5 for p, l2 in got):
+                continue
+            ob = bpy.data.objects.new(f"fish3d_{_n3:03d}", me)
+            scene.collection.objects.link(ob)
+            ob.scale = (ln, ln, ln)                       # (the generated model is 1 m long)
+            # its head (found above) turned to the school's line where this fish is, a little off it
+            ob.rotation_euler = (math.radians(_fr.uniform(-FISH3D_PITCH, FISH3D_PITCH)), math.radians(_fr.uniform(-8, 8)),
+                                 hu + math.radians(_fr.uniform(-FISH3D_TURN, FISH3D_TURN)) - head_at + math.radians(FISH3D_FACE))
+            ob.location = c
+            got.append((c, ln))
+            _n3 += 1
+    print(f"[underwater] real fish: {_n3} in {len(_spots)} schools")
+
 # ---------------------------------------------------------------- 5. every material: real light (cycles_kit)
 K.convert_all(globals())
 K.world()
@@ -1065,7 +1173,7 @@ def put_lulu(shot):
     if shot in DESC:
         put_desc(shot)
         return
-    if shot in ("boat", "low", "side", "close"):
+    if shot in ("boat", "low", "side", "close", "fish"):
         # over the water: the sky, the matte water and exposure of the descent's over-water part; the swimmer out of sight
         lulu.location = Vector((BX, BOAT_Y, -60.0))
         flower.location = Vector((BX, BOAT_Y, -60.0))
@@ -1139,6 +1247,9 @@ SHOTS = {
     "boat": lambda: look_at(Vector((centre_x(BOAT_Y + BOATCAM_POS[1]) + BOATCAM_POS[0], BOAT_Y + BOATCAM_POS[1], BOATCAM_POS[2])),
                             Vector((centre_x(BOAT_Y + BOATCAM_LOOK[1]) + BOATCAM_LOOK[0], BOAT_Y + BOATCAM_LOOK[1],
                                     BOATCAM_LOOK[2])), BOATCAM_LENS),
+    # close over the water beside the boat, looking down at the school there (the fish as they are in the water)
+    "fish": lambda: look_at(Vector((centre_x(BOAT_Y - 3.9) + 1.0, BOAT_Y - 3.9, 0.8)),
+                            Vector((centre_x(BOAT_Y - 2.1) + 1.3, BOAT_Y - 2.1, -0.15)), 35.0),
     # scene_layers.py's other three cameras, as they are there (further up the stream, past the pool)
     "low": lambda: look_at(Vector((centre_x(30), 30.0, 0.9)), Vector((centre_x(43), 43.0, 2.2)), BOATCAM_LENS),
     "side": lambda: look_at(Vector((centre_x(40), 40.0, 1.6)), Vector((centre_x(46) + 9.0, 47.0, 1.9)), BOATCAM_LENS),

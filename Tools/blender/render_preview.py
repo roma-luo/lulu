@@ -25,6 +25,9 @@ def parse():
 
 def import_fbx(path):
     before = set(bpy.data.objects)
+    if path.lower().endswith((".glb", ".gltf")):          # (a generated model straight from Tripo, before it is converted)
+        bpy.ops.import_scene.gltf(filepath=path)
+        return [o for o in bpy.data.objects if o not in before]
     try:
         bpy.ops.import_scene.fbx(filepath=path)
     except Exception as e:  # newer builds also have the native importer
