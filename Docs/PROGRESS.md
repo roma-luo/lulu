@@ -55,8 +55,10 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 - 参考图（原件在 `../../01_source/reference-for-claude/ending/`，点名的四张复制成 `Docs/art/reference/target_ending_{climb,crater_lake,atmosphere,iceberg_forms}.jpg`）：攀登时人在大山下；山顶中心是湖；氛围和大背景（夜、银河、镜面、圆浮冰）；冰山形态（高而窄的板状、斜切的顶）。同一个文件夹里另有三张他没点名（`b8b8cbbc` 草地上的机器人、`075daaf7` 俯看浮冰、`2d9cde80` 蓝紫的夜），没用。
 - §8.3 第 1 步跳过：他已经定了推翻，新场景是从零做。现有的 `Chapter5Tower`、尾声、叙事都没动。
 - 第 2 步第 1 轮：8 张 1K，`../../01_source/generated/scenes/ending/round_1/`（`sheet.jpg`、`scores.md`），批量文件 `Tools/concepts/ending_round1.json`。我定的事在 DECISIONS_LOG 72。我的推荐：攀登取 02；山顶氛围取 05、冰山的形和光取 06；03 当地形示意。通病：Lulu 偏大、浮冰成等大的圆点、银河出成照片、机器人造型不稳。
-- 花费（会话 E）：约 1.1 美元（估，没核对账单）。
-- 等 Roma：每张打分；白塔还在不在远景里；山顶是夜还是日出前；这个场景里 Lulu 做什么（只是走到湖心，还是有收集、有萤火虫）。
+- **Roma 否了第 1 轮：「都不对，整体场景不符合我的设想，我觉得整体场景应当更简单」**，给了两张《风之旅人》截图（`Docs/art/reference/target_ending_simple_green.png`、`target_ending_simple_gold.png`；他消息里有四个图位，只收到这两张）。原话和我的分析在 `TASTE.md` 第 1 节最后一行、第 6 节最后一行。第 1 轮作废；银河夜景不再当主调。
+- **第 2 轮 8 张出了，等 Roma 打分：`../../01_source/generated/scenes/ending/round_2/sheet.jpg`、`scores.md`**（`Tools/concepts/ending_round2.json`，风格块整段重写：三四个大形、一个色系、高明度、山顶一处光）。我的推荐：远看 02、攀登 05、湖 06。没解决：Lulu 偏大和造型不稳；01、03 离《风之旅人》太近。
+- 花费（会话 E）：两轮约 2.2 美元（估，没核对账单）。
+- 等 Roma：第 2 轮每张打分；色系（薄荷绿加淡粉、冰蓝、暖金、淡紫蓝）；湖上冰的多少（06 还是 07）；白塔还在不在远景里；这个场景里 Lulu 做什么（只是走到湖心，还是有收集、有萤火虫）。
 - 他回了以后：按最高分出第 2 轮；定了目标图出 2K 存 `target_ending_final.png`；然后 Blender 白模（山的整体、窄路的路线、山口、湖），进 Unity 前要和别的会话排队。
 
 **2026-11-21 · 溪流 · 会话 D：第 1 步审视完，提案已交给 Roma，等他回（没动任何代码、没跑 Unity、没花钱）**
