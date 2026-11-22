@@ -7,10 +7,21 @@ moonlight on the right; a low irregular mound of an island in the middle with on
 reaching towards the eye; a flagstone path set flush into the ground, in a shallow darker trough, from the bottom of the
 frame to the island; fine moonlit specks on the ground facing the moon, bigger pale pebbles at the lower left.
 
-Run (one still at a time; absolute paths):
+2026-11-22, second stage: the night DESERT (TERRAIN_MODE "desert", the default). The approved lake frame is now the end
+of a ~280 m walk down a winding open valley between smooth dunes (height function: desert_terrain.py, pure Python; the
+lake is a true circle). The island, its lamp and arms, the path, its trough and the right bank are switched off
+(BUILD_*); TERRAIN_MODE "pond" + LAKE settings off gives back the old single frame.
+
+Run (stills rendered one after another in one Blender; absolute paths):
     bash Tools/cli/blender.sh --python Tools/blender/ending/scene_night_lake.py -- \
-        --out "<abs>/Logs/previews/ending/try_01.png" [--res 960] [--samples 64] \
-        [--blend "<abs>/../blender_ending/night_lake.blend"] [--set NAME=VALUE ...]
+        --out "<abs>/Logs/previews/ending" --shots lake,start,mid1,mid2,crest,back [--prefix desert_] \
+        [--res 960] [--samples 128] [--blend "<abs>/../blender_ending/night_desert.blend"] [--set NAME=VALUE ...]
+  --out a folder: pictures <out>/<prefix><shot>.png; --out a .png: that file (one shot only).
+  Also writes <out>/desert_terrain.json (terrain settings, dune list, route, camera positions); then
+    python Tools/blender/ending/desert_maps.py "<out>/desert_terrain.json" "<out>"
+  draws the top view (desert_map.png, desert_map_all.png) and the route profile (desert_profile.png), and
+    python Tools/blender/ending/sheet.py "<out>/desert_sheet.jpg" <pictures...>
+  makes a contact sheet.
 
 Every number to tune is in the LOOK block below (one line each, what it does). Colours are written as on screen
 (sRGB 0..1); positions in metres, the camera at x = 0 looking along +y, z up, the water's surface at z = 0.
@@ -28,6 +39,7 @@ mirror came out as thin hard white lines and stripes over the whole pond, so it 
 """
 import argparse
 import ast
+import json
 import math
 import os
 import random
@@ -39,6 +51,14 @@ import bpy
 from mathutils import Vector
 
 # ================================================================ LOOK
+# ---- switches: pieces of the old reference that Roma had taken out (False = not built at all; the code is kept)
+BUILD_ISLAND = False        # the low mound in the middle of the pond
+BUILD_LAMP = False          # the little warm light on it
+BUILD_ARMS = False          # the two low arms reaching from the island towards the eye
+BUILD_PATH = False          # the flagstone path (stones painted on the ground, its bed)
+BUILD_TROUGH = False        # the darker shallow trough either side of the path (and the bed sitting lower)
+BUILD_RIGHT_BANK = False    # the little raised step and slopes right of the path (RIGHT_*)
+
 # ---- camera
 CAM_X = 0.0                 # m, sideways
 CAM_H = 2.2                 # m, height above the water
@@ -56,7 +76,7 @@ SKY_LEFT_AMOUNT = 0.85                # 0 = no left darkening, 1 = all the way t
 SKY_GLOW = (0.090, 0.110, 0.200)      # added low in the sky under the moon (the right side's paler horizon)
 SKY_GLOW_SHARP = 14.0                 # how narrow that glow is sideways (higher = tighter round the moon's azimuth)
 SKY_GLOW_HEIGHT = 0.12                # how high it reaches (sin of elevation)
-SKY_LIGHT = 2.2                       # the sky's strength as light on the ground (not as seen): the ground's overall level
+SKY_LIGHT = 1.9                      # the sky's strength as light on the ground (not as seen): the ground's overall level
 SKY_LIGHT_COLOUR = (0.30, 0.36, 0.85) # the colour of that light (multiplies the sky's own)
 
 # ---- stars (world, camera rays only). Sizes are radii in milliradians (at 960 px wide one pixel is ~1.34 mrad)
@@ -90,9 +110,17 @@ MOON_CUT_SIZE = 0.95        # the bite's disc radius (in moon radii)
 MOON_COLOUR = (1.0, 0.98, 0.92)
 MOON_BRIGHT = 6.0           # the disc as seen
 MOON_HALO = 0.03            # faint halo round it
-MOON_LIGHT = 1.8            # the moonlight's strength (sun lamp from the moon's direction)
+MOON_LIGHT = 2.6           # the moonlight's strength (sun lamp from the moon's direction)
 MOON_LIGHT_COLOUR = (0.60, 0.74, 1.0)
 MOON_LIGHT_ANGLE = 14.0     # deg, the lamp's size: softer shadows
+# fill: a weak low light from the side opposite the moon (the bright horizon behind the eye), so the dune faces turned
+#   away from the moon go a deep pure blue instead of black. Flat ground barely gets it (low elevation). 0 = none.
+FILL_LIGHT = 0.4
+FILL_EL = 8.0               # deg above level
+FILL_AZ = 202.0             # deg (MOON_AZ + 180 = straight opposite the moon)
+FILL_COLOUR = (0.45, 0.52, 1.0)
+FILL_SHADOW = False         # its own shadows (off: it only lifts the turned-away faces)
+FILL_MOON_TRIM = 0.1        # taken off MOON_LIGHT while the fill is on (keeps the flat ground as bright as before)
 
 # ---- ground colour
 GROUND_Z = 0.25             # m, the level ground above the water
@@ -101,9 +129,10 @@ GROUND_COLOUR2 = (0.19, 0.21, 0.38)  # its darker patches
 GROUND_VARIATION = 0.6      # 0..1, how much the patches show
 GROUND_PURPLE = 0.25        # 0..1, how far the colour leans to violet
 GROUND_SHEEN = 0.2          # grazing brightening from the lights (soft)
-GROUND_RIM = 0.35           # the thin pale line along the crests' silhouettes (0 = none)
+GROUND_RIM = 0.6          # the thin pale line along the crests' silhouettes (0 = none)
 GROUND_RIM_WIDTH = 0.08     # how thick that line is (share of the facing range; smaller = thinner)
 GROUND_RIM_COLOUR = (0.45, 0.52, 1.0)
+GROUND_RIM_NEAR = (8.0, 20.0)  # m from the camera (desert): no rim line nearer than the first, full by the second
 SHORE_DARK = 0.85          # 0..1, how dark the ground goes right at the water (wet, in its own shade)
 SHORE_WIDTH = 0.18         # how far from the water that darkening reaches (share of the pond's radius)
 SHORE_NEAR = 0.8          # extra reach on the near (camera) side: 0 = same all round, 1 = twice as far
@@ -117,6 +146,12 @@ SPARK_MOON = 0.9            # 0..1, how much they keep to the moonlit slopes and
 SPARK_FACING = 0.06        # how much more a slope must face the moon than flat ground to glint fully (smaller = more)
 SPARK_STRIP = 6.5           # m from the camera: the bottom strip of the frame where they show regardless
 SPARK_FADE = (6.0, 24.0)    # m from the camera: full until the first, gone by the second
+# farther specks: a second, sparser layer on the slopes facing the moon only, from where the first fades out
+SPARK2_SCALE = 6.0          # specks per metre
+SPARK2_DENSITY = 0.4        # share of cells with a speck
+SPARK2_SIZE = 0.2           # radius as a share of a cell
+SPARK2_BRIGHT = 4.0         # brightness
+SPARK2_RANGE = (14.0, 30.0, 220.0)   # m from the camera: fades in from the first to the second, gone by the third
 PEBBLE_SCALE = 2.5          # pebbles per metre (lower left)
 PEBBLE_DENSITY = 0.30       # share of cells with a pebble
 PEBBLE_SIZE = 0.2           # pebble radius as a share of a cell
@@ -124,10 +159,109 @@ PEBBLE_COLOUR = (0.36, 0.44, 0.78)
 PEBBLE_BRIGHT = 0.6         # their own glow (on top of the lit pale colour)
 PEBBLE_REGION = (-14.0, -0.6, 3.0, 9.5)   # x0, x1, y0, y1 where they lie (soft edges)
 
-# ---- terrain (heights added to GROUND_Z)
+# ---- which ground: "desert" = the big night desert (below), "pond" = the old single-frame terrain (POND_*, DUNE_*,
+#      RIDGE_*, the approved frame of 11-22 before the lake went round; kept to check against)
+TERRAIN_MODE = "desert"
+
+# ---- the desert (TERRAIN_MODE "desert"; height function in desert_terrain.py, pure Python). Metres; x sideways,
+#      y towards the lake (the lake camera at x 0, y 0 looking along +y), z up, water at z 0.
+#      height = GROUND_Z + DUNES_OVER + [ valley floor ... natural desert, blended by distance to the ROUTE ], flattened
+#      into a bowl round the lake, the lake's round hollow cut in.
+LAKE_X = 1.0                # m, the lake's middle
+LAKE_Y = 19.0
+LAKE_R = 8.6              # m, its radius (the water's edge sits at ~1.08 x this, where the shore crosses z 0)
+LAKE_DEPTH = 1.0            # m, how far the floor goes under
+LAKE_SHORE = (0.70, 1.25)   # the shore's slope, as a share of the radius (wider = gentler banks)
+LAKE_WOBBLE = 0.0           # 0 = a true circle; > 0 = an irregular outline (the old pond had 0.07)
+BOWL_R = 40.0               # m from the lake's middle: inside, the land is flat (a wide open bowl round the water)
+BOWL_SOFT = 60.0           # m, how far beyond BOWL_R the bowl's flatness fades into the desert (gaussian)
+BOWL_UNDULATE = 0.12        # m, the gentle swells left in the bowl
+TREND_DROP = 9.0            # m, how much higher the desert is far from the lake than at it (the walk goes downhill)
+TREND_BEHIND = -6.0         # m, beyond the lake (away from the start) the land falls away by this much instead, so the
+                            #   lake frame's slopes stand against the sky and the far dunes rise from lower down
+TREND_R = 170.0             # m, the reach of that rise (gaussian; steepest ~0.7 x this from the lake)
+FBM_SEED = 3                # the soft swells: seed
+FBM_SCALE = 120.0          # m, wavelength of the first octave (bigger = broader swells)
+FBM_AMP = 4.5             # m, their height (about +-)
+FBM_OCTAVES = 3             # octaves (2..3: no fine bumps)
+FBM_GAIN = 0.42             # each octave's height as a share of the one before
+FBM_LACUNARITY = 2.1        # each octave's frequency as a multiple of the one before
+DUNE_SEED = 11              # the scattered dunes: seed
+# rings of dunes by distance from the route: (count, (min, max) m from the route, height range m,
+#   long half-axis range m, short half-axis range m). Near: low and soft; far: the big "one beyond another" ones.
+DUNE_RINGS = [
+    (45, (32.0, 140.0), (10.0, 22.0), (50.0, 110.0), (22.0, 45.0)),
+    (40, (140.0, 450.0), (24.0, 48.0), (80.0, 180.0), (36.0, 75.0)),
+    (60, (450.0, 1700.0), (45.0, 90.0), (160.0, 340.0), (70.0, 140.0)),
+]
+# keep the lake frame's horizon low: scattered dunes in front of the lake camera are cut so their tops stay under a
+#   given elevation seen from it: (camera x, y, eye height m, max elevation deg, half field deg); None = no limit
+LAKE_VIEW = (0.0, 0.0, 2.2, 4.0, 70.0)
+DUNE_ALIGN = (30.0, 35.0)   # deg: the dunes' long axes point this way from +x, give or take the second number
+DUNE_ASYM = (0.15, 0.45)    # range: how much gentler one side is than the other (0 = symmetric)
+DUNE_BLEND_P = 3.0          # how overlapping dunes combine: 1 = heights add up (they pile into towers), 3 = they
+                            #   merge (two equal dunes -> 1.26 x one), large = the higher one wins
+DUNE_CLEAR = 70.0        # m round the lake's middle with no scattered dunes (keeps the lake frame's horizon low)
+# hand-placed dunes, part of the desert (the valley cuts through them): (x, y, height, long half-axis, short half-axis,
+#   long axis direction deg from +x, asym). Used for the insides of bends, to hide the way ahead.
+DUNES_FIXED = [
+    (6.0, -132.0, 20.0, 50.0, 26.0, 80.0, 0.3),     # inside the first right-hand bulge (hides the way round it)
+    (10.0, -60.0, 13.0, 44.0, 22.0, 100.0, 0.3),    # inside the left-hand bend before the crest
+    (-2.0, -152.0, 11.0, 38.0, 20.0, 40.0, 0.25),   # inside the first turn after the start
+    (70.0, -128.0, 24.0, 80.0, 36.0, 75.0, 0.35),   # outside the right bulge: the big slope on the right
+    (-58.0, -72.0, 28.0, 70.0, 34.0, 70.0, 0.3),    # outside the left bend (a west side: catches the moon)
+    (-72.0, -178.0, 24.0, 70.0, 30.0, 40.0, 0.3),   # left of the start (west: catches the moon)
+    (40.0, -205.0, 17.0, 55.0, 26.0, 30.0, 0.3),    # right of the start
+    (-48.0, -12.0, 9.0, 48.0, 22.0, 80.0, 0.3),     # the last stretch's left side
+    (48.0, -22.0, 9.0, 54.0, 26.0, 100.0, 0.3),     # the last stretch's right side
+]
+# hand-placed dunes laid OVER everything (not cut by the valley, not flattened by the bowl):
+DUNES_OVER = [
+    (-22.0, 34.0, 2.6, 18.0, 7.0, -34.0, 0.0),     # the slope on the left of the lake frame (the old DUNE_*)
+    (-15.0, -48.0, 4.0, 50.0, 18.0, 160.0, 0.3),   # the low rise the route crosses before the lake shows (the crest)
+]
+# the route: the valley's line, start -> lake (a Catmull-Rom spline through these points; edit freely). It must pass
+#   (0, 0) heading ~+y and end at the lake's middle for the lake camera to stay as it is.
+ROUTE = [(-36.0, -210.0), (-18.0, -185.0), (18.0, -165.0), (34.0, -135.0), (22.0, -105.0), (-6.0, -80.0),
+         (-16.0, -50.0), (-8.0, -28.0), (0.0, 0.0), (1.0, 19.0)]
+ROUTE_STEP = 1.0            # m, how finely the spline is sampled
+# the valley floor's full width along the route: (share of the route 0..1, width m), smoothly in between
+VALLEY_WIDTH = [(0.0, 44.0), (0.06, 30.0), (0.12, 20.0), (0.22, 14.0), (0.35, 28.0), (0.48, 14.0), (0.6, 24.0), (0.72, 13.0),
+                (0.82, 20.0), (0.92, 40.0), (1.0, 60.0)]
+VALLEY_BANK = 22.0         # m, the softness of the sides: the gaussian shoulder from the floor up to the desert
+VALLEY_RISE = 6.0         # m, extra height of the desert beside the valley (how much of a valley it is)
+FLOOR_NOISE = 1.0        # 0..1, share of the soft swells kept on the valley floor (0 = dead flat)
+VALLEY_DISH = 3.0          # m: the floor rises this much from the route's line to its edges (a shallow dish, not a
+                            #   flat plate)
+# ground mesh (one grid, fine at the lake, 1 m along the route, coarser and coarser outwards)
+MESH_FINE = 0.25            # m, cell size round the lake (crisp round shore)
+MESH_CORE = 1.0             # m, cell size along the route
+MESH_MARGIN = 90.0          # m round the route kept at MESH_CORE
+MESH_GROW = 0.06            # beyond that, the cell grows by this many m per m
+MESH_MAX = 30.0             # m, the biggest cell
+MESH_EXTENT = 2600.0        # m from the route's middle to the edge of the ground (the edge melts into the sky: FOG)
+# air: far ground fades into the sky's own colour in that direction (so there is no edge and the dunes go back in layers)
+FOG_START = 30.0            # m from the camera before any fading
+FOG_DIST = 450.0          # m, the fading's reach (63% faded at FOG_START + this)
+FOG_BRIGHT = 1.25           # the colour it fades to as a multiple of the sky's (>1 = paler far dunes)
+
+# ---- camera positions on the route (TERRAIN_MODE "desert"). lake = the fixed camera above (CAM_*); the rest stand on
+#      the route CAM_ABOVE m over the ground, looking along it. (s m from the start, < 0 = m back from the lake's middle;
+#      extra yaw deg; pitch deg up from level)
+CAM_ABOVE = 2.2
+SHOT_LOOK_AHEAD = 25.0      # m: a shot looks at the route this far ahead (more = looks across the bends)
+SHOTS = {
+    "start": (3.0, 0.0, 4.4),
+    "mid1": (95.0, 0.0, 4.4),
+    "mid2": (185.0, 0.0, 4.4),
+    "crest": (-72.0, 0.0, 2.5),
+    "back": (-14.0, 180.0, 6.0),
+}
+
+# ---- the old single-frame terrain (TERRAIN_MODE "pond"; heights added to GROUND_Z)
 POND_X = 1.0                # m, the pond's middle
 POND_Y = 24.3
-POND_RX = 10.5              # m, half width
+POND_RX = 9.6               # m, half width
 POND_RY = 14.0              # m, half depth (along the view)
 POND_DEPTH = 1.0            # m, how far the floor goes under
 POND_SHORE = (0.70, 1.25)   # the shore's slope, as a share of the radius (wider = gentler banks)
@@ -161,19 +295,27 @@ RIPPLE_SCALE = 0.5          # the mirror's small chop (higher = finer)
 RIPPLE_STRETCH = 2.0        # chop stretched sideways by this much
 RIPPLE_AMP = 0.02           # m, chop height (a touch of softness in the mirror)
 RIPPLE_DETAIL = 2.0
-GLINT_AZ = (8.0, 27.0)     # deg, the moonlight patch's sideways reach (azimuth seen from the camera; ~62%..86% across)
-GLINT_DEP = (3.4, 11.0)     # deg below level, its reach in depth (~66%..80% down the frame)
+GLINT_AZ = (10.0, 27.0)     # deg, the moonlight patch's sideways reach (azimuth seen from the camera; ~62%..86% across)
+GLINT_DEP = (4.2, 11.0)     # deg below level, its reach in depth (~66%..80% down the frame)
 GLINT_SOFT = 0.9           # share of each range over which it fades out at the edges (bigger = softer edges)
 GLINT_PEAK = (22.0, 8.5)    # deg (azimuth, below level): where it is brightest and widest (by the right shore)
 GLINT_PEAK_W = 7.0          # deg, how far that brightest part spreads
-GLINT_EVEN = 0.35           # 0..1, brightness away from the peak (1 = even over the whole patch)
+GLINT_EVEN = 0.2           # 0..1, brightness away from the peak (1 = even over the whole patch)
 GLINT_COLOUR = (0.62, 0.70, 1.0)      # light blue-white
-GLINT_BRIGHT = 1.4        # its brightness
+GLINT_BRIGHT = 1.9        # its brightness
 GLINT_FILL = 0.12          # 0..1, the soft glow between the streaks (0 = only streaks)
-GLINT_STREAK_SCALE = 0.32  # streak density (wave bands along the view; higher = more, thinner)
-GLINT_STREAK_DISTORT = 12.0 # how broken and wavy the streaks are
-GLINT_STREAK_CUT = 0.55     # 0..1, how much of each wave is dark (higher = thinner streaks)
-GLINT_BREAK = 0.6           # 0..1, how much the streaks are broken into short dashes sideways
+GLINT_STREAK_SCALE = 0.45  # streak density (wave bands along the view; higher = more, thinner)
+GLINT_STREAK_DISTORT = 7.0 # how broken and wavy the streaks are (25 = a net, 7 = streaks)
+GLINT_STREAK_CUT = 0.62     # 0..1, how much of each wave is dark (higher = thinner streaks)
+GLINT_BREAK = 0.7           # 0..1, how much the streaks are broken into short dashes sideways
+# where the patch sits: "lake" (desert mode) = sideways by GLINT_AZ as above (the world azimuth seen from the camera,
+#   towards the moon), in depth by GLINT_T: the share of the way across the lake along that line of sight (0 = the
+#   near shore, 1 = the far shore), so it stays on the water from any camera; "view" = the old GLINT_DEP / GLINT_PEAK
+#   angles (right for the lake camera only)
+GLINT_MODE = "lake"
+GLINT_T = (-0.05, 1.0)      # its reach across the lake (near, far)
+GLINT_T_SOFT = (0.27, 0.70) # how far it fades in from the near end / out towards the far end (shares of the crossing)
+GLINT_PEAK_T = (22.0, 0.13, 7.0, 0.45)   # brightest at (azimuth deg, t), spreading (deg, t)
 
 # ---- path (painted on the ground, flush, in a shallow trough)
 PATH_X = 0.45               # m, the path's middle
@@ -221,8 +363,13 @@ KUWAHARA = 0                # px at 960 wide: a light brush (0 = none)
 # ================================================================
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--out", required=True, help="the picture (absolute path, .png)")
+ap.add_argument("--out", required=True, help="a folder (pictures <out>/<prefix><shot>.png) or, for one shot, a .png "
+                                             "(absolute)")
+ap.add_argument("--prefix", default="desert_", help="file name prefix when --out is a folder")
+ap.add_argument("--shots", default="lake", help="comma-separated: lake,start,mid1,mid2,crest,back (map: see desert_maps.py)")
 ap.add_argument("--blend", default="", help="save the scene here (absolute; optional)")
+ap.add_argument("--json", default="", help="write the terrain definition, route and camera positions here (absolute; "
+                                           "default: next to the pictures, desert_terrain.json)")
 ap.add_argument("--res", type=int, default=960, help="width in pixels")
 ap.add_argument("--samples", type=int, default=0)
 ap.add_argument("--set", action="append", default=[], metavar="NAME=VALUE")
@@ -237,6 +384,12 @@ for _kv in args.set:
 if args.samples:
     SAMPLES = args.samples
 T0 = time.time()
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import desert_terrain  # noqa: E402  (pure Python, next to this file)
+
+DESERT = desert_terrain.Desert(globals()) if TERRAIN_MODE == "desert" else None
+if DESERT:
+    print(f"[night_lake] desert: route {DESERT.length:.1f} m, {len(DESERT.dunes)} dunes, set up in {time.time() - T0:.1f} s")
 
 
 # ================================================================ helpers
@@ -414,12 +567,13 @@ def terrain(x, y):
     rh = RIDGE_H_LEFT + (RIDGE_H_RIGHT - RIDGE_H_LEFT) * sstep(RIDGE_RISE[0], RIDGE_RISE[1], x)
     hills += rh * math.exp(-((y - RIDGE_Y) / RIDGE_W) ** 2) if y < RIDGE_Y else rh * math.exp(-((y - RIDGE_Y) / (RIDGE_W * 2.5)) ** 2)
     hills -= FAR_DROP * sstep(RIDGE_Y + RIDGE_W * 0.4, RIDGE_Y + RIDGE_W * 2.5, y) * (1.0 - sstep(RIDGE_RISE[0], RIDGE_RISE[1], x) * 0.9)
-    edge = PATH_X + PATH_W * 0.5 + TROUGH_W
-    near = 1.0 - sstep(POND_Y - POND_RY * 0.9, POND_Y, y)
-    right = sstep(edge, edge + RIGHT_BANK_EDGE, x)
-    hills += RIGHT_BANK_H * right * near
-    hills += RIGHT_SLOPE * max(0.0, x - edge) * near
-    hills -= RIGHT_FACE * max(0.0, y - PATH_Y0) * right * near
+    if BUILD_RIGHT_BANK:
+        edge = PATH_X + PATH_W * 0.5 + TROUGH_W
+        near = 1.0 - sstep(POND_Y - POND_RY * 0.9, POND_Y, y)
+        right = sstep(edge, edge + RIGHT_BANK_EDGE, x)
+        hills += RIGHT_BANK_H * right * near
+        hills += RIGHT_SLOPE * max(0.0, x - edge) * near
+        hills -= RIGHT_FACE * max(0.0, y - PATH_Y0) * right * near
     return GROUND_Z + dune + hills * outside - POND_DEPTH * (1.0 - outside)
 
 
@@ -432,12 +586,14 @@ def island_q(x, y):
 
 def island_z(x, y):
     """The mound and its two arms: their height (or very low where they are not)."""
-    q = island_q(x, y)
-    prof = 1.0 - sstep(1.0 - ISLAND_ROUND, 1.0, q)
-    lumps = ISLAND_LUMPS * (math.sin(x * 2.3 + 0.5) * math.sin(y * 1.9 + 1.2) + 0.6 * math.sin(x * 4.1 - y * 3.3))
-    z = -POND_DEPTH + (ISLAND_H + POND_DEPTH + lumps * prof) * prof
+    z = -1e9
+    if BUILD_ISLAND:
+        q = island_q(x, y)
+        prof = 1.0 - sstep(1.0 - ISLAND_ROUND, 1.0, q)
+        lumps = ISLAND_LUMPS * (math.sin(x * 2.3 + 0.5) * math.sin(y * 1.9 + 1.2) + 0.6 * math.sin(x * 4.1 - y * 3.3))
+        z = -POND_DEPTH + (ISLAND_H + POND_DEPTH + lumps * prof) * prof
     yf = ISLAND_Y - ISLAND_R * 0.8
-    for sd in (-1, 1):
+    for sd in ((-1, 1) if BUILD_ARMS else ()):
         ax, ay = PATH_X + sd * ARM_SPREAD, yf - ARM_LEN * 0.6
         rr = ((x - ax) / ARM_W) ** 2 + ((y - ay) / ARM_LEN) ** 2
         k = math.exp(-rr ** 1.6)
@@ -452,14 +608,28 @@ def path_half(y):
 
 def path_level(y):
     """The path's top: just under the ground round it on land, just above the water across it, up to the island's top."""
-    z = max(terrain(PATH_X, y) - TROUGH_DEPTH, STONE_ABOVE_WATER)
+    z = max(terrain(PATH_X, y) - (TROUGH_DEPTH if BUILD_TROUGH else 0.0), STONE_ABOVE_WATER)
     yi = ISLAND_Y - ISLAND_R
     z += (ISLAND_H * PATH_RISE - z) * sstep(yi - 0.6, yi + 0.6, y)
     return z
 
 
+def lake_reach(y, cy, ry):
+    return SHORE_WIDTH * (1.0 + SHORE_NEAR * (1.0 - sstep(cy - ry * 0.6, cy, y)))
+
+
+def desert_point(x, y):
+    """(z, attributes) for one vertex of the desert ground (no island, no path)."""
+    z = DESERT.height(x, y)
+    d = DESERT.lake_d(x, y)
+    shore = 1.0 - sstep(0.0, 1.0, (d - 0.95) / lake_reach(y, LAKE_Y, LAKE_R)) if d < 3.0 else 0.0
+    return z, (9.0, 0.5, 3.0, shore, 0.0, 0.0, 0.0)
+
+
 def ground_point(x, y):
     """(z, attributes) for one vertex of the ground."""
+    if DESERT:
+        return desert_point(x, y)
     zt = terrain(x, y)
     zi = island_z(x, y)
     isle = sstep(0.0, 0.06, zi - zt) if zi > -0.2 else 0.0       # (the island's own ground: its colour)
@@ -469,13 +639,13 @@ def ground_point(x, y):
     hw = path_half(y)
     e = abs(x - PATH_X) - hw                                       # metres outside the path's edge (< 0 inside)
     yi = ISLAND_Y - ISLAND_R
-    ky = sstep(PATH_Y0 - 3.0, PATH_Y0 - 1.0, y) * (1.0 - sstep(yi + 0.2, yi + 0.9, y))
+    ky = sstep(PATH_Y0 - 3.0, PATH_Y0 - 1.0, y) * (1.0 - sstep(yi + 0.2, yi + 0.9, y)) if BUILD_PATH else 0.0
     trough = 0.0
     if ky > 0 and e < TROUGH_W:
         pz = path_level(y)
         k = 1.0 - sstep(0.0, TROUGH_W, e)
         z = z + (pz - z) * k * ky
-        trough = (1.0 - sstep(0.0, TROUGH_W, e)) * ky if e > -0.4 else 0.0
+        trough = (1.0 - sstep(0.0, TROUGH_W, e)) * ky if (e > -0.4 and BUILD_TROUGH) else 0.0
     if zi > z:                                                     # (the mound and arms stand over the path's bed)
         trough *= 1.0 - sstep(0.0, 0.08, zi - z)
         z = zi
@@ -490,21 +660,60 @@ def ground_point(x, y):
 ATTRS = ("pathd", "pathu", "pathw", "shore", "trough", "isle", "isle_top")
 
 
+def grid_axis(lo, hi, fine, core):
+    """Ascending coordinates from lo to hi: MESH_FINE inside `fine` (a, b), MESH_CORE inside `core` (a, b), the cell
+    growing by MESH_GROW per metre beyond the core, up to MESH_MAX."""
+    def step(v):
+        if fine[0] <= v <= fine[1]:
+            return MESH_FINE
+        out = max(core[0] - v, v - core[1], 0.0)
+        return min(MESH_MAX, MESH_CORE + MESH_GROW * out)
+    mid = 0.5 * (core[0] + core[1])
+    up, v = [], mid
+    while v < hi:
+        up.append(v)
+        v += step(v)
+    up.append(hi)
+    down, v = [], mid - step(mid)
+    while v > lo:
+        down.append(v)
+        v -= step(v)
+    down.append(lo)
+    return down[::-1] + up
+
+
+def ground_grid():
+    """(xs, ys) of the ground's grid: the old fan in front of the lake camera, or the desert's tensor grid."""
+    if not DESERT:
+        rows, cols = 520, 440
+        amax = math.radians(58.0)
+        return None, [(1.5 + 258.5 * (i / rows) ** 2.2, [CAM_X + (1.5 + 258.5 * (i / rows) ** 2.2) *
+                                                         math.tan(-amax + 2 * amax * j / cols) for j in range(cols + 1)])
+                      for i in range(rows + 1)]
+    rx = [p[0] for p in DESERT.route]
+    ry = [p[1] for p in DESERT.route]
+    cx, cy = 0.5 * (min(rx) + max(rx)), 0.5 * (min(ry) + max(ry))
+    lr = LAKE_R * 1.6
+    xs = grid_axis(cx - MESH_EXTENT, cx + MESH_EXTENT, (LAKE_X - lr, LAKE_X + lr),
+                   (min(rx) - MESH_MARGIN, max(rx) + MESH_MARGIN))
+    ys = grid_axis(cy - MESH_EXTENT, cy + MESH_EXTENT, (LAKE_Y - lr, LAKE_Y + lr),
+                   (min(ry) - MESH_MARGIN, max(ry) + MESH_MARGIN))
+    return xs, [(y, xs) for y in ys]
+
+
 def build_ground():
-    rows, cols = 520, 440
-    y0, y1 = 1.5, 260.0
-    amax = math.radians(58.0)
     verts, faces = [], []
     vals = {k: [] for k in ATTRS}
-    for i in range(rows + 1):
-        y = y0 + (y1 - y0) * (i / rows) ** 2.2
-        for j in range(cols + 1):
-            a = -amax + 2 * amax * j / cols
-            x = CAM_X + y * math.tan(a)
+    xs, rows_xy = ground_grid()
+    rows, cols = len(rows_xy) - 1, len(rows_xy[0][1]) - 1
+    print(f"[night_lake] ground grid {cols + 1} x {rows + 1} = {(cols + 1) * (rows + 1)} vertices")
+    for y, row in rows_xy:
+        for x in row:
             z, at = ground_point(x, y)
             verts.append((x, y, z))
             for k, v in zip(ATTRS, at):
                 vals[k].append(v)
+    print(f"[night_lake] ground heights done at {time.time() - T0:.1f} s")
     w = cols + 1
     for i in range(rows):
         for j in range(cols):
@@ -526,9 +735,10 @@ def build_water():
     me = bpy.data.meshes.new("water")
     bm = bmesh.new()
     bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=1.0)
+    cx, cy, rx, ry = (LAKE_X, LAKE_Y, LAKE_R, LAKE_R) if DESERT else (POND_X, POND_Y, POND_RX, POND_RY)
     for v in bm.verts:
-        v.co.x = POND_X + v.co.x * POND_RX * 1.6
-        v.co.y = POND_Y + v.co.y * POND_RY * 1.6
+        v.co.x = cx + v.co.x * rx * 1.6
+        v.co.y = cy + v.co.y * ry * 1.6
     bm.to_mesh(me)
     bm.free()
     ob = link(bpy.data.objects.new("water", me))
@@ -646,6 +856,14 @@ def ground_material():
     s = n.math("MULTIPLY", n.math("MULTIPLY", sm, k), n.math("MULTIPLY", fade, camr))
     s = n.math("MULTIPLY", s, n.math("ADD", 0.4, n.math("MULTIPLY", srnd, 0.6)))
     em = n.scale(S(SPARK_COLOUR), n.math("MULTIPLY", s, SPARK_BRIGHT))
+    if SPARK2_BRIGHT > 0:
+        sm2, srnd2 = dots(n, pos, SPARK2_SCALE, SPARK2_DENSITY, (SPARK2_SIZE * 0.5, SPARK2_SIZE * 1.1, 2.0), seed_ofs=23.0)
+        r0, r1, r2 = SPARK2_RANGE
+        k2 = n.math("MULTIPLY", n.ramp(vd, r0, r1), n.ramp(vd, r2, r1))
+        k2 = n.math("MULTIPLY", k2, n.math("MULTIPLY", facing, n.math("SUBTRACT", 1.0, shore)))
+        s2 = n.math("MULTIPLY", n.math("MULTIPLY", sm2, k2), camr)
+        s2 = n.math("MULTIPLY", s2, n.math("ADD", 0.4, n.math("MULTIPLY", srnd2, 0.6)))
+        em = n.addc(em, n.scale(S(SPARK_COLOUR), n.math("MULTIPLY", s2, SPARK2_BRIGHT)))
     pgl = n.math("MULTIPLY", n.math("MULTIPLY", n.math("MULTIPLY", pm, reg), PEBBLE_BRIGHT), camr)
     em = n.addc(em, n.scale(S(PEBBLE_COLOUR), n.math("MULTIPLY", pgl, n.math("SUBTRACT", 1.0, pmask))))
     if GROUND_RIM > 0:
@@ -655,10 +873,31 @@ def ground_material():
         # only on slopes (the crests), not on flat ground seen at a grazing angle far off
         rim = n.math("MULTIPLY", rim, n.ramp(n.sep(geo.outputs["Normal"])["Z"], 0.997, 0.975))
         rim = n.math("MULTIPLY", n.math("MULTIPLY", rim, GROUND_RIM), camr)
+        if DESERT:   # not on the ground at the camera's feet (standing on a crest it made a pale band across the frame)
+            rim = n.math("MULTIPLY", rim, n.ramp(vd, GROUND_RIM_NEAR[0], GROUND_RIM_NEAR[1]))
         em = n.addc(em, n.scale(S(GROUND_RIM_COLOUR), rim))
     n.link(em, bs.inputs["Emission Color"])
     bs.inputs["Emission Strength"].default_value = 1.0
-    n.t.links.new(bs.outputs[0], out.inputs["Surface"])
+    surf = bs.outputs[0]
+    if DESERT and FOG_DIST > 0:
+        # air: fade into the sky's colour in the direction looked along (below the horizon: the horizon's colour)
+        vi = n.sep(geo.outputs["Incoming"])
+        cv = n.new("ShaderNodeCombineXYZ")
+        n.link(n.math("MULTIPLY", vi["X"], -1.0), cv.inputs[0])
+        n.link(n.math("MULTIPLY", vi["Y"], -1.0), cv.inputs[1])
+        n.link(n.math("MAXIMUM", n.math("MULTIPLY", vi["Z"], -1.0), 0.0), cv.inputs[2])
+        nv = n.new("ShaderNodeVectorMath", operation="NORMALIZE")
+        n.link(cv.outputs[0], nv.inputs[0])
+        fogc = n.scale(sky_colour(n, nv.outputs[0]), FOG_BRIGHT)
+        fd = n.math("DIVIDE", n.math("MAXIMUM", n.math("SUBTRACT", vd, FOG_START), 0.0), FOG_DIST)
+        ff = n.math("SUBTRACT", 1.0, n.math("EXPONENT", n.math("MULTIPLY", fd, -1.0)))
+        ff = n.math("MULTIPLY", ff, n.math("MAXIMUM", camr, lp.outputs["Is Glossy Ray"]))
+        mx = n.new("ShaderNodeMixShader")
+        n.link(ff, mx.inputs[0])
+        n.t.links.new(surf, mx.inputs[1])
+        n.t.links.new(n.emit(fogc, 1.0), mx.inputs[2])
+        surf = mx.outputs[0]
+    n.t.links.new(surf, out.inputs["Surface"])
     return m
 
 
@@ -702,11 +941,37 @@ def water_material():
     a0, a1 = GLINT_AZ
     d0, d1 = GLINT_DEP
     sa, sd = GLINT_SOFT * (a1 - a0) * 0.5, GLINT_SOFT * (d1 - d0) * 0.5
-    region = n.math("MULTIPLY", n.math("MULTIPLY", n.ramp(az, a0, a0 + sa), n.ramp(az, a1, a1 - sa)),
-                    n.math("MULTIPLY", n.ramp(dep, d0, d0 + sd), n.ramp(dep, d1, d1 - sd)))
-    da = n.math("SUBTRACT", az, GLINT_PEAK[0])
-    dd = n.math("MULTIPLY", n.math("SUBTRACT", dep, GLINT_PEAK[1]), 1.6)
-    r2 = n.math("DIVIDE", n.math("ADD", n.math("MULTIPLY", da, da), n.math("MULTIPLY", dd, dd)), GLINT_PEAK_W * GLINT_PEAK_W)
+    if GLINT_MODE == "lake" and DESERT:
+        # t: how far across the lake the point is along the line of sight (0 near shore, 1 far shore). The camera's
+        # position is two Value nodes (glint_cx, glint_cy), set for each shot by set_shot().
+        cxn = n.new("ShaderNodeValue", name="glint_cx", label="glint_cx")
+        cyn = n.new("ShaderNodeValue", name="glint_cy", label="glint_cy")
+        ps = n.sep(pos)
+        rx, ry = n.math("SUBTRACT", ps["X"], cxn.outputs[0]), n.math("SUBTRACT", ps["Y"], cyn.outputs[0])
+        dist = n.math("MAXIMUM", n.math("SQRT", n.math("ADD", n.math("MULTIPLY", rx, rx), n.math("MULTIPLY", ry, ry))), 1e-3)
+        ux, uy = n.math("DIVIDE", rx, dist), n.math("DIVIDE", ry, dist)
+        lcx = n.math("SUBTRACT", LAKE_X, cxn.outputs[0])
+        lcy = n.math("SUBTRACT", LAKE_Y, cyn.outputs[0])
+        b = n.math("ADD", n.math("MULTIPLY", lcx, ux), n.math("MULTIPLY", lcy, uy))
+        cc = n.math("ADD", n.math("MULTIPLY", lcx, lcx), n.math("MULTIPLY", lcy, lcy))
+        Rw = LAKE_R * 1.08
+        sq = n.math("SQRT", n.math("MAXIMUM", n.math("SUBTRACT", Rw * Rw, n.math("SUBTRACT", cc, n.math("MULTIPLY", b, b))), 0.0))
+        near = n.math("SUBTRACT", b, sq)
+        t = n.math("DIVIDE", n.math("SUBTRACT", dist, near), n.math("MAXIMUM", n.math("MULTIPLY", sq, 2.0), 0.1))
+        t0, t1 = GLINT_T
+        st0, st1 = GLINT_T_SOFT
+        region = n.math("MULTIPLY", n.math("MULTIPLY", n.ramp(az, a0, a0 + sa), n.ramp(az, a1, a1 - sa)),
+                        n.math("MULTIPLY", n.ramp(t, t0, t0 + st0), n.ramp(t, t1, t1 - st1)))
+        pa, pt, pwa, pwt = GLINT_PEAK_T
+        da = n.math("DIVIDE", n.math("SUBTRACT", az, pa), pwa)
+        dd = n.math("DIVIDE", n.math("SUBTRACT", t, pt), pwt)
+        r2 = n.math("ADD", n.math("MULTIPLY", da, da), n.math("MULTIPLY", dd, dd))
+    else:
+        region = n.math("MULTIPLY", n.math("MULTIPLY", n.ramp(az, a0, a0 + sa), n.ramp(az, a1, a1 - sa)),
+                        n.math("MULTIPLY", n.ramp(dep, d0, d0 + sd), n.ramp(dep, d1, d1 - sd)))
+        da = n.math("SUBTRACT", az, GLINT_PEAK[0])
+        dd = n.math("MULTIPLY", n.math("SUBTRACT", dep, GLINT_PEAK[1]), 1.6)
+        r2 = n.math("DIVIDE", n.math("ADD", n.math("MULTIPLY", da, da), n.math("MULTIPLY", dd, dd)), GLINT_PEAK_W * GLINT_PEAK_W)
     peak = n.math("EXPONENT", n.math("MULTIPLY", r2, -1.0))
     region = n.math("MULTIPLY", region, n.math("ADD", GLINT_EVEN, n.math("MULTIPLY", peak, 1.0 - GLINT_EVEN)))
     sw = n.new("ShaderNodeTexWave", wave_type="BANDS", bands_direction="Y", wave_profile="SIN")
@@ -729,6 +994,19 @@ def water_material():
 
 
 # ================================================================ world, lights, camera
+def sky_colour(n, d):
+    """The sky's colour (no stars, no moon) in direction d (a unit vector socket): horizon -> top, darker and more
+    violet to the left, paler low under the moon. Used by the world and by the ground's air (FOG)."""
+    p = n.sep(d)
+    sky = n.mixc(n.ramp(p["Z"], 0.0, 0.7), S(SKY_HORIZON), S(SKY_TOP))
+    left = n.math("MULTIPLY", n.ramp(p["X"], 0.15, -0.75), SKY_LEFT_AMOUNT)
+    sky = n.mixc(left, sky, S(SKY_LEFT))
+    mh = sky_dir(MOON_AZ, 0.0)
+    g = n.math("POWER", n.math("MAXIMUM", n.dot(d, mh), 0.0), SKY_GLOW_SHARP)
+    g = n.math("MULTIPLY", g, n.ramp(p["Z"], SKY_GLOW_HEIGHT, 0.0))
+    return n.addc(sky, n.scale(S(SKY_GLOW), g))
+
+
 def world():
     w = bpy.data.worlds.new("night")
     w.use_nodes = True
@@ -742,14 +1020,7 @@ def world():
     n.link(tc.outputs["Generated"], nd.inputs[0])
     d = nd.outputs[0]
     p = n.sep(d)
-    # the sky's colour: horizon -> top, darker and more violet to the left, paler low under the moon
-    sky = n.mixc(n.ramp(p["Z"], 0.0, 0.7), S(SKY_HORIZON), S(SKY_TOP))
-    left = n.math("MULTIPLY", n.ramp(p["X"], 0.15, -0.75), SKY_LEFT_AMOUNT)
-    sky = n.mixc(left, sky, S(SKY_LEFT))
-    mh = sky_dir(MOON_AZ, 0.0)
-    g = n.math("POWER", n.math("MAXIMUM", n.dot(d, mh), 0.0), SKY_GLOW_SHARP)
-    g = n.math("MULTIPLY", g, n.ramp(p["Z"], SKY_GLOW_HEIGHT, 0.0))
-    sky = n.addc(sky, n.scale(S(SKY_GLOW), g))
+    sky = sky_colour(n, d)
     # stars: cool everywhere (giving way in the warm cluster), warm in the cluster; fewer near the horizon
     low = n.ramp(p["Z"], STAR_LOW_FADE[0], STAR_LOW_FADE[1])
     wd = sky_dir(WARM_AZ, WARM_EL)
@@ -795,13 +1066,27 @@ def world():
 
 def moonlight():
     l = bpy.data.lights.new("moon", "SUN")
-    l.energy = MOON_LIGHT
+    l.energy = MOON_LIGHT - (FILL_MOON_TRIM if (DESERT and FILL_LIGHT > 0) else 0.0)
     l.color = MOON_LIGHT_COLOUR
     l.angle = math.radians(MOON_LIGHT_ANGLE)
     o = link(bpy.data.objects.new("moon", l))
     o.rotation_euler = sky_dir(MOON_AZ, MOON_EL).to_track_quat("Z", "Y").to_euler()
     if hasattr(o, "visible_glossy"):
         o.visible_glossy = False           # (no hard moon blob in the mirror: the moonlight on the water is GLINT)
+    if DESERT and FILL_LIGHT > 0:
+        f = bpy.data.lights.new("fill", "SUN")
+        f.energy = FILL_LIGHT
+        f.color = FILL_COLOUR
+        f.angle = math.radians(20.0)
+        for nm in ("use_shadow",):
+            if hasattr(f, nm):
+                setattr(f, nm, FILL_SHADOW)
+        if hasattr(f, "cycles") and hasattr(f.cycles, "cast_shadow"):
+            f.cycles.cast_shadow = FILL_SHADOW
+        fo = link(bpy.data.objects.new("fill", f))
+        fo.rotation_euler = sky_dir(FILL_AZ, FILL_EL).to_track_quat("Z", "Y").to_euler()
+        if hasattr(fo, "visible_glossy"):
+            fo.visible_glossy = False
     return o
 
 
@@ -811,12 +1096,38 @@ def camera():
     c.sensor_width = 36.0
     c.sensor_fit = "HORIZONTAL"
     c.clip_start = 0.1
-    c.clip_end = 2000.0
+    c.clip_end = 8000.0
     o = link(bpy.data.objects.new("cam", c))
     o.location = (CAM_X, 0.0, CAM_H)
     o.rotation_euler = (math.radians(90.0 + CAM_PITCH), 0.0, math.radians(-CAM_YAW))
     bpy.context.scene.camera = o
     return o
+
+
+def shot_pose(name):
+    """(x, y, z, yaw deg, pitch deg, s m along the route or None) of a shot."""
+    if name == "lake" or not DESERT:
+        return CAM_X, 0.0, CAM_H, CAM_YAW, CAM_PITCH, None
+    s, dyaw, pitch = SHOTS[name]
+    s = s + DESERT.length if s < 0 else s
+    x, y = DESERT.point_at(s)
+    hx, hy = DESERT.heading_at(s, SHOT_LOOK_AHEAD)
+    yaw = math.degrees(math.atan2(hx, hy)) + dyaw
+    return x, y, DESERT.height(x, y) + CAM_ABOVE, yaw, pitch, s
+
+
+def set_shot(name):
+    x, y, z, yaw, pitch, s = shot_pose(name)
+    o = bpy.context.scene.camera
+    o.location = (x, y, z)
+    o.rotation_euler = (math.radians(90.0 + pitch), 0.0, math.radians(-yaw))
+    wm = bpy.data.materials.get("water")
+    if wm:
+        for nm, v in (("glint_cx", x), ("glint_cy", y)):
+            nd = wm.node_tree.nodes.get(nm)
+            if nd:
+                nd.outputs[0].default_value = v
+    return x, y, z, yaw, pitch, s
 
 
 def render_settings():
@@ -924,17 +1235,47 @@ moonlight()
 camera()
 build_ground()
 build_water()
-build_lamp()
+if BUILD_LAMP:
+    build_lamp()
 print(f"[night_lake] scene built in {time.time() - T0:.1f} s")
 
+shots = [s.strip() for s in args.shots.split(",") if s.strip() and s.strip() != "map"]
+for nm in shots:
+    if nm != "lake" and nm not in SHOTS:
+        raise SystemExit(f"[night_lake] no shot called {nm} (have lake, {', '.join(SHOTS)})")
+out = os.path.abspath(args.out)
+single = out.lower().endswith(".png")
+if single and len(shots) > 1:
+    raise SystemExit("[night_lake] --out is one .png but several --shots: give a folder")
+out_dir = os.path.dirname(out) if single else out
+os.makedirs(out_dir, exist_ok=True)
+
+poses = {}
+if DESERT:
+    for nm in ["lake"] + list(SHOTS):
+        x, y, z, yaw, pitch, s = shot_pose(nm)
+        poses[nm] = {"x": round(x, 2), "y": round(y, 2), "z": round(z, 2), "yaw": round(yaw, 1), "pitch": pitch,
+                     "s": None if s is None else round(s, 1),
+                     "ground": round(DESERT.height(x, y), 2)}
+        print(f"[night_lake] shot {nm}: s {poses[nm]['s']} at ({x:.1f}, {y:.1f}, {z:.2f}) yaw {yaw:.0f} pitch {pitch}")
+    jpath = os.path.abspath(args.json) if args.json else os.path.join(out_dir, "desert_terrain.json")
+    with open(jpath, "w", encoding="utf-8") as f:
+        json.dump({"cfg": {k: globals()[k] for k in desert_terrain.CFG_KEYS}, "dunes": DESERT.dunes_raw,
+                   "route_length": DESERT.length, "route": [[round(a, 3), round(b, 3)] for a, b in DESERT.route],
+                   "shots": poses, "mesh": {"vertices": len(bpy.data.meshes["ground"].vertices),
+                                            "faces": len(bpy.data.meshes["ground"].polygons)}}, f, indent=1)
+    print(f"[night_lake] wrote {jpath}")
+
 if args.blend:
+    set_shot(shots[0] if shots else "lake")
     os.makedirs(os.path.dirname(os.path.abspath(args.blend)), exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(args.blend))
     print(f"[night_lake] saved {args.blend}")
 
-out = os.path.abspath(args.out)
-os.makedirs(os.path.dirname(out), exist_ok=True)
-bpy.context.scene.render.filepath = out
-T1 = time.time()
-bpy.ops.render.render(write_still=True)
-print(f"[night_lake] rendered {out} in {time.time() - T1:.1f} s (total {time.time() - T0:.1f} s)")
+for nm in shots:
+    set_shot(nm)
+    path = out if single else os.path.join(out_dir, f"{args.prefix}{nm}.png")
+    bpy.context.scene.render.filepath = path
+    T1 = time.time()
+    bpy.ops.render.render(write_still=True)
+    print(f"[night_lake] rendered {nm}: {path} in {time.time() - T1:.1f} s (total {time.time() - T0:.1f} s)")
