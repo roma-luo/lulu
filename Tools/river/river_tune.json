@@ -102,7 +102,7 @@
 
   // (4th pass, U3) the goldfish in the water. Laid out when the river loads (restart after changing real / schools / count /
   // length / depth / spread); the rest is live. fish.real 0 = the old flat fish on the water
-  "fish.real": 1, "fish.schools": 80, "fish.count": [14, 26], "fish.length": [0.34, 0.46],
+  "fish.real": 1, "fish.schools": 95, "fish.count": [14, 26], "fish.length": [0.34, 0.46],
   "fish.depth": [0.04, 0.28], "fish.spread": [1.6, 0.55], "fish.speed": 1, "fish.avoid": 2.2, "fish.face": 0,
   "fish.wag": 0.06, "fish.wag_freq": 2.2, "fish.wag_wave": 0.8, "fish.wag_from": 0.15,   // tail: sway (share of length), beats/s, waves along it, where it starts
   "fish.own": 0.7,                   // own colour unlit (FISH3D_OWN)
@@ -116,6 +116,9 @@
   "fish.hero": 2,                    // extra schools at every sound of the stream: a goldfish school (shallow) and a koi school (top of the middle)
   "koi.length": [0.55, 0.8], "koi.count": [5, 10], "koi.speed": 0.6, "koi.wag": 0.6, "koi.wag_freq": 0.6,
   "koi.deep_k": 0.35,                // a koi keeps its colour this much deeper (x the depth in fish.water_depth / fish.deep_dark)
+  // (6th pass, at load) strays between the schools, and a few fish falling out of each school's formation
+  "fish.strays": 120, "fish.stray_group": [1, 3], "fish.stray_koi": 0.5, "fish.stray_pause": [0.3, 1.0],
+  "fish.loose": 0.1, "fish.loose_dist": [0.8, 1.2],
   "fish.deep_dark": 0.65,            // a fish's brightness at full depth
   "fish.see": 1, "fish.see_depth": 1.8, "fish.see_blur": 4,   // a fish shows through the water by its own curve (apart from the shallows)
   "water.see_refract": 0.35, "water.see_refract_near": 4,      // the bending of what shows through: x the material's; less nearer than this (m)

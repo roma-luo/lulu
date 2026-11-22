@@ -135,7 +135,7 @@ namespace Lulu
         readonly Mesh[] weedMesh = new Mesh[3]; readonly Matrix4x4[] weedRoot = new Matrix4x4[3];
         readonly List<Matrix4x4>[] weedLists = { new List<Matrix4x4>(512), new List<Matrix4x4>(512), new List<Matrix4x4>(512) };
         Material weedMat; bool hasWeed;
-        struct School { public float z, across, along, wide, speed, ratio, phase; public int first, count, tone; public float depthLo, depthHi; }
+        struct School { public float z, across, along, wide, speed, ratio, phase; public int first, count, tone; public float depthLo, depthHi, pause; }
         struct Swimmer { public Vector3 off; public float size, depth; }
         School[] schools; Swimmer[] swimmers;
         Mesh fishMesh; Matrix4x4 fishRoot; bool hasFish; Material[] fishMats;
@@ -460,6 +460,7 @@ namespace Lulu
                 for (int k = 0; k < 4; k++) share[k] = (gfMesh[k] != null && k < mix.Length) ? Mathf.Max(0f, mix[k]) : 0f;
                 float shareSum = Mathf.Max(1e-4f, share[0] + share[1] + share[2] + share[3]);
                 int nSchools = Mathf.Max(1, Mathf.RoundToInt(V("fish.schools")[0]));
+                float looseShare = V("fish.loose")[0]; Vector2 looseDist = R2("fish.loose_dist");
                 var spr = V("fish.spread");
                 float along = spr[0], across = spr.Length > 1 ? spr[1] : 0.55f;
                 var sc = new List<School>(); var sw = new List<Swimmer>();
@@ -520,10 +521,43 @@ namespace Lulu
                         foreach (var g in got) if ((g - o).sqrMagnitude < size * size * 0.8f) { clash = true; break; }
                         if (clash) continue;
                         got.Add(o);
-                        sw.Add(new Swimmer { off = new Vector3(o.x, 0f, o.y), size = size * F(0.88f, 1.12f), depth = F(0f, 1f) });
+                        // (11.10) a few fall out of the formation a little: behind it and to one side (fish.loose, fish.loose_dist)
+                        Vector2 lo = Vector2.zero;
+                        if (rf.NextDouble() < looseShare)
+                            lo = new Vector2((rf.Next(2) * 2 - 1) * F(0.5f, 1f) * looseDist.x, -F(0.4f, 1f) * looseDist.y) * sk;
+                        sw.Add(new Swimmer { off = new Vector3(o.x + lo.x, 0f, o.y + lo.y), size = size * F(0.88f, 1.12f), depth = F(0f, 1f) });
                     }
                     var schl = sc[sc.Count - 1]; schl.count = got.Count; sc[sc.Count - 1] = schl;
                 }
+                // (11.10) strays: single fish and loose twos and threes between the schools, each along its own slow bend, its own
+                // speed and way (some against the schools), stopping now and then; all four kinds (more koi: big fish swim alone),
+                // all three depth layers
+                int strayTotal = Mathf.Max(0, Mathf.RoundToInt(V("fish.strays")[0])), strayN = 0;
+                Vector2 sg = R2("fish.stray_group");
+                float strayKoi = V("fish.stray_koi")[0];
+                Vector2 strayPause = R2("fish.stray_pause");
+                while (strayN < strayTotal)
+                {
+                    bool koi = F(0f, 1f) < strayKoi;
+                    int kind = koi ? (F(0f, share[2] + share[3]) < share[2] ? 2 : 3) : (F(0f, share[0] + share[1]) < share[0] ? 0 : 1);
+                    if (share[kind] <= 0f) kind = share[0] > 0f ? 0 : 1;
+                    koi = kind >= 2;
+                    int n = Mathf.Min(strayTotal - strayN, rf.Next(Mathf.Max(1, Mathf.RoundToInt(sg.x)), Mathf.Max(1, Mathf.RoundToInt(sg.y)) + 1));
+                    int li = rf.Next(3);
+                    float dA = F(layer[li].x, layer[li].y), dB = Mathf.Min(layer[li].y, dA + 0.15f);
+                    float size = F(lenK[kind].x, lenK[kind].y);
+                    sc.Add(new School
+                    {
+                        z = F(z0 + 6f, z1 - 6f), across = F(-0.6f, 0.6f),
+                        along = F(2f, 9f), wide = F(0.3f, 0.8f), speed = F(0.06f, 0.25f) * (koi ? 0.7f : 1f) * (rf.Next(2) * 2 - 1), ratio = F(0.4f, 2.0f),
+                        phase = F(0f, 6.28f), first = sw.Count, count = n, tone = kind, depthLo = dA, depthHi = dB, pause = F(strayPause.x, strayPause.y),
+                    });
+                    for (int k = 0; k < n; k++)
+                        sw.Add(new Swimmer { off = new Vector3(F(-0.6f, 0.6f) * size * 2f, 0f, -k * size * F(1.2f, 2.5f)), size = size * F(0.9f, 1.1f), depth = F(0f, 1f) });
+                    kindCount[kind]++; layerCount[li]++;
+                    strayN += n;
+                }
+                Debug.Log($"[Lulu] RiverLife: {strayN} stray fish");
                 schools = sc.ToArray(); swimmers = sw.ToArray();
                 Debug.Log($"[Lulu] RiverLife: {swimmers.Length} fish in {schools.Length} schools (kinds {kindCount[0]}/{kindCount[1]}/{kindCount[2]}/{kindCount[3]} schools; layers shallow {layerCount[0]}, middle {layerCount[1]}, deep {layerCount[2]})");
             }
@@ -780,7 +814,9 @@ namespace Lulu
                     for (int k = sch.first; k < sch.first + sch.count; k++)
                     {
                         var f = swimmers[k];
-                        float ph = realFish ? sch.phase + t * kindSpeed[sch.tone & 3] * sch.speed * 4f / Mathf.Max(sch.along, 1f)
+                        // (11.10) a stray stops now and then: its time runs as t - pause sin(w t)/w (it stands still where pause is 1)
+                        float tt = sch.pause > 0f ? t - sch.pause * Mathf.Sin(t * 0.35f + sch.phase) / 0.35f : t;
+                        float ph = realFish ? sch.phase + tt * kindSpeed[sch.tone & 3] * sch.speed * 4f / Mathf.Max(sch.along, 1f)
                                             : sch.phase + (t - f.off.z) * sch.speed * 4f / Mathf.Max(sch.along, 1f);
                         float ca = Mathf.Cos(ph), sa = Mathf.Sin(ph), cb = Mathf.Cos(ph * sch.ratio + 1.3f), sb = Mathf.Sin(ph * sch.ratio + 1.3f);
                         Vector3 p = home + tan * (sa * sch.along) + right * (sb * sch.wide * room);
