@@ -50,8 +50,6 @@
             float4 _RiverWaterE;
             // (§11.11) the deep water in real light: rgb its colour, a how far; _RiverWaterAbyssDepth metres for ~63 %
             float4 _RiverWaterAbyss; float _RiverWaterAbyssDepth;
-            // (§11.13) the top seen from under the water: x window edge (|cos|), y what is above x, z -, w ripple bending; opening rgb, a how much
-            float4 _RiverUnderC, _RiverUnderOpen;
 
             struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float fogFactor : TEXCOORD1; float eyeDepth : TEXCOORD2; };
@@ -119,12 +117,13 @@
                     above /= 5.0; sky /= 5.0;
                     float3 view = normalize(i.positionWS - _WorldSpaceCameraPos);
                     float window = LRramp(abs(view.y), _RiverUnderC.x, _RiverUnderC.x + 0.12);
-                    float3 c = lerp(above * _RiverUnderC.y, _RiverUnderOpen.rgb, sky * _RiverUnderOpen.a);
+                    // (§11.14) what is over the water has had its own share of the water in its own shader: only the sky gets it here
+                    float3 skyC = LRUnderCore(_RiverUnderOpen.rgb, i.positionWS, 1.0, 1.0);
+                    float3 c = lerp(above * _RiverUnderC.y, skyC, sky * _RiverUnderOpen.a);
                     // the gap: the brightest, fading out softly over the leaves round it
                     float dg = length(i.positionWS.xz - _RiverUnderGap.xz) / max(_RiverUnderGap.w * _RiverUnderE.z, 0.5);
                     c += _RiverUnderOpen.rgb * exp(-dg * dg) * _RiverUnderE.w;
                     c = lerp(LRUnderColour(view, -_RiverUnderA.y), c, window);
-                    c = LRUnderCore(c, i.positionWS, 1.0, 1.0);
                     return half4(c, 1.0);
                 }
 

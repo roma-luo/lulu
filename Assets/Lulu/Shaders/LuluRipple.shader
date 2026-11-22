@@ -148,6 +148,14 @@ Shader "Lulu/Ripple"
                     a = line1 * on * _WakeAlpha * f * f * smoothstep(0.0, 0.3, z);
                 }
                 if (a < 0.003) discard;
+                // (§11.14) from under the water: only faint bright lines on the top, inside the window (not hanging in the water)
+                if (_RiverUnder > 0.5)
+                {
+                    float3 vw = normalize(i.positionWS - _WorldSpaceCameraPos);
+                    a *= _RiverUnderF.x * LRramp(abs(vw.y), _RiverUnderC.x, _RiverUnderC.x + 0.12);
+                    if (a < 0.003) discard;
+                    return half4(_RiverUnderUp.rgb * 1.5, a);
+                }
                 col = LRFinish(col, i.positionWS, 1.0, 0.0);
                 return half4(col, a);
             }

@@ -30,6 +30,7 @@ Shader "Lulu/Toon"
         _Hero ("Hero (set per renderer by RiverLife: the boat, oars, Lulu, the dog; acts only while _LuluHero.x > 0)", Range(0, 1)) = 0
         _Smoothness ("(unused, kept so old materials load)", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
+        _PetalHead ("(river, set at run time) a flower's heart (xyz) and its petals' length (w; 0 = not a flower)", Vector) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -45,6 +46,7 @@ Shader "Lulu/Toon"
             float _Bands, _BandSoftness, _Wrap, _BrushStrength, _BrushScale, _Glint, _GlintScale, _Rim, _Smoothness, _Cull;
             float4 _TransTint;
             float _ShadeDeepen, _Translucency, _SandContrast, _Patch, _AirMax, _Hero;
+            float4 _PetalHead;
         CBUFFER_END
         // x: how far the heroes are painted flat instead of lit (RiverLife sets it on the river, 0 everywhere else);
         // y: their shaded side as a share of their own colour (the Blender river paints them flat, a little form only)
@@ -229,12 +231,14 @@ Shader "Lulu/Toon"
                     col = lerp(col, albedo * lerp(_LuluHero.y, 1.0, formLit), heroK);
                 }
 
+                float3 addL = 0;      // (kept for the under-water light, §11.14: the oranges' light on the boat's bottom)
                 #if defined(_ADDITIONAL_LIGHTS)
                     uint count = GetAdditionalLightsCount();
                     for (uint k = 0u; k < count; ++k)
                     {
                         Light l2 = GetAdditionalLight(k, i.positionWS);
-                        col += albedo * l2.color.rgb * l2.distanceAttenuation * bands(saturate(dot(n, l2.direction)));
+                        float3 a2 = albedo * l2.color.rgb * l2.distanceAttenuation * bands(saturate(dot(n, l2.direction)));
+                        col += a2; addL += a2;
                     }
                 #endif
 
@@ -276,7 +280,15 @@ Shader "Lulu/Toon"
                     float fr = pow(1.0 - saturate(dot(n, -vd)), 3.0) * saturate(n.y + 0.4);
                     uc += _RiverUnderUp.rgb * fr * _RiverUnderD.w;
                     float thr = pow(saturate(dot(vd, _RiverUnderSun.xyz) * 0.5 + 0.5), 3.0) * _Translucency * _RiverUnderE.y;
+                    // a flower's petals: deeper and less lit through at the root, light through at the tips (§11.14)
+                    if (_PetalHead.w > 0.0)
+                    {
+                        float g = saturate(distance(i.positionWS, _PetalHead.xyz) / _PetalHead.w);
+                        uc *= lerp(0.5, 1.1, g);
+                        thr *= lerp(0.25, 1.3, g * g);
+                    }
                     uc += _TransTint.rgb * (0.25 + albedo) * thr;
+                    uc += addL;                     // lamps (the oranges under the boat) light it as anywhere
                     col = lerp(col, LRUnderCore(uc, i.positionWS, 1.0, 1.0), _RiverUnder);
                 }
                 col = MixFog(col, i.fog);

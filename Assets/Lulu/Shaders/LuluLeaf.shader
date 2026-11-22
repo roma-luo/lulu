@@ -370,6 +370,15 @@ Shader "Lulu/Leaf"
                     lit = LRDark(lit, darkK, _LuluDarkColour.rgb, false);
                     col = lerp(col, lit, _LuluRiverLit);
                 }
+                // (§11.14) seen from under the water, from below: the light through the leaf (the Blender under-water picture's
+                // bright yellow-green discs overhead), its veins a little darker, a little less under the dark of the leaves over it
+                if (_RiverUnder > 0.001 && _WorldSpaceCameraPos.y < i.positionWS.y)
+                {
+                    float3 thru = lerp(albedo, SRGBToLinear(float3(0.78, 0.95, 0.38)), 0.4) * _RiverUnderF.z;
+                    thru *= 1.0 - 0.35 * min(veinMask * 1.5, 1.0);
+                    thru *= 1.0 - 0.5 * darkK;
+                    col = lerp(col, thru, _RiverUnder * _RiverUnderF.w);
+                }
                 col = LRFinish(col, i.positionWS, _AirMax, _ScreenMatch);
                 col = MixFog(col, i.fog);
                 return half4(col, 1);

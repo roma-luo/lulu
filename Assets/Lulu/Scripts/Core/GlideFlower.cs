@@ -67,6 +67,16 @@ namespace Lulu
         }
 
         Transform[] petals; Quaternion[] petalRest; Vector3[] petalAxis;
+        Transform petalHead; readonly System.Collections.Generic.List<Material> riverMats = new System.Collections.Generic.List<Material>();
+        static readonly int PetalHeadId = Shader.PropertyToID("_PetalHead");
+
+        /// <summary>(§11.14) Its heart for Lulu/Toon's under-water light: from the root of a petal (deeper, less light through) to its tip.</summary>
+        public void PetalLight(float length)
+        {
+            if (petalHead == null || riverMats.Count == 0) return;
+            Vector4 h = new Vector4(petalHead.position.x, petalHead.position.y, petalHead.position.z, length);
+            foreach (var m in riverMats) if (m != null) m.SetVector(PetalHeadId, h);
+        }
 
         /// <summary>(River, §11.13) After Release: its materials become Lulu/Toon (so the water lights it like Lulu and the boat), the
         /// petals letting light through (through = _Translucency, tint its colour); and its petals are found for Bloom.</summary>
@@ -89,7 +99,7 @@ namespace Lulu
                             n.SetColor("_BaseColor", c);
                         }
                         n.SetFloat("_Translucency", through); n.SetColor("_TransTint", tint);
-                        mats[m] = n;
+                        mats[m] = n; riverMats.Add(n);
                     }
                     smr.sharedMaterials = mats;
                 }
@@ -103,6 +113,7 @@ namespace Lulu
             if (head == null || best < 3) { Debug.Log("[Lulu] GlideFlower: no petals found"); return; }
             var list = new System.Collections.Generic.List<Transform>();
             foreach (Transform ch in head) if (ch.name.StartsWith("Flower_")) list.Add(ch);
+            petalHead = head;
             petals = list.ToArray(); petalRest = new Quaternion[petals.Length]; petalAxis = new Vector3[petals.Length];
             Vector3 Tip(Transform t) => t.childCount > 0 ? t.GetChild(0).position : t.position + t.up * 0.05f;
             Vector3 upW = Vector3.zero; foreach (var t in petals) upW += Tip(t) - head.position;

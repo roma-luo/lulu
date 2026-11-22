@@ -61,13 +61,23 @@ namespace Lulu
             Debug.Log("[Lulu] river fall: " + name);
             if (Autopilot.I != null) Autopilot.I.BeatShot("fall_" + name);
         }
+        /// <summary>A screenshot for the autopilot without changing FallBeat (for things running beside the main beat).</summary>
+        void BeatShotOnly(string name)
+        {
+            Debug.Log("[Lulu] river fall: " + name);
+            if (Autopilot.I != null) Autopilot.I.BeatShot("fall_" + name);
+        }
+        bool swimming;
 
         Vector3 swimVel; Vector3? autoTarget; bool underBoatHit;
 
         /// <summary>The autopilot's swim (-river-fall runs): towards the boat's side, rising to it; it steers the camera too.</summary>
         public Vector2? AutoSwim()
         {
-            if (!FallActive || FallBeat != "swim" && FallBeat != "under_boat") return null;
+            if (!FallActive || !swimming) return null;
+            // (§11.14) the autopilot waits for the oranges to gather under the boat: they show the way
+            if (!firefliesGathered && gatherAt < 0f) return Vector2.zero;
+            if (!firefliesGathered && Time.time < gatherAt + 1.5f) return Vector2.zero;
             // under the boat first (the memory's hook), then up to its side
             autoTarget = underBoatHit ? BoardPoint() : boat.transform.position + Vector3.down * 1.8f;
             Vector3 d = autoTarget.Value - Lulu.transform.position; d.y = 0f;
@@ -84,6 +94,8 @@ namespace Lulu
             // (test entry only) the one "Hold RMB · Listen" is not this beat's: counted as shown (the game itself never comes here yet)
             CalibrationManager.HintShown = true;
             int uwFrames = 0; float uwTime = 0f;
+            firefliesGathered = false; gatherAt = -1f; swimming = false;
+            HideOranges();                       // (§11.14) they come out of the flower
             // the boat waits on the drop stretch, ahead of where he comes down
             float bz = RiverCourse.DropAt + FS("fall.boat_ahead");
             boat.transform.SetPositionAndRotation(new Vector3(RiverCourse.CenterX(bz), boat.transform.position.y, bz), Quaternion.LookRotation(RiverCourse.Tangent(bz)));
@@ -149,13 +161,14 @@ namespace Lulu
                     flower.Bloom(bloomDeg * Mathf.SmoothStep(0f, 1f, (t3 - floatT * 0.5f) / bloomT));
                     flowerAt += (lp + face * Vector3.forward * 0.6f - flowerAt).WithY(0f) * (0.25f * dt);
                     loose.SetPositionAndRotation(flowerAt, flowerRot * Quaternion.Euler(Mathf.Min(t3, 8f) * 6f, t3 * 8f, 0f));
+                    flower.PetalLight(FS("fall.flower_petal_len"));
                     // the camera is drawn to it as it passes (S03)
                     Vector3 toF = flowerAt - lp; toF.y = 0f;
                     if (toF.sqrMagnitude > 0.01f && Mathf.Abs(flowerAt.y - (lp.y + 0.8f)) < 2.5f)
                         Cam.yaw = Mathf.LerpAngle(Cam.yaw, Quaternion.LookRotation(toF).eulerAngles.y, dt * FS("fall.flower_pull"));
-                    if (!below && flowerAt.y < lp.y) { below = true; Beat("flower"); FlowerBelow?.Invoke(flowerAt); Debug.Log("[Lulu] river fall: hook S04 (orange fireflies out of the flower) at " + flowerAt); }
+                    if (!below && flowerAt.y < lp.y) { below = true; Beat("flower"); FlowerBelow?.Invoke(flowerAt); StartCoroutine(FireflyBirth(flowerAt)); Debug.Log("[Lulu] river fall: hook S04 (orange fireflies out of the flower) at " + flowerAt); }
                 }
-                else if (!below && t3 > sinkT + 2f) { below = true; Beat("flower"); FlowerBelow?.Invoke(lp); }
+                else if (!below && t3 > sinkT + 2f) { below = true; Beat("flower"); FlowerBelow?.Invoke(lp); StartCoroutine(FireflyBirth(lp + Vector3.down * 0.6f)); }
                 // he can swim from when he has stopped (and the flower has passed, or a while after)
                 bool input = LuluInput.Live && LuluInput.Move.sqrMagnitude > 0.04f;
                 if (sank && ((below && (input || Autopilot.I != null)) || (input && t3 > sinkT + 6f) || t3 > sinkT + 16f)) swimStarted = true;
@@ -164,6 +177,7 @@ namespace Lulu
 
             // ---- S05 (first half): swimming to the boat
             Beat("swim");
+            swimming = true;
             PlayRiverAnim(AnimHooks.Swim, "Stand");
             swimVel = Vector3.zero;
             bool underBoat = false; underBoatHit = false; float underT = 0f;
@@ -210,7 +224,11 @@ namespace Lulu
                 Vector2 toBoat = new Vector2(boat.transform.position.x - lp.x, boat.transform.position.z - lp.z);
                 if (!underBoat && toBoat.magnitude < 1.5f && lp.y < top - 0.5f)
                 {
-                    underBoat = true; underBoatHit = true; underT = ts; Beat("under_boat"); UnderBoat?.Invoke(lp);
+                    underBoat = true; underBoatHit = true; Beat("under_boat"); UnderBoat?.Invoke(lp);
+                    // (§11.14) E02–E04: the memory on the boat's bottom, then on to its side
+                    swimming = false;
+                    yield return UnderBoatMemory(v => lp = v, lp);
+                    swimVel = Vector3.zero; swimming = true; FallBeat = "under_boat"; underT = ts;
                     Debug.Log("[Lulu] river fall: hook E02-E04 (the memory under the boat) at " + lp);
                 }
                 if (toBoat.magnitude < 0.65f + boardD && lp.y > top - 2.0f && (Autopilot.I == null || (underBoatHit && ts > underT + 1.5f))) break;
@@ -232,6 +250,9 @@ namespace Lulu
                 yield return null;
             }
             if (waterCol != null) waterCol.enabled = true;
+            FallLightsOff();
+            OrangesRoundHim();                   // (I05) round him, into the boat with him
+            swimming = false;
             FallActive = false;
             autoTarget = null;
             Debug.Log("[Lulu] river fall: aboard");

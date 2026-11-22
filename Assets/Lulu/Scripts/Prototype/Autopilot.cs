@@ -123,6 +123,7 @@ namespace Lulu
             return tab;
         }
         int frames; float ftSum, ftMax;
+        int segFrames; float segSum;
         bool freezing;                  // time stopped while one frame is shot with each test sky (Shot, -canopy-sky ABC)
         string compareMode;             // -autopilot-compare refl | reflsoft | grain | perf | grainmotion | dark (see Shot)
 
@@ -133,6 +134,12 @@ namespace Lulu
             // frame time per chapter (the budget: steady at the river and the summit, where fireflies peak)
             float ft = Time.unscaledDeltaTime;
             frames++; ftSum += ft; if (ft > ftMax && frames > 30) ftMax = ft;
+            // (§11.14, measuring) the river in stretches: every 5 s of real time, the frame rate and where Lulu is
+            if (G.chapter == Chapter.River)
+            {
+                segFrames++; segSum += ft;
+                if (segSum > 5f) { Log($"fps stretch z {G.lulu.transform.position.z:F0} ({phase}): {segFrames / segSum:F0}"); segFrames = 0; segSum = 0f; }
+            }
             if (ft > 0.1f && frames > 30) Log($"hitch {ft * 1000f:F0} ms ({phase}, scenes loaded {UnityEngine.SceneManagement.SceneManager.sceneCount})");
             if (G.chapter != lastChapter)
             {

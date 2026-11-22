@@ -274,6 +274,7 @@ namespace Lulu.EditorTools
                 }
             }
             SetupFish();
+            SetupUnder();
             DarkLook();
             // (§11) how each flat material takes the real light (the same table RiverLight sets at run time)
             foreach (var (mat, kind) in RiverLight.LitKinds)
@@ -301,6 +302,19 @@ namespace Lulu.EditorTools
             EditorUtility.SetDirty(m);
             AssetDatabase.SaveAssets();
             Debug.Log("[Lulu] river look: fish3d written");
+        }
+
+        /// <summary>(§11.14) The under-water shafts' material (Lulu/UnderRay; RiverUnderRays draws it).
+        /// Batch: -executeMethod Lulu.EditorTools.RiverLook.SetupUnder</summary>
+        public static void SetupUnder()
+        {
+            GB.Dir(Dir);
+            var sh = Shader.Find("Lulu/UnderRay");
+            if (sh == null) { Debug.LogError("[Lulu] RiverLook: Lulu/UnderRay not found"); return; }
+            var m = Mat("under_ray", sh);
+            EditorUtility.SetDirty(m);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Lulu] river look: under_ray written");
         }
 
         static Material Mat(string name, Shader shader)

@@ -348,6 +348,9 @@ float4 _RiverUnderUp;                         // rgb looking up into the water (
 float4 _RiverUnderD;                          // x things under the water: their own light kept (the rest is the water's), y toon: light all round, z toon: light from above, w toon: rim against the top
 float4 _RiverUnderE;                          // x the bed's fog (x VISIBILITY's rate), y toon: light through thin parts (x _Translucency), z the gap's glow width (x its radius), w the gap's glow on the top
 float4 _RiverUnderGap;                        // xyz the gap's middle on the top, w its radius (m)
+float4 _RiverUnderF;                          // (§11.14) x ripples / wake seen from below, y fog on things over the water (x), z leaves seen from below: light through, w how much
+// the top seen from under the water: x window edge (|cos|), y what is above x, z blur (px), w ripple bending; opening rgb, a how much
+float4 _RiverUnderC, _RiverUnderOpen;
 
 // the water's own colour along a ray: bright looking up, deep teal looking along, deep blue-black looking down; a glow towards the gap
 float3 LRUnderColour(float3 dir, float z)
@@ -375,7 +378,8 @@ float3 LRUnderCore(float3 col, float3 positionWS, float objK, float fogK)
     float distW = positionWS.y > top ? dist * saturate((top - cam.y) / max(positionWS.y - cam.y, 1e-4)) : dist;
     float3 c = col * lerp(1.0, objK, under);
     c *= lerp(1.0, 1.0 - _RiverUnderA.z, saturate((top - min(positionWS.y, top)) / max(_RiverUnderA.y, 0.1)));
-    float f = 1.0 - exp(-distW * fogK / max(_RiverUnderA.x, 0.1));
+    // things over the water (the leaves, the sky through the top) keep more of their own colour (§11.14: their light through)
+    float f = 1.0 - exp(-distW * fogK * lerp(1.0, _RiverUnderF.y, 1.0 - under) / max(_RiverUnderA.x, 0.1));
     c = lerp(c, LRUnderColour(dir, min(positionWS.y, top) - top), f);
     // the shafts
     if (dot(_RiverUnderShaft.rgb, float3(1, 1, 1)) > 0.0)

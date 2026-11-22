@@ -140,6 +140,16 @@
   "fall.flower_float": 2, "fall.flower_sink": 0.6, "fall.flower_pull": 0.6,
   "fall.swim_speed": 1.4, "fall.swim_accel": 1.8, "fall.buoyancy": 0.12, "fall.swim_lean": 35,
   "fall.boat_ahead": 5, "fall.board_dist": 1.0, "fall.board_time": 1.2,
+  // (9th pass) ripples from below, leaves lit through from below, the shafts, the orange fireflies, the memory under the boat
+  "under.ripple_k": 0.25, "under.top_fog": 0.5, "under.leaf_through": 1.3, "under.leaf_mix": 0.85,
+  "under.ray_count": 5, "under.ray_k": 0.35, "under.ray_colour": [0.62, 1.0, 0.86], "under.ray_width": 0.9, "under.ray_spread": 1.4,
+  "under.ray_len": 8, "under.ray_from": 0.6, "under.ray_sway": 3,
+  "fire.count": 14, "fire.colour": [1.0, 0.55, 0.18], "fire.brightness": 1.0, "fire.heart_k": 1.5, "fire.heart_range": 1.6, "fire.heart_time": 1.2,
+  "fire.emerge_time": 1.6, "fire.emerge_speed": 0.5, "fire.orbit_time": 4, "fire.gather_r": 0.45, "fire.gather_speed": 1.4, "fire.gather_time": 3,
+  "fire.light_k": 0.8, "fire.light_range": 3.2, "fire.light_down": 0.35,
+  "memory.seconds": 45, "memory.below": 0.02, "memory.side": 0.1, "memory.reach": 1.3, "memory.warm": [1.0, 0.55, 0.2], "memory.hand_alpha": 0.5,
+  "memory.wash": [1.0, 0.6, 0.25], "memory.wash_alpha": 0.08, "memory.cam_side": 0.9, "memory.cam_down": 0.75, "memory.cam_fov": 42,
+  "fall.flower_petal_len": 0.18,
   "river.dog": 0,
   "fish.deep_dark": 0.65,            // a fish's brightness at full depth
   "fish.see": 1, "fish.see_depth": 1.8, "fish.see_blur": 4,   // a fish shows through the water by its own curve (apart from the shallows)
