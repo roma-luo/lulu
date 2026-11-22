@@ -367,7 +367,20 @@ def water_surface():
     bump = n.new("ShaderNodeBump")
     bump.inputs["Strength"].default_value = V("RIPPLE")
     bump.inputs["Distance"].default_value = 0.6
-    n.link(nz.outputs["Fac"], bump.inputs["Height"])
+    # rings spreading from where Lulu's feet go in (set_rings; amount 0 = none, the default: the other cameras are unchanged)
+    rx, ry, ra, rr = n.new("ShaderNodeValue"), n.new("ShaderNodeValue"), n.new("ShaderNodeValue"), n.new("ShaderNodeValue")
+    ra.outputs[0].default_value = 0.0
+    rr.outputs[0].default_value = V("DESC_RING_RADIUS")
+    RINGS.update({"x": rx, "y": ry, "amp": ra, "r": rr})
+    sp = n.new("ShaderNodeSeparateXYZ")
+    n.link(geo.outputs["Position"], sp.inputs[0])
+    dx, dy = n.math("SUBTRACT", sp.outputs["X"], rx.outputs[0]), n.math("SUBTRACT", sp.outputs["Y"], ry.outputs[0])
+    r = n.math("SQRT", n.math("ADD", n.math("MULTIPLY", dx, dx), n.math("MULTIPLY", dy, dy)))
+    wave = n.math("SINE", n.math("MULTIPLY", r, math.tau / max(0.05, V("DESC_RING_WAVE"))))
+    band = n.math("EXPONENT", n.math("MULTIPLY", n.math("POWER", n.math("DIVIDE", n.math("SUBTRACT", r, rr.outputs[0]),
+                                                                        max(0.05, V("DESC_RING_WIDTH"))), 2.0), -1.0))
+    rings = n.math("MULTIPLY", n.math("MULTIPLY", wave, band), ra.outputs[0])
+    n.link(n.math("ADD", nz.outputs["Fac"], rings), bump.inputs["Height"])
     glass = n.new("ShaderNodeBsdfGlass")
     glass.inputs["IOR"].default_value = max(1.0001, V("WATER_IOR"))
     glass.inputs["Roughness"].default_value = V("WATER_ROUGH")
@@ -389,6 +402,14 @@ def water_surface():
         f = n.math("MAXIMUM", f, n.math("MULTIPLY", n.math("MULTIPLY", n.math("SUBTRACT", 1.0, steep), V("SURFACE_MIRROR_FOG")),
                                         geo.outputs["Backfacing"]))
         seen = n.mixs(f, seen, n.emit(fog_colour(n, z=sepz)))
+    # seen from above: a share of matte, lit water (the murk just under the top), so the water takes the shadows of what is over
+    # it (Lulu and the flower falling) and reads paler. A node the cameras above the water set (set_scatter); 0 = off, the default
+    sk = n.new("ShaderNodeValue")
+    sk.outputs[0].default_value = 0.0
+    RINGS["scatter"] = sk
+    murk = n.new("ShaderNodeBsdfDiffuse")
+    murk.inputs["Color"].default_value = S(V("DESC_WATER_MURK"))
+    seen = n.mixs(n.math("MULTIPLY", sk.outputs[0], n.math("SUBTRACT", 1.0, geo.outputs["Backfacing"])), seen, murk.outputs[0])
     # light and the diffuse rays: straight through, with a soft net of light
     see = n.new("ShaderNodeBsdfTransparent")
     if V("CAUSTIC") > 0:
@@ -410,6 +431,47 @@ def water_surface():
 
 
 # ---------------------------------------------------------------- the world and the sun
+WORLD = {}
+POST = {}
+RINGS = {}
+
+
+def set_sky(above, top=None, horizon=None, light=None, seen=None):
+    """Per camera: above the water the sky is seen straight and lights the scene more (top / horizon colours as on screen,
+    light = its strength as light, seen = its strength as seen); under the water everything goes back to the defaults."""
+    if not WORLD:
+        return
+    if above:
+        WORLD["top"].outputs[0].default_value = S(top)
+        WORLD["hor"].outputs[0].default_value = S(horizon)
+        WORLD["light"].outputs[0].default_value = light
+        WORLD["seen"].outputs[0].default_value = seen
+        WORLD["seen_on"].outputs[0].default_value = 1.0
+        WORLD["glow"].outputs[0].default_value = V("DESC_SKY_SUN_GLOW")
+    else:
+        WORLD["glow"].outputs[0].default_value = 0.0
+        WORLD["top"].outputs[0].default_value = S(V("SKY_COLOUR"))
+        WORLD["hor"].outputs[0].default_value = S(V("SKY_COLOUR"))
+        WORLD["light"].outputs[0].default_value = V("SKY_LIGHT")
+        WORLD["seen"].outputs[0].default_value = V("OPENING")
+        WORLD["seen_on"].outputs[0].default_value = 0.0
+
+
+def set_rings(x, y, amount, radius=None):
+    """Rings spreading on the water round (x, y) (Lulu's feet going in); amount 0 = none (every camera but that one)."""
+    if RINGS:
+        RINGS["x"].outputs[0].default_value = x
+        RINGS["y"].outputs[0].default_value = y
+        RINGS["amp"].outputs[0].default_value = amount
+        RINGS["r"].outputs[0].default_value = V("DESC_RING_RADIUS") if radius is None else radius
+
+
+def set_scatter(k):
+    """The share of matte water seen from above (takes shadows); 0 = none (the default, every camera under the water)."""
+    if "scatter" in RINGS:
+        RINGS["scatter"].outputs[0].default_value = k
+
+
 def world():
     w = bpy.data.worlds.new("uw_world")
     w.use_nodes = True
@@ -422,12 +484,47 @@ def world():
     # seen through the surface (a refracted ray, not a diffuse one) = the opening; otherwise the sky that lights things
     sel = n.math("MULTIPLY", lp.outputs["Is Transmission Ray"], n.math("SUBTRACT", 1.0, lp.outputs["Is Diffuse Ray"]))
     sel = n.math("MAXIMUM", sel, lp.outputs["Is Camera Ray"])
-    n.link(n.mixc(sel, S(V("SKY_COLOUR")), S(V("OPENING_COLOUR"))), bg.inputs["Color"])
+    # the sky the light comes from: its colour and strength are nodes the cameras above the water set (set_sky); their defaults
+    # are SKY_COLOUR and SKY_LIGHT, which is what the cameras under the water always had
+    top = n.new("ShaderNodeRGB")
+    hor = n.new("ShaderNodeRGB")
+    top.outputs[0].default_value = S(V("SKY_COLOUR"))
+    hor.outputs[0].default_value = S(V("SKY_COLOUR"))
+    tc = n.new("ShaderNodeTexCoord")
+    sz = n.new("ShaderNodeSeparateXYZ")
+    n.link(tc.outputs["Generated"], sz.inputs[0])
+    sky = n.mixc(n.ramp(sz.outputs["Z"], -0.05, 0.6), hor.outputs[0], top.outputs[0])
+    # towards the sun the sky goes paler and warmer (a node the cameras above the water set; 0 = none, the default)
+    glow_k = n.new("ShaderNodeValue")
+    glow_k.outputs[0].default_value = 0.0
+    dsun = n.new("ShaderNodeVectorMath", operation="DOT_PRODUCT")
+    n.link(tc.outputs["Generated"], dsun.inputs[0])
+    n.link(tuple(sun_toward()), dsun.inputs[1])
+    near_sun = n.math("POWER", n.math("MAXIMUM", dsun.outputs["Value"], 0.0), V("DESC_SKY_SUN_SHARP"))
+    sky = n.addc(sky, n.scale(S(V("DESC_SKY_SUN")), n.math("MULTIPLY", near_sun, glow_k.outputs[0])))
+    lightv = n.new("ShaderNodeValue")
+    lightv.outputs[0].default_value = V("SKY_LIGHT")
+    # a camera ray that meets the sky straight (above the water) or a mirror ray off the water's top: the sky as seen, its own
+    # strength (seenv); and that only for the cameras above the water, which set seen_on to 1
+    seenv = n.new("ShaderNodeValue")
+    seenv.outputs[0].default_value = V("OPENING")
+    seen_on = n.new("ShaderNodeValue")
+    seen_on.outputs[0].default_value = 0.0
+    straight = n.math("MULTIPLY", n.math("MAXIMUM", lp.outputs["Is Camera Ray"], n.math("MULTIPLY", lp.outputs["Is Glossy Ray"],
+                                         n.math("SUBTRACT", 1.0, lp.outputs["Is Transmission Ray"]))), seen_on.outputs[0])
+    col = n.mixc(sel, sky, S(V("OPENING_COLOUR")))
+    col = n.mixc(straight, col, sky)
+    n.link(col, bg.inputs["Color"])
     st = n.new("ShaderNodeMix", data_type="FLOAT")
     n.link(sel, st.inputs[0])
-    st.inputs[2].default_value = V("SKY_LIGHT")
+    n.link(lightv.outputs[0], st.inputs[2])
     st.inputs[3].default_value = V("OPENING")
-    n.link(st.outputs[0], bg.inputs["Strength"])
+    st2 = n.new("ShaderNodeMix", data_type="FLOAT")
+    n.link(straight, st2.inputs[0])
+    n.link(st.outputs[0], st2.inputs[2])
+    n.link(seenv.outputs[0], st2.inputs[3])
+    n.link(st2.outputs[0], bg.inputs["Strength"])
+    WORLD.update({"top": top, "hor": hor, "light": lightv, "seen": seenv, "seen_on": seen_on, "glow": glow_k})
     t.links.new(bg.outputs[0], out.inputs["Surface"])
     bpy.context.scene.world = w
     return w
@@ -554,10 +651,21 @@ def render_settings(res):
         ad.data_type = "RGBA"
         ad.blend_type = "ADD"
         ad.inputs[0].default_value = V("BEAMS_ADD")
+        POST["beams_add"] = ad
         g.links.new(last, ad.inputs[6])
         g.links.new(beams, ad.inputs[7])
         last = ad.outputs[2]
         print("[cycles_kit] glare outputs:", [s.name for s in gl.outputs])
+    # a grade for the under-water part of the descent shot (factor 0 = nothing, the default: every still is untouched)
+    gr = g.nodes.new("ShaderNodeMix")
+    gr.data_type = "RGBA"
+    gr.blend_type = "MULTIPLY"
+    gr.inputs[0].default_value = 0.0
+    g.links.new(last, gr.inputs[6])
+    gr.inputs[7].default_value = tuple(V("ANIM_UW_GAIN")) + (1.0,)
+    gr.clamp_result = False
+    last = gr.outputs[2]
+    POST["grade"] = gr
     k = int(round(V("KUWAHARA") * res / 1600.0))
     if k > 0:
         kw = g.nodes.new("CompositorNodeKuwahara")
@@ -830,6 +938,7 @@ class Life:
         bm = bmesh.new()
         uvl = bm.loops.layers.uv.new("UVMap")
         plen = head * 0.5
+        wind_co = []                                            # (the "wind" shape: flatter, rims turned up; see below)
         for i in range(6):
             a = i / 6 * math.tau + 0.2
             d = Vector((math.cos(a), math.sin(a), 0))
@@ -845,6 +954,9 @@ class Life:
                     lift = 0.22 * plen * v * v - 0.05 * plen * v + 0.10 * plen * u * u   # curved up at the tips, cupped
                     p = d * (0.04 + v * plen) + s * u * width + Vector((0, 0, lift + 0.02 * math.sin(i * 1.7) * v))
                     row.append(bm.verts.new(p))
+                    # held up by the air while falling: nearly flat, only the outer rim turned up, a little more open
+                    lw = plen * (0.02 * v + V("DESC_PETAL_RIM_UP") * v ** 4 + 0.03 * u * u * v)
+                    wind_co.append(d * (0.04 + v * plen * 1.05) + s * u * width * 1.05 + Vector((0, 0, lw + 0.01 * math.sin(i * 1.7) * v)))
                 grid.append(row)
             for jv in range(nv):
                 for iu in range(nu):
@@ -859,6 +971,14 @@ class Life:
         me.materials.append(self.flower_material())
         head_ob = bpy.data.objects.new("uw_flower", me)
         bpy.context.scene.collection.objects.link(head_ob)
+        # a shape key "wind" (the vertices were made in the same order): 0 = the flower as it was (under, sink, swim), the
+        # descent sets it (set_flower_wind)
+        if len(wind_co) == len(me.vertices):
+            head_ob.shape_key_add(name="Basis")
+            kb = head_ob.shape_key_add(name="wind")
+            for k, co in enumerate(wind_co):
+                kb.data[k].co = co
+            kb.value = 0.0
         # heart and stem: one more mesh, green / yellow
         bm = bmesh.new()
         bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=head * 0.07)
@@ -892,10 +1012,11 @@ class Life:
         stem_ob.parent = head_ob
         return head_ob
 
-    def pose_lulu(self, lulu):
+    def pose_lulu(self, lulu, arms=None, head=None):
         """A light pose if the model has a rig: arms lifted out from the sides, head tipped back. Bone names are guessed from
-        the usual words; what was found is printed."""
-        arms, head = math.radians(V("LULU_ARMS")), math.radians(V("LULU_HEAD_UP"))
+        the usual words; what was found is printed. arms / head in degrees (None = LULU_ARMS / LULU_HEAD_UP)."""
+        arms = math.radians(V("LULU_ARMS") if arms is None else arms)
+        head = math.radians(V("LULU_HEAD_UP") if head is None else head)
         rigs = [o for o in [lulu] + list(lulu.children_recursive) if o.type == "ARMATURE"]
         if not rigs or (arms == 0 and head == 0):
             print("[underwater] Lulu: no rig (or no pose asked); left as he is")
@@ -917,6 +1038,103 @@ class Life:
                     pb.rotation_euler = (-head * (0.5 if "neck" in nm else 1.0), 0.0, 0.0)
                     done.append(pb.name)
             print(f"[underwater] Lulu posed: {', '.join(done) or 'no arm or head bone recognised'}")
+
+    @staticmethod
+    def _rigs(lulu):
+        return [o for o in [lulu] + list(lulu.children_recursive) if o.type == "ARMATURE"]
+
+    def pose_reset(self, lulu):
+        """Every bone back to the model's own pose (so one camera's pose never leaks into another's)."""
+        for rig in self._rigs(lulu):
+            for pb in rig.pose.bones:
+                pb.matrix_basis = Matrix.Identity(4)
+        bpy.context.view_layer.update()
+
+    @staticmethod
+    def _aim(rig, pb, target_w):
+        """Turns a pose bone (about its head) so it points at a world-space point."""
+        bpy.context.view_layer.update()
+        inv = rig.matrix_world.inverted()
+        t = inv @ Vector(target_w)
+        m = pb.matrix.copy()
+        head = m.translation.copy()
+        cur = (m.to_3x3() @ Vector((0, 1, 0))).normalized()
+        want = (t - head)
+        if want.length < 1e-6:
+            return
+        rot = cur.rotation_difference(want.normalized()).to_matrix().to_4x4()
+        pb.matrix = Matrix.Translation(head) @ rot @ m.to_3x3().to_4x4()
+        bpy.context.view_layer.update()
+
+    def pose_hold(self, lulu, chest_fwd=0.20, legs_bend=25.0, head_up=10.0):
+        """Both hands together in front of his chest, round a stem (the descent reference): each arm a two-bone chain bent so
+        the hand reaches a point chest_fwd m in front of the chest; legs hanging, a little bent; head up a little. Bone names
+        are mixamo's. Returns the world point the hands meet at (where the stem goes), or None if there is no rig."""
+        rigs = self._rigs(lulu)
+        if not rigs:
+            return None
+        rig = rigs[0]
+        pbs = rig.pose.bones
+        get = lambda nm: pbs.get("mixamorig:" + nm)
+        self.pose_reset(lulu)
+        mw = lulu.matrix_world.to_3x3()
+        fwd = (mw @ Vector((0, -1, 0))).normalized()                # (the model faces -y in its own space)
+        up = (mw @ Vector((0, 0, 1))).normalized()
+        right = fwd.cross(up).normalized()
+        sp = get("Spine2") or get("Spine1")
+        chest = rig.matrix_world @ sp.head if sp else lulu.matrix_world.translation + up * 0.6
+        grip = chest + fwd * chest_fwd + up * 0.02
+        for side, sgn in (("Left", -1.0), ("Right", 1.0)):
+            ua, fa = get(side + "Arm"), get(side + "ForeArm")
+            if not ua or not fa:
+                continue
+            bpy.context.view_layer.update()
+            sh = rig.matrix_world @ ua.head
+            l1 = (ua.tail - ua.head).length * rig.matrix_world.to_scale()[0]
+            l2 = (fa.tail - fa.head).length * rig.matrix_world.to_scale()[0]
+            # (which side is "left" in the model: the shoulder's own side of the chest decides)
+            s_side = 1.0 if (sh - chest).dot(right) > 0 else -1.0
+            hand = grip + right * s_side * 0.03
+            d = min((hand - sh).length, (l1 + l2) * 0.98)
+            dirv = (hand - sh).normalized()
+            pole = (-up + right * s_side * 0.7 - fwd * 0.1)
+            pole = (pole - dirv * pole.dot(dirv)).normalized()
+            a = (l1 * l1 - l2 * l2 + d * d) / (2 * d)
+            h = math.sqrt(max(0.0, l1 * l1 - a * a))
+            elbow = sh + dirv * a + pole * h
+            self._aim(rig, ua, elbow)
+            self._aim(rig, fa, sh + dirv * d)
+        # fingers curled round the stem: every finger joint turned about its own axis (mixamo's finger bones curl about local
+        # x on most rigs; DESC_FINGER_AXIS / the sign of DESC_FINGER_CURL if this one curls the wrong way)
+        curl = math.radians(V("DESC_FINGER_CURL"))
+        ax = V("DESC_FINGER_AXIS")
+        n_f = 0
+        for pb in pbs:
+            nm = pb.name
+            if "Hand" in nm and any(f in nm for f in ("Index", "Middle", "Ring", "Pinky", "Thumb")) and nm[-1] in "123":
+                k = curl * (0.6 if "Thumb" in nm else 1.0)
+                pb.rotation_mode = "XYZ"
+                e = [0.0, 0.0, 0.0]
+                e["XYZ".index(ax)] = k
+                pb.rotation_euler = tuple(e)
+                n_f += 1
+        if not getattr(self, "_fingers_said", False):
+            print(f"[underwater] fingers curled: {n_f} joints, {V('DESC_FINGER_CURL')} deg about local {ax}")
+            self._fingers_said = True
+        for side in ("Left", "Right"):
+            ul, ll = get(side + "UpLeg"), get(side + "Leg")
+            if ul and ll:
+                hip = rig.matrix_world @ ul.head
+                b = math.radians(legs_bend)
+                self._aim(rig, ul, hip + (-up * math.cos(b * 0.5) + fwd * math.sin(b * 0.5)))
+                knee = rig.matrix_world @ ll.head
+                self._aim(rig, ll, knee + (-up * math.cos(b) - fwd * math.sin(b) * 0.6))
+        hd = get("Head")
+        if hd and head_up:
+            hd.rotation_mode = "XYZ"
+            hd.rotation_euler = (-math.radians(head_up), 0.0, 0.0)
+        bpy.context.view_layer.update()
+        return grip
 
     def lulu_and_flower(self, lp, fp, cam):
         L = self.g["L"]

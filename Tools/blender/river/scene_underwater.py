@@ -204,10 +204,111 @@ SINK_BACK = (0.4, -3.6, -1.4)       # from Lulu's feet
 SINK_PITCH = 30.0
 SINK_YAW = 6.0
 SINK_LENS = 24.0
-SWIM_DEPTH = -1.0           # m
-SWIM_BACK = 5.0             # m behind the boat
-SWIM_PITCH = 12.0
-SWIM_LENS = 28.0
+# swim: Lulu has swum part of the way to the boat; the camera follows behind him, low, looking up at the boat (the game's own
+# third-person relation). Lulu and the flower stand somewhere else for this camera only (under and sink do not change).
+SWIM_LULU_DIST = 4.0         # m from Lulu's middle to the boat's middle
+SWIM_LULU_DEPTH = 3.5       # m under the surface (his middle)
+SWIM_LULU_AZ = -165.0       # degrees: which side of the boat he is on, seen from above (0 = up the stream, 180 = down it)
+SWIM_LULU_LEAN = 40.0         # degrees his body leans from upright towards the boat (swimming up to it)
+SWIM_ARMS = 70.0            # degrees his arms are lifted out from his sides (the rig's arm bones; 0 = as the model is)
+SWIM_HEAD_UP = 15.0         # degrees his head tips back
+SWIM_CAM_BACK = 3.6          # m the camera is behind him, along the ground (away from the boat)
+SWIM_CAM_LOW = 1.0           # m it is lower than him
+SWIM_CAM_SIDE = 1.1         # m it is off to one side (+ = to his right)
+SWIM_PITCH = None           # degrees up; None = half way between where Lulu and the boat are seen (one low, one high)
+SWIM_PITCH_BIAS = -3.0       # degrees added to that
+SWIM_YAW_BIAS = 4.0         # degrees the camera turns away from looking straight at the boat (+ = right), so Lulu sits to a side
+SWIM_LENS = 24.0            # mm
+SWIM_FLOWER_OFF = (-2.2, 4.0, -0.2)   # the flower from Lulu: m to his right, m on towards the boat (along the ground), m up
+                            # (it has sunk; far and small. Much lower than this and it falls out of the bottom of the picture)
+SWIM_CLEAR = 0.9            # m: stems, leaves and fish within this of the camera-Lulu-boat lines are hidden for this camera only
+# -- the descent (desc1..desc4): Lulu comes down holding the flower over his head, through the gap, into the water, and sinks to
+# where he hangs in the under picture. Same world, sun and materials; each camera has its own Lulu, flower and camera.
+# Positions are metres from DESC_E, the point on the water straight over where he hangs in `under` (x, y, then height of his
+# middle: + above the water). cam / look: the camera and the point it looks at, from his middle.
+DESC_FLOWER_HEAD = 1.2      # m across the flower's head while he holds it (the sinking flower elsewhere is FLOWER_HEAD)
+DESC_STEM = 1.5             # m of stem from his hands up to the head
+DESC_GRIP_FWD = 0.20        # m in front of his chest where his hands meet round the stem
+DESC_LEGS_BEND = 25.0       # degrees his legs bend (hanging, a little bent)
+DESC_LET_GO_ARMS = 50.0     # degrees his arms lift out from his sides once he has let go (desc4)
+DESC_SKY_TOP = (0.50, 0.72, 0.95)       # the sky overhead, as on screen (cameras above the water only)
+DESC_SKY_HORIZON = (0.80, 0.90, 0.95)   # ... and at the horizon
+DESC_SKY_LIGHT = 0.8        # how strongly that sky lights things above the water (under the water it is SKY_LIGHT)
+DESC_SKY_SEEN = 1.0         # how bright the sky is where it is seen straight or mirrored in the water
+DESC_SKY_SUN = (1.0, 0.92, 0.78)    # added to the sky towards the sun (paler, warmer), as on screen
+DESC_SKY_SUN_GLOW = 0.6     # how much of it (0 = a flat gradient)
+DESC_SKY_SUN_SHARP = 3.0    # how tight round the sun (up = a smaller halo)
+DESC_WATER_MURK = (0.30, 0.55, 0.55)    # the matte murk under the water's top, seen from above (it takes the falling shadows)
+DESC_WATER_SCATTER = 0.25   # how much of it shows from above (0 = clear glass, no shadows on the water; under the water: always 0)
+DESC_PETAL_RIM_UP = 0.30    # how far the outer rims of the petals turn up while falling ("wind" shape; share of a petal's length)
+DESC_FLOWER_WIND = 1.0      # 0..1 how much of the "wind" shape while he holds the flower (flat, rims up); 0 when it sinks
+DESC_FINGER_CURL = 70.0     # degrees each finger joint curls round the stem (sign flips the way)
+DESC_FINGER_AXIS = "X"      # which local axis the finger bones curl about
+DESC_RING_WAVE = 0.35      # m between two rings on the water round his feet (desc3)
+DESC_RING_RADIUS = 0.8      # m out from his feet where the rings are
+DESC_RING_WIDTH = 0.5       # m: how wide the band of rings is (two or so)
+DESC = {
+    # high over the roof, falling towards the gap; the camera behind and above him, looking down past him at the gap
+    "desc1": dict(lulu=(0.0, 0.0, 7.0), turn=0.0, lean=6.0, head_up=0.0, sway=6.0, flower=None, flower_tip=(0, 0, 1),
+                  cam=(2.4, -6.0, 2.4), look=(0.0, 2.0, -1.4), lens=20.0, above=True, rings=0.0, beams=0.0, exposure=-0.1),
+    # a metre or two over the water, below the leaves' height; the camera about as high, a little lower, against the light
+    "desc2": dict(lulu=(0.0, 0.0, 2.1), turn=180.0, lean=8.0, head_up=15.0, sway=-5.0, flower=None, flower_tip=(0, 0, 1),
+                  cam=(1.0, -4.8, -1.5), look=(0.0, 0.0, 0.4), lens=28.0, above=True, rings=0.0, beams=0.0, exposure=-0.2),
+    # feet and calves going in; the camera just over the water (0.4 m), rings round him
+    "desc3": dict(lulu=(0.0, 0.0, 0.25), turn=180.0, lean=5.0, head_up=15.0, sway=3.0, flower=None, flower_tip=(0, 0, 1),
+                  cam=(0.7, -3.6, 0.15), look=(0.0, 0.0, 0.9), lens=26.0, above=True, rings=0.5, beams=0.0, exposure=-0.2),
+    # a metre or two under; the camera has followed him down, looking a little up; the flower let go, just under the surface
+    "desc4": dict(lulu=(0.0, 0.0, -1.7), turn=0.0, lean=12.0, head_up=35.0, sway=0.0, flower=(0.7, 0.6, -0.35),
+                  flower_tip=(0.3, -0.4, 1.0), cam=(0.6, -3.4, -1.3), look=(0.0, 0.8, 1.2), lens=24.0, above=False,
+                  rings=0.0, beams=0.75, exposure=0.25),
+}
+# -- the descent as one shot (--anim): one camera, no cut, the four stills above as points on its way
+ANIM_FPS = 12
+ANIM_SECONDS = 10.0
+ANIM_SAMPLES = 24           # Cycles samples per frame (denoised)
+ANIM_TOP = 7.0              # m: height of Lulu's middle over the water at the start
+ANIM_TOUCH = 6.0            # s: when her feet touch the water
+ANIM_END = -2.05            # m: her middle at the end (under the water)
+ANIM_EASE_IN = 0.6          # s: she starts from a hover, reaching her falling speed over this
+ANIM_WATER_SLOW = 0.5       # s: how fast her speed drops to the slower sinking speed once her feet are in
+ANIM_END_SLOW = 0.5         # share her sinking speed drops by over the last 1.5 s
+ANIM_SWAY = (0.15, 3.2)     # m and s: the slow side-to-side drift while she hangs under the flower
+ANIM_BOB = (0.06, 2.1)      # m and s: the up-and-down float (above the water only)
+ANIM_TURN = 10.0            # degrees: which way she faces all the way (0 = up the stream; + = towards the boat)
+ANIM_FLOWER_REST = 1.2      # s: after she lets go (her head under), the flower rests on the water this long, then sinks
+ANIM_FLOWER_SINK = 0.18     # m/s: how fast it sinks then (slower than her)
+ANIM_FLOWER_TILT = 40.0     # degrees it has tipped over by the end
+ANIM_FLOWER_DRIFT = (0.5, 0.3)      # m it drifts sideways (x, y) after she lets go
+ANIM_RING_SPEED = 0.7       # m/s the rings spread from her feet
+ANIM_RING_FADE = 2.0        # s for the rings to fade to a third
+ANIM_RING_AMOUNT = 0.6      # their strength when they start
+# the camera's path: (time s, angle round her from up the stream (deg; 0 = in front of her, 180 = behind), distance across the
+# ground from her (m), its height over the water (m, absolute), the point it looks at from her middle (m), lens mm). Smooth
+# through all of them (eased at both ends): behind and above her -> round to her front-right side, low over the water -> through
+# the surface quickly -> behind her under the water, looking up towards the `under` picture
+ANIM_CAM = [
+    # (it goes round her LEFT side: her front-right is where the boat lies, and the camera ended up inside it)
+    (0.0, 158.0, 6.46, 9.4, (0.0, 2.0, -1.4), 20.0),
+    # (behind her the roof of leaves starts 2 m away: stay over the leaves (> 4.5 m) while behind, come down only at her side)
+    (2.5, 215.0, 5.0, 6.2, (0.0, 1.0, -0.8), 22.0),
+    (4.2, 268.0, 4.0, 2.8, (0.0, 0.3, 0.0), 24.0),
+    (5.2, 290.0, 4.0, 0.9, (0.0, 0.0, 0.3), 26.0),
+    (6.0, 312.0, 4.0, 0.4, (0.0, 0.0, 0.5), 26.0),
+    (6.7, 305.0, 3.8, 0.3, (0.0, 0.0, 0.5), 26.0),
+    (7.1, 265.0, 3.8, -0.7, (0.0, 0.0, 1.1), 24.0),
+    (8.0, 215.0, 3.5, -1.9, (0.0, 0.6, 1.4), 24.0),
+    (10.0, 190.0, 4.0, -3.4, (0.0, 1.5, 2.2), 24.0),
+]
+ANIM_EXPOSURE = (-0.15, 0.45)       # stops: camera over the water, under it
+ANIM_UW_LIFT = (1.8, 1.6)   # stops and s: just under the surface the camera looks level into deep water and the frame goes
+                            # near black; the exposure is lifted by this much there and eases off over this long as it tilts up
+ANIM_CROSS_EASE = 0.5       # s over which the exposure, the under-water grade and the shafts change as the camera goes through
+ANIM_UW_GAIN = (0.90, 1.60, 1.35)   # the under-water part of the shot multiplied by this (linear): from the near-surface navy
+                            # towards the clean deep blue-green of `under` (which itself never gets it)
+ANIM_LET_GO_BLEND = 0.6     # s from holding the stem to arms open, looking up (every bone blended)
+ANIM_CLEAR_PATH = 1.5       # m: leaves / stems this close to the camera's path anywhere are hidden for the whole shot
+ANIM_CLEAR_LOS = 0.5        # m: ... and those this close to the line from the camera to her ...
+ANIM_CLEAR_LOS_LEN = 3.0    # ... within this many metres of the camera
 # -- the picture
 EXPOSURE = -0.2           # stops
 SAMPLES = 96                # Cycles samples (denoised)
@@ -223,6 +324,9 @@ ap.add_argument("--blend", default="", help="where to save the scene (absolute; 
 ap.add_argument("--shots", default="under,sink,swim")
 ap.add_argument("--res", type=int, default=1600, help="width in pixels (16:9)")
 ap.add_argument("--set", action="append", default=[], metavar="NAME=VALUE")
+ap.add_argument("--anim", default="", help="the descent as one shot: 'check' (six stills at 0,2,..10 s, try_anim_<k>.png, and a "
+                                           "close look at her hands) or a frame range 'a-b' into <out>/descent_frames/")
+ap.add_argument("--encode", default="", help="no scene: put <out>/descent_frames/*.png together into this mp4 (H.264)")
 ap.add_argument("--probe", default="", help="x,y;x,y... screen points (0..1, from the top left): print what each camera sees there")
 ap.add_argument("--prefix", default="", help="put before each picture's name (e.g. try_ for trial renders, one file per camera)")
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
@@ -236,6 +340,34 @@ for _kv in args.set:
 OUT = os.path.abspath(args.out)
 os.makedirs(OUT, exist_ok=True)
 T0 = time.time()
+
+if args.encode:
+    # the frames into an mp4 with Blender's own FFmpeg (the sequencer), and nothing else
+    _fd = os.path.join(OUT, "descent_frames")
+    _files = sorted(f for f in os.listdir(_fd) if f.startswith("frame_") and f.endswith(".png"))
+    _sc = bpy.context.scene
+    _ed = _sc.sequence_editor_create()
+    _coll = _ed.strips if hasattr(_ed, "strips") else _ed.sequences     # (an empty collection is falsy: no `or` here)
+    _st = _coll.new_image(name="descent", filepath=os.path.join(_fd, _files[0]), channel=1, frame_start=1)
+    for _f in _files[1:]:
+        _st.elements.append(_f)
+    _sc.frame_start, _sc.frame_end = 1, len(_files)
+    _r = _sc.render
+    _r.fps = ANIM_FPS
+    _r.resolution_x, _r.resolution_y, _r.resolution_percentage = 960, 540, 100
+    if hasattr(_r.image_settings, "media_type"):                  # (Blender 5: video is its own media type)
+        _r.image_settings.media_type = "VIDEO"
+    _r.image_settings.file_format = "FFMPEG"
+    _r.ffmpeg.format = "MPEG4"
+    _r.ffmpeg.codec = "H264"
+    _r.ffmpeg.constant_rate_factor = "HIGH"
+    _r.use_sequencer = True
+    _r.use_compositing = False
+    _sc.view_settings.view_transform = "Standard"
+    _r.filepath = os.path.abspath(args.encode)
+    bpy.ops.render.render(animation=True)
+    print(f"[underwater] encoded {len(_files)} frames at {ANIM_FPS} fps into {_r.filepath}")
+    sys.exit(0)
 
 # ---------------------------------------------------------------- 1. the stream, as scene_layers.py builds it
 LAYERS = os.path.join(HERE, "scene_layers.py")
@@ -546,7 +678,7 @@ if BOAT_TURN:
 
 # ---- leaves under the water
 CAM_SPOTS = [CAM_U, LP + Vector(SINK_BACK), LP,
-             Vector((BX, BOAT_Y - SWIM_BACK, SWIM_DEPTH))]
+             Vector((BX, BOAT_Y - 5.0, -1.0))]                  # (the old swim camera's spot: kept, so nothing else moves)
 uw = Batch("leaves_under")
 _ru = random.Random(UW_SEED)
 for k in range(UW_LEAVES):
@@ -690,6 +822,198 @@ K.world()
 K.sun()
 K.render_settings(args.res)
 
+# ---------------------------------------------------------------- 5b. the swim camera's own Lulu, flower and clear line
+BOAT_C = Vector((BX, BOAT_Y, -0.1))
+_az = math.radians(SWIM_LULU_AZ)
+_hor = math.sqrt(max(0.0, SWIM_LULU_DIST ** 2 - (SWIM_LULU_DEPTH - 0.1) ** 2))
+SW_L = BOAT_C + Vector((math.sin(_az), math.cos(_az), 0.0)) * _hor
+SW_L.z = -SWIM_LULU_DEPTH                                        # Lulu's middle
+_h = Vector((BOAT_C.x - SW_L.x, BOAT_C.y - SW_L.y, 0.0)).normalized()  # along the ground, towards the boat
+_side = Vector((_h.y, -_h.x, 0.0))                               # to his right
+SW_C = SW_L - _h * SWIM_CAM_BACK + Vector((0, 0, -SWIM_CAM_LOW)) + _side * SWIM_CAM_SIDE
+SW_F = SW_L + _side * SWIM_FLOWER_OFF[0] + _h * SWIM_FLOWER_OFF[1] + Vector((0, 0, SWIM_FLOWER_OFF[2]))
+
+
+def _elev_az(frm, to):
+    d = to - frm
+    return math.degrees(math.atan2(d.z, math.hypot(d.x, d.y))), math.degrees(math.atan2(d.x, d.y))
+
+
+_el_b, _az_b = _elev_az(SW_C, BOAT_C)
+_el_l, _ = _elev_az(SW_C, SW_L)
+SW_PITCH = (SWIM_PITCH if SWIM_PITCH is not None else (_el_b + _el_l) * 0.5) + SWIM_PITCH_BIAS
+SW_YAW = _az_b + SWIM_YAW_BIAS
+print(f"[underwater] swim: Lulu ({SW_L.x:.2f}, {SW_L.y:.2f}, {SW_L.z:.2f}), camera ({SW_C.x:.2f}, {SW_C.y:.2f}, {SW_C.z:.2f}), "
+      f"boat seen {_el_b:.0f} deg up, Lulu {_el_l:.0f} deg, pitch {SW_PITCH:.0f}, flower ({SW_F.x:.2f}, {SW_F.y:.2f}, {SW_F.z:.2f})")
+
+
+def split_near(ob, segs, radius):
+    """Moves the islands (whole stems, leaves, fish) of `ob` that come within `radius` of any segment into a new object, which
+    is hidden for the swim camera only. Returns it (or None)."""
+    import numpy as np
+    me = ob.data
+    if not me.polygons:
+        return None
+    cen = np.empty(len(me.polygons) * 3, dtype=np.float64)
+    me.polygons.foreach_get("center", cen)
+    cen = cen.reshape(-1, 3)
+    mw = np.array(ob.matrix_world)
+    cen = cen @ mw[:3, :3].T + mw[:3, 3]
+    near = np.zeros(len(cen), dtype=bool)
+    for a, b in segs:
+        a_, b_ = np.array(a), np.array(b)
+        ab = b_ - a_
+        t = np.clip(((cen - a_) @ ab) / max(ab @ ab, 1e-9), 0.0, 1.0)
+        near |= np.linalg.norm(cen - (a_ + t[:, None] * ab), axis=1) < radius
+    if not near.any():
+        return None
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    take, stack = set(), [bm.faces[i] for i in np.nonzero(near)[0]]
+    while stack:
+        f = stack.pop()
+        if f.index in take:
+            continue
+        take.add(f.index)
+        for e in f.edges:
+            for g_ in e.link_faces:
+                if g_.index not in take:
+                    stack.append(g_)
+    bm2 = bm.copy()
+    bm2.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm2, geom=[f for f in bm2.faces if f.index not in take], context="FACES")
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index in take], context="FACES")
+    bm.to_mesh(me)
+    bm.free()
+    me2 = bpy.data.meshes.new(ob.name + "_swimblock")
+    bm2.to_mesh(me2)
+    bm2.free()
+    for m in me.materials:
+        me2.materials.append(m)
+    ob2 = bpy.data.objects.new(ob.name + "_swimblock", me2)
+    scene.collection.objects.link(ob2)
+    ob2.matrix_world = ob.matrix_world.copy()
+    return ob2
+
+
+_segs = [(SW_C, SW_L), (SW_L, BOAT_C), (SW_C, BOAT_C)]
+SWIM_BLOCK = []
+for _o in list(scene.objects):
+    if _o.type == "MESH" and not _o.hide_render and (_o.name.startswith(("stems", "pads", "leaves_", "details", "uw_fish"))):
+        _b = split_near(_o, _segs, SWIM_CLEAR)
+        if _b:
+            SWIM_BLOCK.append(_b)
+print(f"[underwater] swim: hidden for its camera: {', '.join(o.name for o in SWIM_BLOCK) or 'nothing'}")
+# (their own location / rotation / scale, not matrix_world: that is only brought up to date by a depsgraph update, and was
+# stale here, which put Lulu in the wrong place in `under` once the cameras began moving him)
+_lulu_home = (lulu.location.copy(), lulu.rotation_euler.copy(), lulu.scale.copy())
+_flower_home = (flower.location.copy(), flower.rotation_euler.copy(), flower.scale.copy())
+
+
+def _restore(ob, home):
+    ob.location, ob.rotation_euler, ob.scale = home[0].copy(), home[1].copy(), home[2].copy()
+
+
+_flower_stem = next((c for c in flower.children), None)
+DESC_E = Vector((LP.x, LP.y, 0.0))      # where he goes into the water: straight over where he hangs in the under picture
+
+
+def put_desc(shot):
+    """The descent: Lulu (holding the flower over his head, or just let go of it), the sky, the rings, the shafts."""
+    d = DESC[shot]
+    mid = DESC_E + Vector(d["lulu"])                                         # his middle
+    lulu.rotation_euler = (-math.radians(d["lean"]), 0.0, math.pi + math.radians(d["turn"]))
+    bpy.context.view_layer.update()
+    up = (lulu.matrix_world.to_3x3() @ Vector((0, 0, 1))).normalized()
+    lulu.location = mid - up * 0.55 - Vector((0, 0, lulu.get("foot", 0.0)))
+    bpy.context.view_layer.update()
+    if d["flower"] is None:
+        grip = life.pose_hold(lulu, chest_fwd=DESC_GRIP_FWD, legs_bend=DESC_LEGS_BEND, head_up=d["head_up"])
+        if grip is None:
+            grip = mid + up * 0.15
+        s = DESC_FLOWER_HEAD / FLOWER_HEAD
+        flower.scale = (s, s, s)
+        sway = math.radians(d["sway"])
+        f_up = Vector((math.sin(sway), 0.0, math.cos(sway)))
+        flower.rotation_euler = f_up.to_track_quat("Z", "Y").to_euler()
+        flower.location = grip + f_up * DESC_STEM
+        if _flower_stem:
+            _flower_stem.scale = (1.0, 1.0, DESC_STEM / (FLOWER_STEM * s))
+    else:
+        life.pose_reset(lulu)
+        life.pose_lulu(lulu, arms=DESC_LET_GO_ARMS, head=d["head_up"])
+        flower.scale = (1.0, 1.0, 1.0)
+        if _flower_stem:
+            _flower_stem.scale = (1.0, 1.0, 1.0)
+        flower.location = DESC_E + Vector(d["flower"])
+        tip = Vector(d["flower_tip"]).normalized()
+        flower.rotation_euler = tip.to_track_quat("Z", "Y").to_euler()
+    above = d["above"]
+    _set_wind(DESC_FLOWER_WIND if d["flower"] is None else 0.0)
+    K.set_scatter(DESC_WATER_SCATTER if above else 0.0)
+    K.set_sky(above, DESC_SKY_TOP, DESC_SKY_HORIZON, DESC_SKY_LIGHT, DESC_SKY_SEEN)
+    K.set_rings(DESC_E.x, DESC_E.y, d["rings"])
+    if "beams_add" in K.POST:
+        K.POST["beams_add"].inputs[0].default_value = d["beams"]
+    scene.view_settings.exposure = d["exposure"]
+    look_at(mid + Vector(d["cam"]), mid + Vector(d["look"]), d["lens"])
+
+
+def _set_wind(v):
+    kb = flower.data.shape_keys.key_blocks.get("wind") if flower.data.shape_keys else None
+    if kb:
+        kb.value = v
+
+
+def look_at(pos, target, lens):
+    co.location = pos
+    co.rotation_euler = (Vector(target) - Vector(pos)).to_track_quat("-Z", "Y").to_euler()
+    cam.lens = lens
+    cam.sensor_width = 36.0
+    cam.sensor_fit = "HORIZONTAL"
+
+
+def put_lulu(shot):
+    """Lulu, the flower and the hidden islands as this camera wants them."""
+    swim = shot == "swim"
+    for o in SWIM_BLOCK:
+        o.hide_render = swim
+    if shot in DESC:
+        put_desc(shot)
+        return
+    # (every other camera: the defaults, whatever ran before)
+    K.set_sky(False)
+    K.set_rings(0.0, 0.0, 0.0)
+    K.set_scatter(0.0)
+    _set_wind(0.0)
+    if "beams_add" in K.POST:
+        K.POST["beams_add"].inputs[0].default_value = BEAMS_ADD
+    scene.view_settings.exposure = EXPOSURE
+    flower.scale = (1.0, 1.0, 1.0)
+    if _flower_stem:
+        _flower_stem.scale = (1.0, 1.0, 1.0)
+    if not swim:
+        _restore(lulu, _lulu_home)
+        _restore(flower, _flower_home)
+        bpy.context.view_layer.update()
+        life.pose_reset(lulu)
+        life.pose_lulu(lulu)
+        return
+    life.pose_reset(lulu)
+    # facing the boat, leaning towards it; his middle at SW_L
+    face = math.atan2(_h.x, -_h.y)                                # (the model faces -y before it is turned)
+    lulu.rotation_euler = (math.radians(SWIM_LULU_LEAN), 0.0, face)
+    bpy.context.view_layer.update()
+    up = lulu.matrix_world.to_3x3() @ Vector((0, 0, 1))
+    foot = lulu.get("foot", 0.0)
+    lulu.location = SW_L - up.normalized() * 0.55 - Vector((0, 0, foot))
+    life.pose_lulu(lulu, arms=SWIM_ARMS, head=SWIM_HEAD_UP)
+    flower.location = SW_F
+    away = (SW_F - SW_C).normalized()
+    own = Vector((0.3, -0.2, 1.0)).normalized()
+    flower.rotation_euler = own.lerp(away, FLOWER_FACE_CAM).normalized().to_track_quat("Z", "Y").to_euler()
+
 # ---------------------------------------------------------------- 6. the cameras
 cam = bpy.data.cameras.new("uw_cam")
 cam.clip_start, cam.clip_end = 0.05, 600
@@ -713,16 +1037,17 @@ def boat_pos():
 SHOTS = {
     "under": lambda: aim(Vector((GX + UNDER_POS[0], GY + UNDER_POS[1], UNDER_POS[2])), UNDER_PITCH, UNDER_YAW, UNDER_LENS),
     "sink": lambda: aim(LP + Vector(SINK_BACK), SINK_PITCH, SINK_YAW, SINK_LENS),
-    # (in the middle of the stream SWIM_BACK behind the boat, turned to face it)
-    "swim": lambda: aim(Vector((centre_x(BOAT_Y - SWIM_BACK), BOAT_Y - SWIM_BACK, SWIM_DEPTH)), SWIM_PITCH,
-                        math.degrees(math.atan2(BX - centre_x(BOAT_Y - SWIM_BACK), SWIM_BACK)), SWIM_LENS),
+    "swim": lambda: aim(SW_C, SW_PITCH, SW_YAW, SWIM_LENS),
 }
+for _k in DESC:
+    SHOTS[_k] = lambda: None                                     # (put_desc places the camera)
 wanted = [s.strip() for s in args.shots.split(",") if s.strip()]
 for name in wanted:
     if name not in SHOTS:
         print("[underwater] no camera called", name)
         continue
     SHOTS[name]()
+    put_lulu(name)
     K.shafts_for(co.matrix_world.translation, GX, GY)
     K.beams_centre(co)
     if args.probe:
@@ -746,6 +1071,269 @@ for name in wanted:
     scene.render.filepath = os.path.join(OUT, f"{args.prefix}{name}.png")
     bpy.ops.render.render(write_still=True)
     print(f"[underwater] wrote {scene.render.filepath} in {time.time() - t1:.0f} s")
+
+# ---------------------------------------------------------------- 7. the descent as one shot (--anim)
+def _speed_profile():
+    """Her height over the water at any time: a hover easing into a steady fall, slowing hard once her feet are in, sinking
+    more and more slowly. The two speeds are solved so she touches at ANIM_TOUCH and ends at ANIM_END."""
+    dt = 1.0 / 240.0
+    feet = 0.55                                                   # (her middle when her feet touch)
+
+    def run(v_air, v_water, upto):
+        h, t, out = ANIM_TOP, 0.0, [(0.0, ANIM_TOP)]
+        while t < upto - 1e-9:
+            if t < ANIM_TOUCH:
+                v = v_air * min(1.0, (t / ANIM_EASE_IN) if ANIM_EASE_IN > 0 else 1.0) ** 0.5
+            else:
+                v = v_water + (v_air - v_water) * math.exp(-(t - ANIM_TOUCH) / max(0.05, ANIM_WATER_SLOW))
+                v *= 1.0 - ANIM_END_SLOW * smooth(ANIM_SECONDS - 1.5, ANIM_SECONDS, t)
+            h -= v * dt
+            t += dt
+            out.append((t, h))
+        return out
+
+    lo, hi = 0.05, 5.0
+    for _ in range(40):                                           # air speed: touch the water at ANIM_TOUCH
+        mid = (lo + hi) * 0.5
+        lo, hi = (mid, hi) if run(mid, 0.3, ANIM_TOUCH)[-1][1] > feet else (lo, mid)
+    v_air = (lo + hi) * 0.5
+    lo, hi = 0.01, 3.0
+    for _ in range(40):                                           # water speed: end at ANIM_END
+        mid = (lo + hi) * 0.5
+        lo, hi = (mid, hi) if run(v_air, mid, ANIM_SECONDS)[-1][1] > ANIM_END else (lo, mid)
+    table = run(v_air, (lo + hi) * 0.5, ANIM_SECONDS + 0.5)
+    print(f"[underwater] anim: falling {v_air:.2f} m/s, sinking {(lo + hi) * 0.5:.2f} m/s")
+    return table
+
+
+def _hermite_path(keys, t):
+    """Smooth through the keys (time-aware tangents, zero at both ends: eased in and out)."""
+    ts = [k[0] for k in keys]
+    if t <= ts[0]:
+        return keys[0][1:]
+    if t >= ts[-1]:
+        return keys[-1][1:]
+    i = max(j for j in range(len(ts) - 1) if ts[j] <= t)
+    t0, t1 = ts[i], ts[i + 1]
+    u = (t - t0) / (t1 - t0)
+
+    def flat(k):
+        return [k[1], k[2], k[3], k[4][0], k[4][1], k[4][2], k[5]]
+
+    P = [flat(k) for k in keys]
+
+    def tang(j):
+        if j == 0 or j == len(keys) - 1:
+            return [0.0] * 7
+        return [(P[j + 1][c] - P[j - 1][c]) / (ts[j + 1] - ts[j - 1]) for c in range(7)]
+
+    m0, m1 = tang(i), tang(i + 1)
+    h00, h10, h01, h11 = 2 * u ** 3 - 3 * u ** 2 + 1, u ** 3 - 2 * u ** 2 + u, -2 * u ** 3 + 3 * u ** 2, u ** 3 - u ** 2
+    v = [h00 * P[i][c] + h10 * (t1 - t0) * m0[c] + h01 * P[i + 1][c] + h11 * (t1 - t0) * m1[c] for c in range(7)]
+    return v[0], v[1], v[2], (v[3], v[4], v[5]), v[6]
+
+
+def _pose_basis():
+    rig = next((o for o in [lulu] + list(lulu.children_recursive) if o.type == "ARMATURE"), None)
+    return {} if rig is None else {pb.name: pb.matrix_basis.copy() for pb in rig.pose.bones}
+
+
+def _pose_blend(a, b, w):
+    rig = next((o for o in [lulu] + list(lulu.children_recursive) if o.type == "ARMATURE"), None)
+    if rig is None:
+        return
+    for pb in rig.pose.bones:
+        if pb.name in a and pb.name in b:
+            la, ra, sa = a[pb.name].decompose()
+            lb, rb, sb = b[pb.name].decompose()
+            pb.matrix_basis = Matrix.LocRotScale(la.lerp(lb, w), ra.slerp(rb, w), sa.lerp(sb, w))
+    bpy.context.view_layer.update()
+
+
+def anim_where(t, table):
+    """Her middle and the camera (position, the point it looks at, lens) at time t, without moving anything."""
+    h = min(table, key=lambda p: abs(p[0] - t))[1]
+    above_k = smooth(0.2, 0.8, h)
+    sway = ANIM_SWAY[0] * math.sin(math.tau * t / ANIM_SWAY[1])
+    bob = ANIM_BOB[0] * math.sin(math.tau * t / ANIM_BOB[1]) * above_k
+    mid = DESC_E + Vector((sway, 0.0, h + bob))
+    az, rad, cz, look, lens = _hermite_path(ANIM_CAM, t)
+    a = math.radians(az + ANIM_TURN)
+    pos = Vector((mid.x + math.sin(a) * rad, mid.y + math.cos(a) * rad, cz))
+    return mid, pos, mid + Vector(look), lens
+
+
+def anim_clear(table):
+    """Hides, for the whole shot (not frame by frame, which would flicker), the leaves and stems that would smear over the
+    lens: any within ANIM_CLEAR_PATH of the camera's path, and any within ANIM_CLEAR_LOS of the line from the camera to her
+    in its first ANIM_CLEAR_LOS_LEN metres, at any frame. Whole islands (a leaf, a stem) go. Only this run, only the shot."""
+    n = int(ANIM_SECONDS * ANIM_FPS * 2)
+    path, los = [], []
+    for k in range(n + 1):
+        t = ANIM_SECONDS * k / n
+        mid, pos, _, _ = anim_where(t, table)
+        path.append(pos)
+        d = mid + Vector((0, 0, 0.2)) - pos
+        los.append((pos, pos + d.normalized() * min(d.length, ANIM_CLEAR_LOS_LEN)))
+    segs_path = list(zip(path, path[1:]))
+    hidden = []
+    for o in list(scene.objects):
+        if o.type == "MESH" and not o.hide_render and o.name.startswith(("stems", "pads", "leaves_", "details")):
+            for segs, r in ((segs_path, ANIM_CLEAR_PATH), (los, ANIM_CLEAR_LOS)):
+                b = split_near(o, segs, r)
+                if b:
+                    b.name = o.name + "_animhide"
+                    b.hide_render = True
+                    hidden.append(b)
+    n_isl = 0
+    for b in hidden:
+        bm = bmesh.new()
+        bm.from_mesh(b.data)
+        seen = set()
+        for f0 in bm.faces:
+            if f0 in seen:
+                continue
+            n_isl += 1
+            stack = [f0]
+            seen.add(f0)
+            while stack:
+                f = stack.pop()
+                for e in f.edges:
+                    for g_ in e.link_faces:
+                        if g_ not in seen:
+                            seen.add(g_)
+                            stack.append(g_)
+        bm.free()
+    print(f"[underwater] anim: hidden for the shot: {n_isl} leaves / stems ({', '.join(sorted(set(b.name for b in hidden)))})")
+    # when the camera goes through the water (for the eased change of exposure and grade)
+    t_x = next((ANIM_SECONDS * k / n for k in range(n) if path[k].z > 0.0 >= path[k + 1].z), ANIM_SECONDS)
+    return t_x
+
+
+def put_anim(t, table):
+    """Everything at time t (seconds) of the descent."""
+    # her height (looked up in the profile), drift and float
+    h = min(table, key=lambda p: abs(p[0] - t))[1]
+    above_k = smooth(0.2, 0.8, h)
+    sway = ANIM_SWAY[0] * math.sin(math.tau * t / ANIM_SWAY[1])
+    bob = ANIM_BOB[0] * math.sin(math.tau * t / ANIM_BOB[1]) * above_k
+    mid = DESC_E + Vector((sway, 0.0, h + bob))
+    # when her head goes under: she lets go of the flower
+    t_rel = next((p[0] for p in table if p[1] + 0.55 < -0.02), ANIM_SECONDS + 1.0)
+    holding = t < t_rel
+    lulu.rotation_euler = (-math.radians(6.0 - 4.0 * math.sin(math.tau * t / ANIM_SWAY[1])), math.radians(3.0) * math.sin(
+        math.tau * t / ANIM_SWAY[1] + 1.0), math.pi + math.radians(ANIM_TURN))
+    bpy.context.view_layer.update()
+    up = (lulu.matrix_world.to_3x3() @ Vector((0, 0, 1))).normalized()
+    lulu.location = mid - up * 0.55 - Vector((0, 0, lulu.get("foot", 0.0)))
+    bpy.context.view_layer.update()
+    kb = flower.data.shape_keys.key_blocks.get("wind") if flower.data.shape_keys else None
+    s = DESC_FLOWER_HEAD / FLOWER_HEAD
+    if holding:
+        grip = life.pose_hold(lulu, chest_fwd=DESC_GRIP_FWD, legs_bend=DESC_LEGS_BEND, head_up=10.0 + 10.0 * (1.0 - above_k))
+        grip = grip if grip is not None else mid + up * 0.15
+        tilt = math.radians(5.0) * math.sin(math.tau * t / 2.7)
+        f_up = Vector((math.sin(tilt), 0.0, math.cos(tilt)))
+        flower.scale = (s, s, s)
+        flower.rotation_euler = f_up.to_track_quat("Z", "Y").to_euler()
+        flower.location = grip + f_up * DESC_STEM
+        if _flower_stem:
+            _flower_stem.scale = (1.0, 1.0, DESC_STEM / (FLOWER_STEM * s))
+        if kb:
+            kb.value = DESC_FLOWER_WIND
+    else:
+        w = smooth(0.0, ANIM_LET_GO_BLEND, t - t_rel)
+        if w < 1.0:
+            # from holding the stem to arms open and looking up, over ANIM_LET_GO_BLEND s: each bone's own pose blended
+            life.pose_hold(lulu, chest_fwd=DESC_GRIP_FWD, legs_bend=DESC_LEGS_BEND, head_up=20.0)
+            pose_a = _pose_basis()
+            life.pose_reset(lulu)
+            life.pose_lulu(lulu, arms=DESC_LET_GO_ARMS, head=35.0)
+            pose_b = _pose_basis()
+            _pose_blend(pose_a, pose_b, w)
+        else:
+            life.pose_reset(lulu)
+            life.pose_lulu(lulu, arms=DESC_LET_GO_ARMS, head=35.0)
+        # where the flower was when she let go: it settles onto the water, rests, then sinks, tipping and drifting
+        h_r = min(table, key=lambda p: abs(p[0] - t_rel))[1]
+        p_rel = DESC_E + Vector((ANIM_SWAY[0] * math.sin(math.tau * t_rel / ANIM_SWAY[1]), 0.0, h_r + 0.15 + DESC_STEM))
+        dtr = t - t_rel
+        settle = smooth(0.0, 0.8, dtr)
+        z = p_rel.z + (0.02 - p_rel.z) * settle
+        sink_t = max(0.0, dtr - ANIM_FLOWER_REST)
+        z -= ANIM_FLOWER_SINK * sink_t * smooth(0.0, 1.0, sink_t)
+        drift = smooth(0.0, ANIM_SECONDS - t_rel, dtr)
+        flower.location = Vector((p_rel.x + ANIM_FLOWER_DRIFT[0] * drift, p_rel.y + ANIM_FLOWER_DRIFT[1] * drift, z))
+        tip = math.radians(ANIM_FLOWER_TILT) * smooth(0.0, ANIM_SECONDS - t_rel - ANIM_FLOWER_REST, sink_t)
+        f_up = Vector((math.sin(tip), -0.4 * math.sin(tip), math.cos(tip))).normalized()
+        flower.rotation_euler = f_up.to_track_quat("Z", "Y").to_euler()
+        flower.scale = (s, s, s)
+        if _flower_stem:
+            _flower_stem.scale = (1.0, 1.0, DESC_STEM / (FLOWER_STEM * s))
+        if kb:
+            kb.value = DESC_FLOWER_WIND * (1.0 - smooth(0.0, 1.5, dtr))
+    # the camera
+    az, rad, cz, look, lens = _hermite_path(ANIM_CAM, t)
+    a = math.radians(az + ANIM_TURN)
+    pos = Vector((mid.x + math.sin(a) * rad, mid.y + math.cos(a) * rad, cz))
+    look_at(pos, mid + Vector(look), lens)
+    above = pos.z > 0.0
+    K.set_sky(above, DESC_SKY_TOP, DESC_SKY_HORIZON, DESC_SKY_LIGHT, DESC_SKY_SEEN)
+    K.set_scatter(DESC_WATER_SCATTER if above else 0.0)
+    t_touch = next((p[0] for p in table if p[1] < 0.55), ANIM_SECONDS + 1.0)
+    if t >= t_touch:
+        dtt = t - t_touch
+        K.set_rings(mid.x, mid.y, ANIM_RING_AMOUNT * math.exp(-dtt / max(0.1, ANIM_RING_FADE)), 0.3 + ANIM_RING_SPEED * dtt)
+    else:
+        K.set_rings(mid.x, mid.y, 0.0)
+    # going through the water: exposure, the under-water grade and the shafts ease over ANIM_CROSS_EASE s round the moment
+    # (the sky and the water's matte switch with the camera's side of the surface: they are what it physically sees)
+    wx = smooth(ANIM_TX - ANIM_CROSS_EASE * 0.5, ANIM_TX + ANIM_CROSS_EASE * 0.5, t)
+    if "beams_add" in K.POST:
+        K.POST["beams_add"].inputs[0].default_value = 0.0 if above else DESC["desc4"]["beams"] * wx
+    if "grade" in K.POST:
+        K.POST["grade"].inputs[0].default_value = wx
+    lift = ANIM_UW_LIFT[0] * wx * (1.0 - smooth(ANIM_TX + 0.3, ANIM_TX + ANIM_UW_LIFT[1], t))
+    scene.view_settings.exposure = ANIM_EXPOSURE[0] + (ANIM_EXPOSURE[1] - ANIM_EXPOSURE[0]) * wx + lift
+    K.beams_centre(co)
+    return h, holding, above
+
+
+ANIM_TX = ANIM_SECONDS
+if args.anim:
+    table = _speed_profile()
+    scene.cycles.samples = ANIM_SAMPLES
+    for o in SWIM_BLOCK:
+        o.hide_render = False
+    ANIM_TX = anim_clear(table)
+    print(f"[underwater] anim: the camera goes through the water at {ANIM_TX:.2f} s")
+    if args.anim == "check":
+        jobs = [(k * 2.0, os.path.join(OUT, f"try_anim_{k}.png")) for k in range(6)]
+    elif args.anim.startswith("f"):
+        # single frames: f35,65,85 -> try_anim_f35.png ...
+        jobs = [(int(v) / ANIM_FPS, os.path.join(OUT, f"try_anim_f{int(v)}.png")) for v in args.anim[1:].split(",") if v.strip()]
+    else:
+        a_, b_ = (int(v) for v in args.anim.split("-"))
+        fd = os.path.join(OUT, "descent_frames")
+        os.makedirs(fd, exist_ok=True)
+        jobs = [(f / ANIM_FPS, os.path.join(fd, f"frame_{f:04d}.png")) for f in range(a_, b_ + 1)]
+    for t, path in jobs:
+        h, holding, above = put_anim(min(t, ANIM_SECONDS - 1e-3), table)
+        t1 = time.time()
+        scene.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        print(f"[underwater] anim t={t:5.2f}s h={h:5.2f} {'holding' if holding else 'let go'} "
+              f"{'above' if above else 'under'} -> {os.path.basename(path)} ({time.time() - t1:.0f} s)")
+    if args.anim == "check":
+        # a close look at her hands round the stem
+        put_anim(4.0, table)
+        bpy.context.view_layer.update()
+        mid_ = lulu.matrix_world.translation + Vector((0, 0, 0.7))
+        a = math.radians(45.0 + ANIM_TURN)
+        look_at(mid_ + Vector((math.sin(a) * 1.4, math.cos(a) * 1.4, 0.1)), mid_ + Vector((0, 0, -0.05)), 50.0)
+        scene.render.filepath = os.path.join(OUT, "try_anim_hand.png")
+        bpy.ops.render.render(write_still=True)
+        print("[underwater] anim: hands close-up written")
 
 if args.blend:
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(args.blend))
