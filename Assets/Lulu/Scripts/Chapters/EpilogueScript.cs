@@ -32,6 +32,15 @@ namespace Lulu
 
         IEnumerator Run()
         {
+            // chapter 1 is the alpine meadow now (2026-11-21): the meteor comes down onto the flower road a few metres
+            // past the start (route s = 18), where the opening walked; the leg before it over the meadow's middle
+            var route = AlpineRoute.Main;
+            Vector3 overMeadow = new Vector3(0, 25f, 200f);
+            if (route != null)
+            {
+                landing = route.At(18f, 1.5f) + Vector3.up * 0.6f;
+                overMeadow = route.At(175f, -10f) + Vector3.up * 25f;
+            }
             var sw = G.swarm;
             var lulu = G.lulu;
             var body = lulu.body;
@@ -75,8 +84,8 @@ namespace Lulu
                 new Vector3(RiverCourse.CenterX(1450f), 40f, 1450f),    // the river at night, the flowers moving in the night wind
                 new Vector3(6f, 35f, 900f),
                 new Vector3(0, 45f, 430f),       // the library dome
-                new Vector3(0, 25f, 200f),
-                landing + Vector3.up * 0.5f      // the wasteland, where the green trail still is (M04)
+                overMeadow,
+                landing + Vector3.up * 0.5f      // the meadow, where the flower road still is (M04)
             };
             if (robots != null) robots.breathSway = 1f;
             // Night towards the hour before dawn, and quickly: by the time the meteor has come down round the tower

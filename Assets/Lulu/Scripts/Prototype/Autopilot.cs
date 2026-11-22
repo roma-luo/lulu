@@ -172,6 +172,7 @@ namespace Lulu
         void KeyframeShots()
         {
             var l = G.lulu.transform.position;
+            Chapter1Shots(l);
             // Not one of the five keyframes, but the 40-second shots kept missing it: the summit, just after the lift
             // sets him down above the clouds (flow notes, chapter 5). Taken four seconds in, when the wide shot has
             // finished blending in; by then he is already holding the summit's sound, so this one is taken whether
@@ -197,7 +198,8 @@ namespace Lulu
             if (!free) return;
             void Take(int i, string name) { keyDone[i] = true; StartCoroutine(Shot("key" + (i + 1) + "_" + name)); Log("keyframe " + (i + 1) + " " + name); }
             // 1 · the crest: the library's dome comes into view, the tower beyond it, LULU in the sky
-            if (!keyDone[0] && G.chapter == Chapter.Wasteland && l.z > 303f) Take(0, "crest");
+            // (the alpine meadow: when he walks into the crest zone, where the title comes up)
+            if (!keyDone[0] && G.chapter == Chapter.Wasteland && c1 != null && c1.crest != null && c1.crest.Entered && G.cam.extraDistance >= c1.tune.crestBack * 0.9f) Take(0, "crest");
             // 2 · the round hall: light through the dome, the three corridors
             if (!keyDone[1] && G.chapter == Chapter.Library && l.z > 411f && l.z < 425f && Mathf.Abs(l.x) < 4f) Take(1, "library_hall");
             // 3 · rowing under the lotus roof
@@ -431,14 +433,103 @@ namespace Lulu
         }
 
 
+        // chapter 1, the alpine meadow (2026-11-21): the nearest uncollected sound first (the optional ones only with
+        // -autopilot-optional), else on down the route, 8 m ahead of him, drifting to its middle, and over the end
+        // (the chapter's own end zone takes over there: the walk to the tip and the jump are not driven)
+        Chapter1Wasteland c1;
+        bool holdDrive;
+
         void Wasteland(Vector3 l)
         {
+            if (c1 == null) c1 = FindAnyObjectByType<Chapter1Wasteland>();
+            if (holdDrive) { target = null; phase = "ch1 looking back"; return; }
+            if (c1 != null && c1.Jumping) { target = null; phase = "ch1 jump"; return; }
             var s = NextSource(l);
             if (s != null) { Engage(s, l); phase = "ch1 " + s.displayName; return; }
-            target = new Vector3(0, 9f, 404f); targetName = "library door"; phase = "ch1 walk";
-            // come at the door square on, not along the hedge into a door post
-            if (l.z > 360f && l.z < 398f && Mathf.Abs(l.x) > 0.8f) { target = new Vector3(0, 9f, 398f); targetName = "in front of the door"; }
+            phase = "ch1 walk";
+            var r = AlpineRoute.Main;
+            if (r != null && c1 != null)
+            {
+                float at = c1.LuluS(out float side);
+                float ahead = Mathf.Min(at + 8f, r.Length + 2f);
+                target = c1.GroundAt(ahead, side * 0.5f);
+                targetName = $"route s {ahead:0}";
+            }
             if (!G.calibration.allowSessions) target = null;
+        }
+
+        // chapter 1's beats, each shot once: the opening, the tutorial, the orange, the fluff ball, the flower road
+        // looking back, the tip, the jump, the clouds, and chapter 2's first look after them
+        readonly System.Collections.Generic.HashSet<string> ch1Shots = new System.Collections.Generic.HashSet<string>();
+        float ch1Since = -1f, tipSince = -1f, ch2Since = -1f;
+        string lastBeat = "";
+
+        void Ch1Beat(string name)
+        {
+            if (ch1Shots.Contains(name)) return;
+            ch1Shots.Add(name);
+            StartCoroutine(Shot(name));
+            Log("shot: " + name);
+        }
+
+        void Chapter1Shots(Vector3 l)
+        {
+            if (G.chapter == Chapter.Library)
+            {
+                if (ch2Since < 0f) ch2Since = Time.time;
+                if (Time.time - ch2Since > 2.5f) Ch1Beat("ch1_landing_ch2");
+                // test only: -autopilot-stop ch1 ends the run once chapter 2 has been seen after the clouds
+                if (Time.time - ch2Since > 4f && Arg("-autopilot-stop") == "ch1" && !quitting)
+                {
+                    quitting = true;
+                    Log($"fps Wasteland logged above; stopped after chapter 1");
+                    log.Flush(); Application.Quit();
+                }
+                return;
+            }
+            if (G.chapter != Chapter.Wasteland) return;
+            if (c1 == null) c1 = FindAnyObjectByType<Chapter1Wasteland>();
+            if (c1 == null) return;
+            if (ch1Since < 0f) ch1Since = Time.time;
+            if (Time.time - ch1Since > 9f) Ch1Beat("ch1_opening");
+            var cal = G.calibration;
+            if (cal.Busy && cal.Active != null && cal.Ctx.time > 1.2f)
+            {
+                if (cal.Active.kind == SoundKind.Hum) Ch1Beat("ch1_tutorial");
+                if (cal.Active.kind == SoundKind.Tumbleweed) Ch1Beat("ch1_fluff_held");
+                if (cal.Active.kind == SoundKind.Orange) Ch1Beat("ch1_orange_held");
+            }
+            if (G.swarm.First != null && c1.orangeSource != null && c1.orangeSource.available) Ch1Beat("ch1_orange");
+            if (c1.tumbleweed != null && c1.tumbleweed.available && !c1.tumbleweed.collected && c1.tumbleweed.FlatDistance(l) < 7f) Ch1Beat("ch1_fluff");
+            float at = c1.LuluS(out _);
+            if (at > 140f && !ch1Shots.Contains("ch1_road_back") && !cal.Busy && !human) StartCoroutine(LookBack());
+            if (c1.Jumping)
+            {
+                // the end: walking up to the big flower, taking it, leaving the edge, half way down, the clouds
+                string beat = c1.EndBeat;
+                if (beat != lastBeat) { lastBeat = beat; tipSince = Time.time; }
+                float inBeat = Time.time - tipSince;
+                if (beat == "approach" && inBeat > 1.5f) Ch1Beat("ch1_approach");
+                if (beat == "grab" && inBeat > 0.45f) Ch1Beat("ch1_grab");
+                if (beat == "descend" && inBeat > 0.5f) Ch1Beat("ch1_leave");
+                if (beat == "descend" && inBeat > 7f) Ch1Beat("ch1_midair");
+                if (c1.Veil != null && c1.Veil.Amount > 0.6f) Ch1Beat("ch1_clouds");
+            }
+        }
+
+        // the flower road behind him: the camera turned round for a moment (he stands still)
+        IEnumerator LookBack()
+        {
+            ch1Shots.Add("ch1_road_back");
+            holdDrive = true;
+            float y0 = G.cam.yaw;
+            G.cam.yaw = y0 + 180f;
+            yield return new WaitForSecondsRealtime(0.9f);
+            yield return Shot("ch1_road_back");
+            Log("shot: ch1_road_back");
+            yield return null;
+            G.cam.yaw = y0;
+            holdDrive = false;
         }
 
         static readonly Vector3 Hub = new Vector3(0, 8, 420);

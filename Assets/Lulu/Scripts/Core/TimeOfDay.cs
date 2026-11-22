@@ -67,7 +67,14 @@ namespace Lulu
         public Color Zenith { get; private set; }
         public Color Shade { get; private set; }
 
-        public void SetGoal(float g, bool snap = false) { goal = g; if (snap) { progress = g; Apply(); } }
+        public void SetGoal(float g, bool snap = false) { goal = g; if (snap) { progress = g; if (!external) Apply(); } }
+
+        /// <summary>Another script owns the sky, the sun, the fog and the painterly globals (the alpine lab,
+        /// AlpineDirector): this one then does nothing at all. Off everywhere else.</summary>
+        [System.NonSerialized] public bool external;
+
+        /// <summary>Apply the current goal at once (the alpine chapter 1 hands the sky back: AlpineDirector.Release).</summary>
+        public void ApplyNow() { if (!external) Apply(); }
 
         void Start()
         {
@@ -80,7 +87,9 @@ namespace Lulu
                     if (v == "A") canopySky = 0; else if (v == "B") canopySky = 1; else if (v == "C") canopySky = 2;
                     canopySkyAll = v == "ABC";          // the autopilot shoots every frame with all three (Autopilot.Shot)
                 }
-            MakeStars(); Apply();
+            // (the stars are made even while another script owns the sky: it hands it back later, AlpineDirector)
+            MakeStars();
+            if (!external) Apply();
         }
 
         /// <summary>The sky seen under the lotus at the horizon / overhead, by canopySky (A, B, C); `open` is the open sky's.</summary>
@@ -112,6 +121,7 @@ namespace Lulu
             var r = go.GetComponent<ParticleSystemRenderer>();
             starMat = new Material(Mats.AdditiveBase) { mainTexture = Mats.Glow, name = "Stars" };
             if (starMat.HasProperty("_NearFade")) starMat.SetFloat("_NearFade", 0.01f);
+            if (starMat.HasProperty("_Intensity")) starMat.SetFloat("_Intensity", 0f);     // none until Apply says so
             r.sharedMaterial = starMat;
             r.maxParticleSize = 0.02f;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
@@ -142,6 +152,7 @@ namespace Lulu
 
         void Update()
         {
+            if (external) return;
             progress = Mathf.MoveTowards(progress, goal, Time.deltaTime * easeSpeed);
             Apply();
         }

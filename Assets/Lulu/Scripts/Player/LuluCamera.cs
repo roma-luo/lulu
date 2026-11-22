@@ -55,6 +55,15 @@ namespace Lulu
 
         [Tooltip("Extra pull back / up, e.g. the crest of the slope.")]
         public float extraDistance, extraHeight;
+
+        /// <summary>
+        /// A space may replace the default third-person pose with its own (chapter 1's alpine meadow, AlpineDirector:
+        /// the low camera of the approved Blender shots, which follows the ground). It is evaluated every frame in place
+        /// of the orbit pose, before the focus and the override are blended over it, so SetOverride / SetFocus /
+        /// extraDistance / extraHeight / yaw / pitch all still work on top of it. Null everywhere else: then nothing in
+        /// this camera's behaviour changes (the original code path below runs exactly as before).
+        /// </summary>
+        [System.NonSerialized] public Func<CamPose> basePoseOverride;
         public float shake;
 
         Func<CamPose> overrideFn;
@@ -180,6 +189,7 @@ namespace Lulu
                 camPos = pivotSmoothed + dir * collidedDist;
             }
             var pose = new CamPose(camPos, rot, profile.fov);
+            if (basePoseOverride != null) pose = basePoseOverride();     // (chapter 1 only; see basePoseOverride)
             BasePose = pose;
 
             focusW = Mathf.MoveTowards(focusW, focusTarget, dt * focusSpeed);

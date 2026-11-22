@@ -38,9 +38,13 @@ namespace Lulu
 
             if (start == Chapter.Title || start == Chapter.Wasteland)
             {
+                // black until the meadow has taken the picture over and the plants round the camera are in (else the
+                // first frames were Lulu on a bare grey-blue plain under the old sky, run alpine_full2 00_ch0)
+                PostFX.I.FadeToBlack(0f);
                 yield return G.streamer.WaitLoaded(SpaceStreamer.Wasteland);
                 var ch1 = FindAnyObjectByType<Chapter1Wasteland>();
                 ch1.SetupStart();
+                for (float t = 0f; t < 10f && !(AlpineDirector.Current != null && AlpineDirector.Current.Ready); t += Time.unscaledDeltaTime) yield return null;
                 if (start == Chapter.Title) yield return Title(ch1);
                 ch1.Begin();
                 yield break;
@@ -73,6 +77,7 @@ namespace Lulu
             var l = G.lulu.transform;
             G.cam.SetOverride(() => TitlePose(l.position), 0f);
             var wind = LuluAudio.Loop(Synth.WindLoop(false), null, 0.5f, Bus.World, false);
+            PostFX.I.FadeFromBlack(1.5f);                    // (the title comes up out of the black)
             GameUI.I.ShowTitle("LULU", 2f, -1f, 0f);
             yield return new WaitForSeconds(1f);
             while (!(LuluInput.AnyKeyDown)) yield return null;
@@ -88,7 +93,10 @@ namespace Lulu
         /// The title's view of the wasteland, given where Lulu stands. The epilogue's last shot ends on exactly this
         /// view, so the return to the title has no transition (M06).
         /// </summary>
-        public static CamPose TitlePose(Vector3 lulu) => CamPose.LookAt(lulu + new Vector3(6f, 1.2f, -9f), lulu + new Vector3(0, 6f, 40f), 50f);
+        /// (The alpine meadow, 2026-11-21: composed as its approved start shot, alpine_scene.json shots.cams.start: low,
+        /// 6.8 m behind him and 1.8 m to the left, looking a little up the meadow; he is small at the bottom, the
+        /// meadow, the snow peaks and the sky above him, LULU in the sky.)
+        public static CamPose TitlePose(Vector3 lulu) => CamPose.LookAt(lulu + new Vector3(-1.8f, 1.15f, -6.8f), lulu + new Vector3(-4.1f, 3.25f, 33.2f), 49.4f);
 
         static bool HasFlag(string name) => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), name) >= 0;
 

@@ -29,6 +29,7 @@ namespace Lulu
         LuluController controller;
         ParticleSystem dust;
         float crouchNow;
+        bool rigid;                      // the robot model can't crouch or sit: it stands on the floor instead (ArtSlots.luluRigid)
         static readonly Color metal = new Color(0.62f, 0.55f, 0.47f);
         static readonly Color cloth = new Color(0.55f, 0.36f, 0.25f);
         static readonly Color greyC = new Color(0.55f, 0.55f, 0.55f);
@@ -71,6 +72,9 @@ namespace Lulu
                 model.Fit(Height);                 // 1.1 m, feet on the ground (B01)
                 model.PinFeet(transform);
                 model.ikLeft = handL; model.ikRight = handR;
+                model.walkClipSpeed = slots.luluWalkSpeed;
+                model.runClipSpeed = slots.luluRunSpeed;
+                rigid = slots.luluRigid;
                 foreach (var rend in root.GetComponentsInChildren<Renderer>())
                     if (!rend.transform.IsChildOf(model.transform)) rend.enabled = false;
             }
@@ -108,7 +112,9 @@ namespace Lulu
             if (root == null) return;
             float dt = Time.deltaTime;
             crouchNow = Mathf.MoveTowards(crouchNow, sitting ? 1f : crouch, dt * 3f);
-            float sink = crouchNow * (sitting ? Mathf.Max(0f, 0.35f - seatHeight) : 0.25f);
+            // the rigid robot dips about a centimetre at most (its maker's measure) and never sinks to a seat
+            float sink = rigid ? (sitting ? 0f : crouchNow * 0.012f)
+                               : crouchNow * (sitting ? Mathf.Max(0f, 0.35f - seatHeight) : 0.25f);
             root.localPosition = new Vector3(0, -sink, 0);
             torso.localRotation = Quaternion.Euler(crouchNow * 18f, 0, 0);
 
@@ -147,7 +153,7 @@ namespace Lulu
                 if (controller == null) controller = GetComponent<LuluController>();
                 model.SetSurface(Color.Lerp(Color.white, new Color(0.7f, 0.7f, 0.7f), grey), e);
                 // the hand targets sink with the root; the model's own pose does its crouching
-                model.SetLift(sink + (sitting ? seatHeight * crouchNow : 0f));
+                model.SetLift(sink + (sitting && !rigid ? seatHeight * crouchNow : 0f));
                 model.footWeight = sitting ? 0f : crouchNow;
                 model.handWeight = Mathf.MoveTowards(model.handWeight, pose == HandPose.Down ? 0f : 1f, dt * 4f);
                 model.SetAnim(controller != null ? controller.Velocity.magnitude : 0f, crouchNow, sitting);

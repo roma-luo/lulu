@@ -299,5 +299,76 @@ namespace Lulu.Tests
             try { Assert.AreEqual(CalResult.Running, Play(new MethodCloseTune(), Ctx(CalSpecial.Summit, host), 30f, () => new Vector2(3f, 3f))); }
             finally { Object.DestroyImmediate(host); }
         }
+
+        // ------------------------------------------------------------------ chapter 1, the alpine meadow (草甸, 2026-11-21)
+
+        [Test]
+        public void Meadow_Route_IsMonotonicAndProjectsBack()
+        {
+            var r = AlpineRoute.Main;
+            Assert.IsNotNull(r, "Resources/Alpine/alpine_scene.json has a route");
+            Assert.Greater(r.Length, 300f, "about 400 m from the start to the cliff tip");
+            for (int i = 1; i < r.s.Length; i++)
+            {
+                Assert.Greater(r.s[i], r.s[i - 1], $"s grows (point {i})");
+                Assert.GreaterOrEqual(r.p[i].z, r.p[i - 1].z - 0.01f, $"z never goes back (point {i}): the sea of flowers and the guide go by it");
+            }
+            // a point the route passes through projects back to itself, both sides
+            foreach (float s in new[] { 12f, 45f, 150f, 300f, r.Length - 4f })
+                foreach (float side in new[] { -5f, 0f, 5f })
+                {
+                    float got = r.Project(r.At(s, side), out float gotSide);
+                    Assert.AreEqual(s, got, 1.0f, $"s at s {s} side {side}");
+                    Assert.AreEqual(side, gotSide, 0.5f, $"side at s {s} side {side}");
+                }
+        }
+
+        [Test]
+        public void Meadow_Ch1Events_AreInsideTheWalkableMeadow()
+        {
+            var r = AlpineRoute.Main;
+            var t = new Ch1Params();
+            void Inside(string what, float s, float side, float margin = 0f)
+            {
+                Assert.That(s >= 0f && s <= r.Length, $"{what}: s {s} on the route");
+                Assert.Less(Mathf.Abs(side) + margin, r.HalfWidthAt(s), $"{what}: side {side} (+{margin}) inside the half width {r.HalfWidthAt(s):0.0} at s {s}");
+            }
+            Inside("start", t.startS, 0f);
+            Inside("hum", t.humS, t.humSide);
+            Inside("orange", t.orangeS, t.orangeSide);
+            Inside("gully", t.gullyS, t.gullySide, t.gullyWidth * 0.5f);
+            Inside("seed pod", t.shrubS, t.shrubSide);
+            Inside("cracking stone", t.stoneS, t.stoneSide);
+            Inside("crest", t.crestS, 0f);
+            Assert.Less(t.startS, t.humS, "the hum is ahead of the start");
+            Assert.Less(t.humS, t.crestS, "the crest comes after the first sounds");
+            Assert.Less(t.crestS, r.Length - t.endBefore, "the title before the end zone");
+            // the fluff ball's way, from anywhere he can stand on the first half of the route, stays inside the meadow
+            for (float s = 40f; s < 250f; s += 10f)
+                foreach (var o in Ch1Params.FluffPath)
+                {
+                    float at = s + o.y;
+                    float h = Mathf.Max(0f, r.HalfWidthAt(at) - t.fluffMargin);
+                    Assert.Less(Mathf.Clamp(o.x, -h, h), r.HalfWidthAt(at), $"fluff ball at s {at}");
+                }
+        }
+
+        [Test]
+        public void Meadow_FlowerSea_RangeIsValid()
+        {
+            var r = AlpineRoute.Main;
+            var go = new GameObject("bloom-test");
+            try
+            {
+                var b = go.AddComponent<AlpineBloom>();
+                Assert.Less(b.seaS.x, b.seaS.y, "the sea opens from its start to its end");
+                Assert.Greater(b.seaS.x, new Ch1Params().humS, "the meadow round the first sounds is still closed");
+                Assert.Less(b.seaS.y, r.Length, "the sea is open before the cliff");
+                Assert.Less(r.PointAt(b.seaS.x).z, r.PointAt(b.seaS.y).z, "as world z (the shader's test), the sea's start comes before its end");
+                Assert.That(b.radiusStart > 0f && b.radiusEnd >= b.radiusStart, "the brush only grows");
+                Assert.Greater(b.openTime, 0f);
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
     }
 }

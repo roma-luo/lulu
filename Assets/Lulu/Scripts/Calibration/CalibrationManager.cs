@@ -127,8 +127,12 @@ namespace Lulu
             SessionStarted?.Invoke(s);
         }
 
+        /// <summary>A chapter's own framing of the close-up (chapter 1, the alpine meadow, sets it; null = the usual one).</summary>
+        public static System.Func<CamPose?> FocusPoseOverride;
+
         CamPose FocusPose()
         {
+            if (FocusPoseOverride != null) { var o = FocusPoseOverride(); if (o.HasValue) return o.Value; }
             var b = lulu.body;
             Vector3 palm = b.PalmPoint;
             Transform t = lulu.transform;

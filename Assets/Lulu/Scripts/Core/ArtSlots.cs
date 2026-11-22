@@ -19,6 +19,13 @@ namespace Lulu
         [Tooltip("char_xiaohe_vN: for the three memories (scaled to 6, 8, 10 years old)")]
         public GameObject xiaohe;
         public RuntimeAnimatorController luluAnimator;
+        [Tooltip("The robot Lulu (v03 on) is rigid metal: no bending the spine, thigh forward ≤ 28°, knee ≤ 40°, " +
+                 "so it cannot crouch or sit (its maker's notes). The body then stands where it would crouch or sit.")]
+        public bool luluRigid;
+        [Tooltip("Ground speed (m/s at 1.1 m tall) at which Lulu's walk clip plays at rate 1 without the feet sliding")]
+        public float luluWalkSpeed = 1.2f;
+        [Tooltip("Ground speed (m/s at 1.1 m tall) at which Lulu's run clip plays at rate 1; 0 = no run clip, the walk speeds up")]
+        public float luluRunSpeed;
 
         static ArtSlots cached;
         static bool looked;
@@ -189,11 +196,15 @@ namespace Lulu
             }
         }
 
+        /// <summary>The speeds at which the walk and run clips play at rate 1 (ArtSlots); the rate follows the real speed so the feet don't slide.</summary>
+        public float walkClipSpeed = 1.2f, runClipSpeed;
+
         public void SetAnim(float speed, float crouch, bool sit)
         {
             if (animator == null || animator.runtimeAnimatorController == null) return;
             animator.SetFloat("Speed", speed);
-            animator.SetFloat("WalkRate", Mathf.Clamp(speed / 1.2f, 0.5f, 2.5f));
+            animator.SetFloat("WalkRate", Mathf.Clamp(speed / Mathf.Max(0.1f, walkClipSpeed), 0.5f, 2.5f));
+            if (runClipSpeed > 0f) animator.SetFloat("RunRate", Mathf.Clamp(speed / runClipSpeed, 0.5f, 2f));
             animator.SetFloat("Crouch", crouch);
             animator.SetBool("Sit", sit);
         }

@@ -84,21 +84,156 @@ namespace Lulu.EditorTools
                 slots = ScriptableObject.CreateInstance<ArtSlots>();
                 AssetDatabase.CreateAsset(slots, SlotsPath);
             }
-            slots.lulu = Newest("char_lulu");
+            slots.lulu = Newest("char_lulu", out int luluV);
             slots.dog = Newest("char_dog");
             slots.robot = Newest("char_robot");
             slots.xiaohe = Newest("char_xiaohe");
-            slots.luluAnimator = Controller(slots.lulu);
+            // v03 on is the robot Lulu (2026-11-20, Lulu_Locomotion_Game_v2 from its maker): rigid metal parts,
+            // in-place walk and run made for the game speeds 1.6 and 3.8 m/s at 1.1 m tall
+            slots.luluRigid = slots.lulu != null && luluV >= 3;
+            slots.luluWalkSpeed = slots.luluRigid ? 1.6f : 1.2f;
+            slots.luluRunSpeed = slots.luluRigid ? 3.8f : 0f;
+            slots.luluAnimator = Controller(slots.lulu, slots.luluRigid);
+            if (slots.lulu != null) slots.lulu = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GetAssetPath(slots.lulu));
             EditorUtility.SetDirty(slots);
             AssetDatabase.SaveAssets();
             Debug.Log($"[Lulu] art slots: lulu={Name(slots.lulu)} dog={Name(slots.dog)} robot={Name(slots.robot)} xiaohe={Name(slots.xiaohe)}");
+            ReportLulu(slots);
+        }
+
+        /// <summary>One line on what Lulu was imported as, so a batchmode run can be checked from its log.</summary>
+        static void ReportLulu(ArtSlots slots)
+        {
+            if (slots.lulu == null) return;
+            string path = AssetDatabase.GetAssetPath(slots.lulu);
+            var mi = AssetImporter.GetAtPath(path) as ModelImporter;
+            var avatar = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Avatar>().FirstOrDefault();
+            string clips = mi == null ? "-" : string.Join(", ", (mi.clipAnimations.Length > 0 ? mi.clipAnimations : mi.defaultClipAnimations)
+                .Select(c => $"{c.name}(loop={c.loopTime})"));
+            var hd = mi != null ? mi.humanDescription : default;
+            Debug.Log($"[Lulu] lulu rig: {path} type={mi?.animationType} human={avatar != null && avatar.isHuman} valid={avatar != null && avatar.isValid} " +
+                      $"bones mapped={hd.human?.Length ?? 0} armStretch={hd.armStretch} legStretch={hd.legStretch} feetSpacing={hd.feetSpacing} " +
+                      $"compression={mi?.animationCompression} clips=[{clips}] rigid={slots.luluRigid} walk={slots.luluWalkSpeed} run={slots.luluRunSpeed}");
+            string maps = string.Join(", ", slots.lulu.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials)
+                .Where(m => m != null).Select(m => $"{m.name}:{m.shader.name}:" +
+                    (m.HasProperty("_BaseMap") && m.GetTexture("_BaseMap") != null ? AssetDatabase.GetAssetPath(m.GetTexture("_BaseMap")) : "no map")));
+            Debug.Log($"[Lulu] lulu materials: [{maps}]");
+            string takes = mi == null ? "-" : string.Join(", ", mi.importedTakeInfos.Select(t => $"{t.name}({t.startTime:0.###}-{t.stopTime:0.###}s)"));
+            string subClips = string.Join(", ", AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().Select(c => $"{c.name}({c.length:0.###}s,human={c.humanMotion})"));
+            Debug.Log($"[Lulu] lulu takes in file: [{takes}] clips imported: [{subClips}] controller states: " +
+                      string.Join(", ", ((AnimatorController)slots.luluAnimator)?.layers[0].stateMachine.states.Select(s => $"{s.state.name}={(s.state.motion != null ? s.state.motion.name : "none")}") ?? new string[0]));
+        }
+
+        /// <summary>
+        /// The robot Lulu's import settings, from its maker's notes: Humanoid with no limb stretch and no feet spacing
+        /// (the metal parts would pull apart under IK), animation compression off (it brings back jitter they removed),
+        /// both clips looping in place with the root baked on the original pose. Only reimports when something differs.
+        /// </summary>
+        static void ConfigureRigid(string path)
+        {
+            var mi = AssetImporter.GetAtPath(path) as ModelImporter;
+            if (mi == null || mi.animationType != ModelImporterAnimationType.Human) return;
+            bool changed = false;
+
+            // Unity's automatic mapping misses mixamorig:LeftFoot on this rig ("Required human bone 'LeftFoot' not
+            // found", 2026-11-20), so the mapping is written out by the Mixamo names, with the file's own rest pose
+            var hd = mi.humanDescription;
+            var want = MixamoHumanBones();
+            bool mapped = hd.human != null && hd.human.Length == want.Length &&
+                          want.All(w => hd.human.Any(h => h.humanName == w.humanName && h.boneName == w.boneName));
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            var rest = model == null ? null : model.GetComponentsInChildren<Transform>(true).Select(t => new SkeletonBone
+            {
+                name = t.name, position = t.localPosition, rotation = t.localRotation, scale = t.localScale
+            }).ToArray();
+            // the rest pose must be the file's own: when the file is replaced, the one stored in the .meta is stale
+            bool sameRest = rest != null && hd.skeleton != null && hd.skeleton.Length == rest.Length &&
+                            hd.skeleton.Zip(rest, (s, r) => s.name == r.name && (s.position - r.position).sqrMagnitude < 1e-10f &&
+                                                           Quaternion.Angle(s.rotation, r.rotation) < 0.01f &&
+                                                           (s.scale - r.scale).sqrMagnitude < 1e-10f).All(x => x);
+            if ((!mapped || !sameRest) && rest != null)
+            {
+                hd.human = want;
+                hd.skeleton = rest;
+                changed = true;
+            }
+            if (hd.armStretch != 0f || hd.legStretch != 0f || hd.feetSpacing != 0f || hd.hasTranslationDoF) changed = true;
+            hd.armStretch = 0f; hd.legStretch = 0f; hd.feetSpacing = 0f; hd.hasTranslationDoF = false;
+            if (changed) mi.humanDescription = hd;
+
+            if (mi.animationCompression != ModelImporterAnimationCompression.Off)
+            {
+                mi.animationCompression = ModelImporterAnimationCompression.Off;
+                changed = true;
+            }
+            if (changed)
+            {
+                mi.SaveAndReimport();
+                Debug.Log("[Lulu] robot Lulu rig settings applied: " + path);
+                changed = false;
+            }
+
+            // the clips only appear once the avatar is valid, so they are set after the rig
+            var clips = mi.clipAnimations.Length > 0 ? mi.clipAnimations : mi.defaultClipAnimations;
+            bool clipsChanged = mi.clipAnimations.Length == 0 && clips.Length > 0;
+            foreach (var c in clips)
+            {
+                // Blender writes the takes as "Armature|Lulu_Walk": the clip is called Lulu_Walk
+                string shortName = c.name.Split('|').FirstOrDefault(s => s.StartsWith("Lulu_")) ?? c.name;
+                if (c.name != shortName) { c.name = shortName; clipsChanged = true; }
+                bool ok = c.loopTime && c.lockRootRotation && c.keepOriginalOrientation && c.lockRootHeightY && c.keepOriginalPositionY
+                          && !c.heightFromFeet && c.lockRootPositionXZ && c.keepOriginalPositionXZ;
+                if (ok) continue;
+                c.loopTime = true;
+                c.lockRootRotation = true; c.keepOriginalOrientation = true;
+                c.lockRootHeightY = true; c.keepOriginalPositionY = true; c.heightFromFeet = false;
+                c.lockRootPositionXZ = true; c.keepOriginalPositionXZ = true;
+                clipsChanged = true;
+            }
+            if (clipsChanged) { mi.clipAnimations = clips; changed = true; }
+
+            if (changed)
+            {
+                mi.SaveAndReimport();
+                Debug.Log("[Lulu] robot Lulu clip settings applied: " + path);
+            }
+        }
+
+        /// <summary>Unity's human bones by the Mixamo rig's names (mixamorig:Hips …), fingers included, default limits.</summary>
+        static HumanBone[] MixamoHumanBones()
+        {
+            var map = new System.Collections.Generic.Dictionary<string, string>
+            {
+                { "Hips", "Hips" }, { "Spine", "Spine" }, { "Chest", "Spine1" }, { "UpperChest", "Spine2" },
+                { "Neck", "Neck" }, { "Head", "Head" },
+            };
+            foreach (var side in new[] { "Left", "Right" })
+            {
+                map[side + "UpperLeg"] = side + "UpLeg"; map[side + "LowerLeg"] = side + "Leg";
+                map[side + "Foot"] = side + "Foot"; map[side + "Toes"] = side + "ToeBase";
+                map[side + "Shoulder"] = side + "Shoulder"; map[side + "UpperArm"] = side + "Arm";
+                map[side + "LowerArm"] = side + "ForeArm"; map[side + "Hand"] = side + "Hand";
+                foreach (var (finger, mixamo) in new[] { ("Thumb", "Thumb"), ("Index", "Index"), ("Middle", "Middle"), ("Ring", "Ring"), ("Little", "Pinky") })
+                {
+                    map[$"{side} {finger} Proximal"] = $"{side}Hand{mixamo}1";
+                    map[$"{side} {finger} Intermediate"] = $"{side}Hand{mixamo}2";
+                    map[$"{side} {finger} Distal"] = $"{side}Hand{mixamo}3";
+                }
+            }
+            return map.Select(kv => new HumanBone
+            {
+                humanName = kv.Key, boneName = "mixamorig:" + kv.Value, limit = new HumanLimit { useDefaultValues = true }
+            }).ToArray();
         }
 
         static string Name(Object o) => o != null ? o.name : "greybox";
 
         /// <summary>The highest _vN of a category (FBX, prefab or .blend).</summary>
-        static GameObject Newest(string prefix)
+        static GameObject Newest(string prefix) => Newest(prefix, out _);
+
+        static GameObject Newest(string prefix, out int version)
         {
+            version = -1;
             if (!AssetDatabase.IsValidFolder(Incoming)) return null;
             var rx = new Regex(@"^" + prefix + @"(_[a-z0-9]+)*?_v(\d+)$", RegexOptions.IgnoreCase);
             GameObject best = null; int bestV = -1;
@@ -110,6 +245,7 @@ namespace Lulu.EditorTools
                 int v = int.Parse(m.Groups[2].Value);
                 if (v > bestV) { bestV = v; best = AssetDatabase.LoadAssetAtPath<GameObject>(path); }
             }
+            version = bestV;
             return best;
         }
 
@@ -118,15 +254,20 @@ namespace Lulu.EditorTools
         /// the body sets. The walk is the first clip in his FBX; stand, crouch and sit are poses made here from his
         /// bind pose (a humanoid in an empty state collapses to the ground) until Eva's clips replace them.
         /// </summary>
-        static RuntimeAnimatorController Controller(GameObject lulu)
+        static RuntimeAnimatorController Controller(GameObject lulu, bool rigid)
         {
             GB.Dir("Assets/Lulu/Animation");
             string path = lulu != null ? AssetDatabase.GetAssetPath(lulu) : null;
-            if (path != null) LoopFirstClip(path);
+            if (path != null)
+            {
+                if (rigid) ConfigureRigid(path); else LoopFirstClip(path);
+                lulu = AssetDatabase.LoadAssetAtPath<GameObject>(path);   // reimported above
+            }
             AssetDatabase.DeleteAsset(ControllerPath);
             var c = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
             c.AddParameter("Speed", AnimatorControllerParameterType.Float);
             c.AddParameter("WalkRate", AnimatorControllerParameterType.Float);
+            c.AddParameter("RunRate", AnimatorControllerParameterType.Float);
             c.AddParameter("Crouch", AnimatorControllerParameterType.Float);
             c.AddParameter("Sit", AnimatorControllerParameterType.Bool);
             var layers = c.layers;
@@ -134,12 +275,22 @@ namespace Lulu.EditorTools
             c.layers = layers;
             var sm = c.layers[0].stateMachine;
 
-            AnimationClip idleClip = null, crouchClip = null, sitClip = null, walkClip = null;
+            AnimationClip idleClip = null, crouchClip = null, sitClip = null, walkClip = null, runClip = null;
             if (path != null)
             {
-                walkClip = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().FirstOrDefault(x => !x.name.StartsWith("__preview"));
+                var all = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().Where(x => !x.name.StartsWith("__preview")).ToList();
+                walkClip = all.FirstOrDefault(x => x.name == "Lulu_Walk") ?? all.FirstOrDefault();
+                runClip = all.FirstOrDefault(x => x.name == "Lulu_Run");
                 var avatar = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Avatar>().FirstOrDefault();
-                if (avatar != null && avatar.isValid && avatar.isHuman)
+                if (avatar != null && avatar.isValid && avatar.isHuman && rigid)
+                {
+                    // the robot can't bend its spine, and its legs only dip about a centimetre: until its maker sends
+                    // crouch and sit poses, both are the standing pose (LuluBody keeps it on the floor)
+                    idleClip = Pose(lulu, avatar, "lulu_idle", (m, set) => { }, 1f, true);
+                    crouchClip = idleClip;
+                    sitClip = idleClip;
+                }
+                else if (avatar != null && avatar.isValid && avatar.isHuman)
                 {
                     idleClip = Pose(lulu, avatar, "lulu_idle", (m, set) => { }, 1f, true);
                     crouchClip = Pose(lulu, avatar, "lulu_crouch", (m, set) =>
@@ -177,6 +328,22 @@ namespace Lulu.EditorTools
             toWalk.AddCondition(AnimatorConditionMode.Greater, 0.1f, "Speed");
             var toStand = walk.AddTransition(stand); toStand.hasExitTime = false; toStand.duration = 0.2f;
             toStand.AddCondition(AnimatorConditionMode.Less, 0.1f, "Speed");
+            if (runClip != null)
+            {
+                // the jog: above halfway between the walk and run speeds (2.7 m/s for 1.6 and 3.8), back below 2.5
+                var run = sm.AddState("Run");
+                run.motion = runClip;
+                run.speedParameterActive = true;
+                run.speedParameter = "RunRate";
+                var toRun = walk.AddTransition(run); toRun.hasExitTime = false; toRun.duration = 0.2f;
+                toRun.AddCondition(AnimatorConditionMode.Greater, 2.7f, "Speed");
+                var runToWalk = run.AddTransition(walk); runToWalk.hasExitTime = false; runToWalk.duration = 0.25f;
+                runToWalk.AddCondition(AnimatorConditionMode.Less, 2.5f, "Speed");
+                var standToRun = stand.AddTransition(run); standToRun.hasExitTime = false; standToRun.duration = 0.15f;
+                standToRun.AddCondition(AnimatorConditionMode.Greater, 2.7f, "Speed");
+                var runToStand = run.AddTransition(stand); runToStand.hasExitTime = false; runToStand.duration = 0.2f;
+                runToStand.AddCondition(AnimatorConditionMode.Less, 0.1f, "Speed");
+            }
             var toSit = sm.AddAnyStateTransition(sit); toSit.hasExitTime = false; toSit.duration = 0.35f; toSit.canTransitionToSelf = false;
             toSit.AddCondition(AnimatorConditionMode.If, 0f, "Sit");
             var fromSit = sit.AddTransition(stand); fromSit.hasExitTime = false; fromSit.duration = 0.35f;
