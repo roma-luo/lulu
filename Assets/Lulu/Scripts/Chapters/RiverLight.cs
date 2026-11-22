@@ -83,6 +83,29 @@ namespace Lulu
             ("shadow.pad", new[] { 0f }, "the pads cast"),
             ("shadow.stems", new[] { 0f }, "the leaves' stems cast"), ("shadow.heads", new[] { 0f }, "flowers, buds, seed heads and their stems cast"),
             ("shadow.distance", new[] { 90f }, "URP shadow distance in m while on the river (0 = leave the project's)"),
+            // (2nd pass, Roma: the light does not match the Blender picture) soft shadows: a disc of taps across the sun's direction
+            ("shadow.soft", new[] { 0.04f }, "penumbra radius (m) right at the leaf that throws it"),
+            ("shadow.soft_k", new[] { 0.12f }, "+ m of radius per m the leaf over the point is above it (from the darks' map): the roof's shadow on the water is wide and soft"),
+            ("shadow.soft_max", new[] { 0.6f }, "the most the radius can be (m)"),
+            ("shadow.taps", new[] { 8f }, "lookups per pixel (1 = the hard one-tap shadow of the first pass; up to 16)"),
+            // a soft turn from lit to unlit, and the normals pulled to one per sheet (one soft gradient per leaf)
+            ("leaf.wrap", new[] { 0.5f }, "how far the light reaches round past the edge of the lit side (0 = Lambert: a hard terminator)"),
+            ("leaf.flatten", new[] { 0.35f }, "the leaf's normals pulled this far to its own mean normal (0 = the mesh's; 1 = one flat light per leaf)"),
+            ("stem.wrap", new[] { 0.4f }, "as leaf.wrap, for stems, grass, cattails"),
+            ("flower.wrap", new[] { 0.6f }, "as leaf.wrap, for petals"),
+            ("flower.flatten", new[] { 0.6f }, "petals' normals pulled to the head's up"),
+            ("flower.key_soft", new[] { 0.4f }, "how softly the petals' three painted key colours (inner cream, outer coral, heart) blend into each other (0 = hard blocks, as the flat paint)"),
+            ("bank.wrap", new[] { 0.2f }, "as leaf.wrap, for the bank and seed heads"),
+            ("leaf.face_soft", new[] { 0.3f }, "band (cos of the angle to the eye) over which a leaf turning its other side to the eye changes light softly (0 = a hard switch per triangle)"),
+            ("stem.face_soft", new[] { 0.3f }, "as leaf.face_soft, for stems, grass, cattails"),
+            ("flower.face_soft", new[] { 0.4f }, "as leaf.face_soft, for petals (a curled petal tip was a stair-stepped dark patch)"),
+            // the dark under the roof: deepening with depth, and the light bounced into it
+            ("sky.cover_depth", new[] { 0.4f }, "m under the roof for ~63 % of sky.cover (the dark deepens towards the stems and the bank; 0 = all at once as in the first pass)"),
+            ("bounce.leaf", new[] { 0.70f, 0.90f, 0.35f }, "sRGB, the lit leaves' light bounced down under the roof"),
+            ("bounce.leaf_k", new[] { 0.15f }, "its strength (x how far under the roof)"),
+            ("bounce.water", new[] { 0.30f, 0.62f, 0.58f }, "sRGB, the water's light bounced up onto what is near it"),
+            ("bounce.water_k", new[] { 0.15f }, "its strength"),
+            ("bounce.water_height", new[] { 1.5f }, "m over the water over which it fades (~63 %)"),
             // thin sheets (cycles_kit.thin(): diffuse + translucent; a share of the light passes on shadow rays, tinted)
             ("leaf.trans", new[] { 0.72f }, "LEAF_TRANS: share of the light through a leaf against what it reflects"),
             ("leaf.mix", new[] { 0.35f }, "STREAM LEAF_TRANS_MIX: how far the light through goes from the leaf's colour to leaf.tint"),
@@ -114,6 +137,12 @@ namespace Lulu
             ("water.shadow", new[] { 0.55f }, "the painted water's brightness in a leaf's full shadow"),
             ("water.cover", new[] { 0.8f }, "... under the roof"),
             ("water.tint", new[] { 1f, 1f, 1f }, "sRGB, x the painted water in real light"),
+            ("water.grain", new[] { 0.1f }, "the flat water's white grain in real light (x its own; 1 = as the flat paint)"),
+            ("water.refl", new[] { 1f }, "the reflection of the leaves and flowers in real light (x its own)"),
+            ("water.deep", new[] { 0.12f, 0.42f, 0.40f }, "sRGB, the deep still blue-green the water's own colour goes to (under the reflection)"),
+            ("water.deep_k", new[] { 0.5f }, "how far (0 = the flat paint's milky turquoise)"),
+            ("water.shadow_soft", new[] { 1.0f }, "x the shadow's penumbra on the water"),
+            ("water.shadow_k", new[] { 0.85f }, "how much of a leaf's shadow lies on the water (0 none .. 1)"),
             // the boat and the crew (Lulu/Toon: _Hero = share of own colour unlit)
             ("boat.own", new[] { 0.4f }, "BOAT_OWN: the boat's (and oars') own colour unlit"),
             ("lulu.own", new[] { 0f }, "Lulu's"), ("dog.own", new[] { 0f }, "the dog's"),
@@ -304,7 +333,11 @@ namespace Lulu
             FlowerPassId = Shader.PropertyToID("_RiverFlowerPassTint"), VeinsId = Shader.PropertyToID("_RiverVeins"), OwnId = Shader.PropertyToID("_RiverOwn"),
             SolidAId = Shader.PropertyToID("_RiverSolidA"), WaterAId = Shader.PropertyToID("_RiverWaterA"), WaterMurkId = Shader.PropertyToID("_RiverWaterMurk"),
             WaterTintId = Shader.PropertyToID("_RiverWaterTint"), ShadeId = Shader.PropertyToID("_LuluShadeColor"),
-            RadiusId = Shader.PropertyToID("_LuluPainterlyRadius");
+            RadiusId = Shader.PropertyToID("_LuluPainterlyRadius"),
+            ShadowSoftId = Shader.PropertyToID("_RiverShadowSoft"), WrapId = Shader.PropertyToID("_RiverWrap"), FlattenId = Shader.PropertyToID("_RiverFlatten"),
+            SkyDepthId = Shader.PropertyToID("_RiverSkyDepth"), BounceLeafId = Shader.PropertyToID("_RiverBounceLeaf"),
+            BounceWaterId = Shader.PropertyToID("_RiverBounceWater"), BounceBId = Shader.PropertyToID("_RiverBounceB"),
+            WaterBId = Shader.PropertyToID("_RiverWaterB"), WaterDeepId = Shader.PropertyToID("_RiverWaterDeep"), KeySoftId = Shader.PropertyToID("_RiverFlowerKeySoft"), FaceSoftId = Shader.PropertyToID("_RiverFaceSoft");
 
         static Vector4 V(Color c, float w = 0f) => new Vector4(c.r, c.g, c.b, w);
 
@@ -356,7 +389,18 @@ namespace Lulu
             Shader.SetGlobalVector(VeinsId, new Vector4(F("leaf.veins"), F("leaf.vein_dark"), F("leaf.vein_width"), 0f));
             Shader.SetGlobalVector(OwnId, new Vector4(F("leaf.own"), F("stem.own"), F("flower.own"), F("bank.own")));
             Shader.SetGlobalVector(SolidAId, new Vector4(F("bank.albedo_k"), F("seed.albedo_k"), 0f, 0f));
-            Shader.SetGlobalVector(WaterAId, new Vector4(F("water.matte"), F("water.shadow"), F("water.cover"), 0f));
+            Shader.SetGlobalVector(WaterAId, new Vector4(F("water.matte"), F("water.shadow"), F("water.cover"), F("water.shadow_soft")));
+            Shader.SetGlobalVector(WaterBId, new Vector4(F("water.grain"), F("water.refl"), F("water.deep_k"), F("water.shadow_k")));
+            Shader.SetGlobalVector(WaterDeepId, V(Lin("water.deep")));
+            Shader.SetGlobalVector(ShadowSoftId, new Vector4(F("shadow.soft"), F("shadow.soft_k"), Mathf.Clamp(F("shadow.taps"), 1f, 16f), F("shadow.soft_max")));
+            Shader.SetGlobalVector(WrapId, new Vector4(F("leaf.wrap"), F("stem.wrap"), F("flower.wrap"), F("bank.wrap")));
+            Shader.SetGlobalVector(FlattenId, new Vector4(F("leaf.flatten"), F("flower.flatten"), 0f, 0f));
+            Shader.SetGlobalVector(SkyDepthId, new Vector4(F("sky.cover_depth"), 0f, 0f, 0f));
+            Shader.SetGlobalVector(BounceLeafId, V(Lin("bounce.leaf") * F("bounce.leaf_k")));
+            Shader.SetGlobalVector(BounceWaterId, V(Lin("bounce.water") * F("bounce.water_k")));
+            Shader.SetGlobalVector(BounceBId, new Vector4(F("bounce.water_height"), 0f, 0f, 0f));
+            Shader.SetGlobalVector(KeySoftId, new Vector4(F("flower.key_soft"), 0f, 0f, 0f));
+            Shader.SetGlobalVector(FaceSoftId, new Vector4(F("leaf.face_soft"), F("stem.face_soft"), F("flower.face_soft"), 0f));
             Shader.SetGlobalVector(WaterMurkId, V(Lin("water.murk")));
             Shader.SetGlobalVector(WaterTintId, V(Lin("water.tint")));
 

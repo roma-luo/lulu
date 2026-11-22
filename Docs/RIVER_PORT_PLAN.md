@@ -617,3 +617,54 @@ Roma 说可以进 Unity。这一节是 U1：把游戏里的溪流换成这套光
 - 帧率（河段平均）：改之前的包 169；新包平涂 154；新包真光 149（river1）/ 150（river3）。真光最差一帧 river1 297 ms（第一次进河，新变体编译或避让换布局，没查），river3 76 ms。
 - 看图发现、留给调的：水在叶影里压得比浮叶轻（浮叶整片深绿，水只暗一点）；花偏奶白、逆光时一片瓣发红，不够珊瑚粉；码头高草逆光是很亮的柠檬绿；
   开阔段水偏薄荷白。
+
+### 11.6 第二趟：光影的质地（2026-11-22）
+
+Roma 看了第一趟：「整体的光影感觉跟 blender 你给我看的对不上」。结构不变，改质地。逐条查到的原因和做法：
+
+1. **影子是硬剪影**。工程没开 URP 软阴影（`m_SoftShadowsSupported: 0`），每个像素查一次阴影图，边缘是阴影图的像素边。没去动 URP 资产（开软阴影要
+   重编所有着色器的变体，而且是全片的开关）：在 `LRShadow` 里自己做软阴影：垂直于太阳方向的圆盘上取 `shadow.taps` 个点（Vogel 螺旋，每个点按世界坐标的哈希转一下，
+   颗粒被厚涂滤镜化开），半径 = `shadow.soft` + `shadow.soft_k` × 这一点上方叶面有多高（取自 §9 暗图），上限 `shadow.soft_max`：贴着浮叶的叶子投的影子清楚，
+   4 米高的叶顶投到水上的影子又宽又软。水上的影子半径再乘 `water.shadow_soft`，深浅乘 `water.shadow_k`。阴影查找自己写（`LRShadowTap`，等于 URP 的硬查找），
+   因为在循环里调 URP 的 `MainLightRealtimeShadow` 会报除零的 shader warning。对别的章节没有影响（URP 资产和 Boot 都没动）。Lulu、船、小狗（`Lulu/Toon`）收的还是 URP 的硬影子。
+2. **一片叶子被切成几块明暗分明的面**。叶子 FBX 是平滑法线（`export_river_assets.py` `use_smooth = True`，导入设置是读文件里的法线），不是硬法线。原因有三个，
+   都在着色器里：
+   - 硬阴影落在叶子上（第 1 条）；
+   - 第一趟最后加的「法线转向眼睛那一面」（`LRFaceEye`，后来改成按三角形面判断的 `LRSheetNormal`）：弯的叶子、卷的花瓣把背面转向眼睛的地方，一个三角形一个三角形地
+     在「受光面的光」和「透射的光」之间跳，成了一条锯齿状的硬边（花瓣尖上最明显：阴影全关掉以后照样有，`run_20261122_river11`）；
+   - 受光到背光是 Lambert，过渡窄。
+   做法：`LRThinSoft`：不再把法线翻向眼睛，「看见法线这一面」和「看见另一面」的光各算一次（同两项，互换），按平滑法线对眼睛的朝向在 `*.face_soft` 宽的带里混合；
+   受光和透射都用 wrap（`*.wrap`，half-lambert 式的柔过渡）；叶子的法线往自己的平均朝向拉 `leaf.flatten`（花瓣往花头的上方拉 `flower.flatten`）。没改 FBX 和 Prefab。
+   叶子画出来的晕染色块（`WASH_HARD` 0.05）本来就是硬边，那是平涂版的画法，属于 albedo，没动。
+3. **叶顶下要么全亮要么全暗**。天光遮挡原来过了 margin 就是满的。现在按「上方叶面高出多少」连续加深（`sky.cover_depth` 米到约 63%），越往下、越靠茎和岸越暗；
+   加两项便宜的反弹光（`LRAmbient`）：叶顶下来自上方亮叶的黄绿（`bounce.leaf` × 遮挡程度，朝上的面多），水面附近来自水的青绿（`bounce.water`，按离水面高度
+   `bounce.water_height` 衰减，朝下的面多）。
+4. **水**：真光里颗粒乘 `water.grain`（默认 0.1），倒影乘 `water.refl`，水自己的颜色在倒影之下往深青绿 `water.deep` 拉 `water.deep_k`，叶影的深浅 `water.shadow_k`、软硬 `water.shadow_soft`。倒影保留。
+5. **空气**：查过，所有河的着色器都走 `LRFinish` 或同样的规则：叶（含浮叶、枯叶，`Lulu/Leaf`）、茎、草、香蒲、花、花苞、莲蓬、码头高草、金鱼（`Lulu/Flat`，`_LitKind` 0 也走）、
+   涟漪和尾迹（`Lulu/Ripple`）、水和岸（只在 `_Painted` 的部分；码头小池以外的水和岸都是 `_Painted`）。**没有走的**：`Lulu/Toon` 的东西（船、Lulu、小狗、花园段的柏树
+   `plant_cypress`、岸上的 `env_rock`），它们只吃旧的 `_LuluAerial`，开阔段远处的柏树会显得实；不在这一趟的范围（Toon 不动）。
+6. **花瓣一瓣亮一瓣暗、有条纹**：主要是第 2 条的面翻转（锯齿边）。另一个原因是花的顶点色按三个键色「最近的赢」重映射，奶白和珊瑚之间是硬边：真光里改成按距离软混合（`flower.key_soft`）。
+   花的网格本身是低面数的平面瓣，瓣和瓣之间的明暗差还在（软了）。
+
+**新增参数**（`RiverLight.cs` 的 `Defaults` 和 `Tools/river/river_tune.json` 都有）：
+
+| 名字 | 默认 | 管什么 |
+| --- | --- | --- |
+| `shadow.soft` / `shadow.soft_k` / `shadow.soft_max` / `shadow.taps` | 0.04 / 0.12 / 0.6 / 8 | 半影半径（m）= soft + soft_k × 上方叶面的高度（m），上限 soft_max；每像素查几次（1 = 第一趟的硬影子，最多 16） |
+| `leaf.wrap` / `stem.wrap` / `flower.wrap` / `bank.wrap` | 0.5 / 0.4 / 0.6 / 0.2 | 受光到背光的过渡有多柔（0 = Lambert） |
+| `leaf.flatten` / `flower.flatten` | 0.35 / 0.6 | 法线往叶子自己的平均朝向 / 花头的上方拉多少（一片叶一个柔的渐变） |
+| `leaf.face_soft` / `stem.face_soft` / `flower.face_soft` | 0.3 / 0.3 / 0.4 | 薄片把另一面转向眼睛时，光在多宽的带里（对眼睛的 cos）渐变过去（0 = 逐三角形硬切） |
+| `flower.key_soft` | 0.4 | 花瓣三个键色（内面奶白、外面珊瑚、花心黄）软混合的程度（0 = 平涂版的硬色块） |
+| `sky.cover_depth` | 0.4 | 叶顶下多少米遮挡到约 63%（暗往里越来越深；0 = 第一趟的一下全满） |
+| `bounce.leaf` / `bounce.leaf_k` | (0.70,0.90,0.35) / 0.15 | 叶顶下来自上方亮叶的反弹光颜色和强度 |
+| `bounce.water` / `bounce.water_k` / `bounce.water_height` | (0.30,0.62,0.58) / 0.15 / 1.5 | 来自水面的反弹光颜色、强度，离水面多高衰减到约 37% |
+| `water.grain` / `water.refl` | 0.1 / 1 | 真光里水上的白颗粒、倒影（乘平涂版自己的） |
+| `water.deep` / `water.deep_k` | (0.12,0.42,0.40) / 0.5 | 水自己的颜色往这个深青绿拉多少（在倒影下面） |
+| `water.shadow_soft` / `water.shadow_k` | 1.0 / 0.85 | 水上叶影的半影 ×、深浅 |
+
+主管调过的值（`sky.cover` 0.55、`shadow.strength` 0.88、`leaf.pass` 0.25、`leaf.own` 0.10、花的 4 个、`water.matte` 0.45、`water.murk`、`post.exposure` 0.05）没动。
+
+**记录**：编译 0 error 0 warning；测试 18/18；出包 0 error，河的着色器 0 warning。自动通关（`-chapter 3 -autopilot-stop river`，带覆盖文件）`run_20261122_river12`
+（最终包）无 STUCK/ERROR/Exception/Fail；`run_20261122_river13`（`-river-light flat`）的划船关键帧和第一趟的平涂跑（river2）一样。帧率（河段平均）：改之前 169，
+第一趟真光 149–150，第二趟真光 138（river12；river6–10 在 132–142 之间），平涂 151。最差一帧 river12 242 ms（第一次进河时，第一趟也有，没查）。
+中间的试跑：river6（第二趟第一版，叶下太亮）、river7、river8、river10（参数试调）、river11（诊断：阴影关掉，花瓣尖的锯齿还在，确认是面翻转）。

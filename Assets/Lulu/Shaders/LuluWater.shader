@@ -144,6 +144,9 @@ Shader "Lulu/Water"
             // and the sky, so the leaves' shadows fall on it): x: the matte share, y: the painted part's brightness in a full
             // shadow, z: ... under the leaves (where the sky is covered), w: -
             float4 _RiverWaterA, _RiverWaterMurk, _RiverWaterTint;
+            // (2nd pass) x: the grain in real light (x _Grain), y: the reflection in real light (x _Refl), z: how far the painted
+            // water goes to _RiverWaterDeep, w: how much of a leaf's shadow lies on the water (0 none .. 1)
+            float4 _RiverWaterB, _RiverWaterDeep;
 
             struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float fogFactor : TEXCOORD1; float eyeDepth : TEXCOORD2; };
@@ -265,6 +268,9 @@ Shader "Lulu/Water"
                     paint = lerp(paint, _PaintStroke.rgb, LRramp(cl, 0.5, 0.32) * farK);
                     // deeper along the bank: where the bed comes up (the depth texture says how deep it is here)
                     paint = lerp(paint, _PaintDeep.rgb, LRramp(deep, _ShoreDepth, 0.05) * _ShoreDeep * step(0.001, through));
+                    // (§11, 2nd pass) in real light the water's own colour goes towards a deep still blue-green (water.deep), under
+                    // the reflection, so the leaves and flowers in it stay as strong
+                    paint = lerp(paint, _RiverWaterDeep.rgb, _RiverWaterB.z * _LuluRiverLit);
                     // the dark things just under the surface (stems going down, fish) show through, deep teal, fading
                     // with depth: in the Blender river that is where the reflections of the stems lie
                     float lw = dot(paint, float3(0.2126, 0.7152, 0.0722)), lb = dot(below, float3(0.2126, 0.7152, 0.0722));
@@ -274,7 +280,7 @@ Shader "Lulu/Water"
                     // sideways by ripple bands, softened more down than across, dragged down, repainted in the water's
                     // two colours by brightness, pulled to the water, fainter near the camera and in the middle of the
                     // stream. Mixed as on screen (gamma 2.2), not in linear light, or the darks hardly show.
-                    float reflK = _Refl * _LuluReflOn;
+                    float reflK = _Refl * _LuluReflOn * lerp(1.0, _RiverWaterB.y, _LuluRiverLit);
                     if (reflK > 0.001)
                     {
                         float4 sp = ComputeScreenPos(TransformWorldToHClip(i.positionWS));
@@ -363,9 +369,10 @@ Shader "Lulu/Water"
                     if (_LuluRiverLit > 0.001)
                     {
                         float3 up = float3(0, 1, 0);
-                        float sh = LRShadow(i.positionWS, up);
+                        // (2nd pass) soft and faint: the water's own penumbra x water.shadow_soft, its depth x water.shadow_k
+                        float sh = lerp(1.0, LRShadow(i.positionWS, up, _RiverWaterA.w), _RiverWaterB.w);
                         float cover = LRSkyCover(i.positionWS);
-                        float3 irr = _RiverSunCol.rgb * saturate(_RiverSunDir.y) * sh + LRSkyAt(up) * LRSkyK(i.positionWS);
+                        float3 irr = _RiverSunCol.rgb * saturate(_RiverSunDir.y) * sh + LRAmbient(up, i.positionWS);
                         float3 glass = paint * _RiverWaterTint.rgb * lerp(_RiverWaterA.y, 1.0, sh) * lerp(1.0, _RiverWaterA.z, cover);
                         float3 real = lerp(glass, _RiverWaterMurk.rgb * irr, _RiverWaterA.x);
                         paint = lerp(paint, real, _LuluRiverLit);
@@ -373,7 +380,8 @@ Shader "Lulu/Water"
                     // the grain (GRAIN*, water_grain()): fine pale specks in soft horizontal bands, only on the water. The
                     // water is drawn after the painterly pass (it is transparent), so the specks are not smeared by it.
                     float gMode = _LuluGrainOverride > 0.5 ? _LuluGrainOverride - 2.0 : _GrainWhere;    // -1 off, 0 screen, 1 surface
-                    if (_Grain > 0.001 && gMode > -0.5)
+                    float grainK = _Grain * lerp(1.0, _RiverWaterB.x, _LuluRiverLit);
+                    if (grainK > 0.001 && gMode > -0.5)
                     {
                         float speck = 0.0, band;
                         float k = max(_ScreenParams.x / 1920.0, 1e-3);
@@ -427,7 +435,7 @@ Shader "Lulu/Water"
                                 }
                         }
                         float3 g = pow(max(paint, 0.0), 1.0 / 2.2);
-                        g += (1.0 - g) * saturate(speck * _GrainWhite * _Grain);
+                        g += (1.0 - g) * saturate(speck * _GrainWhite * grainK);
                         paint = pow(max(g, 0.0), 2.2);
                     }
                     col = lerp(col, paint, painted);

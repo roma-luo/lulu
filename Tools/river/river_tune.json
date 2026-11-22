@@ -19,21 +19,26 @@
   // the sky as light (DESC_SKY_TOP, DESC_SKY_HORIZON, STREAM DESC_SKY_LIGHT)
   "sky.top": [0.50, 0.72, 0.95],
   "sky.horizon": [0.80, 0.90, 0.95],
-  "sky.light": 1.2,
+  "sky.light": 0.95,                 // (3rd tuning, with the soft shadows in: Blender's 1.2 leaves the whole picture bright and even)
   "sky.up_mix": 0.6,                 // a face looking up: this much top against horizon
   "sky.ground": [0.30, 0.50, 0.45],  // light from below (bounce)
-  "sky.ground_light": 0.35,
+  "sky.ground_light": 0.25,
   "sky.cover_on": 1,                 // the sky's light taken away under the leaves (the darks' map)
-  "sky.cover": 0.55,                 // share left under a leaf (0.3: the leaves in shadow were black-green lumps)
+  "sky.cover": 0.28,                 // share left under a leaf. With hard shadows 0.3 gave black-green lumps and I raised it to
+                                     // 0.55; with soft shadows 0.55 has no deep darks at all (Roma: the light does not match Blender)
   "sky.cover_tint": [0.55, 0.85, 0.75],
   "sky.cover_margin": 0.45,          // m
   "sky.cover_soft": 0.6,             // m
+  "sky.cover_depth": 0.4,            // (2nd pass) m under the roof for ~63 % of the cover: the dark deepens towards the stems and bank
+  // (2nd pass) light bounced into the shade: the lit leaves' yellow-green from above (under the roof), the water's blue-green from below
+  "bounce.leaf": [0.70, 0.90, 0.35], "bounce.leaf_k": 0.10,
+  "bounce.water": [0.30, 0.62, 0.58], "bounce.water_k": 0.15, "bounce.water_height": 1.5,
   "sky.seen_on": 1,                  // the sky the camera sees
   "sky.seen_top": [0.50, 0.72, 0.95],
   "sky.seen_horizon": [0.80, 0.90, 0.95],
 
   // shadows
-  "shadow.strength": 0.88,           // 0 none .. 1
+  "shadow.strength": 1.0,            // 0 none .. 1
   "shadow.offset": 0.06,             // m out of a sheet towards the sun (no self shadow)
   "shadow.along": 0.02,              // m along the sun
   "shadow.range": 45,                // m along the river round the camera where leaves cast
@@ -41,12 +46,19 @@
   "shadow.stems": 0,
   "shadow.heads": 0,
   "shadow.distance": 90,             // URP shadow distance (m) on the river; 0 = the project's
+  // (2nd pass) soft shadows: a disc of lookups across the sun; radius = soft + soft_k x (m of leaf over the point), at most soft_max
+  "shadow.soft": 0.04, "shadow.soft_k": 0.12, "shadow.soft_max": 0.6,
+  "shadow.taps": 8,                  // 1 = the hard one-lookup shadow of the first pass (up to 16)
 
   // thin sheets: (1 - trans) x albedo x light on our side + trans x (albedo -> tint by mix) x gain x light from behind
   "leaf.trans": 0.72, "leaf.mix": 0.35, "leaf.gain": 1.5, "leaf.tint": [0.80, 0.92, 0.22],
-  "leaf.pass": 0.25, "leaf.pass_tint": [0.40, 0.85, 0.70],   // the sun a leaf's shadow lets through, and its colour
-  "leaf.own": 0.10,                  // painted colour unlit
+  "leaf.pass": 0.15, "leaf.pass_tint": [0.40, 0.85, 0.70],   // the sun a leaf's shadow lets through, and its colour
+  "leaf.own": 0.04,                  // painted colour unlit
   "leaf.veins": 18, "leaf.vein_dark": 0.55, "leaf.vein_width": 0.06,
+  "leaf.wrap": 0.35,                // (2nd pass) how far the light reaches round past the lit side's edge (0 = a hard terminator)
+  "leaf.flatten": 0.35,              // (2nd pass) normals pulled to the leaf's own mean normal (one soft gradient per leaf)
+  "stem.wrap": 0.4, "flower.wrap": 0.6, "flower.flatten": 0.6, "flower.key_soft": 0.4, "bank.wrap": 0.2,
+  "leaf.face_soft": 0.3, "stem.face_soft": 0.3, "flower.face_soft": 0.4,   // (2nd pass) the seen side turns softly, not per triangle
   "stem.trans": 0.45, "stem.mix": 0.35, "stem.gain": 1.5, "stem.pass": 0.075, "stem.own": 0,
   // (in the game the petals' own colour is pale cream: at Blender's mix 0.5 / gain 1.6 they clipped to white with odd red petals.
   // Roma, 2026-11-22: coral pink)
@@ -56,16 +68,21 @@
   "seed.albedo_k": 1,
 
   // air (STREAM AIR, AIR_START, AIR_DIST, AIR_COLOUR, AIR_LOW, AIR_LOW_TOP)
-  "air.amount": 0.45, "air.start": 7, "air.dist": 22,
-  "air.colour": [0.72, 0.92, 0.66], "air.low": [0.20, 0.46, 0.44], "air.low_top": 3,
+  "air.amount": 0.5, "air.start": 9, "air.dist": 22,
+  "air.colour": [0.62, 0.86, 0.60], "air.low": [0.20, 0.46, 0.44], "air.low_top": 3,
   "air.old_k": 0,                    // the old canopy air kept on top
   "air.water_k": 1,                  // the water's share of the air
 
   // water (STREAM DESC_WATER_SCATTER, DESC_WATER_MURK)
-  "water.matte": 0.45, "water.murk": [0.36, 0.74, 0.72],
+  "water.matte": 0.3, "water.murk": [0.30, 0.66, 0.64],
   "water.shadow": 0.55,              // the painted water's brightness in a full leaf shadow
   "water.cover": 0.8,                // ... under the roof
   "water.tint": [1, 1, 1],
+  // (2nd pass) the flat water's white grain and its reflection in real light (x their own); the deep still blue-green under the
+  // reflection; a leaf's shadow on the water: its penumbra x shadow_soft, its depth x shadow_k
+  "water.grain": 0.1, "water.refl": 1,
+  "water.deep": [0.08, 0.36, 0.36], "water.deep_k": 0.85,
+  "water.shadow_soft": 1.0, "water.shadow_k": 1.0,
 
   // the boat and the crew (Lulu/Toon, lit; this share of their own colour unlit)
   "boat.own": 0.4, "lulu.own": 0, "dog.own": 0,
@@ -75,5 +92,5 @@
   "dark.keep": 0, "depth.keep": 0,
 
   // post (BOATCAM_EXPOSURE; Blender's Standard view: no tonemapping, no bloom, no vignette; KUWAHARA 2 px at 1600 wide)
-  "post.exposure": 0.05, "post.tonemap": 0, "post.bloom": 0, "post.vignette": 0, "post.kuwahara_radius": 2.4
+  "post.exposure": -0.12, "post.tonemap": 0, "post.bloom": 0, "post.vignette": 0, "post.kuwahara_radius": 2.4
 }

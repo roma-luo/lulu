@@ -97,7 +97,7 @@ Shader "Lulu/Flat"
             struct Varyings
             {
                 float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float4 color : COLOR; float tip : TEXCOORD1;
-                nointerpolation float tone : TEXCOORD2; float fog : TEXCOORD3; float3 normalWS : TEXCOORD4;
+                nointerpolation float tone : TEXCOORD2; float fog : TEXCOORD3; float3 normalWS : TEXCOORD4; nointerpolation float3 upWS : TEXCOORD5;
             };
 
             Varyings vert (Attributes v)
@@ -111,6 +111,7 @@ Shader "Lulu/Flat"
                 o.tone = LRhash3(TransformObjectToWorld(float3(0, 0, 0)), 21u);
                 o.fog = ComputeFogFactor(o.positionCS.z);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                o.upWS = normalize(mul((float3x3)UNITY_MATRIX_M, float3(0, 1, 0)));
                 return o;
             }
 
@@ -126,6 +127,15 @@ Shader "Lulu/Flat"
                     float dA = distance(vc, _KeyA.rgb), dB = distance(vc, _KeyB.rgb), dC = distance(vc, _KeyC.rgb);
                     float3 a = lerp(_OutA.rgb, _TipColour.rgb, _TipAmount * LRramp(i.tip, _TipFrom, _TipTo));
                     col = dA <= dB && dA <= dC ? a : (dB <= dC ? _OutB.rgb : _OutC.rgb);
+                    // (§11, 2nd pass) in real light the petals' three key colours blend by how near each is (softness
+                    // _RiverFlowerKeySoft.x, in colour distance), not nearest-wins: the hard cream / coral blocks across a petal
+                    // melt into a gradient (the asset's root-to-tip layer does not reach Unity)
+                    float ks = _RiverFlowerKeySoft.x * _LuluRiverLit * step(1.5, _LitKind) * step(_LitKind, 2.5);
+                    if (ks > 1e-3)
+                    {
+                        float3 w = exp(-float3(dA, dB, dC) * float3(dA, dB, dC) / (ks * ks));
+                        col = lerp(col, (a * w.x + _OutB.rgb * w.y + _OutC.rgb * w.z) / max(w.x + w.y + w.z, 1e-4), saturate(_LuluRiverLit));
+                    }
                     col *= _BaseColor.rgb;
                 }
                 else
@@ -147,11 +157,11 @@ Shader "Lulu/Flat"
                 // (cycles_kit.thin()), the seed heads solid; the fish (_LitKind 0) stay as they are
                 if (_LuluRiverLit > 0.001 && _LitKind > 0.5)
                 {
-                    float3 n = LRFaceEye(i.normalWS, i.positionWS);
+                    float3 n = LRSheetNormal(i.normalWS, i.positionWS, i.upWS, _LitKind > 1.5 && _LitKind < 2.5 ? _RiverFlatten.y : 0.0);
                     float3 lit;
                     if (_LitKind > 2.5) lit = LRSolid(albedo * _RiverSolidA.y, n, i.positionWS, _RiverOwn.w);
-                    else if (_LitKind > 1.5) lit = LRThin(albedo, n, i.positionWS, _RiverFlowerA, _RiverFlowerTint.rgb, _RiverFlowerPassTint.rgb, 0.0, _RiverOwn.z);
-                    else lit = LRThin(albedo, n, i.positionWS, _RiverStemA, _RiverLeafTint.rgb, _RiverLeafPassTint.rgb, 0.0, _RiverOwn.y);
+                    else if (_LitKind > 1.5) lit = LRThinSoft(albedo, i.normalWS, i.positionWS, _RiverFlowerA, _RiverFlowerTint.rgb, _RiverFlowerPassTint.rgb, 0.0, _RiverOwn.z, _RiverWrap.z, _RiverFaceSoft.z, i.upWS, _RiverFlatten.y);
+                    else lit = LRThinSoft(albedo, i.normalWS, i.positionWS, _RiverStemA, _RiverLeafTint.rgb, _RiverLeafPassTint.rgb, 0.0, _RiverOwn.y, _RiverWrap.y, _RiverFaceSoft.y, i.upWS, 0.0);
                     lit = LRDark(lit, darkK, _LuluDarkColour.rgb, _DarkStem > 0.5);
                     col = lerp(col, lit, _LuluRiverLit);
                 }

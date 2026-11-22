@@ -238,14 +238,24 @@ float3 LRSkyAt(float3 n)
 
 // how far a point is under the leaves (0 open .. 1 covered), from the darks' map (the highest leaf over each spot);
 // it takes away the sky's light there, as the roof does in Cycles. Independent of the darks' own strength.
+// how far (m) the highest leaf over a point is above it (from the darks' map; 0 outside it or with nothing over it)
+float LRCoverOver(float3 positionWS)
+{
+    float2 uv = (positionWS.xz - _LuluDarkBox.xy) * _LuluDarkBox.zw;
+    if (any(uv < 0.0) || any(uv > 1.0) || _LuluDarkBox.z <= 0.0) return 0.0;
+    float hh = SAMPLE_TEXTURE2D_LOD(_LuluDarkMap, sampler_LuluDarkMap, uv, 0).r;
+    return max(hh - (positionWS.y - _LuluDarkC.z), 0.0);
+}
+// (2nd pass) a continuous cover, not on / off: it comes in softly past the margin and keeps deepening the further under
+// the roof a point is (_RiverSkyDepth.x m for ~63 %), so the dark under the leaves goes deeper towards the stems and the bank
+float4 _RiverSkyDepth;                            // x: metres under the roof for ~63 % of the cover (0 = all at once, as the first pass)
 float LRSkyCover(float3 positionWS)
 {
     if (_RiverSkyCover.w < 0.5) return 0.0;
-    float2 uv = (positionWS.xz - _LuluDarkBox.xy) * _LuluDarkBox.zw;
-    if (any(uv < 0.0) || any(uv > 1.0)) return 0.0;
-    float hh = SAMPLE_TEXTURE2D_LOD(_LuluDarkMap, sampler_LuluDarkMap, uv, 0).r;
-    float over = hh - (positionWS.y - _LuluDarkC.z);
-    return LRramp(over, _RiverSkyCover.y, _RiverSkyCover.y + max(_RiverSkyCover.z, 1e-3));
+    float over = LRCoverOver(positionWS);
+    float c = LRramp(over, _RiverSkyCover.y, _RiverSkyCover.y + max(_RiverSkyCover.z, 1e-3));
+    if (_RiverSkyDepth.x > 0.0) c *= 1.0 - exp(-max(over - _RiverSkyCover.y, 0.0) / _RiverSkyDepth.x) * 0.999;
+    return c;
 }
 float3 LRSkyK(float3 positionWS)
 {

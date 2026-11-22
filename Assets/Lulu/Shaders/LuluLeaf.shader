@@ -163,6 +163,7 @@ Shader "Lulu/Leaf"
                 nointerpolation float leafC : TEXCOORD5;     // where the main fan points, in turns round the leaf
                 float fog : TEXCOORD6;
                 float3 normalWS : TEXCOORD7;                 // (real light) the upper face's normal
+                nointerpolation float3 leafUp : TEXCOORD8;   // (real light) the leaf's own up (its mean normal)
             };
 
             Varyings vert (Attributes v)
@@ -184,6 +185,7 @@ Shader "Lulu/Leaf"
                 o.leafC = frac(atan2(ld.z, ld.x) / TAU);
                 o.fog = ComputeFogFactor(o.positionCS.z);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                o.leafUp = normalize(mul((float3x3)UNITY_MATRIX_M, float3(0, 1, 0)));
                 return o;
             }
 
@@ -355,8 +357,7 @@ Shader "Lulu/Leaf"
                 // leaves their strength (dark.keep)
                 if (_LuluRiverLit > 0.001)
                 {
-                    float3 n = LRFaceEye(i.normalWS, i.positionWS);
-                    float3 lit = LRThin(albedo, n, i.positionWS, _RiverLeafA, _RiverLeafTint.rgb, _RiverLeafPassTint.rgb, LRVeinLine(ang, v), _RiverOwn.x);
+                    float3 lit = LRThinSoft(albedo, i.normalWS, i.positionWS, _RiverLeafA, _RiverLeafTint.rgb, _RiverLeafPassTint.rgb, LRVeinLine(ang, v), _RiverOwn.x, _RiverWrap.x, _RiverFaceSoft.x, i.leafUp, _RiverFlatten.x);
                     lit = LRDark(lit, darkK, _LuluDarkColour.rgb, false);
                     col = lerp(col, lit, _LuluRiverLit);
                 }
