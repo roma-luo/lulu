@@ -219,11 +219,14 @@ def thin(n, albedo, trans, tint, tmix, gain, spass, stint, veins=False, geo=None
     return fog(n, body, geo)
 
 
-def solid(n, albedo, geo=None, rim=0.0, rim_colour=None):
+def solid(n, albedo, geo=None, rim=0.0, rim_colour=None, own=0.0):
     geo = geo or n.new("ShaderNodeNewGeometry")
     diff = n.new("ShaderNodeBsdfDiffuse")
     n.link(depth_dark(n, albedo, geo), diff.inputs["Color"])
     body = diff.outputs[0]
+    if own > 0:
+        # a share of its own colour, unlit (as the grass's foot in PAINTERLY_RECIPE 9.3): it keeps its colour in the shade
+        body = n.mixs(own, body, n.emit(depth_dark(n, albedo, geo)))
     if rim > 0:
         lw = n.new("ShaderNodeLayerWeight")
         lw.inputs["Blend"].default_value = 0.35
@@ -306,11 +309,11 @@ def convert(m, kind):
         sh = thin(n, alb, V("STEM_TRANS"), V("LEAF_TRANS_TINT"), V("LEAF_TRANS_MIX"), V("LEAF_TRANS_GAIN"),
                   V("LEAF_SHADOW_PASS") * 0.5, V("LEAF_SHADOW_TINT"), geo=geo)
     elif kind == "flower":
-        sh = thin(n, alb, V("FLOWER_TRANS"), V("FLOWER_TRANS_TINT"), 0.5, 1.2, V("FLOWER_SHADOW_PASS"), V("FLOWER_SHADOW_TINT"), geo=geo)
+        sh = thin(n, alb, V("FLOWER_TRANS"), V("FLOWER_TRANS_TINT"), V("FLOWER_TRANS_MIX"), V("FLOWER_TRANS_GAIN"), V("FLOWER_SHADOW_PASS"), V("FLOWER_SHADOW_TINT"), geo=geo)
     elif kind == "bed":
         sh = solid(n, bed_colour(n, alb, geo), geo)
     elif kind == "boat":
-        sh = solid(n, alb, geo, rim=V("BOAT_RIM"), rim_colour=S((1.0, 0.55, 0.22)))
+        sh = solid(n, alb, geo, rim=V("BOAT_RIM"), rim_colour=S((1.0, 0.55, 0.22)), own=V("BOAT_OWN"))
     else:
         sh = solid(n, alb, geo)
     t.links.new(sh, out.inputs["Surface"])

@@ -115,6 +115,8 @@ LEAF_SHADOW_TINT = (0.70, 0.95, 0.35) # colour of that light (as on screen)
 STEM_TRANS = 0.45           # the same for stems
 FLOWER_TRANS = 0.80         # ... for petals (the lotus heads and the sinking flower)
 FLOWER_TRANS_TINT = (1.0, 0.55, 0.45)
+FLOWER_TRANS_MIX = 0.5      # 0..1: how far the light through a petal goes to FLOWER_TRANS_TINT from the petal's own colour
+FLOWER_TRANS_GAIN = 1.2     # brightness of the light through a petal (over the water, low: pale pink petals read orange-red)
 FLOWER_SHADOW_PASS = 0.55   # (PAINTERLY_RECIPE 9.2: 0.55 pink see-through on shadow rays)
 FLOWER_SHADOW_TINT = (1.0, 0.55, 0.55)
 # -- the floor
@@ -122,6 +124,8 @@ BED_COLOUR = (0.30, 0.38, 0.26)     # the floor's own colour (as on screen), bef
 BED_COLOUR2 = (0.20, 0.30, 0.24)    # its second colour, in slow patches
 BOAT_TURN = 40.0            # degrees the boat (and its oars) is swung about its middle from lying along the stream (0 = as
                             # scene_layers.py moors it: from the main camera then it is seen end-on, a short pointed plate)
+BOAT_OWN = 0.0              # 0..1: share of the boat's own colour shown unlit (over the water: in the leaves' shade it goes
+                            # grey-tan without it; under the water 0: it is a silhouette)
 BOAT_RIM = 0.25            # a warm orange edge on the boat where it is seen edge-on (a painted rim; 0 = off)
 # -- the light shafts (wide soft bands from the gap down into the water)
 BEAMS = 1.0                 # 0..1: strength of the light shafts drawn in the compositor (Glare, Sun Beams) from the opening
@@ -234,21 +238,31 @@ SWIM_FILL_SIDE = 1.5       # m to the side of the camera it sits (+ = to the cam
 SWIM_CLEAR_CAM = 2.0      # m: ... and any within this of the camera itself
 # boat: the stream's own picture (scene_layers.py's "boat" camera, behind the boat, over the water) under this script's real
 # light, to set beside the flat-painted river. For the stream as it is elsewhere (no gap, the boat along the stream, crew in
-# it) run with: --set GAP_R=0.01 --set BOAT_TURN=0 --set BOAT_CREW=True --set DROP_UNDERWATER_DETAILS=False --set SHOW_FLOATS=True
-# and the over-water light of 2026-11-22 (Docs/shots/river/current_boatlight.png): a lower sun against the camera, so the far
-# leaves are lit through (PAINTERLY_RECIPE 9.1; the default 63 degrees is for the under-water opening and lights them flat):
-#   --set SUN_ELEV=40 --set SUN_AZ=25 --set BOATCAM_EXPOSURE=0.15 --set DESC_WATER_SCATTER=0.45
-#   --set "FLOWER_TRANS_TINT=(1.0,0.68,0.62)" --set AIR=0.45 --set DESC_SKY_SUN_GLOW=0.2
+# it) and the over-water light, run with --stream: it sets the STREAM numbers below over the defaults (any --set comes after).
+# The sun is lower and against the camera, so the far leaves are lit through (PAINTERLY_RECIPE 9.1; the default 63 degrees is
+# for the under-water opening and lights them flat). Roma agreed to the two suns (DECISIONS_LOG 70).
+STREAM = {
+    "GAP_R": 0.01, "BOAT_TURN": 0.0, "BOAT_CREW": True, "DROP_UNDERWATER_DETAILS": False, "SHOW_FLOATS": True,
+    "STREAM_LIFE": True,
+    "SUN_ELEV": 40.0, "SUN_AZ": 25.0, "DESC_WATER_SCATTER": 0.45, "DESC_SKY_SUN_GLOW": 0.2, "AIR": 0.45,
+    # the shade cool and deep against the lit-through yellow-green (the sky fills it; the light through a leaf onto the next
+    # is blue-green, not yellow; the light through keeps more of each leaf's own colour): the flat river's teal / deep greens
+    "DESC_SKY_LIGHT": 1.2, "LEAF_TRANS_MIX": 0.35, "LEAF_SHADOW_TINT": (0.40, 0.85, 0.70),
+    # the petals pale pink, lit through (gain 1.2: orange-red; 2.0 with a cream tint: yellow lamps)
+    "FLOWER_TRANS_TINT": (1.0, 0.66, 0.70), "FLOWER_TRANS_GAIN": 1.6,
+    "BOAT_OWN": 0.4,
+}
 AIR = 0.0                   # 0..1: over the water, how far things go into the air's colour with distance (0 = none: every
                             # picture before `boat` was made without it)
 AIR_START = 7.0             # m: nothing nearer than this takes any (AIR 0.6 from 0 m: the whole picture milky)
 AIR_DIST = 22.0             # m past that at which ~63 % of AIR has come in
 AIR_COLOUR = (0.72, 0.92, 0.66)     # the air under the leaves, as on screen: warm yellow-green (sunlight through the roof)
+STREAM_LIFE = False         # True = scene_layers.py's goldfish and rings on the water stay (from below they are specks: False)
 BOAT_CREW = False           # True = the Lulu and dog scene_layers.py seats in the boat stay (the under-water pictures: False)
 BOATCAM_POS = (0.0, -6.0, 2.1)      # the camera, from the boat: m across (from the stream's centre there), along, over the water
 BOATCAM_LOOK = (0.0, 7.5, 1.6)      # the point it looks at, the same way
-BOATCAM_LENS = 24.0         # mm
-BOATCAM_EXPOSURE = -0.15    # stops (the descent shot's over-water exposure)
+BOATCAM_LENS = 25.0         # mm (scene_layers.py's cameras: 44 degrees top to bottom)
+BOATCAM_EXPOSURE = 0.15     # stops
 # -- the descent (desc1..desc4): Lulu comes down holding the flower over his head, through the gap, into the water, and sinks to
 # where he hangs in the under picture. Same world, sun and materials; each camera has its own Lulu, flower and camera.
 # Positions are metres from DESC_E, the point on the water straight over where he hangs in `under` (x, y, then height of his
@@ -356,7 +370,13 @@ ap.add_argument("--anim", default="", help="the descent as one shot: 'check' (si
 ap.add_argument("--encode", default="", help="no scene: put <out>/descent_frames/*.png together into this mp4 (H.264)")
 ap.add_argument("--probe", default="", help="x,y;x,y... screen points (0..1, from the top left): print what each camera sees there")
 ap.add_argument("--prefix", default="", help="put before each picture's name (e.g. try_ for trial renders, one file per camera)")
+ap.add_argument("--stream", action="store_true", help="the stream over the water as it is elsewhere (no gap, crew in the boat, "
+                                                      "the over-water sun and air): the STREAM numbers, before any --set")
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+if args.stream:
+    for _k, _v in STREAM.items():
+        globals()[_k] = _v
+    print(f"[underwater] --stream: {', '.join(f'{k}={v!r}' for k, v in STREAM.items())}")
 for _kv in args.set:
     _k, _v = _kv.split("=", 1)
     _k = _k.strip()
@@ -491,9 +511,13 @@ def in_gap(x, y, reach=0.0):
 # ---------------------------------------------------------------- 2. what is not wanted from below
 for nm in ("water_rings", "ripples", "goldfish", "fish", "light_shafts", "lights", "strokes", "ground"):
     ob = bpy.data.objects.get(nm)
-    if ob:
+    if ob and not (STREAM_LIFE and nm in ("water_rings", "ripples", "goldfish", "fish")):
         ob.hide_render = True
         ob.hide_viewport = True
+    elif ob:
+        ob.hide_render = False              # (scene_layers.py's own --id-pass run has hidden them)
+if SHOW_FLOATS and bpy.data.objects.get("on_the_water"):
+    bpy.data.objects["on_the_water"].hide_render = False
 if not SHOW_FLOATS and bpy.data.objects.get("on_the_water"):
     bpy.data.objects["on_the_water"].hide_render = True
 
@@ -692,7 +716,7 @@ if _det:
 # its own middle (oars with it): moored along the stream it is seen end-on from the camera, a short pointed plate
 for _nm in ("lulu", "dog"):
     _r = bpy.data.objects.get(_nm)
-    if _r and not BOAT_CREW:
+    if _r and not (BOAT_CREW and _nm == "lulu"):                 # (the dog: cut by Roma 2026-11-22, DECISIONS_LOG 70)
         for _o in [_r] + list(_r.children_recursive):
             _o.hide_render = True
             _o.hide_viewport = True
@@ -1029,7 +1053,7 @@ def put_lulu(shot):
     if shot in DESC:
         put_desc(shot)
         return
-    if shot == "boat":
+    if shot in ("boat", "low", "side", "close"):
         # over the water: the sky, the matte water and exposure of the descent's over-water part; the swimmer out of sight
         lulu.location = Vector((BX, BOAT_Y, -60.0))
         flower.location = Vector((BX, BOAT_Y, -60.0))
@@ -1103,6 +1127,10 @@ SHOTS = {
     "boat": lambda: look_at(Vector((centre_x(BOAT_Y + BOATCAM_POS[1]) + BOATCAM_POS[0], BOAT_Y + BOATCAM_POS[1], BOATCAM_POS[2])),
                             Vector((centre_x(BOAT_Y + BOATCAM_LOOK[1]) + BOATCAM_LOOK[0], BOAT_Y + BOATCAM_LOOK[1],
                                     BOATCAM_LOOK[2])), BOATCAM_LENS),
+    # scene_layers.py's other three cameras, as they are there (further up the stream, past the pool)
+    "low": lambda: look_at(Vector((centre_x(30), 30.0, 0.9)), Vector((centre_x(43), 43.0, 2.2)), BOATCAM_LENS),
+    "side": lambda: look_at(Vector((centre_x(40), 40.0, 1.6)), Vector((centre_x(46) + 9.0, 47.0, 1.9)), BOATCAM_LENS),
+    "close": lambda: look_at(Vector((centre_x(62), 62.0, 1.2)), Vector((centre_x(65) - 7.0, 66.0, 1.6)), BOATCAM_LENS),
 }
 for _k in DESC:
     SHOTS[_k] = lambda: None                                     # (put_desc places the camera)
