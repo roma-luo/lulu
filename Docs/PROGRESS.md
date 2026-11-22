@@ -63,8 +63,10 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 - **第 4 轮 8 张出了，等 Roma 看：`../../01_source/generated/scenes/ending/round_4/sheet.jpg`、`scores.md`**（`Tools/concepts/ending_round4.json`，带第 3 轮 02、01 当样本）。4 张湖、3 张攀登、1 张到达。攀登这次和湖是同一个世界了（06 冰壁和云海之间的窄路、07 冰壁间的窄缝）。01、08 是第 3 轮 02 的翻版（样本被照抄），没有新信息。我的推荐：湖的目标图就用第 3 轮 02；最后一刻 04；岸边 02；湖深处 03；攀登 06、07。
 - **Roma 没评第 4 轮，发来一张夜景：「找到一个非常好的reference，而且它就是夜晚，和我们最后一幕很相符」**（`Docs/art/reference/target_ending_night.png`；我的分析在 `TASTE.md` 第 1 节最后一行）。**定了：最后一幕是夜。** 整幅一个群青蓝、天占大半、星星是圆点（左上一团暖橘色）、新月和水面的碎银、水中央一点暖光。
 - **第 5 轮（夜）8 张出了，等 Roma 看：`../../01_source/generated/scenes/ending/round_5/sheet.jpg`、`scores.md`**（`Tools/concepts/ending_round5.json`）。我的推荐：氛围 01、最后一帧 04（Lulu 坐在湖心的暖光旁，暖色光点升上去汇进那团橘色的星：萤火虫成了星，是我的设想，没确认）。夜里的攀登三张（05、06、07）不够好，打算在 Blender 里用同一套月光搭，不再靠出图。「山顶的一处柔光」（DECISIONS_LOG 73）现在具体成湖心的一点暖光。
-- 花费（会话 E）：五轮约 5.5 美元（估，没核对账单）。
-- 等 Roma：第 5 轮 01、04 对不对，哪张当目标图（定了就出 2K 存 `target_ending_final.png`）；整段都是夜，还是从黄昏走到夜；可不可以开始搭 Blender 白模；湖心那点暖光是什么（灯、火、萤火虫）、Lulu 到了以后做什么。
+- **Roma 否了第 5 轮：「不不不，非常不像，你能够完全按照这个来搭建吗」**（又发了一次那张夜景；`TASTE.md` 第 1 节最后一行）。我又把它翻译成了冰湖。**现在的做法（DECISIONS_LOG 74）：不再出概念图，在 Blender 里把 `target_ending_night.png` 原样复刻**（同机位、两道缓坡、一汪小水、水中央的小岛和一点暖光、石板路、右边一小片月光的碎银、近处地面的碎点、星空和左上那团暖橘色的星、新月）。冰山、浮冰、Lulu 都先不放。
+- **在跑（Opus 子 agent）：** 新脚本 `Tools/blender/ending/scene_night_lake.py`（参数块在最上面，`--set`、`--res`、`--samples`、`--out`、`--blend`），试渲 `Logs/previews/ending/try_*.png`、并排图 `Logs/previews/ending/compare.jpg`，场景 `../blender_ending/night_lake.blend`。只渲单张静帧，起 Blender 前先查有没有别的在跑。它交回后主管自己并排看、调参数，像了才给 Roma（存 `Docs/shots/ending/compare_<日期>.jpg`）。
+- 花费（会话 E）：五轮概念图约 5.5 美元（估，没核对账单）。Blender 这一步不花钱。
+- 复刻像了以后要问 Roma 的：冰山、浮冰、窄路的攀登怎么和这张画面合在一起（这张图里是沙或雪的缓坡和石板路，没有冰）；湖心那点光是什么、Lulu 到了以后做什么。
 - 我对空间的设想（白模就按这个搭，还没给他确认）：山脚起步 → 贴着冰壁的窄路盘上去（一边是壁一边是云海，路上能看到山顶的光）→ 最后一段是两面冰壁之间的窄缝 → 走出窄缝平视整片湖 → 踩着浮冰沿一道水路往湖心走，两侧冰山越来越高 → 湖心一片开阔的水，光悬在上面。
 - 他回了以后：按最高分出第 2 轮；定了目标图出 2K 存 `target_ending_final.png`；然后 Blender 白模（山的整体、窄路的路线、山口、湖），进 Unity 前要和别的会话排队。
 
