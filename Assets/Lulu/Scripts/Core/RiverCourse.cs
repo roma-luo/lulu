@@ -175,6 +175,21 @@ namespace Lulu
                         + (Mathf.PerlinNoise(x * 0.11f + 31f, z * 0.07f) - 0.5f) * 0.9f
                         + (Mathf.PerlinNoise(x * 0.37f, z * 0.31f + 17f) - 0.5f) * 0.3f;
             bed = Mathf.Min(bed, WaterY - 0.35f);
+            // (2026-11-22, Docs/RIVER_PORT_PLAN.md §11.11) dug deeper (Roma: "河道挖深"): a bowl, BedShore deep at the shore
+            // line going to BedDeep in the middle by (metres in from the shore / half width)^BedPow, a little uneven; the
+            // drop stretch (DropZ0..DropZ1, where Lulu comes down into the water, sinks and swims to the boat: DECISIONS_LOG
+            // 66) dug to DropDeep. Not in the pool at the tower's foot (it keeps its old bed). BedDig 0 = the old bed.
+            if (BedDig > 0f)
+            {
+                float e = Mathf.Max(hw - d, 0f);
+                float t = Mathf.Clamp01(e / Mathf.Max(hw, 0.5f));
+                float drop = DropAmount(z);
+                float deepest = Mathf.Lerp(BedDeep, DropDeep, drop);
+                float depth = BedShore + (deepest - BedShore) * Mathf.Pow(t, Mathf.Lerp(BedPow, DropPow, drop))
+                              + (Mathf.PerlinNoise(x * 0.23f + 5f, z * 0.17f) - 0.5f) * 2f * BedNoise * t;
+                float dug = WaterTop - Mathf.Max(depth, BedShore);
+                bed = Mathf.Lerp(bed, Mathf.Min(bed, dug), BedDig * (1f - Pool(z)));
+            }
             // The shore: in one place it rises over a metre and a half (it can still be climbed on foot, explore
             // mode), in another it shelves away for six or seven metres, wet ground and shallows with no clear
             // line between them. The land behind rolls a little, and in places stays low.
@@ -198,6 +213,25 @@ namespace Lulu
                 lip = Mathf.Lerp(WaterY + LipHeight, Mathf.Max(top, WaterY + LipHeight), Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(hw + LipWidth, hw + LipWidth + shelf, d)));
             return Mathf.Lerp(old, lip, BankLip * wild);
         }
+
+        // ---- (§11.11) the dug bed. Read when the valley is built (SceneBuilder.BuildRiver bakes GroundHeight into the
+        // valley's mesh and collider) and at run time by everything that stands on it (RiverLife, the fish): change them here
+        // and rebuild 30_River (BuildAll). The water's top is WaterY + 0.05.
+        public const float WaterTop = WaterY + 0.05f;
+        /// <summary>1 = dug (the bowl and the drop stretch), 0 = the old bed.</summary>
+        public static float BedDig = 1f;
+        /// <summary>metres deep: at the shore line, in the middle of the stream</summary>
+        public static float BedShore = 0.35f, BedDeep = 3.5f;
+        /// <summary>the bowl's shape: depth goes as (in from the shore / half width)^BedPow (1.2 on the 2.75 m rowing stretch:
+        /// ~1.05 m deep a metre in, ~2.4 m two metres in); BedNoise: metres of unevenness (none at the shore)</summary>
+        public static float BedPow = 1.2f, BedNoise = 0.3f;
+        /// <summary>The drop stretch: z from..to (DropRamp metres of slope at each end), DropDeep metres in its middle,
+        /// DropPow its bowl. Lulu comes down at DropPoint (on the stream's line, DropAt along it).</summary>
+        public static float DropZ0 = 478f, DropZ1 = 516f, DropRamp = 8f, DropDeep = 5f, DropPow = 0.8f, DropAt = 496f;
+        public static Vector3 DropPoint => new Vector3(CenterX(DropAt), WaterY, DropAt);
+        /// <summary>0..1: how much of the drop stretch's depth is at z.</summary>
+        public static float DropAmount(float z) =>
+            Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(DropZ0 - DropRamp, DropZ0, z)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(DropZ1, DropZ1 + DropRamp, z)));
 
         /// <summary>1 = the ground meets the water at the shore line (SideWidth), 0 = the old wide drowned shelf.</summary>
         public const float BankLip = 1f;

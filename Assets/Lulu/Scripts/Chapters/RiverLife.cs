@@ -226,6 +226,7 @@ namespace Lulu
             RiverLight.ApplyGeometry();      // (§11.7) the banks' humps, before anything stands on them
             RollProps();
             Generate();
+            CutDropGap();            // (§11.11) the gap in the roof over the drop stretch, after the layout (no random number used)
             GoldfishLeap();
             // (untangled now from the cache, or later on a worker thread: FinishUntangle makes the buckets and the dark map again)
             bool ready = !(painted && untangle) || Untangle();
@@ -609,7 +610,37 @@ namespace Lulu
 
         /// <summary>The land's height, but never below the water by much (a stem starts under the surface; the painted
         /// water hides what is below it).</summary>
-        static float Ground(Vector3 p) => Mathf.Max(RiverCourse.GroundHeight(p.x, p.z), RiverCourse.WaterY - 0.6f);
+        // (§11.11: 1.5 m, was 0.6: in the dug, see-through stream a stem's foot 0.6 m down showed, hanging in the water)
+        static float Ground(Vector3 p) => Mathf.Max(RiverCourse.GroundHeight(p.x, p.z), RiverCourse.WaterY - 1.5f);
+
+        /// <summary>(§11.11) The gap in the roof over the drop stretch (Blender scene_underwater.py GAP_*): every leaf and head
+        /// higher than drop.gap_min_z over the water whose disc is inside a ragged circle round RiverCourse.DropPoint is taken
+        /// out, and its stem with it (the stem is kept as a zero-length entry so no index moves). The pads stay.</summary>
+        void CutDropGap()
+        {
+            if (RiverLight.Static("drop.gap")[0] < 0.5f) return;
+            float gr = RiverLight.Static("drop.gap_r")[0], irr = RiverLight.Static("drop.gap_irreg")[0];
+            float reach = RiverLight.Static("drop.gap_reach")[0], minZ = RiverLight.Static("drop.gap_min_z")[0];
+            Vector3 c = RiverCourse.DropPoint;
+            bool Inside(Vector3 p, float r)
+            {
+                if (p.y < RiverCourse.WaterY + minZ) return false;
+                Vector2 d = new Vector2(p.x - c.x, p.z - c.z);
+                float a = Mathf.Atan2(d.y, d.x);
+                float edge = gr * (1f + irr * (Mathf.PerlinNoise(Mathf.Cos(a) * 1.3f + 5f, Mathf.Sin(a) * 1.3f + 5f) - 0.5f) * 2f);
+                return d.magnitude + r * reach < edge;
+            }
+            void Collapse(int si) { if (si >= 0 && si < stems.Count) { var st = stems[si]; st.top = st.foot; stems[si] = st; } }
+            int nl = 0, nh = 0;
+            for (int i = leaves.Count - 1; i >= 0; i--)
+                if (leaves[i].mat != MPad && Inside(leaves[i].pos, leaves[i].radius)) { Collapse(leaves[i].stem); leaves.RemoveAt(i); nl++; }
+            for (int i = heads.Count - 1; i >= 0; i--)
+            {
+                var st = stems[heads[i].stem];
+                if (Inside(st.top, 0.4f)) { Collapse(heads[i].stem); heads.RemoveAt(i); nh++; }
+            }
+            Debug.Log($"[Lulu] RiverLife: the drop gap at {c} (r {gr} m): {nl} leaves, {nh} heads taken out");
+        }
 
         /// <summary>scene_layers.standing_leaf(): a leaf at `height` over the water, `out` metres past the shore line,
         /// on a stem from the ground, its face turned to the stream and to the way the boat comes from.</summary>

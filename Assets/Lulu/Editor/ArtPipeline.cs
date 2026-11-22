@@ -94,6 +94,7 @@ namespace Lulu.EditorTools
             slots.luluWalkSpeed = slots.luluRigid ? 1.6f : 1.2f;
             slots.luluRunSpeed = slots.luluRigid ? 3.8f : 0f;
             slots.luluAnimator = Controller(slots.lulu, slots.luluRigid);
+            slots.luluGlide = AssetDatabase.LoadAssetAtPath<GameObject>(LuluGlideImport.GlidePath);
             if (slots.lulu != null) slots.lulu = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GetAssetPath(slots.lulu));
             EditorUtility.SetDirty(slots);
             AssetDatabase.SaveAssets();
@@ -261,6 +262,9 @@ namespace Lulu.EditorTools
             if (path != null)
             {
                 if (rigid) ConfigureRigid(path); else LoopFirstClip(path);
+                // Eva's flower glide (2026-11-22, 01_source/Flower glide HANDOFF.md §3): its avatar copies this Lulu's reference pose,
+                // so it is set up again whenever she changes (only then: it is stamped)
+                if (rigid) LuluGlideImport.EnsureConfigured();
                 lulu = AssetDatabase.LoadAssetAtPath<GameObject>(path);   // reimported above
             }
             AssetDatabase.DeleteAsset(ControllerPath);
@@ -323,6 +327,20 @@ namespace Lulu.EditorTools
             var sit = sm.AddState("Sit");
             sit.motion = sitClip;
             sm.defaultState = stand;
+            // Eva's flower glide (2026-11-22, HANDOFF §4): Glide_Jump runs straight into Glide_Loop; Glide_Land is started by script.
+            // Nothing plays these yet (chapter 1's Leap() is wired elsewhere; the lily pond landing later)
+            const string GlideFbx = LuluGlideImport.GlidePath;
+            var glide = AssetDatabase.LoadAllAssetsAtPath(GlideFbx).OfType<AnimationClip>()
+                .Where(x => !x.name.StartsWith("__preview")).GroupBy(x => x.name).ToDictionary(g => g.Key, g => g.First());
+            if (glide.TryGetValue("Glide_Jump", out var gJump) && glide.TryGetValue("Glide_Loop", out var gLoop) && glide.TryGetValue("Glide_Land", out var gLand))
+            {
+                var sJump = sm.AddState("Glide_Jump"); sJump.motion = gJump;
+                var sLoop = sm.AddState("Glide_Loop"); sLoop.motion = gLoop;
+                var sLand = sm.AddState("Glide_Land"); sLand.motion = gLand;
+                var jl = sJump.AddTransition(sLoop); jl.hasExitTime = true; jl.exitTime = 1f; jl.duration = 0f; jl.hasFixedDuration = true;
+                var ls = sLand.AddTransition(stand); ls.hasExitTime = true; ls.exitTime = 1f; ls.duration = 0.25f;
+            }
+            else Debug.LogWarning("[Lulu] no glide clips in " + GlideFbx + ": the controller has no Glide_* states");
 
             var toWalk = stand.AddTransition(walk); toWalk.hasExitTime = false; toWalk.duration = 0.15f;
             toWalk.AddCondition(AnimatorConditionMode.Greater, 0.1f, "Speed");

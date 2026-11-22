@@ -143,6 +143,13 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
   - 子 agent：120 条散鱼，1–3 条一组，各有自己的路线、速度、方向（约一半逆着游）、深度，会停一停（`fish.stray*`）；每群约一成落在队形外（`fish.loose*`）。都在载入时读。帧率河段平均 140（80 群时，子 agent 量的）。
   - 我调的：`fish.schools` 80→95（帧率有余量，群少时有几帧里几乎只见散鱼；95 群时的帧率我没量）。
   - 没验证：散鱼停顿、逆游、群边落后的动态只看过静帧。
+- **（11-22）Roma：「1. 河道挖深 2. 改 3. 同事发来的更新（拉花滑翔包）」。第七趟做完。** 细节 `RIVER_PORT_PLAN.md` 11.11、11.12；自动通关 `run_20261122_river42`（53 帧，干净）。
+  - 河道（子 agent，重建了 `30_River`）：全程碗形，河心约 3.5 m（离岸 1 m 约 1.05 m、2 m 约 2.4 m）；落水段 z 478–516 挖到 5 m（两头各 8 m 的坡），落点 `RiverCourse.DropPoint`（z 496，x 约 2.5），头顶缺口半径约 7.5 m（`drop.gap*`）；深水颜色 `water.abyss*`。码头 z 468–474、船起始 (0,5,476)、航线、交互没动。
+  - 我调的：`fish.depth_deep` [1.1, 2.4]、`fish.depth_mid` [0.4, 0.9]、`water.abyss_k` 0.75、`water.abyss_depth` 2.2、`fish.schools` 85（子 agent 有一次量到 126 帧，贴线）。
+  - 滑翔包（同事 Eva，`01_source/Flower glide HANDOFF.md`）：**只接了共用部分**：`Assets/Art/Glide/`、`LuluGlideImport.cs`（`ArtPipeline` 里自动调）、`Lulu.controller` 多了 Glide_Jump / Glide_Loop / Glide_Land、`ArtSlots.luluGlide`、`GlideFlower.cs`、`GlidePath.cs`。没有任何代码调用它们。**第一章结尾（HANDOFF 第 7 节，改 `Chapter1Wasteland.Leap()`、`unity.ch1.parasolBefore`）没做，等 Roma 定谁做。** Lulu 播 Glide_Loop、花在右手上的样子没验证（没有现成办法播指定状态）。包里没有入水、游泳、上船的动作。
+  - 叙事（DECISIONS_LOG 75）：我把「改」读成「你来改」，第二章换成「溪流 · 落水」，备份 `00_admin/Lulu_Final_Narrative_before_2026-11-22.md`，已同步 `Docs/source/`。别的章节里的小狗和图书馆没改，清单在叙事附录 C。
+  - 看到的不足：落水段岸边露出几块平的黄土色坡面（起伏 3 m 落在码头附近）；近处的粗茎贴图是一格格的；落水段的水只比别处深一档。
+  - 下一步（新会话）：U4 的演出：出云 → Glide_Loop 飘落 → Glide_Land 在水面接下沉 → 水下的光和水色 → 花沉 → 橘色萤火虫引到船底 → 回忆 → 上船。水下游泳和上船等同事的动作。
 - 报的预算（会话 D）：出图 ≤ 4 美元，Tripo ≤ 120 点。
 - 他回了以后的顺序：出一轮 8 张 1K 概念图（出云俯看、水下仰看、花沉、船底）→ Blender 定三张画面 → Unity（落水潭的河道、水下的渲染、游泳、演出、接第一章）。**进 Unity 和出包之前先问 Roma 排队。**
 

@@ -830,3 +830,49 @@ Roma：「鱼群大部分都是成群的，也有一些需要散落一点点的�
 
 **记录**：编译 0 error；测试 18/18；出包 0 error。`run_20261122_river34`（75 条散鱼）、`run_20261122_river35`（120 条，最终）都没有 STUCK/ERROR/Exception/Fail；`run_20261122_river36` 是 `-river-light flat`，能用。
 帧率（河段平均，80 群）：散鱼 75 条 143、120 条 140；平涂见 river36。
+
+### 11.11 第七趟：河道挖深、落水段和头顶的缺口（2026-11-22）
+
+Roma：「河道挖深」。
+
+- **河床是什么**：`river_valley` 网格（`GB.Ground`，x −80..80、1 m 一格，高度 = `RiverCourse.GroundHeight`，`SceneBuilder.BuildRiver` 时烘进网格和碰撞体），着色器 `Lulu/RiverGround`
+  的 `_Painted`：水下的部分画成 `_UnderColour`（乳青），岸上按离岸线的距离画泥、赭土、苔。从水上看，河床是通过平涂水的 `water.see`（浅处）透出来的，深处就是水自己的颜色。
+- **原来**：河床 = 3.6 − 1.2×（离河心的比例）± 0.6 m 噪声，最高到水面下 0.35 m：河心约 2–2.6 m、靠岸 0.35–0.5 m。
+- **现在**（`RiverCourse`，重建场景时烘进网格、运行时摆放和鱼也读它；改了要重建 30_River）：碗形，深度 = `BedShore` + (`BedDeep` − `BedShore`) × (离岸米数 / 半宽)^`BedPow` ± `BedNoise`，
+  取它和原来河床里更深的那个；塔脚的水池不挖（`Pool`）。默认 `BedShore` 0.35、`BedDeep` 3.5、`BedPow` 1.2、`BedNoise` 0.3：划船段（半宽 2.75 m）离岸 1 m 约 1.05 m 深、2 m 约 2.4 m、河心 3.5 m。
+  `BedDig` 0 = 原来的河床。
+- **落水段**（DECISIONS_LOG 66：Lulu 从天上落进水里、下沉、游向船）：z **478–516**（两头各 `DropRamp` 8 m 的坡，所以 470–524 都在变深），中间挖到 `DropDeep` 5 m（碗形 `DropPow` 0.8，更平的底）。
+  落点 `RiverCourse.DropPoint` = 河心线上 z **496**（x = CenterX(496) ≈ 2.5）。码头在 z 468–474、船起始在 z 476（`Boat` 物体 (0, 5, 476)，没动），正好在落水段上游的坡上；上船的交互、航线、Z 范围都没动，
+  自动通关照常走通。
+- **头顶的缺口**：`RiverLife.CutDropGap()`（摆放和避让之前、不用随机数，所以别处的布局一片不变）：落点周围一圈参差的圆（`drop.gap_r` 7.5 m、`drop.gap_irreg` 0.38、`drop.gap_reach` 0.35，同 Blender `GAP_*`）
+  里、离水面高于 `drop.gap_min_z` 1 m 的叶子和花头去掉，茎留成零长（索引不动）；浮叶留着。这次 35 片叶、11 个花头。载入时读。
+- **深处更深更暗**：真光里平涂水按深度（深度图）往 `water.abyss`（深青绿 0.04, 0.22, 0.24）拉 `water.abyss_k` × (1 − exp(−深/`water.abyss_depth`))，放在倒影和受光之后
+  （放在倒影之前时，落水段头顶开了缺口、倒影是亮天，最深的水反而最浅）。
+- 叶茎的脚原来最低到水面下 0.6 m，在挖深、透明的水里看得见它悬在水里：改到 1.5 m（`RiverLife.Ground`，不用随机数）。
+- 鱼的深层 `fish.depth_deep` 没改（[0.9, 1.6]），现在河道里够深，可以调大。
+
+| 名字 | 在哪 | 默认 | 管什么 |
+| --- | --- | --- | --- |
+| `BedDig` / `BedShore` / `BedDeep` / `BedPow` / `BedNoise` | `RiverCourse`（重建场景） | 1 / 0.35 / 3.5 / 1.2 / 0.3 | 挖不挖；岸线和河心的深度（m）；碗的形状；不平（m） |
+| `DropZ0` / `DropZ1` / `DropRamp` / `DropDeep` / `DropPow` / `DropAt` | 同上 | 478 / 516 / 8 / 5 / 0.8 / 496 | 落水段的 z、两头的坡、中间深度、碗形、落点的 z |
+| `drop.gap` / `drop.gap_r` / `drop.gap_irreg` / `drop.gap_reach` / `drop.gap_min_z` | `river_tune.json`（载入时读） | 1 / 7.5 / 0.38 / 0.35 / 1.0 | 头顶的缺口 |
+| `water.abyss` / `water.abyss_k` / `water.abyss_depth` | `river_tune.json` | (0.04, 0.22, 0.24) / 0.6 / 2.5 | 深水的颜色、程度、深度尺度（m） |
+
+**记录**：编译 0 error 0 warning；`BuildRiver` 重建了 30_River（只重建了它）；测试 18/18；出包 0 error。`run_20261122_river38`、`river40`（带 `-autopilot-shots 6`，拍到落水段）都没有 STUCK/ERROR/Exception/Fail；
+`river41`（`-river-light flat`）能用。帧率：river38 126、river40 139（同一配置差得多：river38 那次 197 群、1747 条鱼，`fish.schools` 95）；平涂 154。
+
+### 11.12 拉花滑翔包的共用部分（2026-11-22，Eva）
+
+照 `01_source/Flower glide HANDOFF.md` 第 2–6 节，只做共用的基础，**第一章的部分（第 7 节，改 `Chapter1Wasteland.Leap()`）还没接**，由别的会话做。
+
+- 文件：`Assets/Art/Glide/Lulu_FlowerGlide.fbx`、`Flower_Petal.png`（LFS 已覆盖 fbx、png）；`Assets/Lulu/Resources/Glide/Glide_Jump_root_path.csv`、`Glide_Land_root_path.csv`；
+  `Assets/Lulu/Editor/LuluGlideImport.cs`（Eva 的导入脚本，逻辑没改；加了 `EnsureConfigured()`：`ArtPipeline.Controller()` 在 `ConfigureRigid` 之后调，按游戏 Lulu 的路径和导入哈希盖章在 importer.userData，
+  换了新的 `char_lulu_vN` 才重跑；和 batchmode 入口 `-executeMethod LuluGlideImport.ApplyFromBatch`）。
+- `ArtPipeline.Controller()`：`sm.defaultState = stand` 之后加 `Glide_Jump`、`Glide_Loop`、`Glide_Land` 三个状态（Jump 播完无缝进 Loop；Land 播完回 Stand）；`ArtSlots.luluGlide` 指向滑翔 FBX。
+- `Assets/Lulu/Scripts/Core/GlideFlower.cs`、`GlidePath.cs`：HANDOFF 第 5、6 节的代码，加了空值检查，逻辑没改。**没有人调用它们**：第一章的行为和以前完全一样（它只播 `Parasol_*`，那两个状态不存在）。
+- 结果（`Logs/slots.log`）：滑翔 FBX 是 Humanoid（Avatar valid、human），参考姿势取自 `char_lulu_v03`（65 根骨头）；五段动画都在：Glide_Jump 4.767 s、Glide_Loop 6 s（loop=True）、Glide_Land 3.6 s、
+  Glide_Full、Glide_Full_RootMotion；`Lulu.controller` 状态：Stand、Walk、Sit、Glide_Jump、Glide_Loop、Glide_Land、Run。第三章自动通关里 Lulu 的走路、划船、近景姿势和以前一样。
+- **没验证**：Lulu 播 Glide_Loop、花在右手上的样子。工程里的 `-explore -artshot`（`ArtShot.cs`）只拍固定的几个姿势，没有现成办法播动画状态，所以没做。
+- **以后落水段用 `Glide_Land`**（HANDOFF 第 8 节）：Lulu 从缺口（`RiverCourse.DropPoint`）落下来时，`Glide_Loop` 在整周期处（normalizedTime 为整数那一帧，0 s 淡入）切到 `Glide_Land`，`GlideFlower.Play("Glide_Land", 0)`
+  同时切；开始时下降 1.0 m/s、前进 1.2 m/s；位移 = 进入时位置 + face × `GlidePath.Load("Glide_Land_root_path").At(t)`，全程下降 1.263 m、前进 1.176 m，所以在离水面 1.263 m、水平离落点 1.176 m 处开始切。
+  不过 Glide_Land 是落在地上（脚落到 y = 0、蹦两下），落进 5 m 深的水里要在脚碰水时接下沉（U4 的事），不一定播完整段。

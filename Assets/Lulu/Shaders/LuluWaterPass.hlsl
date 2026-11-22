@@ -48,6 +48,8 @@
             float4 _RiverWaterD;
             // (§11.9) the fish's own see-through: x amount, y metres for ~63 % gone, z blur px (1080 rows) per metre of depth
             float4 _RiverWaterE;
+            // (§11.11) the deep water in real light: rgb its colour, a how far; _RiverWaterAbyssDepth metres for ~63 %
+            float4 _RiverWaterAbyss; float _RiverWaterAbyssDepth;
 
             struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float fogFactor : TEXCOORD1; float eyeDepth : TEXCOORD2; };
@@ -283,6 +285,11 @@
                     }
                     // (§11.8) the goldfish just under the surface show through (drawn before the water, opaque, so they are in
                     // the scene's colour under it); they fade by how deep they are, so the deep bed stays painted water
+                    // (§11.11) where the dug bed is far down (the depth texture: the bed seen through the water) the water darkens
+                    // to the deep colour (after the reflection and the light: over the open drop stretch the
+                    // sky's reflection had made the deepest water the palest)
+                    if (through > 0.001)
+                        paint = lerp(paint, _RiverWaterAbyss.rgb, _RiverWaterAbyss.a * _LuluRiverLit * (1.0 - exp(-deep / max(_RiverWaterAbyssDepth, 0.05))));
                     #if defined(LULU_WATER_FISH)
                     // (§11.9) over a fish (its pixels carry the stencil bit it wrote; this pass draws only there): the fish's own
                     // curve with depth, so a deep fish still shows, and it is a little blurred the deeper it is (it reads as deep:

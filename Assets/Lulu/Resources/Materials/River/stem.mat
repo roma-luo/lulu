@@ -32,6 +32,7 @@ Material:
     - _Cull: 0
     - _DarkK: 1
     - _DarkStem: 1
+    - _LitKind: 1
     - _Remap: 0
     - _ScreenMatch: 0
     - _TipAmount: 0.5

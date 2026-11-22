@@ -185,6 +185,14 @@ namespace Lulu
             ("fish.stray_pause", new[] { 0.3f, 1f }, "(at load) how much a stray stops now and then (1 = it stands still for a while each loop)"),
             ("fish.loose", new[] { 0.1f }, "(at load) share of a school's fish that fall out of the formation a little"),
             ("fish.loose_dist", new[] { 0.8f, 1.2f }, "(at load) m they fall out to the side, and behind"),
+            ("drop.gap", new[] { 1f }, "(11.11, at load) 1 = the gap in the roof over the drop stretch (Lulu comes down through it)"),
+            ("drop.gap_r", new[] { 7.5f }, "(at load) m: its mean radius round RiverCourse.DropPoint (Blender GAP_R)"),
+            ("drop.gap_irreg", new[] { 0.38f }, "(at load) how ragged its outline is (GAP_IRREG)"),
+            ("drop.gap_reach", new[] { 0.35f }, "(at load) share of a leaf's radius that counts (GAP_REACH: leaves hang in over the edge)"),
+            ("drop.gap_min_z", new[] { 1.0f }, "(at load) m: only leaves and heads higher than this over the water are taken out (GAP_MIN_Z)"),
+            ("water.abyss", new[] { 0.04f, 0.22f, 0.24f }, "(11.11) sRGB: the deep water's colour (where the bed is far down)"),
+            ("water.abyss_k", new[] { 0.6f }, "how far the deep water goes to it"),
+            ("water.abyss_depth", new[] { 2.5f }, "m of depth for ~63 % of that"),
             ("koi.length", new[] { 0.55f, 0.8f }, "m nose to tail of a koi school"),
             ("koi.count", new[] { 5f, 10f }, "koi in a school"),
             ("koi.speed", new[] { 0.6f }, "x the koi's swimming speed (slow and steady)"),
@@ -445,7 +453,7 @@ namespace Lulu
             ShadowSoftId = Shader.PropertyToID("_RiverShadowSoft"), WrapId = Shader.PropertyToID("_RiverWrap"), FlattenId = Shader.PropertyToID("_RiverFlatten"),
             SkyDepthId = Shader.PropertyToID("_RiverSkyDepth"), BounceLeafId = Shader.PropertyToID("_RiverBounceLeaf"),
             BounceWaterId = Shader.PropertyToID("_RiverBounceWater"), BounceBId = Shader.PropertyToID("_RiverBounceB"),
-            WaterBId = Shader.PropertyToID("_RiverWaterB"), WaterDeepId = Shader.PropertyToID("_RiverWaterDeep"), KeySoftId = Shader.PropertyToID("_RiverFlowerKeySoft"), FaceSoftId = Shader.PropertyToID("_RiverFaceSoft"),
+            WaterBId = Shader.PropertyToID("_RiverWaterB"), WaterDeepId = Shader.PropertyToID("_RiverWaterDeep"), KeySoftId = Shader.PropertyToID("_RiverFlowerKeySoft"), AbyssId = Shader.PropertyToID("_RiverWaterAbyss"), AbyssDepthId = Shader.PropertyToID("_RiverWaterAbyssDepth"), FaceSoftId = Shader.PropertyToID("_RiverFaceSoft"),
             NearId = Shader.PropertyToID("_RiverNear"), NearBId = Shader.PropertyToID("_RiverNearB"), WaterCId = Shader.PropertyToID("_RiverWaterC"), ToonRiverId = Shader.PropertyToID("_LuluToonRiver"),
             RollAId = Shader.PropertyToID("_RiverRollA"), RollZId = Shader.PropertyToID("_RiverRollZ"),
             FishAId = Shader.PropertyToID("_RiverFishA"), FishBId = Shader.PropertyToID("_RiverFishB"), FishCId = Shader.PropertyToID("_RiverFishC"), FishWaterId = Shader.PropertyToID("_RiverFishWater"), WaterDId = Shader.PropertyToID("_RiverWaterD"), WaterEId = Shader.PropertyToID("_RiverWaterE");
@@ -523,6 +531,8 @@ namespace Lulu
             Shader.SetGlobalVector(WaterAId, new Vector4(F("water.matte"), F("water.shadow"), F("water.cover"), F("water.shadow_soft")));
             Shader.SetGlobalVector(WaterBId, new Vector4(F("water.grain"), F("water.refl"), F("water.deep_k"), F("water.shadow_k")));
             Shader.SetGlobalVector(WaterDeepId, V(Lin("water.deep")));
+            Shader.SetGlobalVector(AbyssId, V(Lin("water.abyss"), F("water.abyss_k")));
+            Shader.SetGlobalFloat(AbyssDepthId, F("water.abyss_depth"));
             Shader.SetGlobalVector(ShadowSoftId, new Vector4(F("shadow.soft"), F("shadow.soft_k"), Mathf.Clamp(F("shadow.taps"), 1f, 16f), F("shadow.soft_max")));
             Shader.SetGlobalVector(WrapId, new Vector4(F("leaf.wrap"), F("stem.wrap"), F("flower.wrap"), F("bank.wrap")));
             Shader.SetGlobalVector(FlattenId, new Vector4(F("leaf.flatten"), F("flower.flatten"), 0f, 0f));

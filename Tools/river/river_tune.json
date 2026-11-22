@@ -102,7 +102,7 @@
 
   // (4th pass, U3) the goldfish in the water. Laid out when the river loads (restart after changing real / schools / count /
   // length / depth / spread); the rest is live. fish.real 0 = the old flat fish on the water
-  "fish.real": 1, "fish.schools": 95, "fish.count": [14, 26], "fish.length": [0.34, 0.46],
+  "fish.real": 1, "fish.schools": 85, "fish.count": [14, 26], "fish.length": [0.34, 0.46],
   "fish.depth": [0.04, 0.28], "fish.spread": [1.6, 0.55], "fish.speed": 1, "fish.avoid": 2.2, "fish.face": 0,
   "fish.wag": 0.06, "fish.wag_freq": 2.2, "fish.wag_wave": 0.8, "fish.wag_from": 0.15,   // tail: sway (share of length), beats/s, waves along it, where it starts
   "fish.own": 0.7,                   // own colour unlit (FISH3D_OWN)
@@ -110,7 +110,7 @@
   "water.see": 0.9, "water.see_depth": 0.45,   // what lies just under the surface shows through the painted water (fish, hull, shallows)
   "fish.air_k": 1,
   // (5th pass) depth layers (fish.depth above is the shallow one), kinds, the koi, the deep look, and the fish's own see-through
-  "fish.depth_mid": [0.4, 0.8], "fish.depth_deep": [0.9, 1.6], "fish.layers": [0.5, 0.3, 0.2], "koi.layers": [0.15, 0.45, 0.4],
+  "fish.depth_mid": [0.4, 0.9], "fish.depth_deep": [1.1, 2.4], "fish.layers": [0.5, 0.3, 0.2], "koi.layers": [0.15, 0.45, 0.4],
   "fish.depth_jitter": 0.08,
   "fish.mix": [0.30, 0.30, 0.25, 0.15],   // goldfish a, goldfish c, yellow koi, white koi with black and orange
   "fish.hero": 2,                    // extra schools at every sound of the stream: a goldfish school (shallow) and a koi school (top of the middle)
@@ -119,6 +119,9 @@
   // (6th pass, at load) strays between the schools, and a few fish falling out of each school's formation
   "fish.strays": 120, "fish.stray_group": [1, 3], "fish.stray_koi": 0.5, "fish.stray_pause": [0.3, 1.0],
   "fish.loose": 0.1, "fish.loose_dist": [0.8, 1.2],
+  // (7th pass) the gap in the roof over the drop stretch (at load), and the dug river's deep water colour
+  "drop.gap": 1, "drop.gap_r": 7.5, "drop.gap_irreg": 0.38, "drop.gap_reach": 0.35, "drop.gap_min_z": 1.0,
+  "water.abyss": [0.04, 0.22, 0.24], "water.abyss_k": 0.75, "water.abyss_depth": 2.2,
   "fish.deep_dark": 0.65,            // a fish's brightness at full depth
   "fish.see": 1, "fish.see_depth": 1.8, "fish.see_blur": 4,   // a fish shows through the water by its own curve (apart from the shallows)
   "water.see_refract": 0.35, "water.see_refract_near": 4,      // the bending of what shows through: x the material's; less nearer than this (m)
