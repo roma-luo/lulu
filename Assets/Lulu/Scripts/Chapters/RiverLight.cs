@@ -171,7 +171,20 @@ namespace Lulu
             ("fish.schools", new[] { 90f }, "schools along the whole stream"),
             ("fish.count", new[] { 14f, 26f }, "fish in a school (FISH3D_COUNT)"),
             ("fish.length", new[] { 0.34f, 0.46f }, "m nose to tail: a school's size is drawn from this, each fish within 12 % (FISH3D_LEN)"),
-            ("fish.depth", new[] { 0.05f, 0.4f }, "m under the surface: the shallowest and deepest a fish swims"),
+            ("fish.depth", new[] { 0.05f, 0.3f }, "(11.9) m under the surface: the shallow layer"),
+            ("fish.depth_mid", new[] { 0.4f, 0.8f }, "m: the middle layer"),
+            ("fish.depth_deep", new[] { 0.9f, 1.6f }, "m: the deep layer (where the bed is shallower the fish keep above it)"),
+            ("fish.layers", new[] { 0.5f, 0.3f, 0.2f }, "the goldfish schools' shares of the shallow / middle / deep layers"),
+            ("koi.layers", new[] { 0.15f, 0.45f, 0.4f }, "the koi schools' shares of them"),
+            ("fish.depth_jitter", new[] { 0.08f }, "m a fish strays up or down from its school's band"),
+            ("fish.mix", new[] { 0.30f, 0.30f, 0.25f, 0.15f }, "shares of the schools: goldfish a (red, orange, white), goldfish c (white, red), yellow koi, white koi with black and orange"),
+            ("fish.hero", new[] { 2f }, "extra schools at every sound of the stream: the first a goldfish school (shallow), the second a koi school (the top of the middle layer), the kinds in turn; so the close-ups and the slow passes have fish to see and tell apart"),
+            ("koi.length", new[] { 0.55f, 0.8f }, "m nose to tail of a koi school"),
+            ("koi.count", new[] { 5f, 10f }, "koi in a school"),
+            ("koi.speed", new[] { 0.6f }, "x the koi's swimming speed (slow and steady)"),
+            ("koi.wag", new[] { 0.6f }, "x the tail's sway for koi"),
+            ("koi.wag_freq", new[] { 0.6f }, "x the tail's beats for koi"),
+            ("koi.deep_k", new[] { 0.5f }, "x the depth a koi's colour goes by (fish.water_depth, fish.deep_dark): 0.5 = it keeps its yellow / its patches twice as deep (they live in the middle and deep layers)"),
             ("fish.spread", new[] { 1.6f, 0.55f }, "m: how far a school strings out along its way, and across it (FISH3D_SPREAD)"),
             ("fish.speed", new[] { 1f }, "x how fast the schools swim their loops"),
             ("fish.avoid", new[] { 2.2f }, "m: the fish keep this far from the boat"),
@@ -188,6 +201,12 @@ namespace Lulu
             ("water.see", new[] { 0.85f }, "how much of what lies just under the surface shows through the painted water (the goldfish, the boat's hull, the shallows; 0 = opaque paint as before)"),
             ("water.see_depth", new[] { 0.35f }, "m under the surface for ~63 % of that gone (the deep bed stays painted water)"),
             ("fish.air_k", new[] { 1f }, "the fish's share of the air"),
+            ("fish.deep_dark", new[] { 0.55f }, "(11.9) a fish's brightness at full depth (with fish.water_depth): the deep read as deep"),
+            ("fish.see", new[] { 1f }, "(11.9) how much a fish shows through the water: its own curve, apart from the rest under the surface"),
+            ("fish.see_depth", new[] { 1.2f }, "m under the surface for ~63 % of a fish gone (water.see_depth is for the rest: the shallows, the hull)"),
+            ("fish.see_blur", new[] { 4f }, "px (at 1080 rows) a fish is blurred per m of depth"),
+            ("water.see_refract", new[] { 0.35f }, "x the water's bending of what shows through it, while the fish are in (close up it broke the fish into steps)"),
+            ("water.see_refract_near", new[] { 4f }, "m from the eye to full bending (nearer, less)"),
             // (§11.8, a) the boat's wake (the short white dashes behind it)
             ("toon.taps", new[] { 16f }, "Lulu/Toon's soft shadow: lookups (its banded light made the 8-tap grain into white specks on Lulu and the boat)"),
             ("toon.jitter", new[] { 0f }, "Lulu/Toon's soft shadow: how much the taps turn per spot (0 = a fixed pattern, no grain; 1 = as the plants)"),
@@ -423,7 +442,7 @@ namespace Lulu
             WaterBId = Shader.PropertyToID("_RiverWaterB"), WaterDeepId = Shader.PropertyToID("_RiverWaterDeep"), KeySoftId = Shader.PropertyToID("_RiverFlowerKeySoft"), FaceSoftId = Shader.PropertyToID("_RiverFaceSoft"),
             NearId = Shader.PropertyToID("_RiverNear"), NearBId = Shader.PropertyToID("_RiverNearB"), WaterCId = Shader.PropertyToID("_RiverWaterC"), ToonRiverId = Shader.PropertyToID("_LuluToonRiver"),
             RollAId = Shader.PropertyToID("_RiverRollA"), RollZId = Shader.PropertyToID("_RiverRollZ"),
-            FishAId = Shader.PropertyToID("_RiverFishA"), FishBId = Shader.PropertyToID("_RiverFishB"), FishCId = Shader.PropertyToID("_RiverFishC"), FishWaterId = Shader.PropertyToID("_RiverFishWater"), WaterDId = Shader.PropertyToID("_RiverWaterD");
+            FishAId = Shader.PropertyToID("_RiverFishA"), FishBId = Shader.PropertyToID("_RiverFishB"), FishCId = Shader.PropertyToID("_RiverFishC"), FishWaterId = Shader.PropertyToID("_RiverFishWater"), WaterDId = Shader.PropertyToID("_RiverWaterD"), WaterEId = Shader.PropertyToID("_RiverWaterE");
 
         static Vector4 V(Color c, float w = 0f) => new Vector4(c.r, c.g, c.b, w);
 
@@ -452,8 +471,9 @@ namespace Lulu
             // (§11.8) the goldfish: in the flat paint too
             Shader.SetGlobalVector(FishAId, new Vector4(F("fish.wag"), F("fish.wag_freq"), F("fish.wag_wave"), F("fish.wag_from")));
             Shader.SetGlobalVector(FishBId, new Vector4(F("fish.water_k"), F("fish.water_depth"), F("fish.water_dist"), 0f));
-            Shader.SetGlobalVector(WaterDId, new Vector4(realFishOn ? F("water.see") : 0f, F("water.see_depth"), 0f, 0f));
-            Shader.SetGlobalVector(FishCId, new Vector4(F("fish.own"), F("fish.air_k"), 0f, 0f));
+            Shader.SetGlobalVector(WaterDId, new Vector4(realFishOn ? F("water.see") : 0f, F("water.see_depth"), F("water.see_refract"), F("water.see_refract_near")));
+            Shader.SetGlobalVector(WaterEId, new Vector4(realFishOn ? F("fish.see") : 0f, F("fish.see_depth"), F("fish.see_blur"), 0f));
+            Shader.SetGlobalVector(FishCId, new Vector4(F("fish.own"), F("fish.air_k"), F("fish.deep_dark"), 0f));
             Shader.SetGlobalVector(FishWaterId, V(Lin("fish.water"), RiverCourse.WaterY + 0.05f));
             if (lit <= 0f)
             {
@@ -569,6 +589,7 @@ namespace Lulu
             Shader.SetGlobalVector(NearId, Vector4.zero);
             Shader.SetGlobalVector(RollAId, Vector4.zero);
             Shader.SetGlobalVector(WaterDId, Vector4.zero);
+            Shader.SetGlobalVector(WaterEId, Vector4.zero);
             if (vol != null) vol.weight = 0f;
             RestoreShared();
         }

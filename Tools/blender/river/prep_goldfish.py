@@ -3,6 +3,7 @@ Shared steps: lotus_prep.py (import, texture reference, decimate, clean-up, the 
 
     bash Tools/cli/blender.sh --python <abs>/Tools/blender/river/prep_goldfish.py -- --which a [--tris 2400]
     bash Tools/cli/blender.sh --python <abs>/Tools/blender/river/prep_goldfish.py -- --which c
+    (any fish, 11.9) ... prep_goldfish.py -- --src <abs>/fish_koi/fish_koi_a.glb --id river_koi_a [--tris 2400] [--face 180]
 
 In:  01_source/generated/assets/fish_goldfish/fish_goldfish_<a|c>.glb        (read only; Tripo, no PBR)
 Out: Assets/Art/Generated/river/river_goldfish_<a|c>_v1.fbx
@@ -45,11 +46,13 @@ ap.add_argument("--face", type=float, default=0.0, help="degrees more to turn th
                                                          "found from the shape is wrong (look at the preview)")
 ap.add_argument("--lift", type=float, default=0.0, help="colour: lift towards white (0..1) of the texture's colour")
 ap.add_argument("--out-fbx", default="")
+ap.add_argument("--src", default="", help="(any fish) the GLB; default the goldfish --which picks")
+ap.add_argument("--id", default="", help="(any fish) the asset id, e.g. river_koi_a; default river_goldfish_<which>")
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
 
-SRC = os.path.join(lp.ASSETS_SRC, "fish_goldfish", f"fish_goldfish_{args.which}.glb")
-OUT = args.out_fbx or os.path.join(lp.REPO, "Assets", "Art", "Generated", "river", f"river_goldfish_{args.which}_v1.fbx")
-NAME = f"river_goldfish_{args.which}"
+SRC = args.src or os.path.join(lp.ASSETS_SRC, "fish_goldfish", f"fish_goldfish_{args.which}.glb")
+NAME = args.id or f"river_goldfish_{args.which}"
+OUT = args.out_fbx or os.path.join(lp.REPO, "Assets", "Art", "Generated", "river", f"{NAME}_v1.fbx")
 
 ob = lp.load(SRC)
 me = ob.data

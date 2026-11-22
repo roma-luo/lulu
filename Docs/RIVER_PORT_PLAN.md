@@ -771,3 +771,41 @@ Roma 否了贴在水面上的平面鱼（「完全都不是真正的在水中渲
 **记录**：编译 0 error 0 warning；`AssetTool.Sync` 64 个资产；测试 18/18；出包 0 error，河、Toon、鱼的着色器 0 warning。自动通关（`-chapter 3 -autopilot-stop river`，带覆盖文件）：
 `run_20261122_river22` 是第一版（透明的鱼画在水之后：鱼像浮在水面上、挤成一团，作废）；`run_20261122_river23` 是最终包，没有 STUCK/ERROR/Exception/Fail，日志「1423 goldfish in 90 schools」
 「2 leaping fish are goldfish now」；`run_20261122_river24` 是 `-river-light flat`，鱼照样在水下看得见。帧率（河段平均）：第三趟 138；最终真光 146；平涂 157。
+
+### 11.9 第五趟：鱼有深有浅、两种锦鲤（2026-11-22）
+
+Roma：「鱼似乎永远在差不多的水里面的高度？应该有一些看起来在更深一点点的海域；新增一点相同画风，不同种类的，颜色的鱼群（比如黄色的锦鲤）」。
+
+- **河道深度（没挖）**：`RiverCourse.GroundHeightFlat` 的河床 = `BedY 3.6 − 1.2 × smoothstep(离河心的比例)` ± 约 0.6 m 噪声，最高 `WaterY − 0.35`；水面顶 `WaterY + 0.05 = 5.0`。
+  划船段（半宽约 2.75 m）河心约 2–2.6 m 深，往岸边很快浅到 0.35–0.5 m；深层的鱼只在河心那一条。鱼的高度在 `RiverLife` 里按河床收（离床 0.3 × 鱼长），太浅就不画。
+- **深浅层**：每群一个深度层、层里自己的一段：浅 `fish.depth`、中 `fish.depth_mid` 0.4–0.8、深 `fish.depth_deep` 0.9–1.6 m；金鱼按 `fish.layers`（0.5/0.3/0.2）、锦鲤按 `koi.layers`
+  （0.15/0.45/0.4）分；个体再上下 `fish.depth_jitter`。最终 128 群：浅 53、中 51、深 24。
+- **深的读得出是深的**：鱼自己的着色器里按深度先压暗（`fish.deep_dark`），再融进水色（`fish.water*`），所以深的鱼暗、偏青绿、对比低；水里再按深度加一点模糊（`fish.see_blur`）。
+- **鱼的可见度和别的水下东西分开**：鱼的不透明 pass 写模板位 64；水分成两个 pass（`LuluWater.shader` + 共用的 `LuluWaterPass.hlsl`）：模板位 64 以外照旧
+  `water.see` / `water.see_depth`（浅岸、船体），模板位 64 上走鱼自己的曲线 `fish.see` × exp(−深度/`fish.see_depth`)（1.2 m）和模糊。浅岸的泥不会因为鱼要看得深而透出来。
+- **折射**：真鱼开着时水的折射扰动乘 `water.see_refract`（0.35），离眼睛 `water.see_refract_near` 米内再按距离减小；04 特写里鱼形完整。
+- **两种锦鲤**：`prep_goldfish.py` 加了 `--src` / `--id`，同一流程出 `river_koi_a_v1.fbx`（黄，2400 三角形，1211 顶点）、`river_koi_b_v1.fbx`（白底黑橙斑，2399 三角形，1203 顶点）；
+  头朝向判断对锦鲤也对（最粗在第 4–5/12 片，头在 −Y = Unity +Z），预览 `Logs/previews/river_koi_a_v1_sheet.png`、`river_koi_b_v1_sheet.png`。Sync 建 Prefab；Sync 改乱的其他 Prefab 已按 HEAD 写回。
+  四种鱼各一份材质副本（`_WagK`：锦鲤的摆尾 × `koi.wag`、频率 × `koi.wag_freq`、颜色随深度变化的尺度 × `koi.deep_k`——锦鲤在中深层，0.5 让它们的黄和斑保留到两倍深）。
+  一群一种，比例 `fish.mix`（金鱼 a 0.30、c 0.30、黄锦鲤 0.25、花锦鲤 0.15）；锦鲤 0.55–0.8 m、每群 5–10 条、游速 × `koi.speed` 0.6。
+- **声源旁的群**（`fish.hero` 2）：每个声源一群金鱼（浅）一群锦鲤（中层顶部），种类轮流；特写和船慢下来的地方一定有鱼可看、能认出种类。
+- **鱼的影子**：没做。要让鱼投影就得给它加 ShadowCaster 并进河的阴影贴图（每帧多画 1500 条鱼进 4 级级联），帧率已经贴着 125，代价不值。
+
+**新增参数**
+
+| 名字 | 默认 | 管什么 |
+| --- | --- | --- |
+| `fish.depth_mid` / `fish.depth_deep` | [0.4, 0.8] / [0.9, 1.6] | 中层、深层的深度（m）；浅层仍是 `fish.depth` |
+| `fish.layers` / `koi.layers` | [0.5, 0.3, 0.2] / [0.15, 0.45, 0.4] | 金鱼群、锦鲤群在浅/中/深三层的比例 |
+| `fish.depth_jitter` | 0.08 | 个体离本群深度的上下（m） |
+| `fish.mix` | [0.30, 0.30, 0.25, 0.15] | 金鱼 a、金鱼 c、黄锦鲤、花锦鲤的群比例 |
+| `fish.hero` | 2 | 每个声源旁加的群数（第一群金鱼浅层，第二群锦鲤中层顶） |
+| `koi.length` / `koi.count` / `koi.speed` | [0.55, 0.8] / [5, 10] / 0.6 | 锦鲤大小（m）、每群条数、游速 × |
+| `koi.wag` / `koi.wag_freq` / `koi.deep_k` | 0.6 / 0.6 / 0.5 | 锦鲤摆尾幅度 ×、频率 ×、颜色随深度变化的尺度 × |
+| `fish.deep_dark` | 0.55 | 鱼在完全深处的亮度 |
+| `fish.see` / `fish.see_depth` / `fish.see_blur` | 1 / 1.2 / 4 | 鱼透过水看得见的程度、按深度衰减（m 到约 63%）、每米深度的模糊（1080 行的 px） |
+| `water.see_refract` / `water.see_refract_near` | 0.35 / 4 | 透视用的折射扰动 ×；离眼睛多少米内再减小 |
+
+**记录**：编译 0 error 0 warning；Sync 66；测试 18/18；出包 0 error，水、鱼着色器 0 warning。自动通关：`river26`（锦鲤在深处几乎看不见：可见度和颜色都随深度掉）、`river27`、`river28`（加声源旁的群）、
+`river29` / `river30`（诊断：锦鲤占 85%，`river30` 加了 `koi.deep_k`）、`river31` 最终（带覆盖文件），都没有 STUCK/ERROR/Exception/Fail；`river32` 是 `-river-light flat`，能用。
+帧率（河段平均）：第四趟 146；最终 128（1564 条、128 群）；平涂 136。

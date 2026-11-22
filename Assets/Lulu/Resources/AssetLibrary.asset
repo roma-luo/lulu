@@ -141,3 +141,7 @@ MonoBehaviour:
     prefab: {fileID: 570219595553858080, guid: 1d3102a1300fa6c4098b726f76af6153, type: 3}
   - id: river_goldfish_c
     prefab: {fileID: 4536509558349677785, guid: f7ed3445e13b0d24d94de0ed91cea466, type: 3}
+  - id: river_koi_a
+    prefab: {fileID: 5662012427955872942, guid: 3aadc1acb95d5f64e9b01e3c2971cdbd, type: 3}
+  - id: river_koi_b
+    prefab: {fileID: 3171742554930160356, guid: 615ab750c97a2d644bd201771cb2a29e, type: 3}

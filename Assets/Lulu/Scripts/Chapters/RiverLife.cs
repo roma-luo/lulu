@@ -135,14 +135,17 @@ namespace Lulu
         readonly Mesh[] weedMesh = new Mesh[3]; readonly Matrix4x4[] weedRoot = new Matrix4x4[3];
         readonly List<Matrix4x4>[] weedLists = { new List<Matrix4x4>(512), new List<Matrix4x4>(512), new List<Matrix4x4>(512) };
         Material weedMat; bool hasWeed;
-        struct School { public float z, across, along, wide, speed, ratio, phase; public int first, count, tone; }
+        struct School { public float z, across, along, wide, speed, ratio, phase; public int first, count, tone; public float depthLo, depthHi; }
         struct Swimmer { public Vector3 off; public float size, depth; }
         School[] schools; Swimmer[] swimmers;
         Mesh fishMesh; Matrix4x4 fishRoot; bool hasFish; Material[] fishMats;
         // (§11.8, U3) the generated goldfish under the water: two kinds (a: red, orange and white; c: white with red patches), one
         // material (Lulu/RiverFish); a school is one kind and one size (School.tone 0/1 = kind when real)
-        bool realFish; readonly Mesh[] gfMesh = new Mesh[2]; readonly Matrix4x4[] gfRoot = new Matrix4x4[2]; Material gfMat;
-        float fishSpeedK = 1f, fishAvoid = 2.2f; Vector2 fishDepth = new Vector2(0.05f, 0.4f);
+        // (11.9) four kinds: goldfish a, goldfish c, yellow koi, white koi with black and orange (School.tone = kind); one
+        // material each (fish3d with its own tail, _WagK)
+        static readonly string[] FishKinds = { "river_goldfish_a", "river_goldfish_c", "river_koi_a", "river_koi_b" };
+        bool realFish; readonly Mesh[] gfMesh = new Mesh[4]; readonly Matrix4x4[] gfRoot = new Matrix4x4[4]; Material gfMat; readonly Material[] gfMats = new Material[4];
+        float fishAvoid = 2.2f; readonly float[] kindSpeed = { 1f, 1f, 1f, 1f }; float fishDepthJitter = 0.08f;
         readonly List<Matrix4x4>[] fishLists = { new List<Matrix4x4>(1024), new List<Matrix4x4>(1024), new List<Matrix4x4>(1024), new List<Matrix4x4>(1024) };
         Boat boat;
         readonly Mesh[] mossMesh = new Mesh[2], grassMesh = new Mesh[2];
@@ -423,40 +426,96 @@ namespace Lulu
             // (§11.8) the real goldfish, if they are there and asked for (fish.real; read as the river loads)
             gfMat = River("fish3d");
             realFish = RiverLight.Static("fish.real")[0] > 0.5f && gfMat != null
-                       && AssetLibrary.Mesh("river_goldfish_a", out gfMesh[0], out _, out gfRoot[0])
-                       && AssetLibrary.Mesh("river_goldfish_c", out gfMesh[1], out _, out gfRoot[1]);
+                       && AssetLibrary.Mesh(FishKinds[0], out gfMesh[0], out _, out gfRoot[0])
+                       && AssetLibrary.Mesh(FishKinds[1], out gfMesh[1], out _, out gfRoot[1]);
+            if (realFish)
+            {
+                // (11.9) the koi, if they are there (else their share goes to the goldfish)
+                for (int k = 2; k < 4; k++) if (!AssetLibrary.Mesh(FishKinds[k], out gfMesh[k], out _, out gfRoot[k])) gfMesh[k] = null;
+                float koiWag = RiverLight.Static("koi.wag")[0], koiFreq = RiverLight.Static("koi.wag_freq")[0], koiDeep = RiverLight.Static("koi.deep_k")[0];
+                for (int k = 0; k < 4; k++)
+                {
+                    gfMats[k] = new Material(gfMat) { enableInstancing = true, name = "fish3d_" + FishKinds[k] };
+                    gfMats[k].SetVector("_WagK", k < 2 ? new Vector4(1f, 1f, 1f, 0f) : new Vector4(koiWag, koiFreq, Mathf.Max(koiDeep, 0.01f), 0f));
+                }
+            }
             RiverLight.realFishOn = realFish;
             if (realFish)
             {
                 hasFish = true;
                 var rf = new System.Random(47);
                 float F(float lo, float hi) => lo + (float)rf.NextDouble() * (hi - lo);
-                float[] cnt = RiverLight.Static("fish.count"), len = RiverLight.Static("fish.length"), spr = RiverLight.Static("fish.spread"), dep = RiverLight.Static("fish.depth");
-                fishSpeedK = RiverLight.Static("fish.speed")[0]; fishAvoid = RiverLight.Static("fish.avoid")[0];
-                fishDepth = new Vector2(dep[0], dep.Length > 1 ? dep[1] : dep[0]);
-                int nSchools = Mathf.Max(1, Mathf.RoundToInt(RiverLight.Static("fish.schools")[0]));
-                int cLo = Mathf.Max(1, Mathf.RoundToInt(cnt[0])), cHi = Mathf.Max(cLo, Mathf.RoundToInt(cnt.Length > 1 ? cnt[1] : cnt[0]));
+                float[] V(string n) => RiverLight.Static(n);
+                Vector2 R2(string n) { var a = V(n); return new Vector2(a[0], a.Length > 1 ? a[1] : a[0]); }
+                fishAvoid = V("fish.avoid")[0];
+                fishDepthJitter = V("fish.depth_jitter")[0];
+                kindSpeed[0] = kindSpeed[1] = V("fish.speed")[0];
+                kindSpeed[2] = kindSpeed[3] = V("fish.speed")[0] * V("koi.speed")[0];
+                // the depth layers: shallow (fish.depth), middle, deep; each kind group its own shares of them
+                Vector2[] layer = { R2("fish.depth"), R2("fish.depth_mid"), R2("fish.depth_deep") };
+                float[] gLayers = V("fish.layers"), kLayers = V("koi.layers"), mix = V("fish.mix");
+                Vector2[] lenK = { R2("fish.length"), R2("fish.length"), R2("koi.length"), R2("koi.length") };
+                Vector2[] cntK = { R2("fish.count"), R2("fish.count"), R2("koi.count"), R2("koi.count") };
+                float[] share = new float[4];
+                for (int k = 0; k < 4; k++) share[k] = (gfMesh[k] != null && k < mix.Length) ? Mathf.Max(0f, mix[k]) : 0f;
+                float shareSum = Mathf.Max(1e-4f, share[0] + share[1] + share[2] + share[3]);
+                int nSchools = Mathf.Max(1, Mathf.RoundToInt(V("fish.schools")[0]));
+                var spr = V("fish.spread");
                 float along = spr[0], across = spr.Length > 1 ? spr[1] : 0.55f;
                 var sc = new List<School>(); var sw = new List<Swimmer>();
-                for (int i = 0; i < nSchools; i++)
+                int[] kindCount = new int[4]; int[] layerCount = new int[3];
+                // (11.9) the hero schools: fish.hero at every sound of the stream (the close-ups look there, and the boat slows
+                // there), the kinds in turn, in the shallow and the top of the middle layer, so they are seen and told apart
+                int heroPer = Mathf.Max(0, Mathf.RoundToInt(V("fish.hero")[0]));
+                var heroAt = new List<Vector2>(); var heroKinds = new List<int>();
+                for (int si = 0; si < sourceSpots.Count; si++)
+                    for (int h = 0; h < heroPer; h++)
+                    {
+                        // at every sound a goldfish school and a koi school (each kind in turn), then any more as they come
+                        int hk = h == 0 ? (si & 1) : h == 1 ? 2 + (si & 1) : (si + h) & 3;
+                        if (share[hk] <= 0f) hk = share[hk & 1] > 0f ? (hk & 1) : 0;
+                        heroAt.Add(sourceSpots[si]); heroKinds.Add(hk);
+                    }
+                for (int i = 0; i < nSchools + heroAt.Count; i++)
                 {
-                    int n = rf.Next(cLo, cHi + 1);
-                    float size = F(len[0], len.Length > 1 ? len[1] : len[0]);
+                    bool hero = i >= nSchools;
+                    // which kind (by fish.mix), which depth layer (by the kind group's shares)
+                    float pick = F(0f, shareSum); int kind = 0;
+                    while (kind < 3 && pick > share[kind]) { pick -= share[kind]; kind++; }
+                    if (hero) kind = heroKinds[i - nSchools];
+                    var shares = kind < 2 ? gLayers : kLayers;
+                    float lsum = 0f; for (int j = 0; j < 3 && j < shares.Length; j++) lsum += Mathf.Max(0f, shares[j]);
+                    float lp = F(0f, Mathf.Max(lsum, 1e-4f)); int li = 0;
+                    while (li < 2 && li < shares.Length - 1 && lp > shares[li]) { lp -= shares[li]; li++; }
+                    // a school keeps to its own band of the layer
+                    float dA = F(layer[li].x, layer[li].y), dB = Mathf.Min(layer[li].y, dA + (layer[li].y - layer[li].x) * 0.3f);
+                    if (hero)
+                    {
+                        li = kind < 2 ? 0 : 1;
+                        dA = kind < 2 ? F(layer[0].x, Mathf.Lerp(layer[0].x, layer[0].y, 0.5f)) : layer[1].x * F(0.6f, 0.9f);
+                        dB = dA + 0.1f;
+                    }
+                    Vector2 c2 = cntK[kind]; Vector2 l2 = lenK[kind];
+                    int n = rf.Next(Mathf.Max(1, Mathf.RoundToInt(c2.x)), Mathf.Max(1, Mathf.RoundToInt(c2.y)) + 1);
+                    float size = F(l2.x, l2.y);
+                    bool koi = kind >= 2;
                     sc.Add(new School
                     {
-                        z = Mathf.Lerp(z0 + 6f, z1 - 6f, (i + F(0f, 1f)) / nSchools), across = F(-0.5f, 0.5f),
-                        along = F(3f, 8f), wide = F(0.2f, 0.6f), speed = F(0.08f, 0.2f) * (rf.Next(2) * 2 - 1), ratio = F(0.5f, 1.6f),
-                        phase = F(0f, 6.28f), first = sw.Count, count = n, tone = rf.Next(2),
+                        z = hero ? heroAt[i - nSchools].y + F(-3f, 3f) : Mathf.Lerp(z0 + 6f, z1 - 6f, (i + F(0f, 1f)) / nSchools), across = hero ? F(-0.3f, 0.3f) : F(-0.5f, 0.5f),
+                        along = F(3f, 8f), wide = F(0.2f, 0.6f), speed = F(0.08f, 0.2f) * (koi ? 0.7f : 1f) * (rf.Next(2) * 2 - 1), ratio = F(0.5f, 1.6f),
+                        phase = F(0f, 6.28f), first = sw.Count, count = n, tone = kind, depthLo = dA, depthHi = dB,
                     });
+                    kindCount[kind]++; layerCount[li]++;
                     // a school is a loose formation that keeps its shape along its way (Blender's school: strung out along the
                     // line, FISH3D_SPREAD, fuller in the middle, narrower at the ends; no two fish closer than their size), each fish
-                    // its own depth and its own size within 12 % of the school's
+                    // its own depth and its own size within 12 percent of the school's (the koi's formation scaled to their size)
+                    float sk = koi ? Mathf.Max(1f, size / 0.4f) : 1f;
                     var got = new List<Vector2>();
                     for (int tries = 0; got.Count < n && tries < n * 20; tries++)
                     {
                         float u = (float)(rf.NextDouble() + rf.NextDouble() - 1.0);                  // -1..1, more in the middle
                         float v = Mathf.Clamp(((float)(rf.NextDouble() + rf.NextDouble()) - 1f) * 1.4f, -1f, 1f) * (1f - 0.6f * Mathf.Abs(u));
-                        var o = new Vector2(v * across, u * along);
+                        var o = new Vector2(v * across * sk, u * along * sk);
                         bool clash = false;
                         foreach (var g in got) if ((g - o).sqrMagnitude < size * size * 0.8f) { clash = true; break; }
                         if (clash) continue;
@@ -466,7 +525,7 @@ namespace Lulu
                     var schl = sc[sc.Count - 1]; schl.count = got.Count; sc[sc.Count - 1] = schl;
                 }
                 schools = sc.ToArray(); swimmers = sw.ToArray();
-                Debug.Log($"[Lulu] RiverLife: {swimmers.Length} goldfish in {schools.Length} schools");
+                Debug.Log($"[Lulu] RiverLife: {swimmers.Length} fish in {schools.Length} schools (kinds {kindCount[0]}/{kindCount[1]}/{kindCount[2]}/{kindCount[3]} schools; layers shallow {layerCount[0]}, middle {layerCount[1]}, deep {layerCount[2]})");
             }
             else if (hasFish)
             {
@@ -721,7 +780,7 @@ namespace Lulu
                     for (int k = sch.first; k < sch.first + sch.count; k++)
                     {
                         var f = swimmers[k];
-                        float ph = realFish ? sch.phase + t * fishSpeedK * sch.speed * 4f / Mathf.Max(sch.along, 1f)
+                        float ph = realFish ? sch.phase + t * kindSpeed[sch.tone & 3] * sch.speed * 4f / Mathf.Max(sch.along, 1f)
                                             : sch.phase + (t - f.off.z) * sch.speed * 4f / Mathf.Max(sch.along, 1f);
                         float ca = Mathf.Cos(ph), sa = Mathf.Sin(ph), cb = Mathf.Cos(ph * sch.ratio + 1.3f), sb = Mathf.Sin(ph * sch.ratio + 1.3f);
                         Vector3 p = home + tan * (sa * sch.along) + right * (sb * sch.wide * room);
@@ -746,12 +805,13 @@ namespace Lulu
                         {
                             // (§11.8) under the surface, each at its own depth, never in the bed; head along its way, a little nose up
                             // or down as it rises and sinks
-                            float want = Mathf.Lerp(fishDepth.x, fishDepth.y, f.depth) + f.size * 0.2f;
+                            // (11.9) its school's band of its depth layer, and a little of its own
+                            float want = Mathf.Lerp(sch.depthLo, sch.depthHi, f.depth) + (f.depth - 0.5f) * 2f * fishDepthJitter + f.size * 0.2f;
                             float y = Mathf.Max(waterTop - want, bed + f.size * 0.3f);
                             if (y > waterTop - f.size * 0.12f) continue;           // too shallow for this fish here
                             p.y = y;
                             float pitch = Mathf.Sin(t * 0.4f + k * 1.7f) * 5f;
-                            fishLists[sch.tone & 1].Add(Matrix4x4.TRS(p, Quaternion.LookRotation(heading) * Quaternion.Euler(pitch, faceK, 0f), Vector3.one * f.size) * gfRoot[sch.tone & 1]);
+                            fishLists[sch.tone & 3].Add(Matrix4x4.TRS(p, Quaternion.LookRotation(heading) * Quaternion.Euler(pitch, faceK, 0f), Vector3.one * f.size) * gfRoot[sch.tone & 3]);
                             continue;
                         }
                         if (RiverCourse.WaterY - bed < 0.3f) continue;
@@ -762,7 +822,7 @@ namespace Lulu
                     }
                 }
                 // (on the Water layer: they lie on the surface and are not in its reflection)
-                if (realFish) { for (int k = 0; k < 2; k++) Draw(gfMesh[k], gfMat, fishLists[k], false, RiverReflection.HiddenLayer); }
+                if (realFish) { for (int k = 0; k < 4; k++) if (gfMesh[k] != null) Draw(gfMesh[k], gfMats[k], fishLists[k], false, RiverReflection.HiddenLayer); }
                 else for (int k = 0; k < fishLists.Length; k++) Draw(fishMesh, fishMats[k], fishLists[k], false, RiverReflection.HiddenLayer);
             }
             if (hasShaft && Game.I != null && Game.I.timeOfDay != null && Game.I.timeOfDay.sun != null)

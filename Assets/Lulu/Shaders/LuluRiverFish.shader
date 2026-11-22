@@ -16,6 +16,7 @@ Shader "Lulu/RiverFish"
     Properties
     {
         _BaseColor ("Colour (x the vertex colour)", Color) = (1, 1, 1, 1)
+        _WagK ("(11.9) this kind: x tail sway x, y beats x, z depth scale for the colour it loses (0 = 1) (RiverLife sets it per kind)", Vector) = (1, 1, 1, 0)
     }
     SubShader
     {
@@ -27,6 +28,8 @@ Shader "Lulu/RiverFish"
             Tags { "LightMode"="UniversalForward" }
             ZWrite On
             Cull Off
+            // (§11.9) the water over a fish uses the fish's own see-through (LuluWater's second pass reads this bit)
+            Stencil { Ref 64 WriteMask 64 Comp Always Pass Replace }
 
             HLSLPROGRAM
             #pragma vertex vert
@@ -36,7 +39,7 @@ Shader "Lulu/RiverFish"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             CBUFFER_START(UnityPerMaterial)
-                float4 _BaseColor;
+                float4 _BaseColor, _WagK;
             CBUFFER_END
             float4 _LuluMist, _LuluAerial, _LuluAerialSun, _LuluSunDir;
             #include "LuluRiver.hlsl"
@@ -49,7 +52,7 @@ Shader "Lulu/RiverFish"
             // ~63 % by distance
             float4 _RiverFishB;
             float4 _RiverFishWater;          // rgb: the water's colour (linear); w: the water's top (world y)
-            float4 _RiverFishC;              // x: own (unlit) share in real light, y: the water's share of the air
+            float4 _RiverFishC;              // x: own (unlit) share in real light, y: the water's share of the air, z: brightness at full depth
             #include "LuluRiverFishWag.hlsl"
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -81,9 +84,14 @@ Shader "Lulu/RiverFish"
                     col = lerp(albedo, LRSolid(albedo, n, i.positionWS, _RiverFishC.x), _LuluRiverLit);
                 }
                 // in the water: by depth under the surface and by distance
-                float depth = max(_RiverFishWater.w - i.positionWS.y, 0.0);
+                // (11.9) _WagK.z: this kind's depth scale for the colour it loses (the koi keep theirs deeper: koi.deep_k)
+                float depth = max(_RiverFishWater.w - i.positionWS.y, 0.0) * (_WagK.z > 0.0 ? _WagK.z : 1.0);
                 float dist = distance(i.positionWS, _WorldSpaceCameraPos);
+                float kd = 1.0 - exp(-depth / max(_RiverFishB.y, 0.01));
                 float k = _RiverFishB.x * (1.0 - exp(-depth / max(_RiverFishB.y, 0.01) - dist / max(_RiverFishB.z, 0.1)));
+                // (§11.9) a deep fish reads as deep: darker (fish.deep_dark at full depth), then into the water's colour (lower
+                // contrast, bluer)
+                col *= lerp(1.0, _RiverFishC.z, kd);
                 col = lerp(col, _RiverFishWater.rgb, k);
                 // the air, as over the water (the flat paint's air outside the real light)
                 col = _LuluRiverLit > 0.001 ? lerp(col, LRAir(col, i.positionWS, _RiverFishC.y), _LuluRiverLit) : LRFinish(col, i.positionWS, 1.0, 0.0);
@@ -105,6 +113,9 @@ Shader "Lulu/RiverFish"
             #pragma fragment frag
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            CBUFFER_START(UnityPerMaterial)
+                float4 _BaseColor, _WagK;
+            CBUFFER_END
             float4 _RiverFishA;
             #include "LuluRiverFishWag.hlsl"
             struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
