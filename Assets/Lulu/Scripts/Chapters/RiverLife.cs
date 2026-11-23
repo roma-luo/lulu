@@ -651,6 +651,33 @@ namespace Lulu
                 }
                 made++;
             }
+            // (§11.20, Roma 2026-11-23) the reference's small round pads round the bright opening, each on its stem from the bed:
+            // a sparse ring of small ones round the drop point (the pads the layout puts here are big and only at the sides,
+            // the boat's lane is bare). Its own random sequence. Not in the lane downstream of the drop: the boat rows off there.
+            int ring = Mathf.RoundToInt(RiverLight.Static("under.ring_pads")[0]);
+            if (ring > 0)
+            {
+                var rr = new System.Random(193);
+                float Q(float lo, float hi) => lo + (float)rr.NextDouble() * (hi - lo);
+                Vector3 c = RiverCourse.DropPoint;
+                float r0 = RiverLight.Static("under.ring_pads_r")[0], r1 = RiverLight.Static("under.ring_pads_r")[1];
+                float s0 = RiverLight.Static("under.ring_pads_size")[0], s1 = RiverLight.Static("under.ring_pads_size")[1];
+                int put = 0;
+                for (int k = 0; k < ring * 6 && put < ring; k++)
+                {
+                    float a = Q(0f, 6.2832f), d = Q(r0, r1), r = Q(s0, s1);
+                    Vector3 p = new Vector3(c.x + Mathf.Cos(a) * d, 0f, c.z + Mathf.Sin(a) * d);
+                    if (p.z > RiverCourse.DropAt + 0.5f && Mathf.Abs(RiverCourse.Across(p)) - r < padLane) continue;
+                    float bed = RiverCourse.GroundHeight(p.x, p.z);
+                    if (bed > RiverCourse.WaterY - 0.8f) continue;
+                    p.y = RiverCourse.WaterY + 0.045f;
+                    Vector3 foot = new Vector3(p.x + Q(-0.6f, 0.6f), bed - 0.2f, p.z + Q(-0.6f, 0.6f));
+                    leaves.Add(new Leaf { pos = p, rot = Quaternion.Euler(0f, Q(0f, 360f), 0f), radius = r, mesh = 4, mat = MPad, phase = Q(0f, 6.28f), stem = -1 });
+                    stems.Add(new Stem { foot = foot, top = p + Vector3.down * 0.03f, width = 0.03f, mat = 0 });
+                    put++;
+                }
+                Debug.Log($"[Lulu] RiverLife: the pool: {put} small pads round the drop point");
+            }
             Debug.Log($"[Lulu] RiverLife: the pool: {made} stems");
         }
 

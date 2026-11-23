@@ -372,14 +372,28 @@ Shader "Lulu/Leaf"
                 }
                 // (§11.14) seen from under the water, from below: the light through the leaf (the Blender under-water picture's
                 // bright yellow-green discs overhead), its veins a little darker, a little less under the dark of the leaves over it
+                float padK = 0.0; float3 padC = 0.0;
                 if (_RiverUnder > 0.001 && _WorldSpaceCameraPos.y < i.positionWS.y)
                 {
-                    float3 thru = lerp(albedo, SRGBToLinear(float3(0.78, 0.95, 0.38)), 0.4) * _RiverUnderF.z;
+                    float3 thru =lerp(albedo, SRGBToLinear(float3(0.78, 0.95, 0.38)), 0.4) * _RiverUnderF.z;
                     thru *= 1.0 - 0.35 * min(veinMask * 1.5, 1.0);
                     thru *= 1.0 - 0.5 * darkK;
+                    // (§11.20, Roma 2026-11-23) a pad lying on the water is a dark olive disc against the bright top (the
+                    // reference), not a lit-through one: only the leaves standing over the water glow
+                    if (_RiverUnderG.w > 0.001)
+                    {
+                        padK = (1.0 - saturate((i.positionWS.y - _RiverUnderA.w - 0.15) / 0.4)) * _RiverUnder;
+                        // (mostly a fixed dark olive: with the pads' own ochre the discs came out mustard against the teal)
+                        padC = lerp(albedo, SRGBToLinear(float3(0.30, 0.46, 0.20)), 0.82) * _RiverUnderG.w;
+                        padC *= 1.0 - 0.25 * min(veinMask * 1.5, 1.0);
+                        thru = lerp(thru, padC, padK);
+                    }
                     col = lerp(col, thru, _RiverUnder * _RiverUnderF.w);
                 }
                 col = LRFinish(col, i.positionWS, _AirMax, _ScreenMatch);
+                // (the water's fog took a pad 8 m overhead most of the way to the bright colour of the water looking up: it
+                // vanished into the opening. A pad keeps most of its dark, whatever the distance)
+                col = lerp(col, padC, padK * 0.7);
                 col = MixFog(col, i.fog);
                 return half4(col, 1);
             }

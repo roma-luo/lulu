@@ -203,6 +203,10 @@ namespace Lulu
             ("under.top_fog", new[] { 0.5f }, "x the fog on things over the water seen through the top (the leaves keep their light through)"),
             ("under.leaf_through", new[] { 1.3f }, "leaves seen from below under the water: their light through (x)"),
             ("under.leaf_mix", new[] { 0.85f }, "how much of that instead of their lit colour"),
+            ("under.ring_pads", new[] { 16f }, "(11.20, at load) small pads on stems round the drop point (the reference's round pads round the opening); 0 = none"),
+            ("under.ring_pads_r", new[] { 2.2f, 6.5f }, "(at load) m from the drop point: nearest, farthest"),
+            ("under.ring_pads_size", new[] { 0.22f, 0.5f }, "(at load) m: their radius, smallest, largest"),
+            ("under.pad_through", new[] { 0.42f }, "(11.20) the pads lying on the water seen from below: how bright (the reference: dark olive discs against the bright top; the leaves standing over the water keep under.leaf_through). 0 = as the other leaves"),
             ("under.ray_count", new[] { 7f }, "shafts of light from the gap (0 = none, up to 16)"),
             ("under.ray_k", new[] { 0.22f }, "their strength"),
             ("under.ray_colour", new[] { 0.62f, 1.0f, 0.86f }, "sRGB: their colour"),
@@ -695,7 +699,7 @@ namespace Lulu
                 Shader.SetGlobalVector(RipBId, new Vector4(F("under.rip_thr"), F("under.rip_soft"), F("under.rip_bite"), F("under.rip_warp")));
                 Shader.SetGlobalVector(RipCId, new Vector4(F("under.rip_edge"), F("under.rip_in"), F("under.rip_out"), F("under.rip_ring")));
                 Shader.SetGlobalVector(RipDId, new Vector4(F("under.rip_ring_w"), F("under.rip_mid"), F("under.rip_far"), F("under.rip_turn")));
-                Shader.SetGlobalVector(UnderGId, new Vector4(F("under.stem_above"), F("under.obj_cap"), F("fall.petal_root"), 0f));
+                Shader.SetGlobalVector(UnderGId, new Vector4(F("under.stem_above"), F("under.obj_cap"), F("fall.petal_root"), F("under.pad_through")));
                 Shader.SetGlobalVector(UnderFId, new Vector4(F("under.ripple_k"), F("under.top_fog"), F("under.leaf_through"), F("under.leaf_mix")));
                 Shader.SetGlobalVector(UnderDId, new Vector4(F("under.obj_k"), F("under.toon_amb"), F("under.toon_top"), F("under.toon_rim")));
                 Shader.SetGlobalVector(UnderEId, new Vector4(F("under.bed_fog"), F("under.toon_through"), F("under.gap_glow_w"), F("under.gap_glow_k")));

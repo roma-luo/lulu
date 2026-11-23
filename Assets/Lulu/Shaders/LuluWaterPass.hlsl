@@ -145,7 +145,8 @@
                     float3 c = lerp(above * _RiverUnderC.y, skyC, sky * _RiverUnderOpen.a);
                     // the gap: the brightest, fading out softly over the leaves round it
                     float dg = length(i.positionWS.xz - _RiverUnderGap.xz) / max(_RiverUnderGap.w * _RiverUnderE.z, 0.5);
-                    c += _RiverUnderOpen.rgb * exp(-dg * dg) * _RiverUnderE.w;
+                    // (§11.20) less of it over a leaf than over open sky: a pad on the water stays a dark disc on the bright
+                    c += _RiverUnderOpen.rgb * exp(-dg * dg) * _RiverUnderE.w * lerp(0.35, 1.0, sky);
                     c = lerp(LRUnderColour(view, -_RiverUnderA.y), c, window);
                     // (§11.19) painted ripples: dark crescents biting the opening's edge, faint dark marks inside it, a few bright ones out on the dark
                     if (_RiverUnderRipC.x + _RiverUnderRipC.y + _RiverUnderRipC.z > 0.001)
