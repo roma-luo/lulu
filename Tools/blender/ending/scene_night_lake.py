@@ -159,6 +159,37 @@ SPARK2_DENSITY = 0.4        # share of cells with a speck
 SPARK2_SIZE = 0.2           # radius as a share of a cell
 SPARK2_BRIGHT = 4.0         # brightness
 SPARK2_RANGE = (14.0, 30.0, 220.0)   # m from the camera: fades in from the first to the second, gone by the third
+# ---- SAND (2026-11-22, Roma: "the sand's texture", target_ending_sand.png). Desert mode only. Three things read in
+#   that picture: wind ripples lying across the slopes, a fine grain, and the light glancing off the sand towards its
+#   source (a soft sheen that breaks into glitter). The ripples and the grain are a bump (they catch the moonlight and
+#   break the sheen); the sheen and the glitter are painted from the view and the moon's direction (camera rays only;
+#   they do not know about cast shadows).
+SAND_RIPPLE = 0.05          # m, height of the fine wind ripples (0 = none)
+SAND_RIPPLE_LEN = 0.55      # m, crest to crest
+SAND_RIPPLE_DIR = 70.0      # deg, the direction the ripples march in (they lie across it); 90 = along the route
+SAND_RIPPLE_CONTOUR = 1.6   # how much they bend to follow the slopes' contours (0 = straight lines over everything)
+SAND_RIPPLE_WAVY = (1.6, 7.0)   # (m of sideways wander, over m): how wavy the lines are
+SAND_RIPPLE_FADE = (10.0, 45.0)  # m from the camera: full until the first, gone by the second (finer than a pixel beyond)
+SAND_RIPPLE2 = 0.13         # m, height of the broad ripples that carry on into the distance (0 = none)
+SAND_RIPPLE2_LEN = 2.6      # m, crest to crest
+SAND_RIPPLE2_DIR = 58.0     # deg
+SAND_RIPPLE2_WAVY = (5.0, 22.0)
+SAND_RIPPLE2_FADE = (15.0, 40.0, 150.0, 380.0)   # m: in from the first to the second, out from the third to the fourth
+SAND_RIPPLE_PATCH = 0.75   # 0..1, how much the ripples come and go in big patches (0 = everywhere alike)
+SAND_GRAIN = 0.012          # m, height of the grain (0 = none)
+SAND_GRAIN_SCALE = 60.0    # grains per metre
+SAND_GRAIN_FADE = (3.0, 30.0)   # m from the camera: full until the first, gone by the second
+SAND_SHINE = 0.35          # the soft sheen where the moonlight glances off the sand towards the camera (0 = none)
+SAND_SHINE_POW = 40.0       # how tight that sheen is (higher = narrower)
+SAND_SHINE_COLOUR = (0.42, 0.52, 1.0)
+GLITTER = 0.8             # the glitter: grains that flash when they face the right way (0 = none; scales all layers)
+# layers, near to far: (grains per metre, brightness, then m from the camera: in from, full by, full until, gone by)
+GLITTER_LAYERS = [(70.0, 22.0, 0.0, 0.0, 8.0, 22.0),
+                  (16.0, 16.0, 6.0, 16.0, 45.0, 110.0),
+                  (3.5, 12.0, 40.0, 90.0, 260.0, 520.0)]
+GLITTER_SIZE = 0.3          # grain radius as a share of a cell
+GLITTER_SPREAD = 0.7        # how far the grains' facings scatter (more = glitter over a wider area, each grain rarer)
+GLITTER_POW = 120.0         # how exactly a grain must face to flash (higher = fewer, sharper)
 PEBBLE_SCALE = 2.5          # pebbles per metre (lower left)
 PEBBLE_DENSITY = 0.30       # share of cells with a pebble
 PEBBLE_SIZE = 0.2           # pebble radius as a share of a cell
@@ -1156,6 +1187,91 @@ def violet(c, k):
     return tuple(a + (b - a) * k for a, b in zip(c, p))
 
 
+def sand_ripples(n, pos, p, length, direction, wavy):
+    """Wind ripples as a height 0..1: parallel crests `length` m apart marching along `direction` (deg), bent to the
+    slopes' contours and wandering sideways."""
+    a = math.radians(direction)
+    u = n.math("ADD", n.math("MULTIPLY", p["X"], math.cos(a)), n.math("MULTIPLY", p["Y"], math.sin(a)))
+    u = n.math("ADD", u, n.math("MULTIPLY", p["Z"], SAND_RIPPLE_CONTOUR))
+    u = n.math("ADD", u, n.math("MULTIPLY", n.math("SUBTRACT", n.noise(pos, 1.0 / max(wavy[1], 0.01), 2.0), 0.5), 2.0 * wavy[0]))
+    s = n.math("SINE", n.math("MULTIPLY", u, 2.0 * math.pi / length))
+    return n.math("ADD", n.math("MULTIPLY", s, 0.5), 0.5)
+
+
+def sand_surface(n, geo, pos, p, bs, camr):
+    """The sand's texture (the SAND block): bumps the ground's normal (ripples, grain) and returns (that normal, the
+    painted sheen and glitter as an emission colour, or None)."""
+    cam = n.new("ShaderNodeCameraData")
+    vd = cam.outputs["View Distance"]
+    nrm = geo.outputs["Normal"]
+    hgt = None
+
+    def add(h, x):
+        return x if h is None else n.math("ADD", h, x)
+
+    patch = 1.0
+    if SAND_RIPPLE_PATCH > 0:
+        pt = n.ramp(n.noise(pos, 0.035, 2.0), 0.35, 0.65)
+        patch = n.math("ADD", 1.0 - SAND_RIPPLE_PATCH, n.math("MULTIPLY", pt, SAND_RIPPLE_PATCH))
+    if SAND_RIPPLE > 0:
+        k = n.math("MULTIPLY", n.ramp(vd, SAND_RIPPLE_FADE[1], SAND_RIPPLE_FADE[0]), SAND_RIPPLE)
+        k = n.math("MULTIPLY", k, patch)
+        hgt = add(hgt, n.math("MULTIPLY", sand_ripples(n, pos, p, SAND_RIPPLE_LEN, SAND_RIPPLE_DIR, SAND_RIPPLE_WAVY), k))
+    if SAND_RIPPLE2 > 0:
+        f0, f1, f2, f3 = SAND_RIPPLE2_FADE
+        k = n.math("MULTIPLY", n.math("MULTIPLY", n.ramp(vd, f0, f1), n.ramp(vd, f3, f2)), SAND_RIPPLE2)
+        k = n.math("MULTIPLY", k, patch)
+        hgt = add(hgt, n.math("MULTIPLY", sand_ripples(n, pos, p, SAND_RIPPLE2_LEN, SAND_RIPPLE2_DIR, SAND_RIPPLE2_WAVY), k))
+    if SAND_GRAIN > 0:
+        k = n.math("MULTIPLY", n.ramp(vd, SAND_GRAIN_FADE[1], SAND_GRAIN_FADE[0]), SAND_GRAIN)
+        hgt = add(hgt, n.math("MULTIPLY", n.noise(pos, SAND_GRAIN_SCALE, 1.0), k))
+    if hgt is not None:
+        bp = n.new("ShaderNodeBump")
+        bp.inputs["Strength"].default_value = 1.0
+        bp.inputs["Distance"].default_value = 1.0
+        n.link(hgt, bp.inputs["Height"])
+        nrm = bp.outputs["Normal"]
+        n.t.links.new(nrm, bs.inputs["Normal"])
+    if SAND_SHINE <= 0 and (GLITTER <= 0 or not GLITTER_LAYERS):
+        return nrm, None
+    moon = sky_dir(MOON_AZ, MOON_EL)
+    hv = n.new("ShaderNodeVectorMath", operation="ADD")
+    n.link(geo.outputs["Incoming"], hv.inputs[0])
+    hv.inputs[1].default_value = tuple(moon)
+    hn = n.new("ShaderNodeVectorMath", operation="NORMALIZE")
+    n.link(hv.outputs[0], hn.inputs[0])
+    half = hn.outputs[0]
+    lit = n.math("MULTIPLY", n.ramp(n.dot(geo.outputs["Normal"], moon), 0.0, 0.12), camr)
+    em = None
+    if SAND_SHINE > 0:
+        sh = n.math("POWER", n.math("MAXIMUM", n.dot(nrm, half), 0.0), SAND_SHINE_POW)
+        em = n.scale(S(SAND_SHINE_COLOUR), n.math("MULTIPLY", n.math("MULTIPLY", sh, lit), SAND_SHINE))
+    for li, (gscale, gbright, g0, g1, g2, g3) in enumerate(GLITTER_LAYERS if GLITTER > 0 else []):
+        vo = n.new("ShaderNodeTexVoronoi", feature="F1", voronoi_dimensions="3D")
+        vo.inputs["Scale"].default_value = gscale
+        vo.inputs["Randomness"].default_value = 1.0
+        sh3 = n.new("ShaderNodeVectorMath", operation="ADD")
+        n.link(pos, sh3.inputs[0])
+        sh3.inputs[1].default_value = (li * 17.3, li * 5.1, li * 9.7)
+        n.t.links.new(sh3.outputs[0], vo.inputs["Vector"])
+        off = n.new("ShaderNodeVectorMath", operation="SUBTRACT")
+        n.link(vo.outputs["Color"], off.inputs[0])
+        off.inputs[1].default_value = (0.5, 0.5, 0.5)
+        gn = n.new("ShaderNodeVectorMath", operation="ADD")
+        n.link(nrm, gn.inputs[0])
+        n.link(n.scale(off.outputs[0], 2.0 * GLITTER_SPREAD), gn.inputs[1])
+        gnn = n.new("ShaderNodeVectorMath", operation="NORMALIZE")
+        n.link(gn.outputs[0], gnn.inputs[0])
+        g = n.math("POWER", n.math("MAXIMUM", n.dot(gnn.outputs[0], half), 0.0), GLITTER_POW)
+        g = n.math("MULTIPLY", g, n.ramp(n.math("DIVIDE", vo.outputs["Distance"], GLITTER_SIZE), 1.0, 0.3))
+        g = n.math("MULTIPLY", g, n.ramp(vd, g3, g2))
+        if g1 > g0:
+            g = n.math("MULTIPLY", g, n.ramp(vd, g0, g1))
+        ge = n.scale(S(SPARK_COLOUR), n.math("MULTIPLY", n.math("MULTIPLY", g, lit), GLITTER * gbright))
+        em = ge if em is None else n.addc(em, ge)
+    return nrm, em
+
+
 def ground_material():
     m, n = new_material("ground")
     out = n.new("ShaderNodeOutputMaterial")
@@ -1215,6 +1331,10 @@ def ground_material():
         bs.inputs["Sheen Tint"].default_value = S((0.45, 0.55, 1.0))
     except Exception:
         pass
+    nrm = geo.outputs["Normal"]
+    sand_em = None
+    if DESERT:
+        nrm, sand_em = sand_surface(n, geo, pos, p, bs, camr)
     # ---- specks: on ground facing the moon more than flat ground does, and in the bottom strip; few elsewhere
     sm, srnd = dots(n, pos, SPARK_SCALE, SPARK_DENSITY, (SPARK_SIZE * 0.5, SPARK_SIZE * 1.1, 2.0))
     flat = math.sin(math.radians(MOON_EL))
@@ -1249,6 +1369,8 @@ def ground_material():
         if DESERT:   # not on the ground at the camera's feet (standing on a crest it made a pale band across the frame)
             rim = n.math("MULTIPLY", rim, n.ramp(vd, GROUND_RIM_NEAR[0], GROUND_RIM_NEAR[1]))
         em = n.addc(em, n.scale(S(GROUND_RIM_COLOUR), rim))
+    if sand_em is not None:
+        em = n.addc(em, sand_em)
     n.link(em, bs.inputs["Emission Color"])
     bs.inputs["Emission Strength"].default_value = 1.0
     surf = bs.outputs[0]
