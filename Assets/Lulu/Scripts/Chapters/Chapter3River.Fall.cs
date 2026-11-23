@@ -175,6 +175,15 @@ namespace Lulu
             for (float t = 0f; p.y > top; t += Time.deltaTime)
             {
                 Vector3 v = clouds != null ? Vector3.Lerp(v0, vWant, Mathf.SmoothStep(0f, 1f, t / blend)) : vWant;
+                // (§11.22) he comes down on the drop point whatever speed he was handed: coming out of the clouds faster than
+                // fall.descent he touched the water short of it, and the look-up camera (placed from where he goes in) sat among
+                // the pool's stems: thick dark stems across the picture. The way along is set by the time left to the water.
+                {
+                    float tLeft = (p.y - top) / Mathf.Max(-v.y, 0.05f);
+                    Vector3 need = RiverCourse.DropPoint - p; need.y = 0f;
+                    Vector3 hv = Vector3.ClampMagnitude(need / Mathf.Max(tLeft, 0.25f), 3f);
+                    v = new Vector3(hv.x, v.y, hv.z);
+                }
                 p += v * Time.deltaTime;
                 Lulu.Place(new Vector3(p.x, Mathf.Max(p.y, top), p.z), face);
                 if (clouds != null && clouds.veil != null)
