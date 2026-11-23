@@ -257,6 +257,10 @@ namespace Lulu
             ("under.ray_vary_k", new[] { 0.35f, 1.1f }, "its brightness: x under.ray_k, from .. to"),
             ("under.ray_stripes", new[] { 0f }, "thin light and dark lines along each shaft (0 = none, 2-3 = a few)"),
             ("under.ray_dist_comp", new[] { 1f }, "(11.23) 0..1: a shaft further from the eye is made wider and brighter by this much of the distance ratio (the near side's shafts no longer outshine the far side's)"),
+            ("under.cattail_roots", new[] { 3f }, "(11.24, at load) stems from the bed up into each bank cattail clump standing in the deep water (0 = none)"),
+            ("under.stem_cam_clear", new[] { 3.2f }, "(11.24, at load) m: no pool stem passes nearer than this to the look-up camera (its foot is moved; 0 = off)"),
+            ("under.near_off", new[] { 0f }, "(11.24) 1 = under the water nothing near the eye is thinned or dissolved (near.*). Off: it was not what cut the stems (that was their feet), and on, a stem right at the lens filled a corner"),
+            ("under.stem_root_zone", new[] { 40f }, "(11.24, at load) m beyond the drop stretch within which every stem goes down to the bed (0 = only the pool)"),
             ("under.ray_fan", new[] { 7f }, "degrees the shafts fan apart from the sun's line"),
             // (11.23) out of the flower, one after another; round the flower and him; up to the boat in a string
             ("fire.emerge_gap", new[] { 0.5f }, "s between one and the next coming out of the heart"),
@@ -662,7 +666,7 @@ namespace Lulu
             BounceWaterId = Shader.PropertyToID("_RiverBounceWater"), BounceBId = Shader.PropertyToID("_RiverBounceB"),
             WaterBId = Shader.PropertyToID("_RiverWaterB"), WaterDeepId = Shader.PropertyToID("_RiverWaterDeep"), KeySoftId = Shader.PropertyToID("_RiverFlowerKeySoft"), AbyssId = Shader.PropertyToID("_RiverWaterAbyss"), AbyssDepthId = Shader.PropertyToID("_RiverWaterAbyssDepth"), FaceSoftId = Shader.PropertyToID("_RiverFaceSoft"),
             NearId = Shader.PropertyToID("_RiverNear"), NearBId = Shader.PropertyToID("_RiverNearB"), WaterCId = Shader.PropertyToID("_RiverWaterC"), ToonRiverId = Shader.PropertyToID("_LuluToonRiver"),
-            RollAId = Shader.PropertyToID("_RiverRollA"), UnderId = Shader.PropertyToID("_RiverUnder"), UnderShallowId = Shader.PropertyToID("_RiverUnderShallow"), UnderDeepId = Shader.PropertyToID("_RiverUnderDeep"), UnderAId = Shader.PropertyToID("_RiverUnderA"), UnderGlowId = Shader.PropertyToID("_RiverUnderGlow"), UnderSunId = Shader.PropertyToID("_RiverUnderSun"), UnderShaftId = Shader.PropertyToID("_RiverUnderShaft"), UnderBId = Shader.PropertyToID("_RiverUnderB"), UnderCId = Shader.PropertyToID("_RiverUnderC"), UnderOpenId = Shader.PropertyToID("_RiverUnderOpen"), UnderBedId = Shader.PropertyToID("_RiverUnderBed"), UnderUpId = Shader.PropertyToID("_RiverUnderUp"), UnderDId = Shader.PropertyToID("_RiverUnderD"), UnderEId = Shader.PropertyToID("_RiverUnderE"), UnderGapId = Shader.PropertyToID("_RiverUnderGap"), UnderFId = Shader.PropertyToID("_RiverUnderF"), UnderGId = Shader.PropertyToID("_RiverUnderG"), RipAId = Shader.PropertyToID("_RiverUnderRipA"), PetalColId = Shader.PropertyToID("_RiverPetalCol"), PetalThruId = Shader.PropertyToID("_RiverPetalThru"), PetalEId = Shader.PropertyToID("_RiverPetalE"), RipBId = Shader.PropertyToID("_RiverUnderRipB"), RipCId = Shader.PropertyToID("_RiverUnderRipC"), RipDId = Shader.PropertyToID("_RiverUnderRipD"), RollZId = Shader.PropertyToID("_RiverRollZ"),
+            RollAId = Shader.PropertyToID("_RiverRollA"), UnderId = Shader.PropertyToID("_RiverUnder"), NearOffId = Shader.PropertyToID("_RiverNearOff"), UnderShallowId = Shader.PropertyToID("_RiverUnderShallow"), UnderDeepId = Shader.PropertyToID("_RiverUnderDeep"), UnderAId = Shader.PropertyToID("_RiverUnderA"), UnderGlowId = Shader.PropertyToID("_RiverUnderGlow"), UnderSunId = Shader.PropertyToID("_RiverUnderSun"), UnderShaftId = Shader.PropertyToID("_RiverUnderShaft"), UnderBId = Shader.PropertyToID("_RiverUnderB"), UnderCId = Shader.PropertyToID("_RiverUnderC"), UnderOpenId = Shader.PropertyToID("_RiverUnderOpen"), UnderBedId = Shader.PropertyToID("_RiverUnderBed"), UnderUpId = Shader.PropertyToID("_RiverUnderUp"), UnderDId = Shader.PropertyToID("_RiverUnderD"), UnderEId = Shader.PropertyToID("_RiverUnderE"), UnderGapId = Shader.PropertyToID("_RiverUnderGap"), UnderFId = Shader.PropertyToID("_RiverUnderF"), UnderGId = Shader.PropertyToID("_RiverUnderG"), RipAId = Shader.PropertyToID("_RiverUnderRipA"), PetalColId = Shader.PropertyToID("_RiverPetalCol"), PetalThruId = Shader.PropertyToID("_RiverPetalThru"), PetalEId = Shader.PropertyToID("_RiverPetalE"), RipBId = Shader.PropertyToID("_RiverUnderRipB"), RipCId = Shader.PropertyToID("_RiverUnderRipC"), RipDId = Shader.PropertyToID("_RiverUnderRipD"), RollZId = Shader.PropertyToID("_RiverRollZ"),
             FishAId = Shader.PropertyToID("_RiverFishA"), FishBId = Shader.PropertyToID("_RiverFishB"), FishCId = Shader.PropertyToID("_RiverFishC"), FishWaterId = Shader.PropertyToID("_RiverFishWater"), WaterDId = Shader.PropertyToID("_RiverWaterD"), WaterEId = Shader.PropertyToID("_RiverWaterE");
 
         static Vector4 V(Color c, float w = 0f) => new Vector4(c.r, c.g, c.b, w);
@@ -711,6 +715,7 @@ namespace Lulu
             float topY = RiverCourse.WaterTop;
             under = F("under.on") > 0.5f && cm != null && g != null && g.chapter == Chapter.River ? Mathf.InverseLerp(topY + 0.02f, topY - 0.1f, cm.transform.position.y) : 0f;
             Shader.SetGlobalFloat(UnderId, under);
+            Shader.SetGlobalFloat(NearOffId, under * F("under.near_off"));      // (§11.24)
             if (under > 0f)
             {
                 Shader.SetGlobalVector(UnderShallowId, V(Lin("under.shallow")));
@@ -856,7 +861,7 @@ namespace Lulu
             Shader.SetGlobalVector(RollAId, Vector4.zero);
             Shader.SetGlobalVector(WaterDId, Vector4.zero);
             Shader.SetGlobalVector(WaterEId, Vector4.zero);
-            Shader.SetGlobalFloat(UnderId, 0f); under = 0f;
+            Shader.SetGlobalFloat(UnderId, 0f); under = 0f; Shader.SetGlobalFloat(NearOffId, 0f);
             if (vol != null) vol.weight = 0f;
             RestoreShared();
         }

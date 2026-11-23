@@ -242,7 +242,7 @@ namespace Lulu
                 lp = p0 + Vector3.down * (sink * (1f - (1f - u) * (1f - u)));
                 lp.y += Mathf.Sin(t3 * 1.3f) * 0.04f * u;
                 Lulu.Place(lp, face * Quaternion.Euler(Mathf.Sin(t3 * 0.7f) * 4f * u, 0f, 0f));
-                if (!sank && u >= 1f) { sank = true; Beat("sink"); }
+                if (!sank && u >= 1f) { sank = true; Beat("sink"); if (Autopilot.I != null && RiverLife.Current != null) RiverLife.Current.LogHanging(Camera.main); }   // (§11.24, test runs: anything left hanging in view)
                 // the flower: on the water a while, then sinking, a little drift and tilt, past his face
                 if (loose != null)
                 {

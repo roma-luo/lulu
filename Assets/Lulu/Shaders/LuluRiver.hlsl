@@ -177,16 +177,19 @@ float LRNearMask(float3 positionWS)
     return 1.0 - smoothstep(1.0 - _LuluNearShape.z, 1.0, length(e));
 }
 // the scale (1 = whole) for something whose nearest part is dNear metres from the eye, its middle at `at`
+// (§11.24) under the water the near thinning and the near dissolve are off (RiverLight: _RiverUnder x under.near_off): a stem passing
+// close to the look-up camera thinned to nothing where it was nearest and was left as two pieces, its lower end hanging in the water
+float _RiverNearOff;
 float LRNearScale(float dNear, float3 at)
 {
-    if (_RiverNear.x <= 1e-3) return 1.0;
+    if (_RiverNear.x <= 1e-3 || _RiverNearOff > 0.5) return 1.0;
     float m = LRNearMask(at);
     float a = lerp(_RiverNearB.x, _RiverNear.y, m), b = lerp(_RiverNearB.y, _RiverNear.z, m);
     float k = saturate((dNear - a) / max(b - a, 1e-3));
     k = 1.0 - pow(max(1.0 - k * k * (3.0 - 2.0 * k), 0.0), max(_RiverNearB.w, 0.1));
     return lerp(1.0, lerp(_RiverNear.w, 1.0, k), saturate(_RiverNear.x));
 }
-bool LRNearDissolve() { return _RiverNear.x < 0.5; }
+bool LRNearDissolve() { return _RiverNear.x < 0.5 && _RiverNearOff <= 0.5; }
 
 // (§11.7, U2) the banks' humps: RiverCourse.BankRollAt, the same numbers (RiverLight hands over RiverCourse.Roll*):
 // _RiverRollA x height (m, 0 = flat), y size (m), z metres past the shore line where they begin; _RiverRollZ: Wild's z ramps
