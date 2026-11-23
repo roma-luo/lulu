@@ -17,8 +17,10 @@ namespace Lulu
         struct Place { public string name; public Vector3 pos; public Place(string n, Vector3 p) { name = n; pos = p; } }
         static readonly Place[] places =
         {
-            new Place("Wasteland start", new Vector3(0, 1, 0)),
-            new Place("Crest", new Vector3(0, 20, 296)),
+            // chapter 1, the alpine meadow (2026-11-21; route s 12, s 300, the cliff tip s 393; AlpineRoute)
+            new Place("Meadow start", new Vector3(2.35f, 0.5f, 11.77f)),
+            new Place("Crest", new Vector3(12.6f, -36f, 264.2f)),
+            new Place("Cliff tip", new Vector3(3.4f, -47.6f, 355.5f)),
             new Place("Library door", new Vector3(0, 9, 400)),
             new Place("Library back door", new Vector3(0, 9, 458)),
             new Place("Dock", new Vector3(0, 7, 471)),
@@ -29,7 +31,7 @@ namespace Lulu
         // for the strip map: where each space runs along the world's length
         static readonly (string name, float z0, float z1, Color c)[] spaces =
         {
-            ("Wasteland", -70, 360, new Color(0.55f, 0.5f, 0.42f)),
+            ("Meadow", -30, 362, new Color(0.45f, 0.62f, 0.32f)),
             ("Library", 360, 468, new Color(0.85f, 0.82f, 0.72f)),
             ("River", 468, 1672, new Color(0.3f, 0.55f, 0.7f)),
             ("Hall", 1672, 1880, new Color(0.9f, 0.9f, 0.9f)),
@@ -92,7 +94,7 @@ namespace Lulu
             logTimer -= Time.deltaTime;
             if (logTimer <= 0f) { logTimer = 2f; log?.WriteLine($"{Time.time - startTime:F0},{p.x:F1},{p.y:F1},{p.z:F1},{SpaceAt(p.z)}"); }
             // the sky moves along the walk, morning at the start to night at the tower
-            G.timeOfDay.goal = Mathf.Lerp(0.05f, 0.9f, Mathf.InverseLerp(0f, 1930f, p.z));
+            G.timeOfDay.goal = Mathf.Lerp(0.05f, 0.9f, Mathf.InverseLerp(0f, World.TowerAxis.z, p.z));
             G.timeOfDay.easeSpeed = 0.2f;
         }
 

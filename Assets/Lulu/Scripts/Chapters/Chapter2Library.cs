@@ -48,6 +48,7 @@ namespace Lulu
             talk.SetRawVolume(0f);
             SetOldRobots(false);
             if (dog != null) { dog.mode = DogMode.Asleep; dog.eyes = 0f; dog.dust = 1f; }
+            if (robot != null) { robot.speed = Tuning.I.librarianSpeed; robot.pauseAtPoints = Tuning.I.librarianPause; }
 
             // pages and footsteps, either order
             bool pagesDone = false, stepsDone = false;
@@ -78,7 +79,8 @@ namespace Lulu
             // the orange slips out and blinks long-short with the new conversation firefly
             var talkCol = Swarm.Find(SoundKind.Conversation);
             Vector3 pairPos = talkCol != null && talkCol.Count > 0 ? talkCol.pos[0] : Lulu.transform.position + Vector3.up * 1.5f;
-            if (first != null) { first.mode = OrangeMode.Perch; first.talk = 99f; }
+            if (first != null) { first.mode = OrangeMode.Perch; first.talk = 99f; first.talkLong = true; }
+            if (talkCol != null) talkCol.talk = 99f;             // the conversation firefly answers it, short to its long (2-14)
             Lulu.mode = MoveMode.Scripted; Lulu.WalkTo(Lulu.transform.position, 0f);
             Cam.SetOverride(() =>
             {
@@ -90,13 +92,14 @@ namespace Lulu
 
             // he reaches (RMB), or reaches by himself after 5 s (I04)
             float wait = 0f;
-            while (!LuluInput.RmbHeld && wait < 5f) { wait += Time.deltaTime; yield return null; }
+            while (!LuluInput.RmbHeld && wait < Tuning.I.reachAfter) { wait += Time.deltaTime; yield return null; }
             Body.pose = HandPose.Reach;
             float reach = 0f;
             while (reach < 1.2f) { reach += Time.deltaTime; Body.reachTarget = first != null ? first.pos : pairPos; yield return null; }
 
             // this time it shines for a long time
             if (first != null) { first.talk = 0f; first.size = 4f; first.brightness = 1f; }
+            if (talkCol != null) talkCol.talk = 0f;
             Music.Set("theme", 1f, 1.5f);                          // her motif, whole, for the first time
             Music.Set("ch2_pages", 0.4f, 2f); Music.Set("ch2_steps", 0.4f, 2f);
             yield return Wait(1.2f);
@@ -150,7 +153,10 @@ namespace Lulu
                 q.transform.localScale = new Vector3(0.22f, 0.3f, 1f);
                 q.GetComponent<Renderer>().sharedMaterial = mat;
                 float ang = (float)rnd.NextDouble() * 360f;
-                Vector3 from = l.position + Quaternion.Euler(0, ang, 0) * Vector3.forward * (4f + (float)rnd.NextDouble() * 5f) + Vector3.up * (0.4f + (float)rnd.NextDouble() * 5f);
+                // out of the shelves on both sides of this corridor (their faces are 2 m from its middle line), from
+                // floor to top, for some metres either way (2-17)
+                float shelfX = talk != null ? talk.transform.position.x : l.position.x;
+                Vector3 from = new Vector3(shelfX + (i % 2 == 0 ? -2f : 2f), l.position.y + 0.4f + (float)rnd.NextDouble() * 5.2f, l.position.z + ((float)rnd.NextDouble() * 2f - 1f) * 7f);
                 Vector3 to = l.position + Quaternion.Euler(0, ang + 20f, 0) * Vector3.forward * (1.4f + (float)rnd.NextDouble() * 3.5f) + Vector3.up * (0.6f + (float)rnd.NextDouble() * 3f);
                 Quaternion fr = Quaternion.Euler((float)rnd.NextDouble() * 360f, ang, 0), tr = Quaternion.LookRotation(to - (l.position + Vector3.up)) * Quaternion.Euler(0, 0, (float)rnd.NextDouble() * 40f - 20f);
                 q.transform.SetPositionAndRotation(from, fr);
@@ -197,7 +203,8 @@ namespace Lulu
             mem.position = l.position + l.forward * 0.45f + Vector3.up * 0.55f;
             mem.rotation = l.rotation;
             var warm = new Material(Mats.AdditiveBase) { mainTexture = Texture2D.whiteTexture, color = new Color(1f, 0.55f, 0.2f, 0.5f) };
-            var page = Part(PrimitiveType.Cube, mem, new Vector3(0, 0, 0), new Vector3(0.5f, 0.005f, 0.34f), warm);
+            var pageGlow = new Material(Mats.AdditiveBase) { mainTexture = Texture2D.whiteTexture, color = new Color(1f, 0.6f, 0.25f, 0.12f) };   // a wash, not a white-out
+            var page = Part(PrimitiveType.Cube, mem, new Vector3(0, 0, 0), new Vector3(0.5f, 0.005f, 0.34f), pageGlow);
             var words = new List<Vector3>();
             for (int row = 0; row < 3; row++) for (int c = 0; c < 4; c++) words.Add(new Vector3(-0.18f + c * 0.12f, 0.02f, 0.1f - row * 0.09f));
             var hand = Part(PrimitiveType.Sphere, mem, words[0] + new Vector3(0, 0.04f, -0.06f), new Vector3(0.07f, 0.04f, 0.08f), warm);
@@ -208,7 +215,10 @@ namespace Lulu
             var mtail = Part(PrimitiveType.Cylinder, mem, new Vector3(0.38f, -0.42f, 0.0f), new Vector3(0.015f, 0.05f, 0.015f), warm);
 
             PostFX.I.memory = 1f;
-            Cam.SetOverride(() => CamPose.LookAt(mem.position - l.forward * 0.55f + Vector3.up * 0.42f + l.right * 0.22f, mem.position, 42f), 1.5f);
+            // from his right side, a little above the page: his hand and hers in the middle of the frame, his head out of it
+            // (always from the east side of the corridor, whichever way he has turned: the old robots stand on the west)
+            Vector3 camSide = Vector3.right * 0.85f;
+            Cam.SetOverride(() => CamPose.LookAt(mem.position + camSide - l.forward * 0.1f + Vector3.up * 0.42f, mem.position + Vector3.up * 0.03f, 40f), 1.5f);
             Body.pose = HandPose.Reach;
 
             float t = 0f, sinceTap = 0f, waitStart = 0f;
@@ -216,7 +226,7 @@ namespace Lulu
             bool started = false, laughed = false;
             Vector2 pull = Vector2.zero;
             Vector3 handPos = hand.localPosition;
-            while (t < 45f)
+            while (t < Tuning.I.libraryMemorySeconds)
             {
                 float dt = Time.deltaTime;
                 t += dt;
@@ -256,6 +266,7 @@ namespace Lulu
         }
 
         Vector3 memoryDogPos;
+        readonly HashSet<SoundSource> pointedAt = new HashSet<SoundSource>();
 
         Transform Part(PrimitiveType type, Transform parent, Vector3 pos, Vector3 scale, Material m)
         {
@@ -301,7 +312,12 @@ namespace Lulu
                 var s = NearestUncollected(dog.transform.position, 8f);
                 dog.listening = s != null && s.optional;
                 if (s != null) dog.listenTarget = s.transform.position;
+                // finding sounds is its job: the first time it passes one it stops and points (A08, 2-22)
+                if (s != null && s.optional && pointedAt.Add(s)) dog.Point(s.transform.position, 2.5f);
             }
+            // the return slot's little bell only rings when he brushes against it (2-23)
+            if (bell != null && !bell.collected)
+                bell.SetRawVolume(bell.FlatDistance(Lulu.transform.position) < 1.6f || Cal.Active == bell ? bell.rawVolume : 0f);
         }
     }
 }

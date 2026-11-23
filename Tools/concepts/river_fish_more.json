@@ -1,0 +1,22 @@
+{
+  "style": "Painterly digital illustration in opaque gouache, like a picture-book painting: clean confident shapes, soft value steps inside each shape, bold flat patches of local colour laid on like thick brush marks, clean edges. Rounded, simplified forms, no facets, no hard polygon look. Not photorealistic, no glossy plastic, no PBR metal, no fine scales drawn one by one, no outline strokes, no text, no signature, no watermark.",
+  "aspect": "1:1",
+  "out": "../../01_source/generated/assets/fish_koi",
+  "shots": [
+    {
+      "id": "koi_a_yellow",
+      "prompt": "A single koi carp for a 3D model sheet: a long, full, torpedo-shaped body, thick and rounded, widest just behind the head and tapering smoothly to the tail; a broad blunt head with one round dark eye and two tiny barbels; a low long dorsal fin, two rounded pectoral fins held out to the sides, and a single broad forked tail. The fins and tail are thick, fleshy, opaque shapes with solid clear outlines (not transparent, not wispy, no loose strands). Colour: warm golden yellow all over, deeper amber-gold along the back, a paler cream-yellow belly, the fins a little lighter at their edges. Seen in three-quarter side view from slightly above and in front, swimming to the left, body straight, the whole fish in frame with margin on every side, centred. Plain flat mid-grey background, no water, no bubbles, no ground, no shadow, no environment, no effects, no glow. Even neutral lighting so the colours read as flat local colour. Take the painting style and the way colour is laid in patches from the reference image, but show only this one fish, a koi, not a goldfish.",
+      "refs": ["Docs/art/reference/target_river_goldfish_style.png"]
+    },
+    {
+      "id": "koi_b_white_black_orange",
+      "prompt": "A single koi carp for a 3D model sheet: a long, full, torpedo-shaped body, thick and rounded, widest just behind the head and tapering smoothly to the tail; a broad blunt head with one round dark eye and two tiny barbels; a low long dorsal fin, two rounded pectoral fins held out to the sides, and a single broad forked tail. The fins and tail are thick, fleshy, opaque shapes with solid clear outlines (not transparent, not wispy, no loose strands). Colour: warm white body with three or four large deep indigo-black patches and two large orange patches on the back, a white head with one orange patch on top, white fins. Seen in three-quarter side view from slightly above and in front, swimming to the left, body straight, the whole fish in frame with margin on every side, centred. Plain flat mid-grey background, no water, no bubbles, no ground, no shadow, no environment, no effects, no glow. Even neutral lighting so the colours read as flat local colour. Take the painting style and the way colour is laid in patches from the reference image, but show only this one fish, a koi, not a goldfish.",
+      "refs": ["Docs/art/reference/target_river_goldfish_style.png"]
+    },
+    {
+      "id": "minnow_c_blue_silver",
+      "prompt": "A single small slender river fish for a 3D model sheet: a slim, smooth, leaf-shaped body, thick enough to be rounded, a small pointed head with one big round dark eye, one small triangular dorsal fin, two small pectoral fins, and a neat forked tail. The fins and tail are thick, fleshy, opaque shapes with solid clear outlines (not transparent, not wispy, no loose strands). Colour: soft pale turquoise-blue back, a silvery cream-white belly, one broad stripe of deeper blue-teal along the side, fins tipped with a little warm yellow. Seen in three-quarter side view from slightly above and in front, swimming to the left, body straight, the whole fish in frame with margin on every side, centred. Plain flat mid-grey background, no water, no bubbles, no ground, no shadow, no environment, no effects, no glow. Even neutral lighting so the colours read as flat local colour. Take the painting style and the way colour is laid in patches from the reference image, but show only this one fish.",
+      "refs": ["Docs/art/reference/target_river_goldfish_style.png"]
+    }
+  ]
+}

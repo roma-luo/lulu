@@ -1,0 +1,49 @@
+{
+  "model": "gemini-3-pro-image",
+  "aspect": "16:9",
+  "size": "1K",
+  "out": "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/river/round_5_light",
+  "style": "TASK: relight the CANVAS. The first reference image is the CANVAS: a painted 3D render of a stream under giant lotus leaves, seen from behind a small wooden boat with a child robot and a robot dog. Keep its composition: the same camera, the stream running away from us, the boat, the child and the dog in the same place, the big lotus leaves and flowers where they are, the same round flat leaf discs on slender stems. Do not add or remove objects. What changes is the LIGHT, and with it the colour and the sense of form.\n\nThe second reference image is the LIGHT SAMPLE: take from it how sunlight behaves, not its composition. In it: lotus leaves are thin and the sun shines THROUGH them, so a leaf seen from underneath or against the light glows a saturated warm yellow-green with dark veins fanning from the stalk; the upper face of a leaf is a cool teal with a few pale blue-white strokes where it catches the sky; warm lit faces and cool faces sit side by side on the same leaf; stalks are lit on one side and dark on the other; behind everything is a deep, cool, blue-teal depth in which further leaves are soft blurred shapes, so the bright leaves stand out against the dark. The light gives every leaf volume: you can read its curl, its thickness, what overlaps what.\n\nMANNER: a painting, not a 3D render: opaque gouache, flat confident shapes with crisp edges, three or four clear values per leaf, no smooth airbrushed gradients, no plastic, no specular highlights, no lens flare, no light rays or god rays drawn as beams, no floating particles or sparkles.\n\nKEEP: the leaves' main colour is emerald and teal green; the water is a pale milky blue-green with soft reflections of the stems; the flowers are cream and coral; the boat is orange.\n\nFORMAT: 16:9 wide frame.",
+  "shots": [
+    {
+      "id": "01_as_sample",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Logs/previews/form/river_form10_boat.png", "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_river_light.png"],
+      "prompt": "Relight the canvas exactly in the way of the light sample: leaves overhead and beside the stream glow yellow-green from the sun behind them, their upper faces are cool teal with pale sky strokes, the distance is a deep blue-teal depth with blurred leaf shapes. Midday sun from above and ahead."
+    },
+    {
+      "id": "02_more_glow_overhead",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Logs/previews/form/river_form10_boat.png", "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_river_light.png"],
+      "prompt": "This version tests a glowing roof: most of the leaves above the stream are seen from underneath and all of them are lit through, a canopy of luminous yellow-green with dark radial veins and the soft darker shapes of other leaves' shadows showing through them. Below the roof the near leaves are cool deep teal in shade. The brightest thing in the picture is the roof."
+    },
+    {
+      "id": "03_dark_frame_bright_heart",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Logs/previews/form/river_form10_boat.png", "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_river_light.png"],
+      "prompt": "This version tests value structure: the nearest leaves at the left, right and top edges are in deep cool shade, almost silhouettes with a thin rim of light; the middle of the picture, where the stream bends away, is a pool of sunlight: leaves there glow yellow-green, the water there is bright. The eye goes from the dark edges to the bright heart."
+    },
+    {
+      "id": "04_dappled_shadows",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Logs/previews/form/river_form10_boat.png", "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_river_light.png"],
+      "prompt": "This version tests cast shadows: the leaves overhead throw large, clear, leaf-shaped shadows onto the leaves below, onto the water and onto the boat; between the shadows lie patches of warm sunlight. A few big shapes of light and shade, not many small ones. Each leaf shows a lit part and a shaded part with a crisp painted edge between them."
+    },
+    {
+      "id": "05_emerald_kept",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Logs/previews/form/river_form10_boat.png", "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_river_light.png", "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_river_colour.jpg"],
+      "prompt": "The third reference image is a COLOUR SAMPLE: emerald and teal leaves with soft washes of colour inside them, deep forest green between them, pale milky water. This version tests keeping that colour while adding the light of the light sample: the leaves stay emerald on their upper faces, with the washes inside them; where the sun comes through a leaf it turns luminous lime; the shade is deep forest green going to blue-teal with distance. Bright, fresh, saturated."
+    },
+    {
+      "id": "06_blue_depth_strong",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Logs/previews/form/river_form10_boat.png", "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_river_light.png"],
+      "prompt": "This version tests depth: three clear layers. Near: big leaves, sharp, strong light and shade, warm lit-through undersides. Middle: leaves a step cooler and a step softer. Far: only soft blurred blue-teal leaf shapes dissolving into a deep blue-green haze, as in the light sample's background. The stream leads into that depth and there is one small bright opening at its end."
+    },
+    {
+      "id": "07_low_camera_looking_up",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Logs/previews/form/river_form10_low.png", "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_river_light.png"],
+      "prompt": "The canvas here is a view from just above the water, looking along the stream and a little upward (keep this camera; there is no boat in this view). This version tests seeing the leaves from below: we look up at the undersides of the big leaves, and they are lit through by the sun, glowing yellow-green with dark veins, exactly as in the light sample; their stalks rise past us, lit on one side. Between them, the deep cool blue-teal depth. Lily pads on the pale water catch the light at their rims."
+    },
+    {
+      "id": "08_soft_morning",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Logs/previews/form/river_form10_boat.png", "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_river_light.png"],
+      "prompt": "This version tests a gentler light: low, warm morning sun coming from ahead and to the right, raking through the leaves. Leaves on the right are lit through and glow; leaves on the left catch the light on their upper faces; long soft shapes of shade lie across the water. Less contrast than midday, but every leaf still has a warm side and a cool side."
+    }
+  ]
+}

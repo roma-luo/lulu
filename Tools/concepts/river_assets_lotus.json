@@ -1,0 +1,49 @@
+{
+  "model": "gemini-3-pro-image",
+  "aspect": "1:1",
+  "size": "1K",
+  "out": "D:/harvard/ADV 9672/w12-lulu/01_source/generated/assets",
+  "style": "REFERENCE: the reference image is a sample of brushwork and colour only. Match its painting style and palette, but show only the single object described; do not copy its composition, its leaves, its water or its background.\n\nThree-quarter view from slightly above, the whole object in frame with margin on every side, centred. Plain flat mid-grey background, no ground, no shadow on the background, no environment, no effects, no glow, no atmosphere. Even, neutral lighting so the colours read as flat local colour.\n\nSTYLE: painterly digital illustration in the manner of a picture book, opaque gouache and body-colour watercolour. Flat and graphic: each petal or part is one flat shape of matte colour with at most two values, crisp edges with a little dry brush, no soft gradients, no modelling by shading. Matte surfaces, no specular highlights, no photorealism, no 3D-render look. Stylised low-poly sense of form: large simple planes, softened corners. Emotion carried by a few shapes and colours, not by piled-up detail.\n\nPALETTE: cream and coral for petals (pale cream at the heart of the flower going to warm coral at the petal tips), a soft yellow centre, slate blue-green and sage green for stems and sepals.\n\nAVOID: photorealism, PBR materials, metallic reflections, glossy plastic, lens flare, film grain, dust specks, floating particles, sparkles, noise texture, hard black outlines, cel-shaded anime look, text, logos, watermarks, UI, borders, frames, leaves, water, more than one object.\n\nFORMAT: 1:1 square.",
+  "shots": [
+    {
+      "id": "plant_lotus_flower/sheet_a_open",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_river_final.png"],
+      "prompt": "A single open lotus flower on a short piece of straight stem. About sixteen petals in three rings, spread wide like a shallow bowl. Each petal is a broad, smooth, streamlined spoon shape with a softly pointed tip, clearly thick like a slice of soft wax (about a finger thick), gently curved, never faceted, never thin as paper. In the middle a flat-topped yellow seed cup ringed by short yellow stamens. The stem is as thick as a thumb, slate green, cut off cleanly a hand's length below the flower."
+    },
+    {
+      "id": "plant_lotus_flower/sheet_b_cup",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_river_final.png"],
+      "prompt": "A single half-open lotus flower on a short piece of straight stem, the shape of a deep cup like the flower in the reference. About fourteen petals in three rings: the inner ones upright and overlapping, the outer ones leaning out and down. Each petal is a broad, smooth, streamlined spoon shape with a softly pointed tip, clearly thick like a slice of soft wax (about a finger thick), gently curved, never faceted, never thin as paper. A little of the yellow centre shows between the inner petals. The stem is as thick as a thumb, slate green, cut off cleanly a hand's length below the flower."
+    },
+    {
+      "id": "plant_lotus_flower/sheet_c_few_big_petals",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_river_final.png"],
+      "prompt": "A single lotus flower on a short piece of straight stem, simplified and bold: only ten large petals in two rings, five upright in the middle forming a cup and five leaning out below them. Each petal is very broad, smooth and streamlined with a softly pointed tip, clearly thick like a slice of soft wax (about a finger thick), gently curved, never faceted, never thin as paper. A yellow centre just visible. The stem is as thick as a thumb, slate green, cut off cleanly a hand's length below the flower."
+    },
+    {
+      "id": "plant_lotus_flower/sheet_d_cup_slender",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_river_final.png"],
+      "prompt": "A single half-open lotus flower on a short piece of straight stem, elegant and tall. About twelve petals in three rings, longer than they are wide, each one a smooth streamlined shape like the bowl of a long spoon, tapering to a soft point that curls very slightly outward; clearly thick like a slice of soft wax (about a finger thick), never faceted, never thin as paper. The inner petals stand upright around a yellow centre, the outer ones open outward. The stem is as thick as a thumb, slate green, cut off cleanly a hand's length below the flower."
+    },
+    {
+      "id": "plant_lotus_bud/sheet_a_closed",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_river_final.png"],
+      "prompt": "A single closed lotus bud on a short piece of straight stem. The bud is a smooth plump teardrop, pointed at the top, made of four or five broad petals wrapped tightly over one another, their overlapping edges showing as a few soft curved lines; cream at the base going to coral at the tip; two small sage-green sepals at its base. Solid and rounded, never faceted. The stem is as thick as a thumb, slate green, cut off cleanly a hand's length below the bud."
+    },
+    {
+      "id": "plant_lotus_bud/sheet_b_opening",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_river_final.png"],
+      "prompt": "A single lotus bud just beginning to open, on a short piece of straight stem. A smooth plump teardrop of broad petals wrapped over one another, with the two outermost petals starting to peel away from it at the tip; each petal thick like a slice of soft wax, smooth and streamlined, never faceted; cream at the base going to coral at the tips; two small sage-green sepals at its base. The stem is as thick as a thumb, slate green, cut off cleanly a hand's length below the bud."
+    },
+    {
+      "id": "plant_lotus_seed_head/sheet_a",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_river_final.png"],
+      "prompt": "A single lotus seed head on a short piece of straight stem: an upside-down cone with a flat round top, like a shower head, the flat top slightly tilted towards us and set with about twelve round shallow holes, each holding one dark seed. Simple, solid, smooth, never faceted. Sage green going to a muted ochre at the rim; the seeds a deep slate. The stem is as thick as a thumb, slate green, cut off cleanly a hand's length below the head."
+    },
+    {
+      "id": "plant_lotus_seed_head/sheet_b_dry",
+      "refs": ["D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_river_final.png"],
+      "prompt": "A single ripe lotus seed head on a short piece of straight stem, with a few fallen petals' stubs gone: an upside-down cone with a flat round top, like a shower head, the flat top slightly tilted towards us and set with about ten round shallow holes, each holding one dark seed; a ring of short withered stamens hangs under the rim. Simple, solid, smooth, never faceted. Muted ochre and olive; the seeds a deep slate. The stem is as thick as a thumb, slate green, cut off cleanly a hand's length below the head."
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: water_river
+  m_Shader: {fileID: 4800000, guid: 2829959f965ecdf4a99ef8f0671f2a40, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _Caustics: 1.1
+    - _Clarity: 3.2
+    - _Cloud: 0.2
+    - _CloudFar: 40
+    - _CloudSize: 9
+    - _Crest: 0.6
+    - _DarkFade: 1.2
+    - _DarkThrough: 0.35
+    - _Grain: 1
+    - _GrainBandGain: 2.2
+    - _GrainBandSoft: 0.4
+    - _GrainBandThr: 0.36
+    - _GrainBandWarp: 1.6
+    - _GrainDensity: 0.45
+    - _GrainDot: 0.9
+    - _GrainWhere: 1
+    - _GrainWhite: 0.38
+    - _Painted: 1
+    - _Refl: 0.9
+    - _ReflDrag: 60
+    - _ReflDragFade: 1.5
+    - _ReflDragVary: 0.5
+    - _ReflMono: 0.65
+    - _ReflNearFade: 0.3
+    - _ReflOpenFade: 0.2
+    - _ReflToward: 0.1
+    - _ReflWobble: 4
+    - _ReflWobble2: 1.5
+    - _ReflWobbleSpeed: 0.15
+    - _Refraction: 0.025
+    - _RippleAmount: 0.3
+    - _RippleScale: 0.55
+    - _RippleSpeed: 0.25
+    - _ScreenMatch: 0
+    - _ShoreDeep: 0.2
+    - _ShoreDepth: 1.2
+    - _SkyAtGrazing: 0.5
+    - _StreakThr: 0.62
+    - _Streaks: 0.25
+    - _StrokeStretch: 4
+    - _StrokeThr: 0.6
+    - _Strokes: 0.9
+    m_Colors:
+    - _BaseColor: {r: 0.88, g: 0.98, b: 0.97, a: 1}
+    - _CrestColor: {r: 0.9, g: 0.97999996, b: 0.96, a: 1}
+    - _DarkColour: {r: 0.05, g: 0.24, b: 0.18, a: 1}
+    - _DeepColor: {r: 0.04, g: 0.42, b: 0.6, a: 1}
+    - _GrainBand: {r: 450, g: 18, b: 0, a: 0}
+    - _GrainBandM: {r: 2.7, g: 0.4, b: 0, a: 0}
+    - _InShadow: {r: 0.56, g: 0.74, b: 0.9, a: 1}
+    - _PaintBase: {r: 0.68, g: 0.85, b: 0.77, a: 1}
+    - _PaintDeep: {r: 0.36, g: 0.63, b: 0.53, a: 1}
+    - _PaintFadeZ: {r: 1625, g: 1670, b: 0, a: 0}
+    - _PaintStroke: {r: 0.8, g: 0.92, b: 0.86, a: 1}
+    - _ReflBlur: {r: 3.5, g: 3.5, b: 0, a: 0}
+    - _ReflDark: {r: 0.05, g: 0.24, b: 0.18, a: 1}
+    - _ReflLight: {r: 0.66, g: 0.82, b: 0.74, a: 1}
+    - _ReflMonoRange: {r: 0.5, g: 0.95, b: 0, a: 0}
+    - _ReflNear: {r: 2, g: 8, b: 0, a: 0}
+    - _ReflWobbleLen: {r: 5, g: 3.5, b: 0, a: 0}
+    - _ReflWobbleLen2: {r: 2.2, g: 1.4, b: 0, a: 0}
+    - _StreakLen: {r: 8, g: 0.6, b: 0, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

@@ -26,6 +26,7 @@ namespace Lulu
         float stuckT, checkT; Vector3 lastPos; string targetName = "";
         int shot;
         float nextShot = 5f;
+        float shotEvery = 40f;          // -autopilot-shots <seconds of game time>: closer together, to look at one stretch
         StreamWriter log;
         float wPulse;
         float started;
@@ -42,6 +43,7 @@ namespace Lulu
             var a = go.AddComponent<Autopilot>();
             a.folder = f;
             if (float.TryParse(Arg("-autopilot-speed") ?? "", out float s)) a.speed = s;
+            if (float.TryParse(Arg("-autopilot-shots") ?? "", out float se) && se > 0.5f) a.shotEvery = se;
         }
 
         static string Arg(string name)
@@ -53,10 +55,30 @@ namespace Lulu
 
         void Start()
         {
+            I = this;
+            // a relative folder means "from where the game was started": ScreenCapture would otherwise put it under Lulu_Data
+            folder = Path.GetFullPath(folder);
             Directory.CreateDirectory(folder);
             log = new StreamWriter(Path.Combine(folder, "autopilot.log"), false) { AutoFlush = true };
-            Log($"autopilot start, speed {speed}");
-            human = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-autopilot-human") >= 0;
+            Log($"autopilot start, speed {speed}, output {folder}");
+            MusicDirector.TempoScale = speed;     // the stair steps on the music's beat, which runs on the audio clock
+            var args = System.Environment.GetCommandLineArgs();
+            human = System.Array.IndexOf(args, "-autopilot-human") >= 0;
+            // two more ways through, to prove what the narrative promises: the optional sounds can all be collected
+            // (C11), and the river can be finished without collecting anything (J03)
+            withOptional = System.Array.IndexOf(args, "-autopilot-optional") >= 0;
+            noRiverSounds = System.Array.IndexOf(args, "-autopilot-nocollect") >= 0;
+            compareMode = Arg("-autopilot-compare");
+            // for measuring (M4-2): without vertical sync the per-chapter fps lines show the real headroom, not the
+            // display's refresh rate
+            if (System.Array.IndexOf(args, "-autopilot-novsync") >= 0)
+            {
+                QualitySettings.vSyncCount = 0;
+                Application.targetFrameRate = -1;
+                Log("vertical sync off: fps lines are uncapped");
+            }
+            if (withOptional) Log("collecting the optional sounds too");
+            if (noRiverSounds) Log("collecting nothing on the river");
             CalibrationManager.AutoSolve = !human;
             Log(human ? "human input mode: real device events, nothing auto-solved" : "calibrations auto-solved");
             Application.logMessageReceived += (c, st, t) => { if (t == LogType.Exception || t == LogType.Error) Log("ERROR " + c + " | " + st.Split('\n')[0]); else if (c.StartsWith("[Lulu]")) Log(c); };
@@ -66,7 +88,7 @@ namespace Lulu
         void Log(string s) { log?.WriteLine($"{Time.realtimeSinceStartup - started,7:F1}s  {s}"); }
 
         Chapter lastChapter = (Chapter)(-1);
-        bool human;
+        bool human, withOptional, noRiverSounds;
         Vector2 humanCmd, humanMouse;
         SoundSource shotSource;
         int bookStage; float bookTimer;
@@ -101,24 +123,53 @@ namespace Lulu
             return tab;
         }
         int frames; float ftSum, ftMax;
+        int segFrames; float segSum; float nextPosLog;
+        bool freezing;                  // time stopped while one frame is shot with each test sky (Shot, -canopy-sky ABC)
+        string compareMode;             // -autopilot-compare refl | reflsoft | grain | perf | grainmotion | dark (see Shot)
 
         void Update()
         {
             if (G == null || G.lulu == null) return;
-            if (!Game.Paused) Time.timeScale = speed;
+            if (!Game.Paused && !freezing) Time.timeScale = speed;
             // frame time per chapter (the budget: steady at the river and the summit, where fireflies peak)
             float ft = Time.unscaledDeltaTime;
             frames++; ftSum += ft; if (ft > ftMax && frames > 30) ftMax = ft;
+            // (§11.16, measuring) chapter 1: every 2 s of real time where Lulu is and whether he stands on anything
+            if (G.chapter == Chapter.Wasteland && Time.unscaledTime > nextPosLog)
+            {
+                nextPosLog = Time.unscaledTime + 2f;
+                var cc = G.lulu.GetComponent<CharacterController>();
+                Log($"where: {G.lulu.transform.position} mode {G.lulu.mode} grounded {(cc != null && cc.isGrounded)} ({phase})");
+            }
+            // (§11.14, measuring) the river in stretches: every 5 s of real time, the frame rate and where Lulu is
+            if (G.chapter == Chapter.River)
+            {
+                segFrames++; segSum += ft;
+                if (segSum > 5f) { Log($"fps stretch z {G.lulu.transform.position.z:F0} ({phase}): {segFrames / segSum:F0}"); segFrames = 0; segSum = 0f; }
+            }
             if (ft > 0.1f && frames > 30) Log($"hitch {ft * 1000f:F0} ms ({phase}, scenes loaded {UnityEngine.SceneManagement.SceneManager.sceneCount})");
             if (G.chapter != lastChapter)
             {
                 if (frames > 0) Log($"fps {lastChapter}: avg {frames / Mathf.Max(0.001f, ftSum):F0}, worst frame {ftMax * 1000f:F0} ms, fireflies {G.swarm.EntityCount} + cloud {G.swarm.cloudCount}");
+                // test only: -autopilot-stop river ends the run once the river's frame rate is logged (for measuring)
+                if (lastChapter == Chapter.River && Arg("-autopilot-stop") == "river") { Log("stopped after the river"); log.Flush(); Application.Quit(); }
                 frames = 0; ftSum = 0f; ftMax = 0f;
                 lastChapter = G.chapter;
                 Log($"chapter {G.chapter}");
-                StartCoroutine(Shot("ch" + (int)G.chapter));
+                // (not once the route is complete: with -chapter N the title starts that chapter again during the 3 s
+                // before quitting, and its first frame, before the space streams in, was the all-brown last shot)
+                if (!quitting) StartCoroutine(Shot("ch" + (int)G.chapter));
             }
-            if (Time.realtimeSinceStartup - started > nextShot) { nextShot += 40f; StartCoroutine(Shot("t" + (int)(Time.realtimeSinceStartup - started))); }
+            // one every 40 s of game time, whatever the speed: enough to lay a chapter out as a contact sheet
+            if (Time.time > nextShot) { nextShot = Time.time + shotEvery; StartCoroutine(Shot($"c{(int)G.chapter}_t{(int)Time.time:0000}")); }
+
+            // the only screens the game has, once each: pause and settings early on, the sound book once the hall has emptied a page
+            if (!menusShot && !human && G.chapter == Chapter.Wasteland && G.swarm.Find(SoundKind.Hum) != null && !G.calibration.Busy && !LuluInput.Blocked)
+            { menusShot = true; StartCoroutine(ShootScreens(false)); }
+            if (!bookShot && G.chapter == Chapter.ConcertHall && GameUI.I.FirstEmptyPage() >= 0 && !Game.Paused)
+            { bookShot = true; StartCoroutine(ShootScreens(true)); }
+
+            KeyframeShots();
 
             wantRmb = wantLmb = wantJog = wantW = false;
             target = null;
@@ -127,9 +178,199 @@ namespace Lulu
             Drive();
         }
 
+        /// <summary>
+        /// The five frames that set the look (Docs/art/STYLE.md §7), each taken at the same moment of every run so
+        /// they can be laid beside their reference images (python Tools/keyframes.py).
+        /// </summary>
+        readonly bool[] keyDone = new bool[5];
+
+        void KeyframeShots()
+        {
+            var l = G.lulu.transform.position;
+            Chapter1Shots(l);
+            // Not one of the five keyframes, but the 40-second shots kept missing it: the summit, just after the lift
+            // sets him down above the clouds (flow notes, chapter 5). Taken four seconds in, when the wide shot has
+            // finished blending in; by then he is already holding the summit's sound, so this one is taken whether
+            // or not the camera is "free".
+            bool onSummit = G.chapter == Chapter.Tower && G.lulu.mode == MoveMode.Walk && l.y > World.TowerHeight - 2f;
+            if (onSummit && summitSince < 0f) summitSince = Time.time;
+            if (!summitShot && onSummit && Time.time - summitSince > 4f && !Game.Paused)
+            {
+                summitShot = true;
+                StartCoroutine(Shot("c5_summit"));
+                Log("shot: summit");
+            }
+            // the seed head sound (it replaced the rising sphere): shot while he holds it, a second in (the close-up)
+            if (!seedShot && G.chapter == Chapter.River && G.calibration.Busy && G.calibration.Active != null && G.calibration.Active.name.Contains("Seed Head"))
+            {
+                if (seedSince < 0f) seedSince = Time.time;
+                if (Time.time - seedSince > 1.5f) { seedShot = true; StartCoroutine(Shot("seed_head")); }
+            }
+            bool free = G.cam.FocusWeight <= 0.01f && !Game.Paused && PostFX.I.black < 0.05f;
+            // the seed head seen from the boat as it comes up to it (the sound at z 539)
+            if (!seedApproachShot && free && G.chapter == Chapter.River && G.lulu.mode == MoveMode.Boat && l.z > 530.5f && !G.calibration.Busy)
+            { seedApproachShot = true; StartCoroutine(Shot("seed_approach")); }
+            if (!free) return;
+            void Take(int i, string name) { keyDone[i] = true; StartCoroutine(Shot("key" + (i + 1) + "_" + name)); Log("keyframe " + (i + 1) + " " + name); }
+            // 1 · the crest: the library's dome comes into view, the tower beyond it, LULU in the sky
+            // (the alpine meadow: when he walks into the crest zone, where the title comes up)
+            if (!keyDone[0] && G.chapter == Chapter.Wasteland && c1 != null && c1.crest != null && c1.crest.Entered && G.cam.extraDistance >= c1.tune.crestBack * 0.9f) Take(0, "crest");
+            // 2 · the round hall: light through the dome, the three corridors
+            if (!keyDone[1] && G.chapter == Chapter.Library && l.z > 411f && l.z < 425f && Mathf.Abs(l.x) < 4f) Take(1, "library_hall");
+            // 3 · rowing under the lotus roof
+            if (!keyDone[2] && G.chapter == Chapter.River && G.lulu.mode == MoveMode.Boat && l.z > 585f) Take(2, "river_rowing");
+            // 4 · arriving at the white disc: shallow water, the colonnade, the sunken hall
+            if (!keyDone[3] && G.chapter == Chapter.ConcertHall && G.lulu.mode == MoveMode.Walk && l.z > 1684f) Take(3, "tower_base");      // ten metres out, still in the wide arrival shot
+            // 5 · the climb at night, the silencing ripples coming down
+            if (!keyDone[4] && G.chapter == Chapter.Tower && G.lulu.mode == MoveMode.Climb && l.y > World.DiscY + 9f) Take(4, "climb");
+            // (§10, test only) -autopilot-compare nearfade: also whenever a leaf is in the way between the eye and Lulu, 1.2 to
+            // 4.5 m out (up to six times, 6 s apart), so the settings can be compared on the frames they are for
+            if (compareMode == "nearfade" && nearBlockShots < 6 && Time.time > nextNearBlock && G.chapter == Chapter.River
+                && G.lulu.mode == MoveMode.Boat && RiverLife.Current != null && Camera.main != null
+                && RiverLife.Current.LeafInTheWay(Camera.main.transform.position, l + Vector3.up * 0.7f, 1.2f, 4.5f, out float blockAt))
+            {
+                nearBlockShots++; nextNearBlock = Time.time + 6f;
+                Log($"a leaf in the way at {blockAt:F1} m");
+                StartCoroutine(Shot($"nearblock{nearBlockShots}"));
+            }
+        }
+
+        int nearBlockShots;
+        float nextNearBlock;
+        bool summitShot, seedShot, seedApproachShot;
+        float summitSince = -1f, seedSince = -1f;
+
+        bool menusShot, bookShot;
+
+        IEnumerator ShootScreens(bool emptyBookPage)
+        {
+            var ui = GameUI.I;
+            var wait = new WaitForSecondsRealtime(0.4f);
+            if (emptyBookPage)
+            {
+                ui.ShowForTest(1, ui.FirstEmptyPage());
+                yield return wait; yield return Shot("book_emptied_page"); yield return wait;
+            }
+            else
+            {
+                ui.ShowForTest(2); yield return wait; yield return Shot("pause"); yield return wait;
+                ui.ShowForTest(0); ui.ShowForTest(3); yield return wait; yield return Shot("settings"); yield return wait;
+                ui.ShowForTest(0); ui.ShowForTest(1, 0); yield return wait; yield return Shot("book"); yield return wait;
+            }
+            ui.ShowForTest(0);
+            Log($"screens shot ({(emptyBookPage ? "book with an emptied page" : "pause, settings, book")}); paused: {Game.Paused}");
+        }
+
+        /// <summary>The run now (null outside -autopilot): story scripts can ask for a picture at a beat (the river fall, §11.13).</summary>
+        public static Autopilot I { get; private set; }
+        public void BeatShot(string name) { StartCoroutine(Shot(name)); Log("beat " + name); }
+
         IEnumerator Shot(string name)
         {
+            // -canopy-sky ABC (TimeOfDay.canopySkyAll): the same frame three times, once with each sky under the lotus,
+            // time stopped in between, so the three are exactly comparable (test only)
+            var tod = G != null ? G.timeOfDay : null;
+            if (tod != null && tod.canopySkyAll)
+            {
+                float ts = Time.timeScale;
+                freezing = true;
+                Time.timeScale = 0f;
+                int index = shot++;
+                int keepSky = tod.canopySky;
+                string[] letters = { "A", "B", "C" };
+                for (int k = 0; k < 3; k++)
+                {
+                    tod.canopySky = k;
+                    yield return null;                         // a frame drawn with this sky
+                    yield return new WaitForEndOfFrame();
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{index:00}_{name}_{letters[k]}.png"));
+                }
+                yield return null;
+                tod.canopySky = keepSky;
+                Time.timeScale = ts;
+                freezing = false;
+                yield break;
+            }
+            // -autopilot-compare refl | reflsoft | grain | perf: the same river frame several ways, time stopped (test only)
+            //   refl: the reflection off / on; reflsoft: the stage-2 reflection / now; grain: none / screen / surface;
+            //   perf: the old per-frame path (everything as in stage 2) / the fast path
+            // -autopilot-compare grainmotion: three moments 1/30 s apart, each shot with the grain on the screen and on the
+            //   surface: how far the specks slide against the water when the camera moves
+            if (compareMode != null && G != null && G.chapter == Chapter.River && RiverReflection.I != null)
+            {
+                int index = shot++;
+                if (compareMode == "grainmotion")
+                {
+                    // three moments 1/30 s apart (two 1/60 s frames each, whatever the real frame time while saving), and at
+                    // each, time stopped, the same frame with the grain on the screen and on the surface
+                    float ts0 = Time.timeScale;
+                    freezing = true;
+                    // first a few 1/60 s frames, so the camera has settled from the 4x autopilot speed (without them the
+                    // first moment jumped well away from the next two)
+                    Time.captureDeltaTime = 1f / 60f;
+                    Time.timeScale = 1f;
+                    for (int w = 0; w < 6; w++) yield return null;
+                    for (int k = 0; k < 3; k++)
+                    {
+                        Time.timeScale = 0f;
+                        foreach (var mode in new[] { "screen", "surface" })
+                        {
+                            Shader.SetGlobalFloat("_LuluGrainOverride", mode == "screen" ? 2f : 3f);
+                            yield return new WaitForEndOfFrame();
+                            ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{index:00}_{name}_{mode}{k}.png"));
+                            yield return null;
+                        }
+                        Time.captureDeltaTime = 1f / 60f;
+                        Time.timeScale = 1f;
+                        yield return null;
+                        yield return null;
+                    }
+                    Time.captureDeltaTime = 0f;
+                    Shader.SetGlobalFloat("_LuluGrainOverride", 0f);
+                    Time.timeScale = ts0;
+                    freezing = false;
+                    yield break;
+                }
+                string[] labels = compareMode == "refl" || compareMode == "dark" ? new[] { "off", "on" } : compareMode == "reflsoft" ? new[] { "before", "now" }
+                                : compareMode == "grain" ? new[] { "none", "screen", "surface" }
+                                : compareMode == "nearfade" ? new[] { "near0", "near1", "near2", "near3" } : new[] { "before", "now" };
+                float ts = Time.timeScale;
+                freezing = true;
+                Time.timeScale = 0f;
+                for (int k = 0; k < labels.Length; k++)
+                {
+                    if (compareMode == "refl") RiverReflection.scale = k;
+                    if (compareMode == "reflsoft") Shader.SetGlobalFloat("_LuluReflOld", k == 0 ? 1f : 0f);
+                    if (compareMode == "grain") Shader.SetGlobalFloat("_LuluGrainOverride", k + 1f);
+                    if (compareMode == "perf") RiverLife.perfOld = k == 0;
+                    if (compareMode == "dark") RiverLife.darkCompare = k;
+                    if (compareMode == "nearfade") RiverLife.nearCompare = k;
+                    yield return null;
+                    yield return null;                         // the reflection camera has rendered with it
+                    yield return new WaitForEndOfFrame();
+                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{index:00}_{name}_{labels[k]}.png"));
+                }
+                yield return null;
+                RiverReflection.scale = 1f;
+                Shader.SetGlobalFloat("_LuluReflOld", 0f);
+                Shader.SetGlobalFloat("_LuluGrainOverride", 0f);
+                if (compareMode == "perf") RiverLife.perfOld = false;
+                RiverLife.darkCompare = -1;
+                RiverLife.nearCompare = -1;
+                Time.timeScale = ts;
+                freezing = false;
+                yield break;
+            }
             yield return new WaitForEndOfFrame();
+            // (§10, test only) on the river, the camera of every shot, for Tools/diag/game_seams.py (which leaves cut through
+            // which, as this camera sees them): name, position, forward, up, vertical field of view, aspect
+            if (G != null && G.chapter == Chapter.River && Camera.main != null)
+            {
+                var c = Camera.main; var tr = c.transform;
+                var ci = System.Globalization.CultureInfo.InvariantCulture;
+                File.AppendAllText(Path.Combine(folder, "river_cams.txt"), string.Format(ci, "{0:00}_{1} {2} {3} {4} {5} {6} {7} {8} {9} {10} {11} {12}\n",
+                    shot, name, tr.position.x, tr.position.y, tr.position.z, tr.forward.x, tr.forward.y, tr.forward.z, tr.up.x, tr.up.y, tr.up.z, c.fieldOfView, c.aspect));
+            }
             ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{shot++:00}_{name}.png"));
         }
 
@@ -149,7 +390,7 @@ namespace Lulu
                 if (CalibrationManager.Method == CalMethod.C_Trace) wantLmb = true;
                 if (human)
                 {
-                    float dt = Time.unscaledDeltaTime;
+                    float dt = Time.deltaTime;         // game time: the simulated hand is as fast at 4x as at 1x
                     var aim = cal.Current.BotAim(cal.Ctx, dt, out bool lmb);
                     wantLmb = lmb;
                     humanCmd = Vector2.Lerp(humanCmd, aim * 0.55f, 1f - Mathf.Exp(-dt / 0.3f));
@@ -184,7 +425,8 @@ namespace Lulu
             SoundSource best = null; float bd = float.MaxValue;
             foreach (var s in FindObjectsByType<SoundSource>(FindObjectsSortMode.None))
             {
-                if (!s.available || s.collected || (s.optional && !includeOptional) || s.special == CalSpecial.Summit) continue;
+                if (!s.available || s.collected || (s.optional && !(includeOptional || withOptional)) || s.special == CalSpecial.Summit) continue;
+                if (noRiverSounds && s.special == CalSpecial.Join) continue;
                 if (s.gameObject.scene.name != SceneFor(G.chapter)) continue;
                 float d = Vector3.Distance(s.transform.position, l);
                 if (d < bd) { bd = d; best = s; }
@@ -210,12 +452,104 @@ namespace Lulu
         }
 
 
+        // chapter 1, the alpine meadow (2026-11-21): the nearest uncollected sound first (the optional ones only with
+        // -autopilot-optional), else on down the route, 8 m ahead of him, drifting to its middle, and over the end
+        // (the chapter's own end zone takes over there: the walk to the tip and the jump are not driven)
+        Chapter1Wasteland c1;
+        bool holdDrive;
+
         void Wasteland(Vector3 l)
         {
+            if (c1 == null) c1 = FindAnyObjectByType<Chapter1Wasteland>();
+            if (holdDrive) { target = null; phase = "ch1 looking back"; return; }
+            if (c1 != null && c1.Jumping) { target = null; phase = "ch1 jump"; return; }
             var s = NextSource(l);
             if (s != null) { Engage(s, l); phase = "ch1 " + s.displayName; return; }
-            target = new Vector3(0, 9f, 404f); targetName = "library door"; phase = "ch1 walk";
+            phase = "ch1 walk";
+            var r = AlpineRoute.Main;
+            if (r != null && c1 != null)
+            {
+                float at = c1.LuluS(out float side);
+                float ahead = Mathf.Min(at + 8f, r.Length + 2f);
+                target = c1.GroundAt(ahead, side * 0.5f);
+                targetName = $"route s {ahead:0}";
+            }
             if (!G.calibration.allowSessions) target = null;
+        }
+
+        // chapter 1's beats, each shot once: the opening, the tutorial, the orange, the fluff ball, the flower road
+        // looking back, the tip, the jump, the clouds, and chapter 2's first look after them
+        readonly System.Collections.Generic.HashSet<string> ch1Shots = new System.Collections.Generic.HashSet<string>();
+        float ch1Since = -1f, tipSince = -1f, ch2Since = -1f;
+        string lastBeat = "";
+
+        void Ch1Beat(string name)
+        {
+            if (ch1Shots.Contains(name)) return;
+            ch1Shots.Add(name);
+            StartCoroutine(Shot(name));
+            Log("shot: " + name);
+        }
+
+        void Chapter1Shots(Vector3 l)
+        {
+            if (G.chapter == Chapter.Library)
+            {
+                if (ch2Since < 0f) ch2Since = Time.time;
+                if (Time.time - ch2Since > 2.5f) Ch1Beat("ch1_landing_ch2");
+                // test only: -autopilot-stop ch1 ends the run once chapter 2 has been seen after the clouds
+                if (Time.time - ch2Since > 4f && Arg("-autopilot-stop") == "ch1" && !quitting)
+                {
+                    quitting = true;
+                    Log($"fps Wasteland logged above; stopped after chapter 1");
+                    log.Flush(); Application.Quit();
+                }
+                return;
+            }
+            if (G.chapter != Chapter.Wasteland) return;
+            if (c1 == null) c1 = FindAnyObjectByType<Chapter1Wasteland>();
+            if (c1 == null) return;
+            if (ch1Since < 0f) ch1Since = Time.time;
+            if (Time.time - ch1Since > 9f) Ch1Beat("ch1_opening");
+            var cal = G.calibration;
+            if (cal.Busy && cal.Active != null && cal.Ctx.time > 1.2f)
+            {
+                if (cal.Active.kind == SoundKind.Hum) Ch1Beat("ch1_tutorial");
+                if (cal.Active.kind == SoundKind.Tumbleweed) Ch1Beat("ch1_fluff_held");
+                if (cal.Active.kind == SoundKind.Orange) Ch1Beat("ch1_orange_held");
+            }
+            if (G.swarm.First != null && c1.orangeSource != null && c1.orangeSource.available) Ch1Beat("ch1_orange");
+            if (c1.tumbleweed != null && c1.tumbleweed.available && !c1.tumbleweed.collected && c1.tumbleweed.FlatDistance(l) < 7f) Ch1Beat("ch1_fluff");
+            float at = c1.LuluS(out _);
+            if (at > 140f && !ch1Shots.Contains("ch1_road_back") && !cal.Busy && !human) StartCoroutine(LookBack());
+            if (c1.Jumping)
+            {
+                // the end: walking up to the big flower, taking it, leaving the edge, half way down, the clouds
+                string beat = c1.EndBeat;
+                if (beat != lastBeat) { lastBeat = beat; tipSince = Time.time; }
+                float inBeat = Time.time - tipSince;
+                if (beat == "approach" && inBeat > 1.5f) Ch1Beat("ch1_approach");
+                if (beat == "grab" && inBeat > 0.45f) Ch1Beat("ch1_grab");
+                if (beat == "jump" && inBeat > 3.0f) Ch1Beat("ch1_jump");           // (§11.16) in the air, the flower open
+                if (beat == "descend" && inBeat > 0.5f) Ch1Beat("ch1_leave");
+                if (beat == "descend" && inBeat > 7f) Ch1Beat("ch1_midair");
+                if (c1.Veil != null && c1.Veil.Amount > 0.6f) Ch1Beat("ch1_clouds");
+            }
+        }
+
+        // the flower road behind him: the camera turned round for a moment (he stands still)
+        IEnumerator LookBack()
+        {
+            ch1Shots.Add("ch1_road_back");
+            holdDrive = true;
+            float y0 = G.cam.yaw;
+            G.cam.yaw = y0 + 180f;
+            yield return new WaitForSecondsRealtime(0.9f);
+            yield return Shot("ch1_road_back");
+            Log("shot: ch1_road_back");
+            yield return null;
+            G.cam.yaw = y0;
+            holdDrive = false;
         }
 
         static readonly Vector3 Hub = new Vector3(0, 8, 420);
@@ -225,6 +559,8 @@ namespace Lulu
             var c2 = FindAnyObjectByType<Chapter2Library>();
             if (PostFX.I != null && PostFX.I.memory > 0.5f) { wantLmb = true; phase = "memory"; return; }
             if (G.lulu.mode == MoveMode.Scripted) { wantRmb = true; phase = "reach"; return; }
+            // through the door frame first (its posts are at x = ±2.2)
+            if (l.z < 407.5f) { target = new Vector3(0, 8f, 409f); targetName = "through the front door"; phase = "ch2 in"; return; }
             var s = NextSource(l);
             Vector3 goal;
             if (s != null) goal = s.transform.position;
@@ -248,13 +584,20 @@ namespace Lulu
         void River(Vector3 l)
         {
             var c3 = FindAnyObjectByType<Chapter3River>();
+            // (§11.13, -river-fall) the fall into the water drives itself; while swimming the chapter steers (AutoSwim)
+            if (c3 != null && c3.FallActive) { target = null; phase = "fall " + c3.FallBeat; var sw = c3.AutoSwim(); if (sw.HasValue) moveOverride = sw; return; }
             if (G.lulu.mode != MoveMode.Boat) { target = new Vector3(0, 5.5f, 476f); targetName = "boat"; phase = "to boat"; return; }
             var boat = c3.boat;
             phase = "boat " + boat.state;
             if (PostFX.I != null && PostFX.I.memory > 0.5f) { wantRmb = true; return; }
             var s = NextSource(l);
-            float steer = 0f;
-            if (s != null && s.transform.position.z > l.z - 1f && s.transform.position.z < l.z + 40f) steer = Mathf.Clamp((s.transform.position.x - boat.transform.position.x) * 0.3f, -1f, 1f);
+            // steer at the next sound if it is close ahead, otherwise down the middle of the stream (it winds)
+            Vector3 bp = boat.transform.position;
+            Vector3 aim = RiverCourse.Center(bp.z + 7f);
+            if (s != null && s.transform.position.z > bp.z - 1f && s.transform.position.z < bp.z + 22f)
+                aim = Vector3.Lerp(RiverCourse.Center(s.transform.position.z), s.transform.position, 0.75f);
+            Vector3 to = Flat(aim - bp);
+            float steer = to.sqrMagnitude > 0.04f ? Mathf.Clamp(Vector3.SignedAngle(boat.transform.forward, to, Vector3.up) / 18f, -1f, 1f) : 0f;
             moveOverride = new Vector2(steer, boat.state == Boat.State.Rowing ? 1f : 0f);
             if (s != null && s.FlatDistance(l) < 3f) wantRmb = Time.frameCount % 30 < 24;
         }
@@ -265,8 +608,8 @@ namespace Lulu
         static readonly Vector3[] walkRoute =
         {
             new Vector3(0, 0, 200), new Vector3(0, 8, 403), new Vector3(0, 8, 433), new Vector3(0, 8, 462), new Vector3(0, 6, 472),
-            new Vector3(14, 6, 480), new Vector3(14, 6, 1000), new Vector3(14, 6, 1668), new Vector3(0, 5, 1700), new Vector3(0, -10, 1830),
-            new Vector3(0, 5, 1905), new Vector3(30, 5, 1990), new Vector3(0, 5, 2120), new Vector3(-150, 5, 2000), new Vector3(-30, 5, 1860), new Vector3(0, 5, 1906)
+            new Vector3(30, 6, 480), new Vector3(30, 6, 1000), new Vector3(30, 6, 1668), new Vector3(0, 5, 1700), new Vector3(0, -10, 1830),
+            new Vector3(0, 5, 1900), new Vector3(60, 5, 1990), new Vector3(0, 5, 2120), new Vector3(-150, 5, 2000), new Vector3(-70, 5, 1900), new Vector3(-3, 5, 1880)
         };
         int walkIndex;
 
@@ -404,7 +747,13 @@ namespace Lulu
 
         bool quitting;
 
-        void OnApplicationQuit() { Log("quit"); foreach (var kv in ChapterTimer.Minutes) Log($"minutes {kv.Key}: {kv.Value:F2} (game time x{speed})"); }
+        void OnApplicationQuit()
+        {
+            Log("quit");
+            float total = 0f;
+            foreach (var kv in ChapterTimer.Minutes) { Log($"minutes {kv.Key}: {kv.Value:F2}"); total += kv.Value; }
+            Log($"minutes total: {total:F2} (game time; the narrative's target is 38)");
+        }
 
         /// <summary>The epilogue ends by loading the title; autopilot stops there.</summary>
         void OnEnable() { UnityEngine.SceneManagement.SceneManager.sceneLoaded += Loaded; }
@@ -413,8 +762,9 @@ namespace Lulu
         void Loaded(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m)
         {
             if (s.name != "00_Boot") return;
+            // the first load of Boot happened before this object existed, so any load seen here is the return to the title
             bootLoads++;
-            if (bootLoads >= 2) { Log("back at title: route complete"); StartCoroutine(QuitSoon()); }
+            if (bootLoads >= 1 && !quitting) { Log("back at title: route complete"); StartCoroutine(QuitSoon()); }
         }
         IEnumerator QuitSoon() { quitting = true; yield return new WaitForSecondsRealtime(3f); Application.Quit(); }
     }

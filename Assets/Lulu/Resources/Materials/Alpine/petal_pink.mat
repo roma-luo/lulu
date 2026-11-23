@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: petal_pink
+  m_Shader: {fileID: 4800000, guid: 1078ad3233fe4d843b6fd57b260ca7ab, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _Bright: 1
+    - _CrimsonPale: 0.7
+    - _Mix: 0.82
+    - _RimAmt: 0.45
+    - _RimBoost: 0
+    - _RimGlow: 0.5
+    - _RimW: 0.08
+    - _RootAmt: 0.35
+    - _RootLen: 0.35
+    - _ShadowPass: 0.38
+    - _TipAmt: 0.3
+    - _TipFrom: 0.6
+    - _UnderA: 0.15
+    - _UnderB: 0.6
+    - _UnderK: 1
+    - _UnderPass: 0.38
+    - _UnderSoft: 0.08
+    - _VarJitter: 0.25
+    - _VarOffset: 0
+    m_Colors:
+    - _BaseCoral: {r: 0.86, g: 0.45999992, b: 0.5, a: 1}
+    - _BaseCrimson: {r: 0.62, g: 0.11999995, b: 0.21999997, a: 1}
+    - _BaseRose: {r: 0.74, g: 0.21999997, b: 0.33999997, a: 1}
+    - _Rim: {r: 0.97999996, g: 0.86, b: 0.8399999, a: 1}
+    - _RimCrimson: {r: 0.95, g: 0.45, b: 0.54999995, a: 1}
+    - _Root: {r: 0.62, g: 0.15999997, b: 0.29999998, a: 1}
+    - _ShadowTint: {r: 0.94, g: 0.68, b: 0.74, a: 1}
+    - _ThickCol: {r: 0.54999995, g: 0.11999995, b: 0.21999997, a: 1}
+    - _Tip: {r: 0.95, g: 0.8399999, b: 0.8399999, a: 1}
+    - _TransCoral: {r: 0.95, g: 0.52, b: 0.56, a: 1}
+    - _TransCrimson: {r: 0.8, g: 0.11999995, b: 0.27999997, a: 1}
+    - _TransRose: {r: 0.93, g: 0.27999997, b: 0.43999997, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

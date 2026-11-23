@@ -1,0 +1,56 @@
+{
+  "_comment": "Concept images, round 1 (2026-11-11): one picture per scene as I mean to build it, for Roma to look at before any modelling. python Tools/gemini_image.py --batch Tools/concepts/round1.json --model <name>. The art direction these come from is Docs/art/ART_DIRECTION.md.",
+  "out": "Docs/art/concepts/round1",
+  "aspect": "16:9",
+  "style": "A single frame from a stylised 3D adventure game, composed like a painting. Third-person view. Rendering: clean flat-shaded forms with soft gradients, like gouache or cut paper; big simple shapes; no outlines, no photographic texture, no fine detail, no lens flare gimmicks. The whole frame lives in ONE colour family (stated below) from its palest tint to its deepest shade; the only things outside that family are the small figure and a few glowing sparks. Only three or four values of light and dark. Thick luminous air: each layer of distance is paler and closer to the colour of the sky, so the picture reads as clear stacked layers: a dark near layer framing the edges, a middle layer, a far layer dissolving into light. The sky belongs to the same colour family, a smooth gradient, with the sun as a soft white glare rather than a disc with rays; clouds, if any, are flat painted shapes. Monumental scale: the figure is very small in the frame and the world is vast and quiet. No text, no letters, no user interface, no logo, no border.\n\nThe figure (always seen from behind or far off, small): a little child about 1.1 m tall with a big mop of curly auburn-red hair, a mustard-yellow coat, a small brown satchel on a strap across the back, brown boots. Where a companion is mentioned: a small dog-sized four-legged wooden robot, cream-coloured, with jointed legs and a rounded head.",
+  "shots": [
+    {
+      "id": "c1_wasteland_dawn",
+      "prompt": "Colour family: rose-gold and peach (pink sand, apricot haze, cream sky). Scene: dawn over a vast dry wasteland of soft rolling dunes of pale dust. The child stands on a dune crest in the lower left third, tiny, with a faint line of fresh green behind the footsteps: the only green in the picture. Layer upon layer of dunes recede, each paler, towards a huge soft white sun low on the horizon. Standing exactly in the sun's glare, very far away, a single impossibly tall slender white tower, thin as a needle, its top lost in the light. A few dead shrubs and a tumbleweed in dark rose silhouette in the near foreground at the frame's edge. A few tiny warm orange sparks of fireflies drift near the child."
+    },
+    {
+      "id": "c1_crest_library",
+      "prompt": "Colour family: warm gold and honey (ochre sand, amber shadows, pale gold sky). Scene: the child has reached the top of a ridge and looks down into a wide shallow valley. In the valley stands an old round library: a great circular drum of pale stone with tall arched doorways, crowned by the bare ribs of a ruined glass dome, half sunk in drifted sand, with rows of tall dark cypress trees either side of its lit doorway. Warm light pours out of the doorway. Beyond the library the valley opens to a pale haze, and far beyond, small and thin in the sun's glare, the white tower. The child is small at the bottom centre on the dark near ridge, which frames the bottom of the picture in deep amber shadow."
+    },
+    {
+      "id": "c2_library_hall",
+      "prompt": "Colour family: deep amber, burnt orange and gold (like the inside of a lantern). Scene: inside the great round hall of the abandoned library. Walls of bookshelves many storeys high curve away into shadow, the books only a texture of dark and light spines; three tall arched corridors lead off between them. High above, the broken ribs of a dome, and through it broad shafts of golden light fall through dusty air onto a sand-drifted stone floor, where pages lie scattered. Green vines hang down in a few places, dark against the light. In a pool of light in the middle of the floor lies a small wooden robot dog, curled up asleep. The child stands small at the near edge, in shadow, looking at it. Everything near is dark silhouette; the light is in the middle and beyond."
+    },
+    {
+      "id": "c2_library_corridor",
+      "prompt": "Colour family: deep amber, burnt orange and gold. Scene: a long, tall, narrow corridor between two walls of bookshelves six metres high in the abandoned library, seen down its length in one-point perspective. The roof is broken in places: every few bays a slanting shaft of golden light falls through dust and leaves a bright pool on the floor, so the corridor recedes as dark, light, dark, light, to a far end that dissolves in a golden glow where a small reading table stands. Loose pages drift in the air, catching the light. The child walks away from us, small, just entering the first pool of light; a few orange firefly sparks follow."
+    },
+    {
+      "id": "c3_river_rowing",
+      "prompt": "Colour family: jade and emerald green (deep blue-green shadows, yellow-green lights, pale mint water). Scene: a narrow winding stream under a roof of gigantic lotus leaves, each several metres across on tall stems, like rowing through a forest seen by an insect. The child sits in a small warm orange-brown wooden rowing boat with two oars, the wooden robot dog standing on the bow, seen from behind and slightly above, in the lower middle of the frame. Huge dark leaves and stems frame the top and sides in deep green silhouette; a ribbon of sunlight falls through gaps onto pale mint-turquoise water that winds ahead into a glowing yellow-green haze. A few very large pale peach lotus flowers stand among the leaves, the only warm shapes besides the boat. Dark shapes of fish under the water, round floating leaves, small mossy islets, soft blue-violet bubbles of light rising."
+    },
+    {
+      "id": "c3_river_tower_revealed",
+      "prompt": "Colour family: pale aqua and white turning from green (mint water, white-blue sky, the last dark green leaves). Scene: the roof of giant lotus leaves ends. The last dark green leaves frame the left and right edges of the picture like a parted curtain, and between them the river opens into a wide, still, pale mirror of water under an enormous white-blue sky with tall painted clouds. Straight ahead across the water, huge and near for the first time, the white tower rises from a white circular colonnaded platform, up and up, its top lost in cloud. The small orange-brown rowing boat with the child and the wooden robot dog is tiny on the water at the bottom centre, a thin wake behind it, heading for the tower."
+    },
+    {
+      "id": "c4_tower_base",
+      "prompt": "Colour family: white and pale sky blue (white stone, blue-white shadows, a little warm cream where the sun strikes). Scene: the foot of the white tower. A vast flat white circular plaza, wet with a thin film of water that mirrors the sky, ringed by sixteen colossal plain white columns carrying a ring-shaped roof; through the middle the tower's shaft rises out of frame. Tall painted clouds behind. Long blue shadows of the columns stripe the white floor. The child and the small wooden robot dog walk away from us across the mirror floor, tiny, their reflections under them. In the centre of the plaza a wide round opening with broad steps leading down into shadow. The near foreground edge is the dark blue shadow of a column."
+    },
+    {
+      "id": "c4_concert_hall",
+      "prompt": "Colour family: deep teal and blue-grey (near-black teal shadows, grey-blue fog, cold white light). Scene: a huge sunken circular concert hall under the plaza, like an amphitheatre: ring upon ring of broad steps descending to a round floor. On the steps stand hundreds of identical white faceless humanoid robots, motionless, all facing the centre, the nearest ones dark silhouettes against the fog, the far rings fading into it, pale and countless. From a round opening high above, one cold white shaft of light falls onto the empty centre of the floor. The child and the small wooden robot dog stand very small at the bottom, at the edge of the light, the dog pressed against the child's legs. Heavy, silent, oppressive; no warm colour except the child's coat and three or four faint orange sparks."
+    },
+    {
+      "id": "c5_climb_night",
+      "prompt": "Colour family: indigo and deep violet-blue (night sky, blue-white stone in moonlight, pale stars). Scene: night. The outside of the colossal white tower, seen from close against its wall looking up: a narrow stair spirals round the shaft, up and up out of sight, each turn smaller and paler. The child climbs alone, small, a third of the way up the frame, one hand on the wall. Far below, a sea of cloud lit silver-blue; above, a deep indigo sky full of stars, and a stream of tiny orange firefly sparks rising along the stair past the child towards the top like embers. The tower wall takes up the left half of the frame as a great pale blue plane with a deep shadow side."
+    },
+    {
+      "id": "c5_summit",
+      "prompt": "Colour family: white and palest gold (blinding white, cream, a breath of pale blue at the top of the sky). Scene: the very top of the tower, above the clouds, at the first moment of sunrise. A small bare round white platform; beyond its edge an endless floor of white cloud; the sun just breaking the horizon as a flood of white-gold light that bleaches most of the frame. The child stands at the centre of the platform, a small dark figure against the light, head lifted. Thousands of tiny orange firefly sparks hang in the air around and above in a slow spiral, the one warm colour. A tall thin antenna mast rises from the platform's edge into the light. Almost empty, almost white."
+    },
+    {
+      "id": "c6_epilogue_green",
+      "prompt": "Colour family: rose-gold and peach again, as at the beginning, but now with living green. Scene: dawn over the same rolling wasteland as the first picture, seen from high up looking back along the way the child came. A winding ribbon of fresh green grass and small flowers runs across the pale dust dunes from the far distance to the near foreground, where it is widest: the trail of the child's footsteps, grown. Far away on the horizon, in the sun's glare, the thin white tower. No figure in this frame. A few orange firefly sparks drift over the green."
+    },
+    {
+      "id": "x_listening",
+      "prompt": "Colour family: warm gold and honey. Scene: a close view of the game's one interaction, listening. The child stands in dry grass at the foot of a dune, seen from behind at about a third of the frame's height, one hand raised to the side of the head, listening. From the child a thin perfect ring of soft white light is spreading out along the ground like a ripple, and where it has touched a dead shrub a few metres away, the shrub answers: it glows from inside with warm light and a small swirl of bright motes rises from it, drawn in a loose ribbon back towards the child's raised hand. Three orange firefly sparks hover at the child's shoulder. Behind, pale dunes and haze."
+    }
+  ]
+}

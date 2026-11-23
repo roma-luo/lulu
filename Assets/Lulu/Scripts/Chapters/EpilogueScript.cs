@@ -32,10 +32,19 @@ namespace Lulu
 
         IEnumerator Run()
         {
+            // chapter 1 is the alpine meadow now (2026-11-21): the meteor comes down onto the flower road a few metres
+            // past the start (route s = 18), where the opening walked; the leg before it over the meadow's middle
+            var route = AlpineRoute.Main;
+            Vector3 overMeadow = new Vector3(0, 25f, 200f);
+            if (route != null)
+            {
+                landing = route.At(18f, 1.5f) + Vector3.up * 0.6f;
+                overMeadow = route.At(175f, -10f) + Vector3.up * 25f;
+            }
             var sw = G.swarm;
             var lulu = G.lulu;
             var body = lulu.body;
-            Vector3 tip = antennaTip != null ? antennaTip.position : new Vector3(0, 360f, 1930f);
+            Vector3 tip = antennaTip != null ? antennaTip.position : World.AntennaTip;
             LuluInput.Blocked = true;
             G.cam.orbitEnabled = false;
 
@@ -65,17 +74,26 @@ namespace Lulu
             G.music.Set("epilogue", 1f, 2f);
             var path = new List<Vector3>
             {
-                tip, tip + new Vector3(0, 60f, -80f),
-                new Vector3(0, 70f, 1840f),      // over the hall: the robots sway in the late breath
-                new Vector3(-8f, 40f, 1450f),    // the river at night, the flowers moving in the night wind
+                // down round the tower, in between the columns on the far side, low across the hall under the dome
+                // (the robots sway in the late breath), and out between the columns on the river side
+                tip, tip + new Vector3(70f, -60f, 60f),
+                World.OnRing(World.DomeRadius + 30f, 60f, 120f),
+                World.OnRing(World.ColumnRing + 12f, 90f, 34f),
+                World.HallCenter + Vector3.up * 24f,
+                World.OnRing(World.ColumnRing + 20f, -90f, 26f),
+                new Vector3(RiverCourse.CenterX(1450f), 40f, 1450f),    // the river at night, the flowers moving in the night wind
                 new Vector3(6f, 35f, 900f),
                 new Vector3(0, 45f, 430f),       // the library dome
-                new Vector3(0, 25f, 200f),
-                landing + Vector3.up * 0.5f      // the wasteland, where the green trail still is (M04)
+                overMeadow,
+                landing + Vector3.up * 0.5f      // the meadow, where the flower road still is (M04)
             };
             if (robots != null) robots.breathSway = 1f;
-            G.timeOfDay.easeSpeed = 0.004f;
-            G.timeOfDay.goal = 1.0f;                     // night towards the hour before dawn
+            // Night towards the hour before dawn, and quickly: by the time the meteor has come down round the tower
+            // the sky is lightening, so the hall, the river and the library can be seen as it passes over them.
+            // At the old rate the first half of the flight was deep night and nothing could be made out
+            // (flow notes, epilogue).
+            G.timeOfDay.easeSpeed = 0.012f;
+            G.timeOfDay.goal = 1.0f;
             float T = 60f;
             G.cam.SetOverride(() =>
             {
@@ -97,12 +115,20 @@ namespace Lulu
             // ---- years pass at the summit, ≈40 s (M02) ----
             G.music.Set("epilogue", 0.5f, 3f);
             Vector3 lp = lulu.transform.position;
-            G.cam.SetOverride(() => CamPose.LookAt(lp + lulu.transform.forward * 2.6f + Vector3.up * 1.1f + lulu.transform.right * 0.6f, lp + Vector3.up * 0.5f, 40f), 0f);
+            // no cut (N01): the same camera lifts off the grass and sweeps the whole way back up to the summit
+            const float back = 7f;
+            // from his right side and a little in front: the antenna stands two metres ahead of him, and from straight
+            // in front the camera was pressed against it, a slab filling a third of the frame (flow sheet c6)
+            G.cam.SetOverride(() => CamPose.LookAt(lp + lulu.transform.right * 2.4f + lulu.transform.forward * 1.2f + Vector3.up * 1.1f, lp + Vector3.up * 0.5f, 40f), back);
+            G.timeOfDay.easeSpeed = 0.12f;
+            G.timeOfDay.goal = 0.25f;                    // the night turns to morning on the way; then time runs
+            yield return new WaitForSeconds(back);
             G.timeOfDay.easeSpeed = 1f;
-            G.timeOfDay.SetGoal(0.25f, true);            // morning light on the summit; time runs
             var rain = MakeRain(lp);
             var moss = new List<Transform>();
-            var mossMat = Mats.Lit(new Color(0.3f, 0.5f, 0.25f));
+            var dew = new List<Transform>();
+            var dewMat = new Material(Mats.AdditiveBase) { mainTexture = Mats.Glow, color = new Color(0.85f, 0.95f, 1f, 0f) };
+            var mossMat = Mats.Lit(new Color(0.42f, 0.56f, 0.30f));       // a soft moss green, not the dark saturated one
             var rnd = new System.Random(4);
             for (float t = 0; t < 40f; t += Time.deltaTime)
             {
@@ -115,11 +141,34 @@ namespace Lulu
                     m.GetComponent<Renderer>().sharedMaterial = mossMat;
                     Transform host = rnd.NextDouble() < 0.75 ? body.root : (Persist.Dog != null ? Persist.Dog.transform : body.root);
                     m.transform.SetParent(host, false);
-                    m.transform.localPosition = new Vector3((float)rnd.NextDouble() * 0.5f - 0.25f, (float)rnd.NextDouble() * 0.8f, (float)rnd.NextDouble() * 0.4f - 0.2f);
+                    // Moss lies on him in flat patches, on his shoulders, back, lap and shoes, and never on his face:
+                    // as balls scattered up to his hair it hid his eyes and read as green bubbles (flow sheet c6).
+                    Vector3 off = new Vector3((float)rnd.NextDouble() * 0.5f - 0.25f, (float)rnd.NextDouble() * 0.5f, (float)rnd.NextDouble() * 0.4f - 0.2f);
+                    if (off.z > 0.05f && off.y > 0.3f) off.z = -off.z;                  // the upper front of him is his face: put it behind
+                    // the dog is half his size and long, not tall: keep the patches on its back and flanks, not
+                    // in a ring in the air around it (flow sheet c6, second pass)
+                    if (host != body.root) off = new Vector3(off.x * 0.4f, 0.2f + off.y * 0.44f, off.z * 1.1f);
+                    m.transform.localPosition = off;
+                    Vector3 outward = new Vector3(off.x, 0.25f, off.z);
+                    m.transform.localRotation = Quaternion.LookRotation(outward.sqrMagnitude > 0.001f ? outward.normalized : Vector3.up) * Quaternion.Euler(0f, 0f, (float)rnd.NextDouble() * 360f);
                     m.transform.localScale = Vector3.zero;
                     moss.Add(m.transform);
                 }
-                foreach (var m in moss) m.localScale = Vector3.MoveTowards(m.localScale, Vector3.one * 0.12f, Time.deltaTime * 0.03f);
+                // a patch: wide, a little uneven, a finger thick (its local z points out of him)
+                foreach (var m in moss) m.localScale = Vector3.MoveTowards(m.localScale, new Vector3(0.13f, 0.10f, 0.035f), Time.deltaTime * 0.03f);
+                // before the rain and the moss: the morning's dew, small bright beads on him and on the dog (M02)
+                if (t < 12f && dew.Count < 22 && Random.value < Time.deltaTime * 3f)
+                {
+                    var bead = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    Destroy(bead.GetComponent<Collider>());
+                    bead.GetComponent<Renderer>().sharedMaterial = dewMat;
+                    Transform host = rnd.NextDouble() < 0.7 ? body.root : (Persist.Dog != null ? Persist.Dog.transform : body.root);
+                    bead.transform.SetParent(host, false);
+                    bead.transform.localPosition = new Vector3((float)rnd.NextDouble() * 0.44f - 0.22f, 0.15f + (float)rnd.NextDouble() * 0.75f, (float)rnd.NextDouble() * 0.36f - 0.18f);
+                    bead.transform.localScale = Vector3.one * 0.035f;
+                    dew.Add(bead.transform);
+                }
+                Mats.SetColor(dewMat, new Color(0.85f, 0.95f, 1f, Mathf.Clamp01(t / 3f) * Mathf.Clamp01((22f - t) / 6f)));   // they dry off as the moss comes
                 yield return null;
             }
             // a very small flower in his closed hands; the camera stays on it ≈5 s
@@ -135,6 +184,7 @@ namespace Lulu
             yield return new WaitForSeconds(2f);
             var hands = MakeSmallHands(out var handL, out var handR, out var spot);
             G.cam.SetOverride(() => CamPose.LookAt(hands.position + new Vector3(0, 0.25f, -0.45f), hands.position, 38f), 0f);
+            var farWind = LuluAudio.Loop(Synth.WindLoop(false), null, 0.35f, Bus.World, false);    // in the wind, far off (F01)
             LuluAudio.Play(Synth.HumLastBar, null, 0.9f, Bus.Voice);
             PostFX.I.FadeFromBlack(2f);
             float[] taps = { 0.6f, 1.5f, 2.4f, 3.65f };            // the last one late, and it stays there
@@ -149,6 +199,7 @@ namespace Lulu
             PostFX.I.FadeToBlack(1.5f);
             yield return new WaitForSeconds(2f);
             Destroy(hands.gameObject);
+            if (farWind != null) Destroy(farWind.gameObject);
 
             // ---- the last shot: dawn on the wasteland (M04) ----
             G.timeOfDay.easeSpeed = 0.02f;
@@ -160,11 +211,27 @@ namespace Lulu
             var grass = MakeGrass(g0);
             Vector3 camPos = g0 + new Vector3(-1.2f, 0.35f, -2.2f);
             float pan = 0f;
-            Vector3 towerTop = new Vector3(0, 320f, 1930f);
-            G.cam.SetOverride(() => CamPose.LookAt(camPos, Vector3.Lerp(fly.pos, towerTop, pan * pan * (3f - 2f * pan)), Mathf.Lerp(50f, 22f, pan)), 0f);
+            Vector3 towerTop = World.TowerTop;
+            // the flower in his hands is two kilometres away and the size of a thumbnail: the lens goes long as it
+            // pans, and a point of warm light stands in for it, moving in the same wind as the grass here (M04)
+            Vector3 flowerAt = flower != null ? flower.position + Vector3.up * 0.1f : towerTop;
+            var glint = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(glint.GetComponent<Collider>());
+            glint.GetComponent<Renderer>().sharedMaterial = new Material(Mats.AdditiveBase) { mainTexture = Mats.Glow, color = new Color(1f, 0.8f, 0.55f, 0f) };
+            glint.transform.localScale = Vector3.one * 1.6f;
+            float sway = 0f;
+            G.cam.SetOverride(() =>
+            {
+                float e = pan * pan * (3f - 2f * pan);
+                glint.transform.position = flowerAt + Wind.Direction * Mathf.Sin(Time.time * 1.3f) * 0.6f * sway;
+                Mats.SetColor(glint.GetComponent<Renderer>().sharedMaterial, new Color(1f, 0.8f, 0.55f, Mathf.Clamp01(e * 2f - 1f)));
+                return CamPose.LookAt(camPos, Vector3.Lerp(fly.pos, flowerAt, e), Mathf.Lerp(50f, 4f, e));
+            }, 0f);
             PostFX.I.FadeFromBlack(3f);
+            Wind.Strength = 0.8f;
             yield return new WaitForSeconds(7f);
-            yield return Tween(9f, u => pan = u);                      // slowly to the far tower top, where the flower moves in the same wind
+            yield return Tween(9f, u => pan = u);                      // slowly to the far tower top…
+            yield return Tween(2.5f, u => sway = Mathf.Sin(u * Mathf.PI)); // …where the flower moves in the same wind
 
             // title and credits (M05), then only the wind (M06)
             GameUI.I.ShowTitle("LULU", 2f, 5f, 2f);
@@ -173,9 +240,18 @@ namespace Lulu
             yield return new WaitForSeconds(17f);
             LuluInput.Blocked = false;
             while (!LuluInput.AnyKeyDown) yield return null;
-            // any key: the title screen, which is this same wasteland
+            // any key: the title screen, which is this same wasteland. The same camera drifts to where the title
+            // looks from, so when the world is put back to its beginning the picture does not jump (M06).
+            LuluInput.Blocked = true;
+            var ch1 = FindAnyObjectByType<Chapter1Wasteland>();
+            Vector3 titleFrom = ch1 != null ? ch1.start : Vector3.zero;
+            G.cam.SetOverride(() => GameFlow.TitlePose(titleFrom), 4f);
+            G.timeOfDay.easeSpeed = 0.05f; G.timeOfDay.goal = 1.1f;
+            yield return new WaitForSeconds(4.2f);
+            if (wind != null) Destroy(wind.gameObject);
             Game.SetPaused(false);
-            LuluAudio.Master = 1f;
+            LuluAudio.AbsoluteSilence(false);
+            ChapterTimer.Mark(Chapter.Title);            // so the epilogue's own minutes are on record
             UnityEngine.SceneManagement.SceneManager.LoadScene(0);
         }
 
@@ -276,15 +352,22 @@ namespace Lulu
         {
             var root = new GameObject("DawnGrass").transform;
             root.position = at;
-            var mat = Mats.Lit(new Color(0.35f, 0.65f, 0.3f));
+            // the same bent, pointed blades as the green trail (they were square green posts: flow sheet c6, run m3s),
+            // in the trail's young yellow-green
+            var mats = new[] { Mats.Lit(new Color(0.50f, 0.62f, 0.30f)), Mats.Lit(new Color(0.62f, 0.74f, 0.36f)), Mats.Lit(new Color(0.74f, 0.82f, 0.44f)) };
+            var blade = GreenTrail.BladeMesh();
             for (int i = 0; i < 60; i++)
             {
-                var b = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(b.GetComponent<Collider>());
+                var b = new GameObject("blade");
+                b.AddComponent<MeshFilter>().sharedMesh = blade;
+                var br = b.AddComponent<MeshRenderer>();
+                br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 b.transform.SetParent(root, false);
                 float h = Random.Range(0.15f, 0.4f);
-                b.transform.localPosition = new Vector3(Random.Range(-1.2f, 1.2f), h * 0.5f, Random.Range(-1.2f, 1.2f));
-                b.transform.localScale = new Vector3(0.02f, h, 0.02f);
-                b.GetComponent<Renderer>().sharedMaterial = mat;
+                b.transform.localPosition = new Vector3(Random.Range(-1.2f, 1.2f), 0f, Random.Range(-1.2f, 1.2f));
+                b.transform.localRotation = Quaternion.Euler(Random.Range(-10f, 10f), Random.Range(0f, 360f), 0f);
+                b.transform.localScale = new Vector3(Random.Range(0.035f, 0.06f), h, h);
+                br.sharedMaterial = mats[i % mats.Length];
                 b.AddComponent<GrassSway>();
             }
             return root;

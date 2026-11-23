@@ -43,10 +43,13 @@ namespace Lulu
         void Awake()
         {
             cc = GetComponent<CharacterController>();
-            cc.height = LuluBody.Height; cc.radius = 0.22f; cc.center = new Vector3(0, LuluBody.Height * 0.5f, 0);
             cc.stepOffset = 0.32f; cc.slopeLimit = 50f; cc.skinWidth = 0.03f;
+            // (Docs/art/LOCOMOTION.md) the capsule rests skinWidth over the ground: its bottom is put that much over his feet, so the
+            // feet (the transform, where the model's soles are) stand on the ground instead of 3 cm over it
+            cc.height = LuluBody.Height; cc.radius = 0.22f; cc.center = new Vector3(0, LuluBody.Height * 0.5f + cc.skinWidth, 0);
             if (body == null) body = GetComponent<LuluBody>();
             if (body == null) body = gameObject.AddComponent<LuluBody>();
+            walkSpeed = Tuning.I.walkSpeed; jogSpeed = Tuning.I.jogSpeed;
         }
 
         void Start() { if (Camera.main != null) cam = Camera.main.transform; }

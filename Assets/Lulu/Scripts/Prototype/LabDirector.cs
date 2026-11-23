@@ -72,7 +72,7 @@ namespace Lulu
         void Update()
         {
             if (LuluInput.F1Down) panel = !panel;
-            if (LuluInput.NumberDown >= 1 && LuluInput.NumberDown <= 4 && !g.calibration.Busy)
+            if (LuluInput.NumberDown >= 1 && LuluInput.NumberDown <= 5 && !g.calibration.Busy)
                 CalibrationManager.SetMethod((CalMethod)(LuluInput.NumberDown - 1));
             if (GameUI.I != null) GameUI.I.freeCursor = panel;
             g.cam.orbitEnabled = !panel;
@@ -111,7 +111,7 @@ namespace Lulu
                     GUI.Label(new Rect(p.x - 120, Screen.height - p.y, 240, 24), label, st);
                 }
 
-            GUI.Label(new Rect(20, 16, 900, 26), $"CALIBRATION LAB   method: {CalibrationManager.Method}   (1 A · 2 C · 3 F · 4 H, F1 panel)", st);
+            GUI.Label(new Rect(20, 16, 900, 26), $"CALIBRATION LAB   method: {CalibrationManager.Method}   (1 A · 2 C · 3 F · 4 H · 5 F+A = the game's, F1 panel)", st);
             if (!panel || g == null) return;
 
             float w = 380 * S, x = Screen.width - w - 16, y = 16;
@@ -123,7 +123,7 @@ namespace Lulu
             GUILayout.Label("C04 · method");
             GUILayout.BeginHorizontal();
             foreach (CalMethod m in System.Enum.GetValues(typeof(CalMethod)))
-                if (GUILayout.Toggle(CalibrationManager.Method == m, m.ToString().Substring(0, 1), "Button")) if (!g.calibration.Busy) CalibrationManager.SetMethod(m);
+                if (GUILayout.Toggle(CalibrationManager.Method == m, m == CalMethod.FA_CloseTune ? "F+A" : m.ToString().Substring(0, 1), "Button")) if (!g.calibration.Busy) CalibrationManager.SetMethod(m);
             GUILayout.EndHorizontal();
             if (GUILayout.Button("Reset all sounds")) foreach (var s in FindObjectsByType<SoundSource>(FindObjectsSortMode.None)) s.ResetSource();
 

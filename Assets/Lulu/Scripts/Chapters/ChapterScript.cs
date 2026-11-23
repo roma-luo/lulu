@@ -26,6 +26,8 @@ namespace Lulu
             if (Running) return;
             Running = true;
             G.SetChapter(Id);
+            // chapter 1 turns the far music box on itself, once the opening has handed over
+            if (Id == Chapter.Library || Id == Chapter.River) Music.farBox = true;
             StartCoroutine(Run());
         }
 
@@ -48,7 +50,7 @@ namespace Lulu
 
         protected Vector3 TowerDir(Vector3 from)
         {
-            Vector3 d = new Vector3(0, 0, 1930f) - from; d.y = 0; return d.normalized;
+            return World.TowardsTower(from);
         }
 
         protected Vector3 Ground(Vector3 p, float up = 0f)

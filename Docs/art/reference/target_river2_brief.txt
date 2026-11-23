@@ -1,0 +1,12 @@
+这个场景的美学我是这么想的：
+
+这个游戏的中心就是美学，美学是这个游戏的一切，当Lulu收集音符时，整个画面应当非常的唯美。遵循的原则：风格化的低多边形、饱和的色彩、神圣感和冥想式的节奏。用少量的形和色传达情绪，而不是堆砌细节。
+
+绘本式的数字厚涂（painterly digital illustration），接近水粉和不透明水彩。所有以下的reference图片不一定符合这种风格，我大多指的是镜头，颜色，但是画风一定要遵循绘本式的数字厚涂。
+
+交互层面先留空，我们现在专注于设计场景美学本身。
+
+- 首先从上个场景出来的时候，Lulu进入这个场景的时候，应当是将高耸的草/植被一点点拨开（可以参考"D:\harvard\ADV 9672\w12-lulu\01_source\reference-for-claude\river\5.jpg"）；
+- 参考 "D:\harvard\ADV 9672\w12-lulu\01_source\reference-for-claude\river\4.jpg"的颜色，它的palette应当是很丰富的，非常有层次感的。
+- 河里应当有小小的，不同方向流动的鱼群："D:\harvard\ADV 9672\w12-lulu\01_source\reference-for-claude\river\4.jpg" & "D:\harvard\ADV 9672\w12-lulu\01_source\reference-for-claude\river\6.jpg"
+- 注意设计河流的岸边，应当很自然的过渡，不要有明显的trim割裂，而是非常有层次感的过渡。

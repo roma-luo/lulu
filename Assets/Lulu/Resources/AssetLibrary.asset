@@ -1,0 +1,147 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86dfeece26454b2438a948218fa3895a, type: 3}
+  m_Name: AssetLibrary
+  m_EditorClassIdentifier: 
+  entries:
+  - id: char_robot
+    prefab: {fileID: 283126031149404857, guid: 861dd61551454314ab0d4f7aa605bc2a, type: 3}
+  - id: char_xiaohe
+    prefab: {fileID: 3514135994340743041, guid: 8c8d7800a4bec2a4bbbaac703072ffbc, type: 3}
+  - id: env_bookshelf
+    prefab: {fileID: 2362342786436308252, guid: 537f3e60912c8b34f8937fb961fc7459, type: 3}
+  - id: env_bookshelf_b
+    prefab: {fileID: 8788349837815250228, guid: 869959baf4392954996b3c4aca9f9c8f, type: 3}
+  - id: env_dune
+    prefab: {fileID: 8240602673696545368, guid: ea6ab348f934eaa498c70ee3be6d03a7, type: 3}
+  - id: env_dune_b
+    prefab: {fileID: 9168820636703935369, guid: 648fe7bb0330de54faf0c6cf34bd6242, type: 3}
+  - id: env_dune_c
+    prefab: {fileID: 7260815846070030861, guid: b6d92296fbf06254fa0c580942e0d733, type: 3}
+  - id: env_hall_steps
+    prefab: {fileID: 6750107447737227963, guid: a345120851cce28478c05ddef0821512, type: 3}
+  - id: env_library_rotunda
+    prefab: {fileID: 5504403438284789683, guid: 0344eee31ad47d546b76d214f2989892, type: 3}
+  - id: env_puddle
+    prefab: {fileID: 8467187524734261702, guid: 2d75124e619381649864ee404faa397a, type: 3}
+  - id: env_puddle_b
+    prefab: {fileID: 4272937181939086515, guid: 8285e029e74632b4388c5c52bc3feed1, type: 3}
+  - id: env_river_stone
+    prefab: {fileID: 6860255705846052516, guid: 78b599c6bf913144c9d838166da5d510, type: 3}
+  - id: env_river_stone_b
+    prefab: {fileID: 183261361674598185, guid: ca8776a463eca3547a8336c4a3b72893, type: 3}
+  - id: env_river_stone_c
+    prefab: {fileID: 2576538098057093188, guid: 7db59c1eb9d92a047b9402ce16252dec, type: 3}
+  - id: env_rock
+    prefab: {fileID: 8763961879494295291, guid: 1ea3f3c3da9f76840b56238c8de7f0ac, type: 3}
+  - id: env_rock_b
+    prefab: {fileID: 4470438150308083074, guid: 6e5c1735aeff83a4d9f749cfc8602489, type: 3}
+  - id: env_rock_c
+    prefab: {fileID: 1122761912001740440, guid: 4c6aa4a5589716b4e86725e71389654e, type: 3}
+  - id: env_tower
+    prefab: {fileID: 8885491108291110377, guid: d9b5ae0cae1cd6b45bd62ab7541e0e7a, type: 3}
+  - id: fx_light_pool
+    prefab: {fileID: 4024047600888625370, guid: 2aa96910b7abe64409385dbf05a3cffd, type: 3}
+  - id: fx_light_shaft
+    prefab: {fileID: 2821979549656698229, guid: bf1e4c21e4fc0ec43a35e157d2d3bfc0, type: 3}
+  - id: plant_bed_moss
+    prefab: {fileID: 349497097127499109, guid: 0da2e566ef969b942a89bf1b75a56156, type: 3}
+  - id: plant_bed_moss_b
+    prefab: {fileID: 4410332257270552081, guid: aefeba1070ba3284f896b9f563934f7e, type: 3}
+  - id: plant_cattail
+    prefab: {fileID: 3288967771919012010, guid: 8838421a8a6ef8448af325fcf876c500, type: 3}
+  - id: plant_cattail_b
+    prefab: {fileID: 4432200018461228329, guid: b773adbea049bab4d92869a82590cb7b, type: 3}
+  - id: plant_cypress
+    prefab: {fileID: 7012716698483144427, guid: 3a3aaffe163c5fe4bb9039fecaaff866, type: 3}
+  - id: plant_cypress_b
+    prefab: {fileID: 2879995757085301329, guid: b039f5b2ffeb79840b3edf6f3fd43054, type: 3}
+  - id: plant_dead_shrub
+    prefab: {fileID: 7840795377167407013, guid: 1918acfde76d0a742a3c46cb078dfaee, type: 3}
+  - id: plant_dry_grass
+    prefab: {fileID: 3754732113823440125, guid: 1229c31561cfa934aa2e6be754976eaa, type: 3}
+  - id: plant_dry_grass_b
+    prefab: {fileID: 3278856444740077883, guid: dc1e6138b94d46a498ed41ca021128e9, type: 3}
+  - id: plant_grass
+    prefab: {fileID: 7643026727350536809, guid: 3d0b8c6a151e4894da676f44d5c4fbe3, type: 3}
+  - id: plant_grass_b
+    prefab: {fileID: 8747437774576077309, guid: daec3cdd828e4dc4198ad76ab3a9831f, type: 3}
+  - id: plant_lily_pad
+    prefab: {fileID: 3867687550014542925, guid: 4cf456584797d264681faf12cb3f39da, type: 3}
+  - id: plant_lily_pad_b
+    prefab: {fileID: 6331903596588114537, guid: e1ada9a6f7abde549b00bd440c7edfbd, type: 3}
+  - id: plant_lotus_bud
+    prefab: {fileID: 7412639567145728875, guid: 876ed647661066d4db70d1ecbb6b0358, type: 3}
+  - id: plant_lotus_disc
+    prefab: {fileID: 576661428722869005, guid: 90dcf548c3346b0459a0d04ef91170cb, type: 3}
+  - id: plant_lotus_disc_b
+    prefab: {fileID: 3359975458676797794, guid: 914d67486f7a0784bbe609cdb7f6db4c, type: 3}
+  - id: plant_lotus_disc_c
+    prefab: {fileID: 5681999598503391970, guid: fa08d5886f922eb4eb82710807f29d8f, type: 3}
+  - id: plant_lotus_disc_d
+    prefab: {fileID: 6764562509195392741, guid: f1be1112767e8094f81846cc9cb83434, type: 3}
+  - id: plant_lotus_disc_old
+    prefab: {fileID: 3869939317564120156, guid: 6ccb12ecdf8e7374994bfcf6d17f73d3, type: 3}
+  - id: plant_lotus_disc_pad
+    prefab: {fileID: 4729800697272968350, guid: 7fe7498f1b818af438227eb3c7753cd1, type: 3}
+  - id: plant_lotus_flower
+    prefab: {fileID: 4837743032445359246, guid: 29f64b9f05825404fa526aefe099e17f, type: 3}
+  - id: plant_lotus_leaf
+    prefab: {fileID: 6382557526423491434, guid: 9cf9b338ca093294986468173d017640, type: 3}
+  - id: plant_lotus_leaf_b
+    prefab: {fileID: 836722261802032627, guid: 63ac5a4d13daa814d899297dcea1f642, type: 3}
+  - id: plant_lotus_leaf_c
+    prefab: {fileID: 8994293215971923373, guid: d6932b7759f1ce84bbd6e954cfb98c1e, type: 3}
+  - id: plant_lotus_leaf_d
+    prefab: {fileID: 4561615154169344885, guid: 490756999ceee5e4cbaef46916909ef0, type: 3}
+  - id: plant_lotus_leaf_e
+    prefab: {fileID: 7804549277180067899, guid: 193778313c6b90741bfc2800b366a5ad, type: 3}
+  - id: plant_lotus_seed_head
+    prefab: {fileID: 7568098273500858380, guid: c84a00919caad4b4c85922d8f9c089f8, type: 3}
+  - id: plant_lotus_stem
+    prefab: {fileID: 5243358631959816300, guid: 39621b5adc14e8d408024a9dfed31ac7, type: 3}
+  - id: plant_moss_mound
+    prefab: {fileID: 8810929108496470204, guid: a5d2ba30a42784e4d9b562dfb6b4ce9e, type: 3}
+  - id: plant_moss_mound_b
+    prefab: {fileID: 5271585655198190109, guid: bd270ca55bf4d134699531e7b440f405, type: 3}
+  - id: plant_vine
+    prefab: {fileID: 4994206898505312699, guid: e578ee314bbb97c49b47df0e73f98ea6, type: 3}
+  - id: plant_vine_b
+    prefab: {fileID: 5001343592364579247, guid: 714919ea24372a645aebb2245411991c, type: 3}
+  - id: plant_water_weed
+    prefab: {fileID: 450490846655256447, guid: 1d1b7dd515b548b47b9d322f5050923a, type: 3}
+  - id: plant_water_weed_b
+    prefab: {fileID: 4772946803548540304, guid: e470ee4000d7bb347b1bdccba310525f, type: 3}
+  - id: plant_water_weed_c
+    prefab: {fileID: 3536016270588655461, guid: 65fe2adbe2c1d414ca393e4c1a4928d4, type: 3}
+  - id: prop_boat
+    prefab: {fileID: 6632002397418122939, guid: d23441b6f8b66ff4ca0d789353f947fb, type: 3}
+  - id: prop_book_open
+    prefab: {fileID: 5262732461646203054, guid: f718fb603fa7fd84eb058b6c112d9f1d, type: 3}
+  - id: prop_fish
+    prefab: {fileID: 3076492576749453744, guid: d96ba6e0bdc344a49806582fdd1e4dc2, type: 3}
+  - id: prop_fluffball
+    prefab: {fileID: 5369469454533166850, guid: 6f4497357c146ca409d57e743e6515c6, type: 3}
+  - id: prop_oar
+    prefab: {fileID: 1047782832454204956, guid: 51ee458b1cf5ab741bbdd88d1ae22d87, type: 3}
+  - id: prop_table
+    prefab: {fileID: 9204686212551291647, guid: 0c0cd7af80ea27e4b9d3fac377d4a435, type: 3}
+  - id: prop_tumbleweed
+    prefab: {fileID: 1188117325495325485, guid: 519fe4fc44c9e894cba61cb9d678b19d, type: 3}
+  - id: river_goldfish_a
+    prefab: {fileID: 570219595553858080, guid: 1d3102a1300fa6c4098b726f76af6153, type: 3}
+  - id: river_goldfish_c
+    prefab: {fileID: 4536509558349677785, guid: f7ed3445e13b0d24d94de0ed91cea466, type: 3}
+  - id: river_koi_a
+    prefab: {fileID: 5662012427955872942, guid: 3aadc1acb95d5f64e9b01e3c2971cdbd, type: 3}
+  - id: river_koi_b
+    prefab: {fileID: 3171742554930160356, guid: 615ab750c97a2d644bd201771cb2a29e, type: 3}

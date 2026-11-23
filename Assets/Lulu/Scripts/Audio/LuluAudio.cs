@@ -39,6 +39,22 @@ namespace Lulu
         /// <summary>Extra music multiplier the chapters use (e.g. the hard stop at the white disc).</summary>
         public static float MusicScale = 1f;
 
+        public static bool Silenced { get; private set; }
+
+        /// <summary>
+        /// Chapter 5, the fall (L04): from this moment every sound is zero, the UI's included, until the player
+        /// taps. Master silences everything that goes through here (one-shots, loops, stems, the synth, the queue
+        /// harmony, the palm voice); the listener volume is the net under it, for any source that does not.
+        /// </summary>
+        public static void AbsoluteSilence(bool on)
+        {
+            Silenced = on;
+            Master = on ? 0f : 1f;
+            AudioListener.volume = on ? 0f : 1f;
+            var a = inst != null ? inst : FindAnyObjectByType<LuluAudio>();
+            if (a != null) a.Apply();       // now, not on the next frame
+        }
+
         void Awake() { if (inst == null) inst = this; }
         void OnDestroy() { if (inst == this) inst = null; }
 
@@ -112,6 +128,12 @@ namespace Lulu
         void Update()
         {
             WorldDuck = Mathf.MoveTowards(WorldDuck, WorldDuckTarget, Time.unscaledDeltaTime * 3f);
+            Apply();
+        }
+
+        /// <summary>Every registered source's volume = its own level × its bus. Public so a test can call it.</summary>
+        public void Apply()
+        {
             for (int i = entries.Count - 1; i >= 0; i--)
             {
                 var e = entries[i];

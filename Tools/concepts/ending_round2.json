@@ -1,0 +1,81 @@
+{
+  "model": "gemini-3-pro-image",
+  "aspect": "16:9",
+  "size": "1K",
+  "out": "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/ending/round_2",
+  "style": "This is a concept painting for the LAST scene of a quiet, wordless game: a small robot walks toward a lone mountain of ice and snow, climbs it slowly by one narrow path, and finds a still lake in the centre of its summit.\n\nTWO SCREENSHOTS FROM A GAME ARE ATTACHED AS REFERENCES A AND B (a vast smooth slope, a lone mountain with a light at its summit, soft cloud, tiny robed figures). They are the model for the SIMPLICITY and the ATMOSPHERE of this picture. Match these qualities closely:\n- THE WHOLE PICTURE IS MADE OF THREE OR FOUR BIG SHAPES AND NOTHING ELSE: one huge smooth slope, one mountain, the sky, one band of soft cloud or mist. Large empty areas. No small objects scattered about.\n- ONE COLOUR FAMILY for the entire frame, sky and ground included, in a high, luminous key: pale, soft, a little dusty. No dark areas, no black, no strong saturated contrasts.\n- The mountain is ONE clean simple silhouette standing alone, its foot lost in soft cloud. At its summit there is a single soft point of light, the one brightest spot of the picture and the place the robot is going.\n- Surfaces are perfectly smooth, like wind-polished snow, with only one soft gradient from light to shade across each form, and a soft-edged shadow where a form turns away from the light.\n- Thick luminous air: distant things are paler and melt into the colour of the sky. Soft, simple, rounded clouds.\n- The figure is small and the world is immense.\nDo NOT copy the references' robed figures, their scarves, their gravestone markers, their exact mountain with its split peak, or their sand: this world is ice and snow, and the mountain here has one simple unsplit summit.\n\nMANNER: painterly digital illustration, opaque gouache, like a background painting from a hand-painted animated film: soft gradients inside big clean shapes, a few broad brush strokes visible, matte. The light is real: one clear light direction, a lit side and a soft shadow side on every form, a soft cast shadow under the robot. No outlines, no specular highlights, no photorealism, no 3D-render look, no flat vector look.\n\nLULU: a small child-sized robot, 1.1 m tall: a rounded cream-white box-shaped head with a round amber disc on each side like ears, a plump cream-white barrel body, short thin dark-brown arms and legs, chunky cream-white feet. No hair, no clothes, no bag. Always seen from behind, painted with a few strokes, SMALL in the frame. One reference image shows the robot standing in a desert next to a small dog: take only the look of the robot from it; no dog, no desert.\n\nAVOID: clutter, many small objects, scattered dots, polka-dot patterns of ice, crowds of icebergs, spiky crystals, icicles, starry Milky Way photographs, aurora, neon colours, dark night scenes, heavy contrast, dust specks, sparkles, falling snow, lens flare, film grain, noise texture, outlines, cel shading, text, logos, watermarks, UI, borders, black bars, human figures, robed figures, animals, birds, buildings, towers, trees.\n\nFORMAT: 16:9 wide frame, the painting fills the whole frame.",
+  "shots": [
+    {
+      "id": "01_approach_mint_and_rose",
+      "prompt": "FIRST SIGHT OF THE MOUNTAIN. What this picture tests: the scene at its simplest, in the colours of reference A.\n\nCOMPOSITION, close to reference A: a huge smooth snow slope fills the lower right half of the frame, rising diagonally from the lower left to the upper right, pale rose-white in the light. Lulu is small, about 7 percent of the frame height, on the slope at the right, seen from behind, walking up. Far away on the left, across a wide bank of soft white cloud, stands the mountain: one simple, steep, symmetrical cone of ice, cool grey-blue with pale snow on its lit side, its foot hidden in the cloud. A single soft white point of light glows at its summit with a faint thin vertical ray. The sky is a clear pale mint green with a few small soft clouds. Nothing else.\n\nPALETTE: pale mint green sky, pale rose-white snow, soft white cloud, a cool grey-blue mountain.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_ending_simple_green.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_ending_simple_gold.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "02_approach_one_hue_ice_blue",
+      "prompt": "FIRST SIGHT OF THE MOUNTAIN, IN ONE HUE. What this picture tests: the same simplicity as reference B, where ground, air and sky are all one colour, but in the colour of ice.\n\nCOMPOSITION, close to reference B: seen from behind and slightly above Lulu, who is small, about 8 percent of the frame height, just right of centre in the lower half, walking away down a broad smooth snow slope that falls from the right. Before him an immense, empty, softly rolling snowfield stretches away into luminous haze. Far off in the upper right, half dissolved in the haze and in great soft clouds, the mountain: one simple pale cone, barely darker than the sky, with a single soft point of light at its summit and a faint thin ray. The sky is filled with large, soft, pale clouds that merge with the haze. Nothing else on the snow.\n\nPALETTE: one family only, pale ice blue: from blue-white snow in the light, through soft periwinkle shade, to a pale luminous blue-white sky. The summit light is the only warm, pale gold note.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_ending_simple_green.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_ending_simple_gold.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "03_approach_one_hue_pale_gold",
+      "prompt": "FIRST SIGHT OF THE MOUNTAIN, IN ONE WARM HUE. What this picture tests: whether the ending should be warm, like reference B, with snow lit by a low sun.\n\nCOMPOSITION: wide and low. A smooth snow slope rises gently from the lower left to the right. Lulu is small, about 6 percent of the frame height, left of centre in the lower third, seen from behind, walking toward the mountain. The mountain stands in the centre right, large but far: one simple steep cone of ice rising out of a long low bank of soft cloud that hides its foot and spreads across the whole width of the frame. A single soft point of light at its summit with a faint thin ray. A wide empty sky, slightly darker at the top, with two or three soft clouds. Nothing else.\n\nPALETTE: one family only, pale warm gold and cream: cream-white snow in the light, soft peach shade, a pale gold sky, the mountain a slightly deeper dusty apricot. The summit light is near white.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_ending_simple_green.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_ending_simple_gold.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "04_climb_one_thin_line_up_the_face",
+      "prompt": "THE CLIMB, SEEN FROM FAR. What this picture tests: the narrow path as one thin line on one enormous smooth face.\n\nCOMPOSITION: the mountain now fills most of the frame: one vast, smooth, simple face of snow and ice rising from the bottom of the frame to a single summit near the top centre, lit softly from the left so that the left flank is pale and the right flank is in soft cool shade. A single narrow path climbs it: one thin continuous line, a crest of snow only as wide as the robot, that curves up from the lower left, crosses the face in two long slow bends, and reaches the summit. Lulu is tiny, about 3 percent of the frame height, on that line a third of the way up, seen from behind. Soft cloud lies across the bottom of the frame and against the mountain's lower right flank. A single soft point of light at the summit. A plain pale sky. Nothing else: no rocks, no crevasses, no second peak.\n\nPALETTE: one family, pale ice blue and mint white, with soft periwinkle shade; the summit light is pale gold.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_ending_simple_green.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_ending_simple_gold.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "05_climb_on_the_narrow_crest",
+      "prompt": "THE CLIMB, FROM BEHIND LULU. What this picture tests: what the player sees while walking slowly up the narrow path.\n\nCOMPOSITION: the camera is a few metres behind and slightly above Lulu, who is about 8 percent of the frame height, low in the frame and slightly left of centre, seen from behind, walking up. He is on a narrow crest of smooth snow, about one metre wide, that rises straight ahead and then curves gently to the right, a single pale ribbon climbing toward the summit. On both sides the snow falls away in one long smooth soft curve into a sea of soft cloud that fills the lower left and lower right. The summit is close now: one simple rounded-pointed shape at the upper right, with the single soft light at its top, larger and nearer than before, its glow spreading into the air. The left side of the crest is lit, the right side in soft shade. A plain luminous sky. Nothing else.\n\nPALETTE: pale mint green sky, pale rose-white snow in the light, soft lilac shade, white cloud.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_ending_simple_green.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_ending_simple_gold.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "06_summit_lake_almost_empty",
+      "prompt": "THE SUMMIT: THE LAKE, AT ITS SIMPLEST. What this picture tests: how little the lake needs.\n\nCOMPOSITION: Lulu has come over the rim. He is small, about 6 percent of the frame height, in the lower left third, seen from behind, standing on a smooth pale shore of snow that curves across the bottom of the frame. Before him lies a wide, round, perfectly still lake that fills the middle of the picture, its water a pale luminous colour only a little deeper than the sky, mirroring it. The far shore is a low smooth rim of snow, pale, almost melting into the sky. On the lake: only three icebergs, simple tall soft-edged upright slabs of very different sizes, far apart, pale, half dissolved in a thin mist that lies on the water, each with a soft reflection; and near the shore one loose drift of a few flat pale floes, painted as a single soft shape. Above the centre of the lake, low in the sky, hangs the single soft light that was seen from below, and its reflection is a soft vertical glow on the water. Nothing else.\n\nPALETTE: one family, pale mint and aqua: mint-white snow, pale aqua water, a pale mint sky; the light is pale warm white.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_ending_simple_green.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_ending_simple_gold.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "07_summit_lake_with_ice_as_soft_masses",
+      "prompt": "THE SUMMIT: THE LAKE WITH MUCH ICE, STILL SIMPLE. What this picture tests: many floes, broken ice and icebergs shown as a few big soft masses, not as many small objects.\n\nCOMPOSITION: low camera behind Lulu, who is small, about 6 percent of the frame height, right of centre in the lower third, seen from behind, standing at the edge of the water on smooth snow. The still lake spreads before him to a far low rim. Floating ice covers much of it, but it reads as shapes, not as pieces: near him a few large flat floes, clearly separate, of very different sizes; beyond them the floes and broken ice merge into two or three long pale bands lying across the water, with dark-free, pale open water between; farther still they melt into mist. Out of the mist rise the icebergs as a few soft pale silhouettes: tall upright slabs with slanted tops, one very large on the left, a group of three smaller ones far to the right, the farthest almost the colour of the sky. Soft reflections. The single soft light hangs low over the far rim, and a soft glow lies on the water beneath it. A plain luminous sky with one long soft cloud. Nothing else.\n\nPALETTE: one family, pale ice blue: blue-white ice, pale periwinkle water and shade, a pale blue-white sky; the light is pale gold.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_ending_simple_green.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_ending_simple_gold.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "08_summit_lake_dusk_one_hue",
+      "prompt": "THE SUMMIT LAKE AT THE END OF THE DAY. What this picture tests: the same simple lake in a deeper, quieter hour, still one hue, still soft, NOT a dark night scene.\n\nCOMPOSITION: wide and calm. Lulu is tiny, about 4 percent of the frame height, just left of centre, seen from behind, standing on one large flat floe a little way out on the still lake. The lake fills the lower half of the frame and mirrors the sky exactly, so that the horizon, a low smooth rim of snow, is only a soft pale line across the middle. A few flat floes lie near him, large and small, far apart. Three or four icebergs, tall soft upright slabs, stand far off to the left and right as pale silhouettes with long soft reflections, leaving the centre open. Thin mist on the water. Above the centre, the single soft light, and its long reflection reaching down the water to Lulu's floe. A smooth, empty, softly graded sky. Nothing else: no stars, no Milky Way.\n\nPALETTE: one family, soft lavender blue: a gentle medium-light key, lavender-blue sky graded to pale rose-white near the horizon, the same colours mirrored in the water, pale lilac-white ice; the light is pale warm white.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_ending_simple_green.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_ending_simple_gold.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    }
+  ]
+}

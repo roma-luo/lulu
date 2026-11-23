@@ -1,0 +1,73 @@
+{
+  "model": "gemini-3-pro-image",
+  "aspect": "16:9",
+  "size": "1K",
+  "out": "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/desert/round_7",
+  "style": "TWO REFERENCE IMAGES ARE ATTACHED.\n\nREFERENCE 1 (a green alpine valley between steep rocky, snow-streaked mountains under great piled clouds) is THE STYLE AND THE WORLD. The new picture must look as if the same painter made it, as another view of the same mountain country. Match it closely:\n- thick, opaque, hand-painted concept-art brushwork: every stroke visible, strokes large and small, each following the form it describes; nothing smooth, nothing airbrushed, no soft-focus haze, no flat colour fills;\n- BROKEN COLOUR: no area is one colour; a green slope is built from strokes of yellow-green, emerald, blue-green and violet shadow; rock is built from strokes of warm ochre, rust red, grey-violet and cool grey; snow from white, pale blue and lilac;\n- strong sunlight broken by cloud shadows: brilliantly lit patches of meadow lie next to large cool shadowed areas, and this pattern of sun and shade organises the picture;\n- great towering cumulus clouds with real volume and visible brushwork, warm on the lit side and violet-grey beneath, in a deep blue sky;\n- LAYERED MATERIALS on the ground: grass, drifts of wildflowers, scattered stones and pebbles, scree, bare rock, low shrubs, patches of snow higher up, each with its own texture, overlapping each other;\n- a band of dark, loosely painted plants and rocks along the bottom edge as a foreground frame;\n- a very small figure in a vast landscape.\nDo NOT copy its composition, and do NOT include its red telephone box, its girl, or its lilac winged creature, or its signature.\n\nREFERENCE 2 (rolling sunlit grass hills with large white daisies in the foreground) gives two more things only: long bands of sunlight and cloud shadow sweeping across open hillsides, and big flowers close to the camera at the bottom of the frame with the wind in the grass. Do not copy its running child, its sheep or its composition.\n\nTHE WORLD: a vast, wild, uninhabited mountain country. MANY peaks and MANY ridges, range behind range: the peaks are huge, steep and majestic, hundreds of metres to kilometres high, with clouds drifting among them and below them, so the land feels up among the clouds. Between the mountains run broad open valleys and saddles: walking here means threading through valleys with mountains towering on both sides and new peaks appearing beyond each ridge. Broad, open, generous space; lush and green. The journey has three stages, and the shot text says which this picture shows: (1) alpine meadow, (2) a brilliant sea of flowers, (3) majestic snow mountains. No roads, no buildings, no fences, no people, no animals.\n\nTHE TOWER: far away beyond the last range stands the only man-made thing: one extremely tall, extremely thin, plain white tower, a straight needle-like cylinder with a flat top, pale in the distance, small in the frame, taller than every mountain.\n\nLULU: a small child robot, 1.1 m tall, with a mop of red-brown curly hair, a plain ochre coat and a satchel across the body; seen from behind, very small in the frame, painted with a few strokes. A few small soft points of cool white light float beside him.\n\nAVOID: flat vector or cut-paper illustration, cartoon picture-book style, flat colour fills, smooth airbrushed gradients, soft-focus fog over everything, 3D render look, clay or plastic look, photorealism, photo textures, outlines, cel shading, anime look, lens flare, text, logos, signatures, watermarks, UI, borders, black bars, frames, animals, birds, buildings, telephone boxes, roads, fences, human figures other than the child robot described, desert, sand dunes.\n\nFORMAT: 16:9 wide frame, the painting fills the whole frame.",
+  "shots": [
+    {
+      "id": "01_meadow_valley_between_peaks",
+      "prompt": "STAGE 1, ALPINE MEADOW. What the player sees while walking: threading up a broad green valley between towering mountains.\n\nCOMPOSITION: low camera a few metres behind Lulu, who is very small, about 6 percent of the frame height, slightly left of centre, walking away up the valley. The valley floor is a broad open alpine meadow, gently rolling, rising toward a saddle ahead. On the left a huge steep mountain wall of rock and scree with snow in its gullies rises out of the top of the frame; on the right a great grassy mountainside climbs to a rocky, snow-streaked crest. Beyond the saddle, more peaks: two farther ranges, the nearer one green and rocky, the farther one blue and snowy, with clouds drifting between them. The tiny white tower beyond. The meadow is layered: short grass, drifts of small yellow and white flowers, scattered grey stones and pebbles, a tongue of scree coming down from the left, low dark shrubs. A sunlit patch lies across the middle of the meadow; the foreground and the left wall are in cool cloud shadow. Dark loosely painted plants and a boulder along the bottom edge. Great cumulus clouds above.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_desert_alpine_style.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_desert_daisy_hills.png"
+      ]
+    },
+    {
+      "id": "02_meadow_vast_many_peaks_in_cloud",
+      "prompt": "STAGE 1, ALPINE MEADOW. The scale of the world: very many peaks, up among the clouds, immense and wide.\n\nCOMPOSITION: wide panoramic view from a high grassy shoulder. Lulu is tiny, about 3 percent of the frame height, standing on the shoulder in the lower left third. Below him a broad green valley winds away to the right and then back to the left between interlocking spurs. On every side and far into the distance stand mountains: at least ten distinct peaks and ridges in four or five ranges, all different in shape and height, steep and grand, the nearer ones green below and rocky above, the farther ones rocky and snow-capped, the farthest pale blue. Banks of cloud lie in the side valleys and drift across the waists of the peaks, so several summits stand clear above cloud. The tiny white tower beyond the last range. Sun and cloud shadow dapple the slopes in big shapes. The near shoulder shows grass, flowers, stones and a rock outcrop in the foreground. Huge piled clouds in a deep blue sky.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_desert_alpine_style.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_desert_daisy_hills.png"
+      ]
+    },
+    {
+      "id": "03_meadow_ground_layers_close",
+      "prompt": "STAGE 1, ALPINE MEADOW. A lower, closer view that shows how the ground is built from layered materials.\n\nCOMPOSITION: camera very low, near the ground, on a gentle slope. The lower half of the frame is the meadow close up, layered front to back: at the very bottom large, loosely painted dark leaves and a few big wildflowers close to the lens; then a strip of rounded pebbles and stones where a dry stream bed crosses; then tufts of long grass bending in the wind with small flowers among them; then a lichen-patched boulder and a low juniper-like shrub; then short sunlit turf running up to a scree fan at the foot of a cliff. Lulu is small in the middle distance, about 7 percent of the frame height, right of centre, walking away across the turf. Above and beyond: the rock and snow face of a great mountain on the right, a gap on the left showing two more peaks with cloud between them, and the tiny white tower. Sunlight on the turf and the stream bed; the near foreground in shade.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_desert_alpine_style.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_desert_daisy_hills.png"
+      ]
+    },
+    {
+      "id": "04_flower_sea_valley",
+      "prompt": "STAGE 2, THE SEA OF FLOWERS. The valley has filled with a brilliant, overwhelming sea of wildflowers.\n\nCOMPOSITION: low camera behind Lulu, who is very small, about 6 percent of the frame height, right of centre, wading away through flowers that reach his waist. The whole broad valley floor and the lower slopes on both sides are covered in flowers, painted as great drifts and bands of colour that follow the folds of the land: magenta-pink, violet-blue, golden yellow, white and a little scarlet, with green showing between; in the foreground the individual flowers are large and distinct, some very close to the lens at the bottom of the frame; with distance they merge into strokes and then into bands of colour. Grey boulders and a few stones stand up out of the flowers. Above the flower slopes the mountains rise steep and rocky on both sides, with snow higher up, and beyond the head of the valley a great snow peak appears for the first time, with cloud around its shoulders. The tiny white tower beside it. Bands of sunlight and cloud shadow sweep across the flowers. Towering clouds.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_desert_alpine_style.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_desert_daisy_hills.png"
+      ]
+    },
+    {
+      "id": "05_flower_sea_hillsides_from_above",
+      "prompt": "STAGE 2, THE SEA OF FLOWERS. A wide, open, joyful view across rolling flower-covered hillsides with long bands of light and cloud shadow, in the spirit of REFERENCE 2 but in the mountain country and the brushwork of REFERENCE 1.\n\nCOMPOSITION: camera on a hillside looking across and down. The foreground slope runs diagonally from the lower left up to the right; at the bottom of the frame, close to the lens, large flowers nod in the wind: white daisies with yellow centres, a few blue and pink ones, long grass streaming. Lulu is small, about 6 percent of the frame height, on the slope in the middle left, seen from behind, walking down into the valley. Beyond him open hills roll away, covered in drifts of flowers in yellow, white, pink and violet, crossed by three or four long bands of sunlight and blue-violet cloud shadow; a few scattered boulders and dark shrubs. Behind the hills, a wall of high rocky mountains with snow, peaks standing above a bank of cloud. The tiny white tower beyond. A big sky of heavy sunlit clouds with dark undersides.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_desert_alpine_style.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_desert_daisy_hills.png"
+      ]
+    },
+    {
+      "id": "06_toward_the_snow_mountains",
+      "prompt": "STAGE 2 TURNING INTO STAGE 3. The flowers thin out, the ground turns to stone, and the snow mountains fill the view.\n\nCOMPOSITION: low camera behind Lulu, who is very small, about 5 percent of the frame height, left of centre, climbing a broad open slope toward a high pass. Around him the last of the meadow: thin grass, the last scattered flowers in the lower right corner, then more and more stones, slabs of rock, scree, and the first patches of old snow lying in hollows. Ahead and above, enormous snow mountains: three great peaks of different shapes, their rock faces painted in grey-violet, ochre and rust, their snowfields in white, pale blue and lilac, with glaciers in the gullies and cloud streaming from one summit. Lower rocky spurs lead up to them from both sides, so that the pass is a gateway. The tiny white tower just visible beyond the pass. Strong sun on the snow; the near slope partly in cool shadow. Deep blue sky with torn white clouds.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_desert_alpine_style.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_desert_daisy_hills.png"
+      ]
+    },
+    {
+      "id": "07_majestic_snow_mountains_above_cloud",
+      "prompt": "STAGE 3, MAJESTIC SNOW MOUNTAINS. The grandest view of the chapter: Lulu stands on a high pass, above the clouds, before a whole range of snow peaks.\n\nCOMPOSITION: very wide view. Lulu is tiny, about 3 percent of the frame height, on a rocky shoulder with a little snow in the lower right third, seen from behind. Below him a sea of cloud fills the deep valleys. Rising out of it, a great range of snow mountains fills the width of the frame: eight or more peaks, sharp and blunt, near and far, range behind range, their snowfields brilliant in the sun, their rock faces dark and richly coloured, blue shadows in their hollows. Far beyond the last of them, the tiny white tower, taller than all. In the foreground, rock slabs, scree, snow patches, and a few tough alpine plants and tiny flowers between the stones. Deep blue sky above, with a few high clouds and a banner of cloud blowing from the highest summit.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_desert_alpine_style.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_desert_daisy_hills.png"
+      ]
+    },
+    {
+      "id": "08_meadow_blue_dawn",
+      "prompt": "STAGE 1, ALPINE MEADOW, AT THE VERY START OF THE GAME: early morning before the sun has risen. Everything in the same thick brushwork and broken colour, but in the blue of dawn.\n\nCOMPOSITION: low camera behind Lulu, who is very small, about 6 percent of the frame height, right of centre, standing in the dewy meadow of a broad open valley. Mountains rise steeply on both sides and range behind range ahead, many peaks, with banks of mist lying in the valleys between them. The meadow in the foreground shows its layers even in the dim light: grass, closed flowers, pale stones, a boulder, dark shrubs. There is no direct sunlight yet anywhere in the valley; only the very highest snow summit, far ahead, is touched with the first rose-gold light. The tiny white tower beside it, pale. A few cool white points of light float beside Lulu.\n\nCOLOUR: a rich family of dawn blues built from many strokes: indigo, slate blue, blue-green, violet, with pale blue-white mist and a clear luminous sky that is lightest near the horizon; the only warm notes are the lit summit and Lulu's coat. Not dark or murky: a clear, fresh, cold morning.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_desert_alpine_style.png",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/art/reference/target_desert_daisy_hills.png"
+      ]
+    }
+  ]
+}

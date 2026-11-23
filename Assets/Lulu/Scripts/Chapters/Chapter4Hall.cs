@@ -43,8 +43,10 @@ namespace Lulu
 
         protected override IEnumerator Run()
         {
+            // he arrives under a blue sky and white cloud (LULU-tower.jpg, STYLE §4); the dusk comes with the loss,
+            // column by column, in the absorption below
             G.timeOfDay.easeSpeed = 0.04f;
-            G.timeOfDay.goal = 0.7f;                       // dusk
+            G.timeOfDay.goal = 0.5f;
             G.soundBookAllowed = true;
             Cal.allowSessions = false;                     // nothing can be held here; RMB only tries to catch
             room = LuluAudio.Loop(Synth.ReverbRoom, null, 0.5f, Bus.World, false);
@@ -57,16 +59,26 @@ namespace Lulu
             Lulu.Teleport(boat != null ? boat.seat.position : landing, 0f);
             Lulu.WalkTo(landing + Vector3.forward * 2.5f, 1.4f);
             Cam.SetProfile(CamProfile.Default, 1.5f);
+            // The first sight of the disc (LULU-tower.jpg, §10 "small figure, big world"): the camera falls back
+            // over the pond and looks up, so the lotus is in front, he and the dog are small on the white stone,
+            // and the colonnade, the dome and the cloud stand over them. It stays there while he walks his first
+            // steps out, then comes back to his shoulder.
+            Vector3 camAt = landing + new Vector3(2.5f, 3.3f, -15f);
+            Vector3 lookFar = World.TowerAxis + Vector3.up * 30f;
+            Cam.SetOverride(() => CamPose.LookAt(camAt, Vector3.Lerp(lookFar, Lulu.transform.position + Vector3.up, 0.22f), 65f), 2.5f);
+            StartCoroutine(ReleaseArrival());
             if (Dog != null) { Dog.transform.position = landing + Vector3.right * 0.8f; Dog.mode = DogMode.Follow; }
             yield return WaitUntilOr(() => Lulu.ScriptedArrived, 3f);
             Lulu.mode = MoveMode.Walk;
             Lulu.canJog = false;
-            if (wall != null) StartCoroutine(RaiseWall());
             Swarm.cloudTarget = (i, t) => Lulu.transform.position + Quaternion.Euler(0, t * 25f + i * 11f, 0) * new Vector3(0, 0.8f + (i % 9) * 0.2f, 1.2f + (i % 7) * 0.5f);
 
             // down into the hall
             // walking round the rim instead of down into the hall still starts it, once he is past the middle
             yield return new WaitUntil(() => hallZone.Inside || Lulu.transform.position.z > hallCenter.z + 25f);
+            // the first sight of the disc is open: water, columns, sky (LULU-tower.jpg). Only now, with him down in
+            // the hall, does the wall rise behind and shut the river valley out (DECISIONS_LOG 4).
+            if (wall != null) StartCoroutine(RaiseWall());
             G.streamer.Unload(SpaceStreamer.River);
             Music.Set("ch4_box", 1f, 3f);                  // clear, for the first time, almost painful
             yield return Tween(4f, u => tracks.intensity = u);
@@ -77,6 +89,8 @@ namespace Lulu
             var order = new List<FireflyColumn>();
             for (int i = Swarm.columns.Count - 1; i >= 0; i--) if (!Swarm.columns[i].river) order.Add(Swarm.columns[i]);
             var riverCol = Swarm.columns.Find(c => c.river);
+            var tune = Tuning.I;
+            absorbSeconds = tune.absorbSeconds;
             float gap = absorbSeconds / Mathf.Max(1, order.Count);
             var steps = Lulu.GetComponent<LuluFootsteps>();
             for (int i = 0; i < order.Count; i++)
@@ -90,10 +104,12 @@ namespace Lulu
                 yield return Tween(gap, u =>
                 {
                     float f = Mathf.Lerp((float)i / order.Count, frac, u);
-                    Body.grey = f * 0.6f;
-                    PostFX.I.desaturate = -f * 0.55f;
-                    Lulu.speedScale = Mathf.Lerp(1f, 0.6f, f);
-                    if (steps != null) steps.heavy = f > 0.3f;
+                    tracks.fill = f;                         // the straight lines take over more and more of the frame
+                    G.timeOfDay.goal = Mathf.Lerp(0.5f, 0.7f, f);   // noon drains to dusk as the fireflies are taken
+                    // K04: the three ways he darkens, each with its own switch in the tuning asset
+                    if (tune.darkenShell) Body.grey = f * tune.hallGrey;
+                    if (tune.darkenSaturation) PostFX.I.desaturate = f * tune.hallDesaturate;
+                    if (tune.darkenSteps) { Lulu.speedScale = Mathf.Lerp(1f, tune.hallSlowTo, f); if (steps != null) steps.heavy = f > 0.3f; }
                 });
             }
             yield return new WaitUntil(() => Swarm.WhiteColumnCount == 0);
@@ -159,6 +175,14 @@ namespace Lulu
             Done = true;
             var next = FindAnyObjectByType<Chapter5Tower>();
             next.Begin();
+        }
+
+        IEnumerator ReleaseArrival()
+        {
+            // until he is eighteen metres out on the stone, or has stood and looked for long enough
+            float t = 0f;
+            while (Lulu.transform.position.z < landing.z + 18f && t < Tuning.I.arrivalHoldSeconds) { t += Time.deltaTime; yield return null; }
+            Cam.ClearOverride(3.5f);
         }
 
         IEnumerator RaiseWall()

@@ -1,0 +1,22 @@
+{
+  "style": "Painterly digital illustration in opaque gouache, like a picture-book painting: clean confident shapes, soft value steps inside each shape, bold flat patches of local colour laid on like thick brush marks, clean edges. Rounded, simplified forms, no facets, no hard polygon look. Not photorealistic, no glossy plastic, no PBR metal, no fine scales drawn one by one, no outline strokes, no text, no signature, no watermark.",
+  "aspect": "1:1",
+  "out": "../../01_source/generated/assets/fish_goldfish",
+  "shots": [
+    {
+      "id": "goldfish_a_red_white",
+      "prompt": "A single fancy goldfish (ryukin type) for a 3D model sheet: a short, deep, round plump body with a high back, a small blunt head with one big round dark eye, a tall dorsal fin, two small pectoral fins, and a large double tail that fans out wide behind it. The fins and tail are thick, fleshy, opaque shapes with solid clear outlines (not transparent, not wispy, no loose strands). Colour: vermilion red over the back and head, breaking into warm white on the belly and the tail's outer half, with a few patches of orange where red meets white. Seen in three-quarter side view from slightly above and in front, swimming to the left, body straight, the whole fish in frame with margin on every side, centred. Plain flat mid-grey background, no water, no bubbles, no ground, no shadow, no environment, no effects, no glow. Even neutral lighting so the colours read as flat local colour. Take the fish's shape, proportions and the way its colour is laid in patches from the reference image, but show only this one fish.",
+      "refs": ["Docs/art/reference/target_river_goldfish_style.png"]
+    },
+    {
+      "id": "goldfish_b_orange",
+      "prompt": "A single fancy goldfish (ryukin type) for a 3D model sheet: a short, deep, round plump body with a high back, a small blunt head with one big round dark eye, a tall dorsal fin, two small pectoral fins, and a large double tail that fans out wide behind it. The fins and tail are thick, fleshy, opaque shapes with solid clear outlines (not transparent, not wispy, no loose strands). Colour: warm orange all over, deeper red-orange along the back, a paler peach belly, the tail's edge a little lighter. Seen in three-quarter side view from slightly above and in front, swimming to the left, body straight, the whole fish in frame with margin on every side, centred. Plain flat mid-grey background, no water, no bubbles, no ground, no shadow, no environment, no effects, no glow. Even neutral lighting so the colours read as flat local colour. Take the fish's shape, proportions and the way its colour is laid in patches from the reference image, but show only this one fish.",
+      "refs": ["Docs/art/reference/target_river_goldfish_style.png"]
+    },
+    {
+      "id": "goldfish_c_white_red_cap",
+      "prompt": "A single fancy goldfish (ryukin type) for a 3D model sheet: a short, deep, round plump body with a high back, a small blunt head with one big round dark eye, a tall dorsal fin, two small pectoral fins, and a large double tail that fans out wide behind it. The fins and tail are thick, fleshy, opaque shapes with solid clear outlines (not transparent, not wispy, no loose strands). Colour: warm white body with a vermilion red cap over the head and two or three large red patches on the back and the root of the tail. Seen in three-quarter side view from slightly above and in front, swimming to the left, body straight, the whole fish in frame with margin on every side, centred. Plain flat mid-grey background, no water, no bubbles, no ground, no shadow, no environment, no effects, no glow. Even neutral lighting so the colours read as flat local colour. Take the fish's shape, proportions and the way its colour is laid in patches from the reference image, but show only this one fish.",
+      "refs": ["Docs/art/reference/target_river_goldfish_style.png"]
+    }
+  ]
+}

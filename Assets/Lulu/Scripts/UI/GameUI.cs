@@ -59,6 +59,22 @@ namespace Lulu
 
         void OpenScreen(Screen_ s) { screen = s; Game.SetPaused(true); }
 
+        /// <summary>Testing only (the automated run-through's screenshots): 0 closes, 1 book, 2 pause, 3 settings.</summary>
+        public void ShowForTest(int which, int bookPage = -1)
+        {
+            if (which == 0) { if (screen != Screen_.None) Close(); return; }
+            OpenScreen(which == 1 ? Screen_.Book : which == 2 ? Screen_.Pause : Screen_.Settings);
+            if (bookPage >= 0) page = bookPage;
+        }
+
+        /// <summary>The first page whose column the hall has taken (name left, sound gone), or -1.</summary>
+        public int FirstEmptyPage()
+        {
+            var p = Pages();
+            for (int i = 0; i < p.Count; i++) if (p[i].empty) return i;
+            return -1;
+        }
+
         void Close()
         {
             screen = Screen_.None;

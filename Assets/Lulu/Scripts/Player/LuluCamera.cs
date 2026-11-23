@@ -17,7 +17,15 @@ namespace Lulu
     public struct CamProfile
     {
         public float distance, shoulder, pivotHeight, pitch, fov, minPitch, maxPitch;
-        public static CamProfile Default => new CamProfile { distance = 2.4f, shoulder = 0.4f, pivotHeight = 1.15f, pitch = 8f, fov = 55f, minPitch = -35f, maxPitch = 70f };
+        /// <summary>The default third-person view (0.3). The numbers are in the tuning asset.</summary>
+        public static CamProfile Default
+        {
+            get
+            {
+                var t = Tuning.I;
+                return new CamProfile { distance = t.camDistance, shoulder = t.camShoulder, pivotHeight = t.camPivotHeight, pitch = t.camPitch, fov = t.camFov, minPitch = -35f, maxPitch = 70f };
+            }
+        }
         public static CamProfile Lerp(CamProfile a, CamProfile b, float t) => new CamProfile
         {
             distance = Mathf.Lerp(a.distance, b.distance, t), shoulder = Mathf.Lerp(a.shoulder, b.shoulder, t),
@@ -35,8 +43,8 @@ namespace Lulu
     public class LuluCamera : MonoBehaviour
     {
         public Transform target;
-        public CamProfile profile = CamProfile.Default;
-        CamProfile goalProfile = CamProfile.Default;
+        public CamProfile profile;
+        CamProfile goalProfile;
         float profileBlendSpeed = 1f;
 
         public float yaw, pitch = 8f;
@@ -47,6 +55,15 @@ namespace Lulu
 
         [Tooltip("Extra pull back / up, e.g. the crest of the slope.")]
         public float extraDistance, extraHeight;
+
+        /// <summary>
+        /// A space may replace the default third-person pose with its own (chapter 1's alpine meadow, AlpineDirector:
+        /// the low camera of the approved Blender shots, which follows the ground). It is evaluated every frame in place
+        /// of the orbit pose, before the focus and the override are blended over it, so SetOverride / SetFocus /
+        /// extraDistance / extraHeight / yaw / pitch all still work on top of it. Null everywhere else: then nothing in
+        /// this camera's behaviour changes (the original code path below runs exactly as before).
+        /// </summary>
+        [System.NonSerialized] public Func<CamPose> basePoseOverride;
         public float shake;
 
         Func<CamPose> overrideFn;
@@ -72,6 +89,9 @@ namespace Lulu
         {
             cam = GetComponent<Camera>();
             if (cam == null) cam = gameObject.AddComponent<Camera>();
+            // always the tuning asset's view at the start, whatever was saved into the scene
+            profile = goalProfile = CamProfile.Default;
+            pitch = profile.pitch;
         }
 
         public void SnapBehind()
@@ -125,7 +145,8 @@ namespace Lulu
         {
             if (target == null) return;
             float dt = Time.unscaledDeltaTime;
-            if (Game.Paused) dt = 0f;
+            if (Time.captureDeltaTime > 0f) dt = Time.captureDeltaTime;   // (autopilot frame-by-frame shots only: not the real time a save took)
+            if (Game.Paused || Time.timeScale == 0f) dt = 0f;     // (time stopped otherwise only by the autopilot's three-sky shots)
             if (!init) SnapBehind();
 
             profile = CamProfile.Lerp(profile, goalProfile, Mathf.Clamp01(dt * profileBlendSpeed * 3f));
@@ -168,6 +189,7 @@ namespace Lulu
                 camPos = pivotSmoothed + dir * collidedDist;
             }
             var pose = new CamPose(camPos, rot, profile.fov);
+            if (basePoseOverride != null) pose = basePoseOverride();     // (chapter 1 only; see basePoseOverride)
             BasePose = pose;
 
             focusW = Mathf.MoveTowards(focusW, focusTarget, dt * focusSpeed);

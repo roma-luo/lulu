@@ -9,7 +9,7 @@ namespace Lulu
     /// failure, a phrase instead of the ding-dong); orange fireflies multiply into a ribbon that drives the
     /// boat; the reflection memory; the wind he holds and does not calibrate; the rush to the tower.
     /// </summary>
-    public class Chapter3River : ChapterScript
+    public partial class Chapter3River : ChapterScript
     {
         public override Chapter Id => Chapter.River;
 
@@ -18,8 +18,11 @@ namespace Lulu
         public List<SoundSource> sources = new List<SoundSource>();
         public SoundSource wind;
         public RiverLife life;
+        public Transform waterSheet;     // the river's water, which drains when it meets the white disc (J06)
         public float slowEndZ = 970f, windZ = 1330f, endZ = 1670.5f;
         public Vector3 dock = new Vector3(0, 6, 468);
+        [Tooltip("How far the rowing camera looks down, degrees (was 12).")]
+        public float rowPitch = 5f;
 
         int joined;
         bool riding, windDone, memoryDone;
@@ -27,7 +30,10 @@ namespace Lulu
         AudioSource water, windLoop;
         float lookDown;
 
-        public override Vector3 JumpInPosition => dock;
+        // (jumping in for a test starts at the library's back door, not on the dock: the way down through the tall
+        // plants is part of this chapter's picture)
+        public override Vector3 JumpInPosition => FallMode ? FallStart() : new Vector3(0f, dock.y + 2.2f, 461.7f);
+        public override float JumpInYaw => FallMode ? Quaternion.LookRotation(RiverCourse.Tangent(RiverCourse.DropAt)).eulerAngles.y : 0f;
 
         public override void PrepareJumpIn()
         {
@@ -46,23 +52,38 @@ namespace Lulu
             G.streamer.Unload(SpaceStreamer.Wasteland);
             water = LuluAudio.Loop(Synth.WaterLoop, boat.transform, 0.4f, Bus.World, true, 2f, 30f);
             foreach (var s in sources) s.special = CalSpecial.Join;
+            boat.rowSpeed = Tuning.I.rowSpeed; boat.bonusPerSound = Tuning.I.rowBonusPerSound; boat.rideSpeed = Tuning.I.rideSpeed;
             Cal.overrideSuccess = OnJoined;
             if (Dog != null) { Dog.mode = DogMode.Guide; Dog.route.Clear(); Dog.route.Add(boat.bow.position); Dog.routeIndex = 0; }
 
-            yield return new WaitUntil(() => boatZone.Inside);
+            // (§11.13, test only for now: -river-fall) he comes down out of the sky into the drop stretch, sinks, swims up to the boat
+            if (FallMode || FromClouds != null) yield return Fall();
+            else yield return new WaitUntil(() => boatZone.Inside);
 
             // aboard: he sits, the dog hops onto the bow
             Lulu.Attach(boat.seat, MoveMode.Boat);
             Body.sitting = true;
             Body.seatHeight = 0.25f;                  // the bench, above the seat point
             if (Dog != null) { Dog.mode = DogMode.Ride; }
-            Cam.SetProfile(new CamProfile { distance = 3.4f, shoulder = 0.3f, pivotHeight = 1.4f, pitch = 12f, fov = 58f, minPitch = -20f, maxPitch = 70f }, 1.5f);
+            // The rowing camera is the reference scene's (lotus_river.blend: 5.5 m behind the boat, 2.2 m above the
+            // water, looking almost level through a 28 mm lens, which is a 40-degree field of view). Low and level,
+            // so the leaves and flowers on the banks cross the frame at every depth instead of lying under it; and
+            // narrow, so those depths stack up. It was 3.4 m back, looking down 12 degrees through 58: a wide
+            // view of flat water.
+            // (pitch 12, was 5: the water is clear now and is half of what there is to look at; from 5 degrees the
+            // surface was seen edge-on and nothing under it showed. The roof still fills the top of the frame.)
+            // (2026-11-14: pitch 12 -> rowPitch 5, nearer the Blender river's level boat camera; the leaves are the
+            // picture now, not the water. Docs/RIVER_PORT_PLAN.md)
+            // (test only: -perf-pitch N, to measure what the lower camera costs)
+            var pa = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < pa.Length - 1; i++) if (pa[i] == "-perf-pitch" && float.TryParse(pa[i + 1], out float pp)) rowPitch = pp;
+            Cam.SetProfile(new CamProfile { distance = 5.4f, shoulder = 0.25f, pivotHeight = 1.35f, pitch = rowPitch, fov = 44f, minPitch = -20f, maxPitch = 70f }, 1.5f);
             boat.state = Boat.State.Rowing;
             Swarm.cloudTarget = (i, t) => boat.transform.position + Quaternion.Euler(0, t * 30f + i * 13f, 0) * new Vector3(0, 1f + (i % 9) * 0.25f, 1.5f + (i % 7) * 0.6f);
             bool libraryUnloaded = false;
 
             // rowing until the 500 m mark or six sounds, whichever first (J01)
-            while (boat.transform.position.z < slowEndZ && joined < 6)
+            while (boat.transform.position.z < slowEndZ && joined < Tuning.I.soundsForRibbon)
             {
                 if (!libraryUnloaded && boat.transform.position.z > dock.z + 150f) { libraryUnloaded = true; G.streamer.Unload(SpaceStreamer.Library); }
                 yield return null;
@@ -73,7 +94,7 @@ namespace Lulu
             riding = true;
             Cal.allowSessions = false;                // riding: holding RMB past a sound joins it by itself
             boat.state = Boat.State.Riding;
-            boat.targetRide = 5.5f;
+            boat.targetRide = Tuning.I.rideSpeed;
             Swarm.SetCloudCount(Swarm.cloudCount + 250);
             Swarm.cloudTarget = Ribbon;
             Music.Set("ch3_perc", 1f, 3f);
@@ -83,7 +104,7 @@ namespace Lulu
             while (!memoryDone)
             {
                 if (Cam.pitch > 32f) lookDown += Time.deltaTime; else lookDown = 0f;
-                if (lookDown > 1.5f || boat.transform.position.z > autoZ) yield return ReflectionMemory();
+                if (lookDown > Tuning.I.lookDownSeconds || boat.transform.position.z > autoZ) yield return ReflectionMemory();
                 if (boat.transform.position.z > SpaceStreamerHallPreloadZ) G.streamer.Load(SpaceStreamer.HallTower);
                 yield return null;
             }
@@ -94,7 +115,8 @@ namespace Lulu
 
             // the rush: brighter than every white light behind him put together
             boat.state = Boat.State.Riding;
-            boat.targetRide = 9f;
+            boat.targetRide = Tuning.I.rushSpeed;
+            boat.steerable = false;                   // from here only the camera is the player's
             Cam.SetProfile(new CamProfile { distance = 3.8f, shoulder = 0.2f, pivotHeight = 1.5f, pitch = 4f, fov = 62f, minPitch = -20f, maxPitch = 60f }, 2f);
             Music.Set("ch3_climax", 1f, 2f);
             Swarm.cloudBrightness = 1.6f;
@@ -104,6 +126,11 @@ namespace Lulu
 
             // the river hits the white disc and is gone; the music stops dead; no cut (J06)
             boat.state = Boat.State.Aground;
+            // The river is gone at once (J06): its current stops dead and the water drops away under the boat, which
+            // is left aground on the white stone. It drops a hand's breadth, not to the bed: what is left is the
+            // still, shallow water of the lotus pond that DECISIONS asks for at the tower's foot (LULU-tower.jpg).
+            // Drained to the bed, the first sight of the disc had a bare green trench across the bottom of it.
+            if (waterSheet != null) StartCoroutine(Tween(0.6f, u => waterSheet.position = new Vector3(waterSheet.position.x, Mathf.Lerp(RiverCourse.WaterY, RiverCourse.WaterY - Tuning.I.riverDrop, u * u), waterSheet.position.z)));
             Music.SilenceAll(0f);
             if (water != null) LuluAudio.SetVolume(water, 0f);
             if (windLoop != null) LuluAudio.SetVolume(windLoop, 0f);
@@ -184,7 +211,10 @@ namespace Lulu
                 pup.localPosition = new Vector3(0.6f + Mathf.Sin(t * 3.2f) * 0.3f, -Mathf.Abs(Mathf.Sin(t * 4f)) * 0.12f, 0.3f);
                 pup.localRotation = Quaternion.Euler(180f, t * 90f, 0);
                 if (!laughed && t > 6f) { laughed = true; LuluAudio.Play(Synth.Laugh, mem.position, 0.6f, Bus.Voice); if (Dog != null) Dog.Bark(); }
-                if (!reaching && ((t > 10f && LuluInput.RmbHeld) || t > 18f)) { reaching = true; Body.pose = HandPose.Reach; }
+                // the picture needs its time first (pounce, miss, splash, the late laugh); then RMB reaches,
+                // or he reaches by himself about 8 s later (J04). About 30 s in all for someone who only watches.
+                const float shown = 18f;
+                if (!reaching && ((t > 8f && LuluInput.RmbHeld) || t > shown + Tuning.I.reflectionReachAfter)) { reaching = true; Body.pose = HandPose.Reach; }
                 if (reaching)
                 {
                     reachT += dt;

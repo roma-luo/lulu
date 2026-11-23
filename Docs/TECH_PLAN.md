@@ -45,19 +45,25 @@ All five spaces sit in one world coordinate frame along +Z, towards the tower. N
 
 | Space (scene) | Z range (m) | Notes |
 | --- | --- | --- |
-| Wasteland `10_Wasteland` | 0 – 360 | 300 m slope to the crest, gully on the left of the start |
+| Wasteland `10_Wasteland` | 0 – 400 | **Changed 2026-11-21 (Roma): an alpine meadow.** A 400 m winding descent (meadow, sea of flowers, a cliff spur into a sea of clouds); start at (0, −0.6, 0), cliff tip at (3, −48.8, 362), cloud top about y −85; gully on the left of the start. The scene keeps its name. Its world is the baked alpine set (`SceneBuilder.Alpine.cs`, `Docs/ALPINE_UNITY.md`). It draws its own far tower (a thin line between the snow peaks) and hides the Boot tower while it is active |
 | Library `20_Library` | 360 – 470 | hall centre at z 420, three corridors, back door at z 462 |
-| River `30_River` | 470 – 1680 | 1.2 km, 25 m wide, slow first 500 m |
-| Concert hall + tower `40_HallTower` | 1680 – 2100 | white disc, hall centre z 1830 (80 m wide, 15 m deep), tower axis z 1930 |
-| Distant tower (in Boot) | z 1930 | 320 m tall, always in view outside the tower |
+| River `30_River` | 470 – 1680 | 1.2 km. First 500 m: a narrow stream (about 9 m) winding ±13 m under a roof of lotus leaves, the tower hidden. Then it straightens and opens to 25 m. The course is `RiverCourse.cs` (DECISIONS 2026-11-11, DECISIONS_LOG 1) |
+| Concert hall + tower `40_HallTower` | 1680 – 2100 | white disc of shallow water, hall centre z 1830 (80 m wide, 15 m deep). **Tower axis z 1830**: the tower's base is a dome over the hall, carried by a ring of 16 tall columns (DECISIONS 2026-11-11, DECISIONS_LOG 3 and 13). The spiral stair runs up the inside of the colonnade |
+| Distant tower (in Boot) | z 1830 | 320 m tall, always in view outside the tower and outside the river's rowing stretch. One constant: `World.TowerAxis` |
+
+Changed 2026-11-11 (CLI): the river's course and the tower axis (was z 1930, a hundred metres behind the hall). Reason: DECISIONS replaced the four pillars with a dome over the hall on a ring of columns, which cannot be built with the tower standing behind the hall. The Z ranges of the spaces are unchanged.
 
 | # | Transition | Preload when | Switch when | Unload |
 | --- | --- | --- | --- | --- |
-| 1 | Library front door | Lulu passes z 220 on the slope | crosses the door (chapter 2 starts) | Wasteland when chapter 3 starts |
+| 1 | The cliff tip (was: library front door) | when Lulu jumps (inside the cloud) | the cloud fills the frame: `Chapter1Wasteland.OnEnteredClouds` | Wasteland hidden at the switch, unloaded when chapter 3 starts |
 | 2 | Library back door | the three library sounds are collected | steps onto the boat (chapter 3) | Library when the boat is 150 m downstream |
 | 3 | White disc | boat reaches 60 % of the river | the boat runs aground (chapter 4) | River once Lulu is down in the hall |
 | 4 | Stair entrance | same scene as the hall, nothing to load | first step (chapter 5) | – |
 | – | Epilogue | Wasteland, Library and River reload during the black silence after the fall, which waits for input anyway | | |
+
+Changed 2026-11-21 (Roma, DECISIONS_LOG 64): chapter 1 ends with a jump off the cliff tip through the clouds onto the start of the next scene. The library scene is to be replaced (by what is not decided) and the landing is being made by Roma's colleague, so transition 1 is **temporary**: inside the cloud Lulu is moved to the present chapter 2 entrance and the meadow is hidden (the library sits at z 354–476, y 8, which overlaps the meadow's z range 57 m above the cliff tip). That is a hidden reposition, against "nothing is ever teleported" above; it stands until the next scene exists, which should sit under the cloud ahead of and below the tip so the fall is real.
+
+Changed 2026-11-21 (Roma, DECISIONS_LOG 67 and 68): the library is out of the route and the next scene after the meadow is the stream (River). Roma wants the fall seen from start to finish, so **there is to be no hidden reposition: the fall is real.** For that the whole meadow with its sea of clouds is to be raised by about 120 m (cliff tip to about y +71, cloud top to about y +35, some 25 m over the stream's roof of leaves; the stream's water stays at y 4.95). Lulu falls about 66 m from the tip to the water (about 30 s at the chapter 1 descent speed of 2.2 m/s) while drifting about 106 m forward, from z 362 to the stream's start at z 468; the cloud is thin wisps round her, never a full white frame. She lands in the first stretch of the stream, which is dug to 8.5 m deep there. **Not yet done in the game:** the meadow's heights in the table above and the temporary reposition stand until chapter 1 is raised.
 
 `SpaceStreamer` does the loading; `StreamTrigger` volumes in each scene call it. Time of day (`TimeOfDay`) is driven by a 0–1 progress value that each chapter sets, from dawn to night.
 
