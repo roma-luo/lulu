@@ -109,7 +109,9 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
   - Roma 的设想和三张参考在 `TASTE.md` 第 1 节 11-23 的几行，参考图是 `Docs/art/reference/target_gorge_{layout_ref,valley_style,desert_ref}.png`。
   - 他同意的四件事：天色从傍晚走到夜里；坐船进来、水浅处下船步行；走 2 到 3 分钟不放交互；画风按已通过的 Blender 夜沙漠，不再探索。
   - 概念图两轮（`01_source/generated/scenes/gorge/round_1`、`round_2`，清单 `Tools/concepts/gorge_round{1,2}.json`），约 2.2 美元（估）。通过的五站存成了目标图 `Docs/art/reference/target_gorge_{1_pool,2_shallows,3_dry,4_sink,5_mouth}.jpg`，俯瞰是 `target_gorge_0_overview.jpg`。被否的是「岩壁散成孤立石柱」：石和沙要是同一座山，沙贴着岩壁脚下堆上去。
-  - 下一步：在 Blender 里搭（`Tools/blender/gorge/scene_gorge.py`，场景文件 `04_script/blender_gorge/`），骨架派给 Opus，主管看图调。
+  - Blender 骨架搭好了：`Tools/blender/gorge/scene_gorge.py`（Opus 子 agent 写的，主管在调参），场景文件 `04_script/blender_gorge/gorge.blend`，预览在 `Logs/previews/gorge/`。它不改 `scene_night_lake.py`，用 `ast` 读那边的参数，着色的函数是抄过来的。六个机位 `overview,pool,shallows,dry,sink,mouth`，每个机位有自己的时刻 `T_<机位>`（0 傍晚，1 夜）。单机位 `--res 640 --samples 24` 约 25 秒，六个机位 960/64 约 3 分钟；`--map` 出俯视地图。
+  - 做到第 4 版（`v4_sheet.jpg`）：入口和浅水两站方向对了；岩壁网格在 s 430–600 自相交的问题子 agent 修了（截面沿平滑过的线排、深度按曲率封顶、岩顶并进地面高度场）。**还不行的**：峡谷口（mouth）还是一大片 V 形沙坡、两肩只在角上；黄昏两站偏暗偏蓝；岩壁的形还像圆角积木；浅水处 Lulu 站的地方是个深色圆盘。还没给 Roma 看过。
+  - 第 5 版的参数已经改进脚本（黄昏提亮、沙比岩石浅一档、mouth 机位推到 s 574、镜头 18 mm、s 520–548 的沙坡降低），**渲染被系统因内存不足停掉了，没有重跑**，等 Roma 说可以再渲。
   - 留着问的：这一段会加长全片、要动叙事和 TECH_PLAN §3 的排布，接进游戏之前要 Roma 点头（他口头说了「没问题」，改原件时再确认一次）。
 - 复刻像了以后要问 Roma 的：冰山、浮冰、窄路的攀登怎么和这张画面合在一起（这张图里是沙或雪的缓坡和石板路，没有冰）；湖心那点光是什么、Lulu 到了以后做什么。
 - 我对空间的设想（白模就按这个搭，还没给他确认）：山脚起步 → 贴着冰壁的窄路盘上去（一边是壁一边是云海，路上能看到山顶的光）→ 最后一段是两面冰壁之间的窄缝 → 走出窄缝平视整片湖 → 踩着浮冰沿一道水路往湖心走，两侧冰山越来越高 → 湖心一片开阔的水，光悬在上面。
