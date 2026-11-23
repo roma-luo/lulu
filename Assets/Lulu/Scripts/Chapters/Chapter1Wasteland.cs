@@ -35,9 +35,10 @@ namespace Lulu
         /// While UseTemporaryHandover is true, the TEMPORARY hand-over below runs after it (see TemporaryLanding).
         /// </summary>
         public static event System.Action OnEnteredClouds;
-        /// <summary>TEMPORARY (until the landing exists): behind the clouds, load chapter 2 and put Lulu at its door.
-        /// Set false by whatever does the landing.</summary>
-        public static bool UseTemporaryHandover = true;
+        /// <summary>The old hand-over (behind the clouds, load chapter 2 and put Lulu at its door), kept as a fallback: test switch
+        /// -ch1-to-library. Off: the stream's drop stretch takes over (Chapter3River.BeginFromClouds; Roma 2026-11-21: the library
+        /// is cut, the meadow leads straight to the stream; Docs/RIVER_PORT_PLAN.md §11.16).</summary>
+        public static bool UseTemporaryHandover = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-ch1-to-library") >= 0;
 
         AudioSource windStill, windDir;
         int pianoIndex;
@@ -130,6 +131,9 @@ namespace Lulu
         {
             CalibrationManager.FocusPoseOverride = FocusPose;
             SetupStart();
+            AdjustParasol();
+            // (test: -ch1-end) straight to the cliff tip, in front of the big flower
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-ch1-end") >= 0) { yield return EndTest(); yield break; }
             hum.available = true;
             orangeSource.available = false;
             tumbleweed.available = false;
@@ -381,15 +385,7 @@ namespace Lulu
             float L = Route != null ? Route.Length : 0f;
             Vector3 tan = Route != null ? Route.TangentAt(L) : Vector3.forward;
             Vector3 side = new Vector3(tan.z, 0f, -tan.x);
-            // the real edge: the route ends on the tip's mound, whose top is still some metres short of the drop
-            float prevY = GroundAt(L, 0f).y;
-            float edgeS = L;
-            for (float s = L + 0.5f; s < L + tune.edgeSearch; s += 0.5f)
-            {
-                var q = Route != null ? Route.PointAt(s) : start + tan * s;
-                if (!Physics.Raycast(q + Vector3.up * 150f, Vector3.down, out var eh, 400f, 1 << 8, QueryTriggerInteraction.Ignore) || eh.point.y < prevY - 1.5f) break;
-                prevY = eh.point.y; edgeS = s;
-            }
+            float edgeS = FindEdge();
             Vector3 lip = GroundAt(edgeS, 0f);
             Debug.Log($"[Lulu] chapter 1: the edge at s {edgeS:0.0} (route ends at {L:0.0})");
 
@@ -432,14 +428,20 @@ namespace Lulu
             Body.pose = HandPose.Raised;
             yield return Wait(0.3f);
 
-            // ---- two steps, off the edge ----
-            EndBeat = "step";
-            // the camera: from here one shot to the clouds. First behind him and high enough to see over the mound's
-            // top as he steps off (lower, the mound hid the step, run alpine_full2 22_ch1_leave); a second after he
-            // has left the edge it moves out beside him, on the open side away from the cliff, a little behind and
-            // above, looking ahead and down: he and the flower in the upper third, the cloud sea below, the peaks
-            // beyond (straight behind him it was a flat wall of cliff, 23_ch1_midair); then slowly round to his front
-            // side and down with him into the clouds
+            // ---- the jump (Eva's flower glide, 01_source/Flower glide HANDOFF.md §7): he holds the flower; crouch, jump, it opens,
+            // he drifts down under it. No walk to the edge, no scripted sway (Glide_Loop has its own swing and wind) ----
+            EndBeat = "jump";
+            Body.pose = HandPose.Down;            // hand IK off: the clip holds the stem
+            Body.crouch = 0f;                     // foot pinning off
+            if (parasol != null) parasol.gameObject.SetActive(false);   // the big flower gives way to the glide FBX's (the same flower)
+            var luluAnim = Lulu.GetComponentInChildren<Animator>();
+            glideFlower = GlideFlower.Attach(Body.root != null ? Body.root : Lulu.transform, luluAnim);
+            Quaternion face = Quaternion.LookRotation(Flat(tan).normalized);   // the clip jumps along +Z
+            Vector3 j0 = Lulu.transform.position;
+            Lulu.mode = MoveMode.Locked;
+            Lulu.Place(j0, face);
+            PlayAnim("Glide_Jump");
+            if (glideFlower != null) glideFlower.Play("Glide_Jump", 0.3f);
             float openSide = OpenSide(lip, side);
             Vector3 outward = side * openSide;
             // three beats (2026-11-21, third round): behind him to the flower (the follow camera); then out beyond the
@@ -473,43 +475,30 @@ namespace Lulu
                 var top = new CamPose(camPos, Quaternion.LookRotation(fwd), Cam.FinalPose.fov);
                 return CamPose.Lerp(stepPose, top, k);
             }, 1.0f);
-            Lulu.WalkTo(lip + tan * 1.2f, Lulu.walkSpeed * 0.8f);
-            yield return WaitUntilOr(() => Lulu.ScriptedArrived || Vector3.Distance(Flat(Lulu.transform.position), Flat(lip)) < 0.25f, 8f);
-
-            // ---- the slow descent ----
-            EndBeat = "descend";
-            PlayAnim("Parasol_Descend");                             // plug-in point a)
-            if (parasol != null)
-            {
-                var pr = parasol.GetComponentInChildren<Renderer>();
-                if (pr != null) Debug.Log($"[Lulu] chapter 1: the big flower's rendered bounds {pr.bounds.size} (top {pr.bounds.max.y - Lulu.transform.position.y:0.00} m over his feet; he is {LuluBody.Height} m)");
-            }
-            Lulu.mode = MoveMode.Locked;
-            Vector3 p = Lulu.transform.position;
-            Quaternion facing = Quaternion.LookRotation(tan);
-            float tipY = p.y;
-            if (veil == null) veil = gameObject.AddComponent<CloudVeil>();
+            var jump = GlidePath.Load("Glide_Jump_root_path");
+            float tJ = jump.Duration;                                 // 4.767 s; take-off at GlideTakeoff
+            Vector3 vEnd = new Vector3(0f, -1.0f, 1.2f);              // the speed the jump ends on (m/s, his space)
+            Vector3 vWant = new Vector3(0f, -tune.descentSpeed, tune.descentForward);
+            Vector3 drift = Vector3.zero;
+            Vector3 p = j0;
+            if (veil == null) { veil = new GameObject("CloudVeil").AddComponent<CloudVeil>(); Persist.Keep(veil.gameObject); }   // (in the Boot: the stream clears it after the meadow has gone)
             veil.Setup(director);
             bool covering = false;
-            float swayPrev = 0f;
             descentVelocity = Vector3.zero;
-            for (float t = 0f; t < tune.fallMax; t += Time.deltaTime)
+            for (float t = 0f; t < tJ + tune.fallMax; t += Time.deltaTime)
             {
-                descentT = t;
-                float k = Mathf.SmoothStep(0f, 1f, t / tune.descentEase);           // the flower takes the air over the first second
-                float w = 2f * Mathf.PI / Mathf.Max(tune.swayPeriod, 0.1f);
-                float sway = Mathf.Sin(t * w) * tune.swayAmp * k;
-                Vector3 v = tan * tune.descentForward * k + Vector3.down * Mathf.Lerp(3.5f, tune.descentSpeed, k);
-                v += side * (sway - swayPrev) / Mathf.Max(Time.deltaTime, 1e-4f);
-                swayPrev = sway;
-                p += v * Time.deltaTime;
-                // (never into the rock: where the floor is still under him, he slides down it)
-                if (Physics.Raycast(p + Vector3.up * 2f, Vector3.down, out var fh, 2.05f, 1 << 8, QueryTriggerInteraction.Ignore)) p.y = fh.point.y;
-                // the body and the flower lean with the sway
-                float lean = Mathf.Cos(t * w) * tune.swayLean * k;
-                Lulu.Place(p, facing * Quaternion.Euler(0f, 0f, -lean * 0.4f));
-                if (parasol != null) parasol.localRotation = Quaternion.Euler(Mathf.Sin(t * w * 0.5f) * tune.swayLean * 0.5f * k, 0f, lean * k);
-                descentVelocity = v;
+                descentT = t - GlideTakeoff;                          // the camera's beats count from the take-off
+                if (t < tJ) p = j0 + face * jump.At(t);
+                else
+                {
+                    if (EndBeat != "descend") EndBeat = "descend";
+                    float e = Mathf.SmoothStep(0f, 1f, (t - tJ) / Mathf.Max(tune.descentEase, 0.01f));
+                    Vector3 v = Vector3.Lerp(vEnd, vWant, e);
+                    drift += v * Time.deltaTime;
+                    p = j0 + face * (jump.End + drift);
+                    descentVelocity = face * v;
+                }
+                Lulu.Place(p, face);
                 if (!covering && p.y < tune.cloudTop + tune.veilAbove) { covering = true; veil.Cover(tune.veilIn); }
                 if (covering && veil.Covered) break;
                 yield return null;
@@ -517,12 +506,62 @@ namespace Lulu
             if (!covering) { veil.Cover(tune.veilIn); yield return new WaitUntil(() => veil.Covered); }
             EndBeat = "clouds";
             // plug-in point c): what the next scene takes over (the flower is not destroyed: it is under Lulu, in the Boot)
-            DescentHandoff = new DescentState { lulu = Lulu.transform, parasol = parasol, velocity = descentVelocity };
+            DescentHandoff = new DescentState { lulu = Lulu.transform, parasol = glideFlower != null ? glideFlower.transform : parasol, flower = glideFlower, velocity = descentVelocity, veil = veil };
             EnteredClouds();
         }
 
         Vector3 descentVelocity;
         float descentT;
+        GlideFlower glideFlower;
+        const float GlideTakeoff = 2.0f;           // Glide_Jump leaves the ground at 2.0 s (HANDOFF §9)
+
+        /// <summary>Where the drop is along the route (s): the route ends on the tip's mound, whose top is still some metres short of it.</summary>
+        float FindEdge()
+        {
+            float L = Route != null ? Route.Length : 0f;
+            Vector3 tan = Route != null ? Route.TangentAt(L) : Vector3.forward;
+            float prevY = GroundAt(L, 0f).y;
+            float edgeS = L;
+            for (float s = L + 0.5f; s < L + tune.edgeSearch; s += 0.5f)
+            {
+                var q = Route != null ? Route.PointAt(s) : start + tan * s;
+                if (!Physics.Raycast(q + Vector3.up * 150f, Vector3.down, out var eh, 400f, 1 << 8, QueryTriggerInteraction.Ignore) || eh.point.y < prevY - 1.5f) break;
+                prevY = eh.point.y; edgeS = s;
+            }
+            return edgeS;
+        }
+
+        /// <summary>(2026-11-22, HANDOFF §7) Glide_Jump lands back at its take-off height 2.03 m ahead: his feet may be at most ~1.8 m from
+        /// the drop when he has the flower, or he lands back on the mound. The scene has the flower parasolBefore (2 m) short of the drop
+        /// (built so: SceneBuilder.BuildWasteland, not rebuilt here, another session works on the meadow); at the chapter's start, before it
+        /// can be seen, it is moved to unity.ch1.parasolRuntimeBefore (1.0 m) short of it. 0 = left where the scene has it.</summary>
+        void AdjustParasol()
+        {
+            if (parasol == null || tune.parasolRuntimeBefore <= 0f || Route == null) return;
+            float edgeS = FindEdge();
+            Vector3 at = GroundAt(edgeS - tune.parasolRuntimeBefore, 0f) - Vector3.up * 0.03f;
+            Debug.Log($"[Lulu] chapter 1: the big flower moved from {parasol.position} to {at} ({tune.parasolRuntimeBefore} m short of the drop at s {edgeS:0.0})");
+            parasol.position = at;
+        }
+
+        /// <summary>(test: -ch1-end) The meadow is skipped: he stands at the end of the route, the chapter's state as at its end, the leap.</summary>
+        IEnumerator EndTest()
+        {
+            PostFX.I.FadeFromBlack(0.5f);
+            if (director != null) director.nearFadeOff = false;
+            float L = Route != null ? Route.Length : 0f;
+            Vector3 at = GroundAt(L - tune.endBefore - 1f, 0f, 0.05f);
+            Vector3 tan = Route != null ? Route.TangentAt(L) : Vector3.forward;
+            Lulu.Teleport(at, Quaternion.LookRotation(Flat(tan)).eulerAngles.y);
+            Cam.SnapBehind();
+            Lulu.mode = MoveMode.Walk;
+            LuluInput.Blocked = false;
+            hum.collected = true;
+            if (Swarm.First == null) Swarm.AddOrange(at + Vector3.up, OrangeMode.Trail, true);
+            Debug.Log("[Lulu] chapter 1: -ch1-end, at the end of the route " + at);
+            yield return Wait(1.5f);
+            yield return Leap();
+        }
 
         // +1 or -1: which side of the way off the tip is open air (fewer floor hits below it), for the camera
         static float OpenSide(Vector3 lip, Vector3 side)
@@ -549,7 +588,7 @@ namespace Lulu
         /// <summary>What chapter 1 hands to the next scene when the clouds cover the screen: Lulu, the flower he holds
         /// (kept, not destroyed: the next scene lets them land in the stream, the flower sinking with him), and how
         /// fast they were coming down. Set just before OnEnteredClouds.</summary>
-        public class DescentState { public Transform lulu; public Transform parasol; public Vector3 velocity; }
+        public class DescentState { public Transform lulu; public Transform parasol; public GlideFlower flower; public Vector3 velocity; public CloudVeil veil; }
         public static DescentState DescentHandoff;
         /// <summary>The clouds cover the screen (see OnEnteredClouds).</summary>
         protected virtual void EnteredClouds()
@@ -557,6 +596,28 @@ namespace Lulu
             Debug.Log("[Lulu] chapter 1: entered the clouds");
             OnEnteredClouds?.Invoke();
             if (UseTemporaryHandover) StartCoroutine(TemporaryLanding());
+            else StartCoroutine(ToStream());
+        }
+
+        /// <summary>
+        /// (2026-11-22, Roma: the meadow leads straight to the stream; Docs/RIVER_PORT_PLAN.md §11.16) While the clouds cover the screen:
+        /// the stream's space is loaded, the meadow gives the world back and is hidden, and the stream takes over: it puts him (the same
+        /// Lulu, the same glide flower in his hand, Glide_Loop still playing) over the drop stretch, clears the clouds and lets him down
+        /// into the water (Chapter3River.BeginFromClouds, its Fall()). It unloads this space itself when it starts.
+        /// </summary>
+        IEnumerator ToStream()
+        {
+            Done = true;
+            if (CalibrationManager.FocusPoseOverride == (System.Func<CamPose?>)FocusPose) CalibrationManager.FocusPoseOverride = null;
+            var next = FindAnyObjectByType<Chapter3River>();
+            while (next == null) { G.streamer.Load(SpaceStreamer.River); yield return null; next = FindAnyObjectByType<Chapter3River>(); }
+            yield return null; yield return null;                    // (its RiverLife / RiverLight Start)
+            if (bloom != null) bloom.active = false;
+            if (director != null) director.Release(true);           // the meadow hidden, TimeOfDay and the globals back
+            if (windDir != null) LuluAudio.SetVolume(windDir, 0.2f);
+            Jumping = false;
+            Debug.Log("[Lulu] chapter 1: behind the clouds, the stream takes over");
+            next.BeginFromClouds(DescentHandoff);
         }
 
         /// <summary>
@@ -580,6 +641,9 @@ namespace Lulu
             if (parasol != null) parasol.gameObject.SetActive(false);
             Body.pose = HandPose.Down;
             Vector3 from = Lulu.transform.position;
+            if (glideFlower != null) glideFlower.Hide();           // (HANDOFF §7: out of the glide)
+            var la = Lulu.GetComponentInChildren<Animator>();
+            if (la != null) la.CrossFade("Stand", 0.2f);
             Lulu.Teleport(next.entrance, next.JumpInYaw);
             Vector3 delta = next.entrance - from;
             // the queue comes with him (they were falling after him)
@@ -684,6 +748,7 @@ namespace Lulu
         public float descentCamOut = 8f, descentCamOutUp = 2f;                              // then beside him on the open side: m out, m up
         public float descentCamSwingFrom = 1f, descentCamSwing = 2.5f, descentCamRound = 8f; // after s of the descent, over s out; then over s round to his front side
         public float fallMax = 40f;
+        public float parasolRuntimeBefore = 1.0f;   // (2026-11-22) at the chapter's start the big flower is moved this far short of the drop (0 = as built)
         public float cloudTop = -85f, veilAbove = 6f, veilIn = 1.5f, veilHold = 0.6f, veilOut = 1.5f;
         [Header("TEMPORARY hand-over")]
         public float handoverTime = 0.22f;     // the old TimeOfDay's hour at chapter 2's door

@@ -31,13 +31,12 @@
 
 ## 3. 第一章结尾和溪流现在的衔接
 
-**还没有接上。** 现在是两段各自独立的东西：
+**已经接上了（2026-11-22）。**
 
-- 第一章结尾（`Chapter1Wasteland.Leap`）还是旧的：走两步跨出崖沿、脚本匀速下降。你上一份 HANDOFF 第 7 节（换成 `Glide_Jump`）**没有做**，那个文件归做第一章的会话。云盖满以后走的还是临时落地（`TemporaryLanding`）。
-- 溪流的落水段只在测试开关 `-river-fall` 下运行，从溪流上空 25 m 处直接开始。不带开关时，溪流照旧从码头开始。
-- 中间缺的：第一章起跳换成你的动画；云里从第一章交到溪流上空（`Chapter1Wasteland.OnEnteredClouds` 和 `DescentHandoff` 已经留好，溪流这边还没有订阅）。
-
-所以 `Glide_Jump` 的接入和衔接不在这份文档要你做的范围里，写在这里只是让你知道它的状态。
+- 第一章结尾（`Chapter1Wasteland.Leap`）按你上一份 HANDOFF 第 7 节改了：拔完花直接 `Glide_Jump`（位移读 `Glide_Jump_root_path.csv`），接 `Glide_Loop`，飘进云海。场景没有重建，大花是运行时挪到落差前 1 m 的。
+- 云盖满以后，Lulu 连同手里的同一朵花被放到溪流落水段上空 10 m，云散开，接着就是第 4 节的落水流程。图书馆不再出现在正式流程里。
+- 只看结尾这一段：`Builds/Lulu/Lulu.exe -chapter 1 -ch1-end`（从拔花那一拍开始）。`-chapter 3 -river-fall` 仍然是直接从溪流上空开始的入口。
+- `Glide_Land` 没有用到：她是落进水里，不落地。
 
 ## 4. 需要你做的四段动画
 

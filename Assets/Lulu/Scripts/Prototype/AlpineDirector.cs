@@ -152,7 +152,9 @@ namespace Lulu
                 if (ours) Activate();
                 string look = Arg("-ch1-lookshot");
                 if (ours && !string.IsNullOrEmpty(look)) StartCoroutine(LookShot(look));
-                else { state = State.Asleep; ShowWorld(false); if (flora != null) flora.enabled = false; ChapterWake(); }
+                // (2026-11-22: was a bare else, so it also ran right after Activate() when the chapter was ours: the meadow and its
+                // floor collider hidden again at once, and Lulu fell through the world from chapter 1's start)
+                else if (!ours) { state = State.Asleep; ShowWorld(false); if (flora != null) flora.enabled = false; ChapterWake(); }
                 return;
             }
             var g = Game.I;

@@ -57,7 +57,7 @@ namespace Lulu
             if (Dog != null) { Dog.mode = DogMode.Guide; Dog.route.Clear(); Dog.route.Add(boat.bow.position); Dog.routeIndex = 0; }
 
             // (§11.13, test only for now: -river-fall) he comes down out of the sky into the drop stretch, sinks, swims up to the boat
-            if (FallMode) yield return Fall();
+            if (FallMode || FromClouds != null) yield return Fall();
             else yield return new WaitUntil(() => boatZone.Inside);
 
             // aboard: he sits, the dog hops onto the bow

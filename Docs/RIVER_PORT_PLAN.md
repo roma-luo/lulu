@@ -929,3 +929,14 @@ Roma：「河道挖深」。
 - **光柱**：7 条，更窄（半宽 0.35 m，每条 ×0.4–1.6），往下变宽 ×2.2，各自偏开 ±7°（`under.ray_fan`），亮度 0.22。原来那几条直边的竖带来自 `LRUnderCore` 里的旧光束（`under.shaft_k`），已设为 0。那块直边的浅色斜面是池子靠码头一端的河床：`_Painted` 为 0 的地方原来没有加水雾，现在加了。
 - **水下的亮度上限**：水下的东西只保留 `under.obj_cap` 0.3 的亮度（按亮度柔和地压）。伸出水面的茎和芦苇从下面看时乘 `under.stem_above` 0.35。
 - **白针没找到**：确认不是涟漪和尾迹（`under.ripple_k` 0 时还在），不是鱼（去掉散鱼、只剩最少的鱼群时还在），不是 Flat 的茎和芦苇（压暗以后还在），也不走 `LRUnderCore`（加了亮度上限以后还在）。在 under_boat 那一刻把 30 m 内所有 Renderer 和所有在画的粒子系统都列了出来，没有可疑的（只有 Stars 和萤火虫这两个粒子系统，都是圆点）。剩下的可能是不经过 Renderer 的实例化绘制。
+
+### 11.16 第十一趟：第一章的结尾接到溪流的落水段（2026-11-22）
+
+正式流程：崖尖拔花 → `Glide_Jump`（按 GlidePath 位移）→ `Glide_Loop` 飘进云海 → 云盖满 → 溪流接手 → 现有的 `Fall()` → 河照旧。图书馆跳过，它的代码、场景和 `-chapter 2` 都没删。
+- **`Chapter1Wasteland.Leap()`**（按滑翔包 HANDOFF 第 7 节改）：拔花之前不变；之后不再走两步、不再脚本摇摆、不再倾斜花，直接 `Glide_Jump`，接 `Glide_Loop`。`descentT` 从起跳 2.0 s 算，镜头那段覆盖原样保留。云的遮罩 `CloudVeil` 放到它自己的物体上，挪进 Boot（`Persist.Keep`），草甸卸载以后溪流还要用它来散云。`DescentHandoff` 多带两样东西：同一个 `GlideFlower` 实例和云的遮罩。
+- **花离崖沿的距离**：没有重建 `10_Wasteland`。它没登记成手工场景，但别的会话在做草甸，重建可能冲掉他们的工作。改为第一章开始时（在花能被看到之前）把花挪到落差前 `unity.ch1.parasolRuntimeBefore` = 1.0 m 处，日志里有一行 `the big flower moved`。
+- **云里的交接**：`EnteredClouds` 默认走 `ToStream()`：加载溪流空间 → 草甸交还世界并隐藏 → `Chapter3River.BeginFromClouds()`。它把 Lulu 连同队列放到落水段上空 `fall.height_from_clouds`，交还输入，开始这一章。`Run` 开头照旧卸载草甸。旧的图书馆交接还在，开关是 `-ch1-to-library`（`TemporaryLanding` 补上了 HANDOFF 说的那两行）。
+- **`Fall()` 收到交接时**：沿用交接来的花和正在播的 `Glide_Loop`，什么都不重新开始；清掉第一章的镜头覆盖，接上下落镜头；速度在 `fall.from_clouds_blend` 秒内从第一章的速度过渡到 `fall.descent / fall.forward`；`fall.cloud_hold` 秒后云用 `fall.cloud_clear` 秒散开；不再把 `HintShown` 设成已出过（只有测试入口才设）。
+- **「Hold RMB · Listen」**：唯一的一次本来就在第一章，草甸里第一个声音（嗡鸣）走近时出现，按下后 `HintShown` 置为已出过。跳过图书馆不影响它。
+- **第一章一进场就掉穿地面**：`AlpineDirector.Start()` 里一个悬空的 else。从标题或第一章进来时，它刚 `Activate()` 完就立刻把草甸连同地面碰撞体隐藏掉了。`-explore` 走的是 `ChapterWake`，所以没出问题。改成 `else if (!ours)`。另外加了测试入口 `-chapter 1 -ch1-end`：直接站到路线尽头，从拔花那一拍开始。
+- 参数（`river_tune.json`）：`fall.height_from_clouds` 25、`fall.from_clouds_blend` 2.5、`fall.cloud_hold` 0.6、`fall.cloud_clear` 1.5。

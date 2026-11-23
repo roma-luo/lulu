@@ -39,10 +39,35 @@ namespace Lulu
         float fallHeight => FS("fall.height");
 
         /// <summary>Where he starts: over the drop point by fall.height, back along the stream so that he comes down on it.</summary>
-        Vector3 FallStart()
+        Vector3 FallStart() => FallStartAt(FS("fall.height"));
+        Vector3 FallStartAt(float h)
         {
-            float h = FS("fall.height"), t = h / Mathf.Max(FS("fall.descent"), 0.05f);
+            float t = h / Mathf.Max(FS("fall.descent"), 0.05f);
             return RiverCourse.DropPoint + Vector3.up * (RiverCourse.WaterTop - RiverCourse.WaterY + h) - Face * (t * FS("fall.forward"));
+        }
+
+        /// <summary>(§11.16) What chapter 1 handed over behind the clouds (the same Lulu, his glide flower, how fast, the clouds); null =
+        /// a test start (-river-fall) or the dock.</summary>
+        public static Chapter1Wasteland.DescentState FromClouds;
+
+        /// <summary>(§11.16, the game's way: the meadow straight to the stream) Called by chapter 1 while the clouds cover the screen:
+        /// he is put over the drop stretch at fall.height_from_clouds (the queue and the oranges with him), and the chapter begins with
+        /// the fall. The flower in his hand and Glide_Loop go on as they were; Fall() clears the clouds.</summary>
+        public void BeginFromClouds(Chapter1Wasteland.DescentState d)
+        {
+            FromClouds = d ?? new Chapter1Wasteland.DescentState();
+            Vector3 from = Lulu.transform.position;
+            Vector3 to = FallStartAt(FS("fall.height_from_clouds"));
+            Lulu.Attach(null, MoveMode.Locked);
+            Lulu.Place(to, Quaternion.LookRotation(Face));
+            Vector3 delta = to - from;
+            foreach (var c in Swarm.columns) for (int i = 0; i < c.pos.Count; i++) c.pos[i] += delta;
+            foreach (var o in Swarm.oranges) { o.pos += delta; o.target += delta; }
+            G.timeOfDay.SetGoal(0.32f, true);
+            // chapter 1 blocked everything for its leap (the library hand-over gave it back at the door): given back here
+            LuluInput.Blocked = false; Cal.allowSessions = true; G.soundBookAllowed = true;
+            Debug.Log($"[Lulu] river fall: from the clouds, put at {to} (was {from}, coming down at {FromClouds.velocity})");
+            Begin();
         }
 
         void PlayRiverAnim(string state, string fallback, float fade = 0.3f)
@@ -85,14 +110,23 @@ namespace Lulu
             return new Vector2(0f, 1f);
         }
 
+        IEnumerator ClearClouds(CloudVeil veil)
+        {
+            yield return new WaitForSeconds(FS("fall.cloud_hold"));
+            veil.Clear(FS("fall.cloud_clear"));
+            Debug.Log("[Lulu] river fall: the clouds part");
+        }
+
         Vector3 BoardPoint() => boat.transform.position + boat.transform.right * (0.65f + FS("fall.board_dist") * 0.6f) + Vector3.down * 1.0f;
 
         IEnumerator Fall()
         {
             FallActive = true;
             float top = RiverCourse.WaterTop;
-            // (test entry only) the one "Hold RMB · Listen" is not this beat's: counted as shown (the game itself never comes here yet)
-            CalibrationManager.HintShown = true;
+            var clouds = FromClouds;
+            // (test entry only) the one "Hold RMB · Listen" is not this beat's: counted as shown. In the game it has been shown in the
+            // meadow (the first sound) before he gets here
+            if (clouds == null) CalibrationManager.HintShown = true;
             int uwFrames = 0; float uwTime = 0f;
             firefliesGathered = false; gatherAt = -1f; swimming = false;
             HideOranges();                       // (§11.14) they come out of the flower
@@ -107,23 +141,48 @@ namespace Lulu
             // ---- S01: hanging under the flower, drifting down into the gap
             Lulu.Attach(null, MoveMode.Locked);
             Body.pose = HandPose.Down; Body.crouch = 0f; Body.sitting = false;
-            var flower = GlideFlower.Attach(Body.root != null ? Body.root : Lulu.transform, Lulu.GetComponentInChildren<Animator>());
-            PlayRiverAnim(AnimHooks.Drift, "Stand");
-            if (flower != null) flower.Play(AnimHooks.Drift, 0.3f);
             Quaternion face = Quaternion.LookRotation(Face);
-            Vector3 p = FallStart();
-            Lulu.Place(p, face);
+            GlideFlower flower;
+            Vector3 p;
+            if (clouds != null && clouds.flower != null)
+            {
+                // the same flower, Glide_Loop still playing: nothing is started again
+                flower = clouds.flower;
+                p = Lulu.transform.position;
+            }
+            else
+            {
+                flower = GlideFlower.Attach(Body.root != null ? Body.root : Lulu.transform, Lulu.GetComponentInChildren<Animator>());
+                PlayRiverAnim(AnimHooks.Drift, "Stand");
+                if (flower != null) flower.Play(AnimHooks.Drift, 0.3f);
+                p = clouds != null ? Lulu.transform.position : FallStart();
+                Lulu.Place(p, face);
+            }
+            if (clouds != null) Cam.ClearOverride(0f);            // (chapter 1's descent camera; the clouds still cover the screen)
             Cam.SetProfile(new CamProfile { distance = FS("fall.cam_dist"), shoulder = 0f, pivotHeight = 1.2f, pitch = FS("fall.cam_pitch"), fov = 50f, minPitch = -60f, maxPitch = 75f }, 0f);
             Cam.SnapBehind();
             float descent = FS("fall.descent"), fwd = FS("fall.forward");
+            Vector3 vWant = face * Vector3.forward * fwd + Vector3.down * descent;
+            Vector3 v0 = clouds != null && clouds.velocity.sqrMagnitude > 0.0001f ? clouds.velocity : vWant;
+            float blend = Mathf.Max(FS("fall.from_clouds_blend"), 0.01f);
+            // the clouds part (chapter 1's veil, kept in the Boot)
+            float clearAt = -1f; bool outShot = false;
+            if (clouds != null && clouds.veil != null) StartCoroutine(ClearClouds(clouds.veil));
             bool shot = false;
             for (float t = 0f; p.y > top; t += Time.deltaTime)
             {
-                p += (face * Vector3.forward * fwd + Vector3.down * descent) * Time.deltaTime;
+                Vector3 v = clouds != null ? Vector3.Lerp(v0, vWant, Mathf.SmoothStep(0f, 1f, t / blend)) : vWant;
+                p += v * Time.deltaTime;
                 Lulu.Place(new Vector3(p.x, Mathf.Max(p.y, top), p.z), face);
-                if (!shot && t > 1.5f) { shot = true; Beat("fall"); }
+                if (clouds != null && clouds.veil != null)
+                {
+                    if (clearAt < 0f && clouds.veil.Amount < 0.999f) clearAt = Time.time;
+                    if (!outShot && clouds.veil.Amount < 0.35f) { outShot = true; BeatShotOnly("out_of_clouds"); }
+                }
+                if (!shot && t > 1.5f + (clouds != null ? FS("fall.cloud_hold") + FS("fall.cloud_clear") : 0f)) { shot = true; Beat("fall"); }
                 yield return null;
             }
+            if (clouds != null) Debug.Log($"[Lulu] river fall: out of the clouds to the water {(clearAt > 0f ? Time.time - clearAt : -1f):0.0} s (game time)");
 
             // ---- S02: feet in; he lets go; the flower stays on the water
             Beat("enter");
@@ -251,6 +310,7 @@ namespace Lulu
                 yield return null;
             }
             if (waterCol != null) waterCol.enabled = true;
+            FromClouds = null;
             FallLightsOff();
             OrangesRoundHim();                   // (I05) round him, into the boat with him
             swimming = false;

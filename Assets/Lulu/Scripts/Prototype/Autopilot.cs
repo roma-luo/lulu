@@ -123,7 +123,7 @@ namespace Lulu
             return tab;
         }
         int frames; float ftSum, ftMax;
-        int segFrames; float segSum;
+        int segFrames; float segSum; float nextPosLog;
         bool freezing;                  // time stopped while one frame is shot with each test sky (Shot, -canopy-sky ABC)
         string compareMode;             // -autopilot-compare refl | reflsoft | grain | perf | grainmotion | dark (see Shot)
 
@@ -134,6 +134,13 @@ namespace Lulu
             // frame time per chapter (the budget: steady at the river and the summit, where fireflies peak)
             float ft = Time.unscaledDeltaTime;
             frames++; ftSum += ft; if (ft > ftMax && frames > 30) ftMax = ft;
+            // (§11.16, measuring) chapter 1: every 2 s of real time where Lulu is and whether he stands on anything
+            if (G.chapter == Chapter.Wasteland && Time.unscaledTime > nextPosLog)
+            {
+                nextPosLog = Time.unscaledTime + 2f;
+                var cc = G.lulu.GetComponent<CharacterController>();
+                Log($"where: {G.lulu.transform.position} mode {G.lulu.mode} grounded {(cc != null && cc.isGrounded)} ({phase})");
+            }
             // (§11.14, measuring) the river in stretches: every 5 s of real time, the frame rate and where Lulu is
             if (G.chapter == Chapter.River)
             {
@@ -523,6 +530,7 @@ namespace Lulu
                 float inBeat = Time.time - tipSince;
                 if (beat == "approach" && inBeat > 1.5f) Ch1Beat("ch1_approach");
                 if (beat == "grab" && inBeat > 0.45f) Ch1Beat("ch1_grab");
+                if (beat == "jump" && inBeat > 3.0f) Ch1Beat("ch1_jump");           // (§11.16) in the air, the flower open
                 if (beat == "descend" && inBeat > 0.5f) Ch1Beat("ch1_leave");
                 if (beat == "descend" && inBeat > 7f) Ch1Beat("ch1_midair");
                 if (c1.Veil != null && c1.Veil.Amount > 0.6f) Ch1Beat("ch1_clouds");

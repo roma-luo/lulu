@@ -203,6 +203,7 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
   - **第一章 `-chapter 1` 的自动通关现在一进场就穿过地面掉下去**（`run_20261122_alpine_loco1`）；把这次的改动撤掉跑也一样（`run_20261122_alpine_base`），所以和这一趟无关，是第一章当前场景或进场点的问题，归会话 B，我没动。
   - 溪流：不带开关和带 `-river-fall` 的通关都干净；不带开关那次帧率 98（上一趟 138），没查，帧率在这台机器上波动很大。
 - 2026-11-22 给同事的交接：`Docs/art/HANDOFF_ANIMATION_WATER.md`（落水段要的四段动画 `Water_Enter / Water_Hang / Water_Swim / Boat_Climb`，前两个包接进去后的情况，v2 / v3 模型的问题）。第一章结尾和溪流还没有接上：`Chapter1Wasteland.Leap` 仍是旧的走两步加脚本下降，落水段只在 `-river-fall` 下跑，`OnEnteredClouds` 溪流这边没有订阅。
+- 2026-11-22 **第一章结尾接上溪流了**（Roma 让做的；`Docs/RIVER_PORT_PLAN.md` §11.16，DECISIONS_LOG 76）：拔花 → `Glide_Jump` → `Glide_Loop` → 云盖满 → 溪流落水段上空 10 米出云 → `Fall()` → 上船 → 河。正式顺序 草甸 → 溪流，图书馆不再加载（代码留着，`-ch1-to-library`、`-chapter 2`）。测试入口 `-chapter 1 -ch1-end`（从拔花那一拍开始）。第一章进场掉穿地面已修（`AlpineDirector.Start()` 的 else）。检查：编译、测试 18/18、出包、`run_20261122_join2`（第一章从头到河）、`join_full1`（五章 22.86 分钟，route complete）、`join3`（出云 10 米）。没验证：真人操作；码头往回看图书馆那一侧是空的没看过；入水后手里的花在荷叶影子里发黑。水里四个动作仍是占位，等同事（`Docs/art/HANDOFF_ANIMATION_WATER.md`）。
 - 报的预算（会话 D）：出图 ≤ 4 美元，Tripo ≤ 120 点。
 - 他回了以后的顺序：出一轮 8 张 1K 概念图（出云俯看、水下仰看、花沉、船底）→ Blender 定三张画面 → Unity（落水潭的河道、水下的渲染、游泳、演出、接第一章）。**进 Unity 和出包之前先问 Roma 排队。**
 

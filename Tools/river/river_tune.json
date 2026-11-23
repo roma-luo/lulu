@@ -152,6 +152,8 @@
   "fall.flower_petal_len": 0.35, "fall.flower_through": 0.45,
   "fire.size": 1.8, "fire.halo": 4, "fire.halo_k": 0.22, "fire.glow_colour": [1.0, 0.62, 0.26], "fire.glow_k": 1.1, "fire.glow_r": 0.55,
   "fire.plank_w": 0.13, "fire.seam_dark": 0.7, "fire.heart_glow_r": 0.16,
+  // (11th pass) coming from chapter 1 through the clouds
+  "fall.height_from_clouds": 10, "fall.from_clouds_blend": 2.5, "fall.cloud_hold": 0.6, "fall.cloud_clear": 3.0,
   "river.dog": 0,
   "fish.deep_dark": 0.65,            // a fish's brightness at full depth
   "fish.see": 1, "fish.see_depth": 1.8, "fish.see_blur": 4,   // a fish shows through the water by its own curve (apart from the shallows)
