@@ -75,7 +75,9 @@ EXPOSURE = 0.0              # stops (the view transform is Standard, no look)
 
 # ---- sky (world; camera rays see these colours as they are)
 SKY_TOP = (0.042, 0.060, 0.305)       # straight up
-SKY_HORIZON = (0.090, 0.115, 0.420)   # at the horizon ("upper dark, lower a touch lighter")
+SKY_HORIZON = (0.044, 0.062, 0.310)   # at the horizon ("upper dark, lower a touch lighter"). (0.090, 0.115, 0.420)
+                                      #   was tried for the painted fog; with the volume clouds the approved darker one
+                                      #   is back: the moonlit cloud tops stand out more against it
 SKY_LEFT = (0.026, 0.024, 0.200)      # what the left side goes towards (darker, more violet)
 SKY_LEFT_AMOUNT = 0.85                # 0 = no left darkening, 1 = all the way to SKY_LEFT at the left edge
 SKY_GLOW = (0.090, 0.110, 0.200)      # added low in the sky under the moon (the right side's paler horizon)
@@ -273,17 +275,90 @@ MESH_GROW = 0.06            # beyond that, the cell grows by this many m per m
 MESH_MAX = 30.0             # m, the biggest cell
 MESH_EXTENT = 2600.0        # m from the route's middle to the edge of the ground (the edge melts into the sky: FOG)
 # air: far ground fades into the sky's own colour in that direction (so there is no edge and the dunes go back in layers)
-FOG_START = 4.0          # m from the camera before any fading
-FOG_DIST = 55.0        # m, the fading's reach (63% faded at FOG_START + this)
-FOG_BRIGHT = 2.3           # the colour it fades to as a multiple of the sky's (>1 = paler far dunes, a luminous haze)
+#   Since the volumetric clouds (CLOUD_*) this is only a light far air: near and middle ground stay clear.
+FOG_START = 300.0          # m from the camera before any fading
+FOG_DIST = 1100.0        # m, the fading's reach (63% faded at FOG_START + this)
+FOG_BRIGHT = 1.15          # the colour it fades to as a multiple of the sky's (>1 = paler far dunes, a luminous haze)
 # the haze lies low (Roma 11-22, the desert reference: dunes' feet melt, their crests stand clear, layer behind layer)
-WATER_FOG = 0.2             # 0..1, how much of the haze lies over the water (0 = the water stays clear and black far off;
+WATER_FOG = 0.0             # 0..1, how much of the haze lies over the water (0 = the water stays clear and black far off;
                             #   0.5 washed the whole lake out seen from the crest)
-FOG_BANKS = 0.7             # 0..1, how patchy the haze is: banks of it lying here and there (0 = even)
+FOG_BANKS = 0.0             # 0..1, how patchy the haze is: banks of it lying here and there (0 = even)
 FOG_BANK_SIZE = 70.0        # m, the size of those banks
-FOG_LOW = 0.85            # 0..1, how much of the haze keeps to low ground (0 = the same at every height)
+FOG_LOW = 0.5             # 0..1, how much of the haze keeps to low ground (0 = the same at every height)
 FOG_BASE = 2.0              # m above the water: at and below this height the haze is at full strength
-FOG_HEIGHT = 9.0         # m: the haze thins to 37% this far above FOG_BASE (smaller = a thinner layer hugging the ground)
+FOG_HEIGHT = 40.0        # m: the haze thins to 37% this far above FOG_BASE (smaller = a thinner layer hugging the ground)
+
+# ---- CLOUDS (2026-11-22, Roma: "the fog in the reference has volume, you can see its shape"). Real volumes in Cycles:
+#      one box over the whole desert; the density is a HEIGHT FIELD per band: at each (x, y) a band has a top height made
+#      of round domes (Voronoi cells, two sizes = scalloped tops heaped on each other) and is full below it (soft over
+#      *_SOFT m), so it has a flat-ish base lying on the ground and round billowing tops; the moon lights the tops and
+#      the moon side, the rest stays deep blue. Distances "from the route" are from the walked line (cameras are on it).
+#      Bands: LOW = banks lying in the valleys among the far dunes (crests come out of them); SHORE = a low band lying
+#      on the far shore of the lake; HEAP = big heaped clouds rising behind the far dunes into the low sky; STREAK =
+#      thin stretched bands high up. Each band has its own density; CLOUD_AMOUNT scales them all.
+CLOUD_AMOUNT = 1.0          # 0..1 master: 0 = no clouds at all (not built); scales every band's density and height
+CLOUD_LIT = (0.55, 0.65, 1.0)     # scatter colour (as on screen): how the moonlit side looks (times the moonlight's blue)
+CLOUD_GLOW = (0.030, 0.045, 0.20) # own glow colour (as on screen) per unit density: keeps the shade sides deep blue
+CLOUD_GLOW_K = 0.8          # its strength
+CLOUD_DARK = 0.45            # 0..1 absorption besides scattering (more = darker undersides and cores, less milky)
+CLOUD_ANISO = 0.7         # forward scattering 0..0.9: clouds near the moon get a bright rim (silver lining)
+CLOUD_INNER = 0.35          # 0..1, lumpy density inside a cloud (0 = even)
+CLOUD_INNER_SIZE = 45.0     # m, size of those lumps
+CLOUD_WARP = 0.5            # how much the dome cells are bent out of their grid (in cells)
+CLOUD_WARP_SIZE = 600.0     # m, size of that bending
+CLOUD_CLEAR = 80.0          # m from the route: no cloud at all nearer than this (every band)
+CLOUD_PUFF = 0.6            # 0..1, how much the clouds' sides bulge in round lumps (0 = straight columns under the domes)
+# LOW: valley banks among the far dunes
+LOW_DENS = 0.05            # density per m (0 = band off)
+LOW_DIST = (140.0, 420.0)   # m from the route: grows in from the first, full from the second
+LOW_LAKE_GAP = 150.0        # m beyond the water's edge before they start (keeps them off the lake's own slopes)
+LOW_THICK = 24.0            # m above the smoothed ground: the banks' top (dune crests higher than this stand out)
+LOW_LUMP = 70.0             # m, size of their round tops
+LOW_LUMP_H = 0.45           # share of LOW_THICK the round tops add and take away
+LOW_PATCH = 420.0           # m, size of the patches the banks come in
+LOW_GAP = 0.42              # 0..1 noise level: more = fewer patches, wider clear gaps between them
+LOW_SOFT = 6.0              # m, the softness of their top surface
+# SHORE: the low band on the far shore (it shows in the water)
+SHORE_DENS = 0.1           # density per m (0 = off)
+SHORE_Z = 20.0             # m above the water: its top
+SHORE_LUMP = 45.0           # m, size of its round tops
+SHORE_LUMP_H = 0.5          # share of SHORE_Z the round tops add and take away
+SHORE_IN = 45.0             # m out over the water from the far edge
+SHORE_OUT = 140.0           # m up the far beach (the rim's dunes rise out of it)
+SHORE_SPAN = (-0.15, 0.35)  # far-side measure (1 = straight across from the route, 0 = to the side): fades in over this
+SHORE_SOFT = 4.0            # m, its top's softness
+SHORE_PATCH = 260.0         # m, size of the pieces it breaks into
+SHORE_GAP = 0.34           # 0..1 noise level: more = more breaks in the band (0 = one unbroken band)
+# HEAP: the big heaped clouds in the low sky
+HEAP_DENS = 0.022           # density per m (0 = off)
+HEAP_DIST = (350.0, 1300.0) # m from the route: they grow from nothing at the first to full height at the second
+HEAP_H = 170.0              # m, height of the broad mound they stand on, above the smoothed ground (the round heaps
+                            #   on it add about HEAP_ROUND x 0.62 x HEAP_SIZE more): how high in the sky they reach
+HEAP_SIZE = 650.0           # m, size of the big round heaps (the small ones on them are 0.38 x this)
+HEAP_ROUND = 0.6            # each heap's height as a share of its radius (1 = half balls, less = flatter domes)
+HEAP_SMALL = 0.40           # weight of the small heaps against the big ones (more = more scalloped)
+HEAP_CLUSTER = 1100.0       # m, size of the groups they stand in
+HEAP_GAP = 0.415          # 0..1 noise level: more = fewer groups, more clear sky between
+HEAP_SINK = 25.0            # m, their base sits this far under the smoothed ground (no film of cloud in the gaps)
+HEAP_SOFT = 30.0            # m, softness of their surface
+# STREAK: thin stretched bands
+STREAK_DENS = 0.03        # density per m (0 = off)
+STREAK_Z = 200.0            # m, their height
+STREAK_T = 25.0             # m, their half thickness
+STREAK_LEN = 1400.0         # m, length of the noise along x (across most views: horizontal streaks)
+STREAK_W = 90.0             # m, across
+STREAK_CUT = 0.52           # 0..1: more = fewer, thinner streaks
+STREAK_DIST = 900.0         # m from the route before they start
+STREAK_PATCH = 900.0        # m, size of the patches they come in (so they do not run across the whole sky)
+STREAK_GAP = 0.40            # 0..1 noise level: more = fewer patches
+# volume rendering
+CLOUD_TOP = 700.0           # m, the box's top
+CLOUD_MAP_RES = 768         # px, the ground-height / route-distance map the clouds read (over the whole ground)
+CLOUD_GROUND_BLUR = 120.0   # m, how smoothed the ground under the LOW banks and HEAPs is
+CLOUD_BIASED = True         # Cycles volume: True = ray marching (faster), False = unbiased null scattering
+CLOUD_STEP_RATE = 1.0       # ray-march step rate (bigger = faster, coarser)
+CLOUD_MAX_STEPS = 512
+CLOUD_BOUNCES = 0           # volume bounces (0 = single scattering)
 
 # ---- camera positions on the route (TERRAIN_MODE "desert"): every shot stands on the route CAM_ABOVE m over the
 #      ground, looking along it. (s m from the start, < 0 = m back from the route's end, i.e. FROM THE WATER'S EDGE;
@@ -734,6 +809,7 @@ def ground_point(x, y):
 
 
 ATTRS = ("pathd", "pathu", "pathw", "shore", "trough", "isle", "isle_top")
+GROUND_GRID = []
 
 
 def grid_axis(lo, hi, zones):
@@ -779,6 +855,7 @@ def build_ground():
     verts, faces = [], []
     vals = {k: [] for k in ATTRS}
     xs, rows_xy = ground_grid()
+    GROUND_GRID[:] = [xs, [y for y, _ in rows_xy]]      # (the clouds' map reads the heights back on this grid)
     rows, cols = len(rows_xy) - 1, len(rows_xy[0][1]) - 1
     print(f"[night_lake] ground grid {cols + 1} x {rows + 1} = {(cols + 1) * (rows + 1)} vertices")
     for y, row in rows_xy:
@@ -855,6 +932,222 @@ def build_lamp():
     for vis in ("visible_camera", "visible_glossy"):
         if hasattr(lo, vis):
             setattr(lo, vis, False)
+
+
+# ================================================================ clouds
+def cloud_map(ground_ob):
+    """A float image over the whole ground the cloud shader reads: R = ground height, G = ground height smoothed over
+    CLOUD_GROUND_BLUR, B = distance from the route (m). Returns (image, x0, y0, width). Kept in memory; packed into the
+    .blend when it is saved (nothing written to disk)."""
+    import numpy as np
+    xs, ys = (np.asarray(a, dtype=np.float64) for a in GROUND_GRID)
+    me = ground_ob.data
+    co = np.empty(len(me.vertices) * 3, dtype=np.float32)
+    me.vertices.foreach_get("co", co)
+    z = co[2::3].astype(np.float64).reshape(len(ys), len(xs))
+    N = int(CLOUD_MAP_RES)
+    x0, y0 = float(xs[0]), float(ys[0])
+    w = float(max(xs[-1] - xs[0], ys[-1] - ys[0]))
+    gx = x0 + (np.arange(N) + 0.5) * w / N
+    gy = y0 + (np.arange(N) + 0.5) * w / N
+    zx = np.stack([np.interp(gx, xs, z[i]) for i in range(len(ys))])          # rows on the ground's ys, columns on gx
+    zz = np.stack([np.interp(gy, ys, zx[:, j]) for j in range(N)], axis=1)     # (N, N): [row y, col x]
+    # smoothed ground: two box blurs (separable, edge-clamped)
+    r = max(1, int(round(CLOUD_GROUND_BLUR / (w / N))))
+
+    def box(a, axis):
+        pad = [(0, 0), (0, 0)]
+        pad[axis] = (r + 1, r)
+        c = np.cumsum(np.pad(a, pad, mode="edge"), axis=axis)
+        if axis == 0:
+            return (c[2 * r + 1:, :] - c[:-2 * r - 1, :]) / (2 * r + 1)
+        return (c[:, 2 * r + 1:] - c[:, :-2 * r - 1]) / (2 * r + 1)
+    zb = zz
+    for _ in range(2):
+        zb = box(box(zb, 0), 1)
+    # distance from the route (sampled every ~3 m)
+    rt = [tuple(q) for q in DESERT.route]
+    pts = np.asarray(rt[::3] + [rt[-1]], dtype=np.float64)
+    rd = np.empty((N, N))
+    X = gx[None, :]
+    for i in range(N):
+        d2 = (X - pts[:, 0:1]) ** 2 + (gy[i] - pts[:, 1:2]) ** 2
+        rd[i] = np.sqrt(d2.min(axis=0))
+    img = bpy.data.images.new("cloud_map", N, N, alpha=True, float_buffer=True)
+    img.colorspace_settings.name = "Non-Color"
+    px = np.ones((N, N, 4), dtype=np.float32)
+    px[..., 0], px[..., 1], px[..., 2] = zz, zb, rd
+    img.pixels.foreach_set(px.ravel())
+    img.update()
+    try:
+        img.file_format = "OPEN_EXR"
+        img.pack()
+    except Exception as e:
+        print("[night_lake] cloud map not packed (the .blend will not have it):", e)
+    print(f"[night_lake] cloud map {N} px over {w:.0f} m (blur {r} px), ground {zz.min():.1f}..{zz.max():.1f} m")
+    return img, x0, y0, w
+
+
+def cloud_material(img, x0, y0, w):
+    m, n = new_material("clouds")
+    out = n.new("ShaderNodeOutputMaterial")
+    geo = n.new("ShaderNodeNewGeometry")
+    pos = geo.outputs["Position"]
+    p = n.sep(pos)
+    px, py, pz = p["X"], p["Y"], p["Z"]
+    uv = n.new("ShaderNodeCombineXYZ")
+    n.link(n.math("DIVIDE", n.math("SUBTRACT", px, x0), w), uv.inputs[0])
+    n.link(n.math("DIVIDE", n.math("SUBTRACT", py, y0), w), uv.inputs[1])
+    tex = n.new("ShaderNodeTexImage", image=img, interpolation="Linear", extension="EXTEND")
+    n.link(uv.outputs[0], tex.inputs["Vector"])
+    sc = n.new("ShaderNodeSeparateColor")
+    n.link(tex.outputs["Color"], sc.inputs[0])
+    gb, rd = sc.outputs[1], sc.outputs[2]
+    amt = max(0.0, min(1.0, CLOUD_AMOUNT))
+    # bent horizontal position for the dome cells (so they do not sit on a visible grid)
+    xy = n.new("ShaderNodeCombineXYZ")
+    n.link(px, xy.inputs[0])
+    n.link(py, xy.inputs[1])
+    xy = xy.outputs[0]
+    wn = n.new("ShaderNodeTexNoise")
+    wn.inputs["Scale"].default_value = 1.0 / CLOUD_WARP_SIZE
+    wn.inputs["Detail"].default_value = 1.0
+    n.link(xy, wn.inputs["Vector"])
+    wv = n.new("ShaderNodeVectorMath", operation="SUBTRACT")
+    n.link(wn.outputs["Color"], wv.inputs[0])
+    wv.inputs[1].default_value = (0.5, 0.5, 0.5)
+
+    def domes(size, seed):
+        """0..1 round domes on Voronoi cells of `size` m: 1 at a cell's point, 0 well out from it."""
+        off = n.new("ShaderNodeVectorMath", operation="MULTIPLY_ADD")
+        n.link(wv.outputs[0], off.inputs[0])
+        off.inputs[1].default_value = (CLOUD_WARP * size,) * 3
+        n.link(xy, off.inputs[2])
+        sh = n.new("ShaderNodeVectorMath", operation="ADD")
+        n.link(off.outputs[0], sh.inputs[0])
+        sh.inputs[1].default_value = (seed * 137.0, seed * 71.0, 0.0)
+        vo = n.new("ShaderNodeTexVoronoi", feature="F1", voronoi_dimensions="2D")
+        vo.inputs["Scale"].default_value = 1.0 / size
+        vo.inputs["Randomness"].default_value = 0.85
+        n.link(sh.outputs[0], vo.inputs["Vector"])
+        d = n.math("DIVIDE", vo.outputs["Distance"], 0.62)
+        return n.math("SQRT", n.math("MAXIMUM", n.math("SUBTRACT", 1.0, n.math("MULTIPLY", d, d)), 0.0))
+
+    def cover(top, soft, puff_size=0.0, puff_amp=0.0):
+        """0..1: under the band's top (soft over `soft` m). puff: the top surface pushed in and out in 3D by a noise of
+        `puff_size` m and +-`puff_amp` m, so the sides bulge in round lumps instead of falling as straight columns."""
+        d = n.math("SUBTRACT", top, pz)
+        if puff_amp > 0 and puff_size > 0:
+            pn = n.noise(pos, 1.0 / puff_size, 2.0)
+            d = n.math("ADD", d, n.math("MULTIPLY", n.math("SUBTRACT", pn, 0.5), 2.0 * puff_amp))
+        return n.ramp(d, 0.0, max(soft, 0.01))
+
+    clear = n.ramp(rd, CLOUD_CLEAR, CLOUD_CLEAR + 30.0)
+    dens = None
+
+    def band_max(a, b):
+        return b if a is None else n.math("MAXIMUM", a, b)
+    # the lake: m beyond its edge (+ on land), and how far round to the far side (1 straight across from the route)
+    lx, ly = DESERT.lx, DESERT.ly
+    sx, sy = DESERT.shore_pt
+    fx, fy = lx - sx, ly - sy
+    fl = math.hypot(fx, fy)
+    fx, fy = fx / fl, fy / fl
+    dxl, dyl = n.math("SUBTRACT", px, lx), n.math("SUBTRACT", py, ly)
+    rl = n.math("MAXIMUM", n.math("SQRT", n.math("ADD", n.math("MULTIPLY", dxl, dxl), n.math("MULTIPLY", dyl, dyl))), 1.0)
+    ld = n.math("SUBTRACT", rl, LAKE_R)
+    far = n.math("DIVIDE", n.math("ADD", n.math("MULTIPLY", dxl, fx), n.math("MULTIPLY", dyl, fy)), rl)
+    if LOW_DENS > 0:
+        env = n.math("MULTIPLY", n.ramp(rd, LOW_DIST[0], LOW_DIST[1]), n.ramp(ld, LOW_LAKE_GAP, LOW_LAKE_GAP + 60.0))
+        env = n.math("MULTIPLY", env, n.ramp(n.noise(xy, 1.0 / LOW_PATCH, 1.0), LOW_GAP, LOW_GAP + 0.14))
+        lump = n.math("ADD", 1.0 - LOW_LUMP_H, n.math("MULTIPLY", domes(LOW_LUMP, 1.0), 2.0 * LOW_LUMP_H))
+        top = n.math("ADD", gb, n.math("SUBTRACT", n.math("MULTIPLY", n.math("MULTIPLY", env, lump), LOW_THICK * amt), 2.0))
+        cv = cover(top, LOW_SOFT, LOW_LUMP * 0.4, CLOUD_PUFF * LOW_THICK * 0.5)
+        dens = band_max(dens, n.math("MULTIPLY", n.math("MULTIPLY", cv, n.math("CEIL", env)), LOW_DENS))
+    if SHORE_DENS > 0:
+        env = n.math("MULTIPLY", n.ramp(far, SHORE_SPAN[0], SHORE_SPAN[1]),
+                     n.math("MULTIPLY", n.ramp(ld, -SHORE_IN, -SHORE_IN + 25.0), n.ramp(ld, SHORE_OUT, SHORE_OUT - 50.0)))
+        if SHORE_GAP > 0:
+            env = n.math("MULTIPLY", env, n.ramp(n.noise(xy, 1.0 / SHORE_PATCH, 1.0), SHORE_GAP, SHORE_GAP + 0.16))
+        lump = n.math("ADD", 1.0 - SHORE_LUMP_H, n.math("MULTIPLY", domes(SHORE_LUMP, 2.0), 2.0 * SHORE_LUMP_H))
+        top = n.math("SUBTRACT", n.math("MULTIPLY", n.math("MULTIPLY", env, lump), SHORE_Z * amt), 0.5)
+        cv = cover(top, SHORE_SOFT, SHORE_LUMP * 0.4, CLOUD_PUFF * SHORE_Z * 0.5)
+        dens = band_max(dens, n.math("MULTIPLY", cv, SHORE_DENS))
+    if HEAP_DENS > 0:
+        env = n.math("MULTIPLY", n.ramp(rd, HEAP_DIST[0], HEAP_DIST[1]),
+                     n.ramp(n.noise(xy, 1.0 / HEAP_CLUSTER, 1.0), HEAP_GAP, HEAP_GAP + 0.18))
+        # a broad mound (HEAP_H x env) with round heaps on it: each dome rises HEAP_ROUND x its own radius (0.62 x
+        # its cell), so the heaps are about as tall as they are wide and never spires
+        r1, r2 = 0.62 * HEAP_SIZE * HEAP_ROUND, 0.62 * HEAP_SIZE * 0.38 * HEAP_ROUND
+        bumps = n.math("ADD", n.math("MULTIPLY", domes(HEAP_SIZE, 3.0), r1 * (1.0 - HEAP_SMALL)),
+                       n.math("MULTIPLY", domes(HEAP_SIZE * 0.38, 4.0), r2 * (1.0 + HEAP_SMALL)))
+        shape = n.math("ADD", HEAP_H, bumps)
+        top = n.math("ADD", n.math("SUBTRACT", gb, HEAP_SINK), n.math("MULTIPLY", n.math("MULTIPLY", env, shape), amt))
+        cv = cover(top, HEAP_SOFT, HEAP_SIZE * 0.2, CLOUD_PUFF * HEAP_SIZE * 0.12)
+        dens = band_max(dens, n.math("MULTIPLY", cv, HEAP_DENS))
+    if STREAK_DENS > 0:
+        mp = n.new("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = (1.0 / STREAK_LEN, 1.0 / STREAK_W, 1.0 / STREAK_W)
+        n.link(pos, mp.inputs["Vector"])
+        sn = n.new("ShaderNodeTexNoise")
+        sn.inputs["Scale"].default_value = 1.0
+        sn.inputs["Detail"].default_value = 2.0
+        n.link(mp.outputs["Vector"], sn.inputs["Vector"])
+        st = n.ramp(sn.outputs["Fac"], STREAK_CUT, STREAK_CUT + 0.12)
+        dz = n.math("DIVIDE", n.math("SUBTRACT", pz, STREAK_Z), STREAK_T)
+        slab = n.math("EXPONENT", n.math("MULTIPLY", n.math("MULTIPLY", dz, dz), -1.0))
+        st = n.math("MULTIPLY", n.math("MULTIPLY", st, slab), n.ramp(rd, STREAK_DIST, STREAK_DIST + 300.0))
+        st = n.math("MULTIPLY", st, n.ramp(n.noise(xy, 1.0 / STREAK_PATCH, 1.0), STREAK_GAP, STREAK_GAP + 0.15))
+        dens = band_max(dens, n.math("MULTIPLY", st, STREAK_DENS))
+    if dens is None:
+        return None
+    inner = n.ramp(n.noise(pos, 1.0 / CLOUD_INNER_SIZE, 2.0), 0.3, 0.7, 1.0 - CLOUD_INNER, 1.0 + CLOUD_INNER)
+    dens = n.math("MULTIPLY", n.math("MULTIPLY", dens, inner), n.math("MULTIPLY", clear, amt))
+    vs = n.new("ShaderNodeVolumePrincipled")
+    vs.inputs["Color"].default_value = S(CLOUD_LIT)
+    vs.inputs["Absorption Color"].default_value = (0.0, 0.0, 0.0, 1.0)
+    vs.inputs["Anisotropy"].default_value = CLOUD_ANISO
+    vs.inputs["Emission Strength"].default_value = 0.0
+    n.link(n.math("MULTIPLY", dens, 1.0), vs.inputs["Density"])
+    sh = vs.outputs[0]
+    if CLOUD_DARK > 0:
+        ab = n.new("ShaderNodeVolumeAbsorption")
+        ab.inputs["Color"].default_value = (0.0, 0.0, 0.0, 1.0)
+        n.link(n.math("MULTIPLY", dens, CLOUD_DARK), ab.inputs["Density"])
+        a1 = n.new("ShaderNodeAddShader")
+        n.t.links.new(sh, a1.inputs[0])
+        n.t.links.new(ab.outputs[0], a1.inputs[1])
+        sh = a1.outputs[0]
+    if CLOUD_GLOW_K > 0:
+        a2 = n.new("ShaderNodeAddShader")
+        n.t.links.new(sh, a2.inputs[0])
+        n.t.links.new(n.emit(S(CLOUD_GLOW), n.math("MULTIPLY", dens, CLOUD_GLOW_K)), a2.inputs[1])
+        sh = a2.outputs[0]
+    n.t.links.new(sh, out.inputs["Volume"])
+    return m
+
+
+def build_clouds(ground_ob):
+    if not DESERT or CLOUD_AMOUNT <= 0:
+        return None
+    t = time.time()
+    img, x0, y0, w = cloud_map(ground_ob)
+    mat = cloud_material(img, x0, y0, w)
+    if mat is None:
+        return None
+    me = bpy.data.meshes.new("clouds")
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co.x = x0 + (v.co.x + 0.5) * w
+        v.co.y = y0 + (v.co.y + 0.5) * w
+        v.co.z = -6.0 + (v.co.z + 0.5) * (CLOUD_TOP + 6.0)
+    bm.to_mesh(me)
+    bm.free()
+    ob = link(bpy.data.objects.new("clouds", me))
+    me.materials.append(mat)
+    print(f"[night_lake] clouds built in {time.time() - t:.1f} s")
+    return ob
 
 
 # ================================================================ materials
@@ -1358,6 +1651,12 @@ def render_settings():
     c.caustics_reflective = False
     c.caustics_refractive = False
     c.sample_clamp_indirect = 4.0
+    for nm, v in (("volume_bounces", CLOUD_BOUNCES), ("volume_biased", CLOUD_BIASED),
+                  ("volume_step_rate", CLOUD_STEP_RATE), ("volume_max_steps", CLOUD_MAX_STEPS)):
+        try:
+            setattr(c, nm, v)
+        except Exception as e:
+            print(f"[night_lake] cycles {nm} not set ({e})")
     c.filter_width = 1.2
     sc.view_settings.view_transform = "Standard"
     sc.view_settings.look = "None"
@@ -1431,8 +1730,9 @@ render_settings()
 world()
 moonlight()
 camera()
-build_ground()
+GROUND_OB = build_ground()
 build_water()
+build_clouds(GROUND_OB)
 if BUILD_LAMP:
     build_lamp()
 print(f"[night_lake] scene built in {time.time() - T0:.1f} s")
