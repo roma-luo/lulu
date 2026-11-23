@@ -28,6 +28,8 @@ namespace Lulu
         public float luluWalkSpeed = 1.2f;
         [Tooltip("Ground speed (m/s at 1.1 m tall) at which Lulu's run clip plays at rate 1; 0 = no run clip, the walk speeds up")]
         public float luluRunSpeed;
+        [Tooltip("(Docs/art/LOCOMOTION.md) metres the model is let down at the walk / run speed so the soles' lowest point is on the ground (measured by LuluLocoCheck)")]
+        public float luluWalkDrop, luluRunDrop;
 
         static ArtSlots cached;
         static bool looked;
@@ -161,7 +163,7 @@ namespace Lulu
         public void SetLift(float lift)
         {
             var p = transform.localPosition;
-            p.y = restY + lift;
+            p.y = restY + lift - moveDrop;
             transform.localPosition = p;
         }
 
@@ -201,9 +203,18 @@ namespace Lulu
         /// <summary>The speeds at which the walk and run clips play at rate 1 (ArtSlots); the rate follows the real speed so the feet don't slide.</summary>
         public float walkClipSpeed = 1.2f, runClipSpeed;
 
+        /// <summary>(Docs/art/LOCOMOTION.md) How far the model is let down while it walks / runs (m). The v3 walk and run, played on
+        /// char_lulu_v03 through Humanoid, keep the soles 1.6–3.2 cm (walk) and at least 2.1 cm (run) over the ground the rest pose
+        /// stands on (LuluLocoCheck; the idle stays on it): the lowest point of each cycle is put back on the ground. 0 = off.</summary>
+        public float walkDrop, runDrop;
+        float moveDrop;
+
         public void SetAnim(float speed, float crouch, bool sit)
         {
             if (animator == null || animator.runtimeAnimatorController == null) return;
+            float w = Mathf.Max(0.1f, walkClipSpeed);
+            float want = sit ? 0f : speed <= w ? walkDrop * Mathf.Clamp01(speed / w) : Mathf.Lerp(walkDrop, runClipSpeed > w ? runDrop : walkDrop, Mathf.Clamp01((speed - w) / Mathf.Max(0.1f, runClipSpeed - w)));
+            moveDrop = Mathf.MoveTowards(moveDrop, want, Time.deltaTime * 0.2f);
             animator.SetFloat("Speed", speed);
             animator.SetFloat("WalkRate", Mathf.Clamp(speed / Mathf.Max(0.1f, walkClipSpeed), 0.5f, 2.5f));
             if (runClipSpeed > 0f) animator.SetFloat("RunRate", Mathf.Clamp(speed / runClipSpeed, 0.5f, 2f));

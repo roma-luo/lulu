@@ -94,6 +94,9 @@ namespace Lulu.EditorTools
             slots.luluWalkSpeed = slots.luluRigid ? 1.6f : 1.2f;
             slots.luluRunSpeed = slots.luluRigid ? 3.8f : 0f;
             slots.luluAnimator = Controller(slots.lulu, slots.luluRigid);
+            // the v3 walk / run hover over the ground on char_lulu_v03 (LuluLocoCheck: lowest sole 1.6 cm walking, 2.1 cm running)
+            bool v3loco = slots.luluRigid && AssetDatabase.LoadAllAssetsAtPath(LuluGlideImport.LocoPath).OfType<AnimationClip>().Any(x => x.name == "Lulu_Walk");
+            slots.luluWalkDrop = v3loco ? 0.016f : 0f; slots.luluRunDrop = v3loco ? 0.021f : 0f;
             slots.luluGlide = AssetDatabase.LoadAssetAtPath<GameObject>(LuluGlideImport.GlidePath);
             if (slots.lulu != null) slots.lulu = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GetAssetPath(slots.lulu));
             EditorUtility.SetDirty(slots);
@@ -265,10 +268,15 @@ namespace Lulu.EditorTools
                 // Eva's flower glide (2026-11-22, 01_source/Flower glide HANDOFF.md §3): its avatar copies this Lulu's reference pose,
                 // so it is set up again whenever she changes (only then: it is stamped)
                 if (rigid) LuluGlideImport.EnsureConfigured();
+                // the colleague's walk / run / idle (2026-11-22, 01_source/Locomotion HANDOFF.md; Docs/art/LOCOMOTION.md): the same
+                // importer, the same reference pose
+                if (rigid) LuluGlideImport.EnsureConfiguredLoco();
                 lulu = AssetDatabase.LoadAssetAtPath<GameObject>(path);   // reimported above
             }
-            AssetDatabase.DeleteAsset(ControllerPath);
-            var c = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
+            // (Docs/art/LOCOMOTION.md) built at a scratch path and only put in place if it differs from the one there: made afresh
+            // every refresh, its sub-objects got new random file IDs each time and Lulu.controller showed as changed after every build
+            AssetDatabase.DeleteAsset(ControllerScratch);
+            var c = AnimatorController.CreateAnimatorControllerAtPath(ControllerScratch);
             c.AddParameter("Speed", AnimatorControllerParameterType.Float);
             c.AddParameter("WalkRate", AnimatorControllerParameterType.Float);
             c.AddParameter("RunRate", AnimatorControllerParameterType.Float);
@@ -279,12 +287,20 @@ namespace Lulu.EditorTools
             c.layers = layers;
             var sm = c.layers[0].stateMachine;
 
-            AnimationClip idleClip = null, crouchClip = null, sitClip = null, walkClip = null, runClip = null;
+            AnimationClip idleClip = null, crouchClip = null, sitClip = null, walkClip = null, runClip = null, locoIdle = null;
             if (path != null)
             {
                 var all = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().Where(x => !x.name.StartsWith("__preview")).ToList();
                 walkClip = all.FirstOrDefault(x => x.name == "Lulu_Walk") ?? all.FirstOrDefault();
                 runClip = all.FirstOrDefault(x => x.name == "Lulu_Run");
+                // the v3 walk / run / idle (HANDOFF §2 A): the same states, their motions swapped; without the FBX, the old clips
+                if (rigid)
+                {
+                    var loco = AssetDatabase.LoadAllAssetsAtPath(LuluGlideImport.LocoPath).OfType<AnimationClip>().Where(x => !x.name.StartsWith("__preview")).ToList();
+                    var lw = loco.FirstOrDefault(x => x.name == "Lulu_Walk"); var lr = loco.FirstOrDefault(x => x.name == "Lulu_Run"); var li = loco.FirstOrDefault(x => x.name == "Lulu_Idle");
+                    if (lw != null && lr != null && li != null && lw.humanMotion && lr.humanMotion && li.humanMotion) { walkClip = lw; runClip = lr; locoIdle = li; }
+                    else Debug.LogWarning("[Lulu] no v3 locomotion clips in " + LuluGlideImport.LocoPath + ": the old walk / run and the made standing pose stay");
+                }
                 var avatar = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Avatar>().FirstOrDefault();
                 if (avatar != null && avatar.isValid && avatar.isHuman && rigid)
                 {
@@ -319,9 +335,12 @@ namespace Lulu.EditorTools
             tree.blendType = BlendTreeType.Simple1D;
             tree.blendParameter = "Crouch";
             tree.useAutomaticThresholds = false;
-            if (idleClip != null) { tree.AddChild(idleClip, 0f); tree.AddChild(crouchClip, 1f); }
+            // standing plays the colleague's idle (arms down, fingers loose) instead of the made pose; the rigid robot's crouch is the
+            // same idle (it only dips about a centimetre, LuluBody); the sit stays the made pose (HANDOFF: crouch and sit as before)
+            if (idleClip != null) { tree.AddChild(locoIdle != null ? locoIdle : idleClip, 0f); tree.AddChild(locoIdle != null && rigid ? locoIdle : crouchClip, 1f); }
             var walk = sm.AddState("Walk");
             walk.motion = walkClip;
+            walk.iKOnFeet = false;                 // (HANDOFF §3: no foot IK while walking or running)
             walk.speedParameterActive = true;
             walk.speedParameter = "WalkRate";
             var sit = sm.AddState("Sit");
@@ -351,6 +370,7 @@ namespace Lulu.EditorTools
                 // the jog: above halfway between the walk and run speeds (2.7 m/s for 1.6 and 3.8), back below 2.5
                 var run = sm.AddState("Run");
                 run.motion = runClip;
+                run.iKOnFeet = false;
                 run.speedParameterActive = true;
                 run.speedParameter = "RunRate";
                 var toRun = walk.AddTransition(run); toRun.hasExitTime = false; toRun.duration = 0.2f;
@@ -367,7 +387,52 @@ namespace Lulu.EditorTools
             var fromSit = sit.AddTransition(stand); fromSit.hasExitTime = false; fromSit.duration = 0.35f;
             fromSit.AddCondition(AnimatorConditionMode.IfNot, 0f, "Sit");
             AssetDatabase.SaveAssets();
-            return c;
+            var old = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+            string sNew = Signature(c);
+            if (old != null && Signature(old) == sNew)
+            {
+                AssetDatabase.DeleteAsset(ControllerScratch);
+                Debug.Log("[Lulu] Lulu.controller unchanged (kept as it was)");
+                return old;
+            }
+            AssetDatabase.DeleteAsset(ControllerPath);
+            string err = AssetDatabase.MoveAsset(ControllerScratch, ControllerPath);
+            if (!string.IsNullOrEmpty(err)) Debug.LogError("[Lulu] Lulu.controller: " + err);
+            Debug.Log("[Lulu] Lulu.controller rebuilt: " + sNew.Length + " chars of structure differ from the old one");
+            return AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+        }
+
+        const string ControllerScratch = "Assets/Lulu/Animation/Lulu_build.controller";
+
+        /// <summary>What a controller does, as text: parameters, the IK pass, states and their motions (by GUID and file ID), blend
+        /// trees, transitions and their conditions. Two controllers with the same signature play the same.</summary>
+        static string Signature(AnimatorController c)
+        {
+            var sb = new System.Text.StringBuilder();
+            string M(Motion m)
+            {
+                if (m == null) return "none";
+                if (m is BlendTree bt)
+                    return $"tree({bt.blendType},{bt.blendParameter}," + string.Join(";", bt.children.Select(ch => $"{M(ch.motion)}@{ch.threshold}")) + ")";
+                return AssetDatabase.TryGetGUIDAndLocalFileIdentifier(m, out string g, out long id) ? $"{m.name}:{g}:{id}" : m.name;
+            }
+            foreach (var p in c.parameters) sb.Append($"P {p.name} {p.type};");
+            foreach (var l in c.layers)
+            {
+                var sm = l.stateMachine;
+                sb.Append($"L {l.name} ik={l.iKPass} default={(sm.defaultState != null ? sm.defaultState.name : "-")};");
+                foreach (var cs in sm.states.OrderBy(x => x.state.name))
+                {
+                    var st = cs.state;
+                    sb.Append($"S {st.name} {M(st.motion)} speed={st.speed} sp={st.speedParameterActive}:{st.speedParameter} ikf={st.iKOnFeet};");
+                    foreach (var t in st.transitions) sb.Append(T(st.name, t));
+                }
+                foreach (var t in sm.anyStateTransitions) sb.Append(T("Any", t));
+            }
+            return sb.ToString();
+            string T(string from, AnimatorStateTransition t) =>
+                $"T {from}>{(t.destinationState != null ? t.destinationState.name : "-")} d={t.duration} x={t.hasExitTime}:{t.exitTime} f={t.hasFixedDuration} self={t.canTransitionToSelf} " +
+                string.Join(",", t.conditions.Select(k => $"{k.mode}{k.parameter}{k.threshold}")) + ";";
         }
 
         /// <summary>A humanoid clip of the model's bind pose with some muscles changed and the body at a fraction of its height.</summary>
@@ -402,7 +467,12 @@ namespace Lulu.EditorTools
             st.loopBlendOrientation = st.loopBlendPositionY = st.loopBlendPositionXZ = true;
             st.keepOriginalOrientation = st.keepOriginalPositionY = st.keepOriginalPositionXZ = true;
             AnimationUtility.SetAnimationClipSettings(clip, st);
-            AssetDatabase.CreateAsset(clip, $"Assets/Lulu/Animation/{name}.anim");
+            // (Docs/art/LOCOMOTION.md) written into the clip that is there, if any: replacing the asset broke the old controller's
+            // reference to it (and so the check whether the controller changed)
+            string clipPath = $"Assets/Lulu/Animation/{name}.anim";
+            var existing = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
+            if (existing != null) { EditorUtility.CopySerialized(clip, existing); existing.name = name; EditorUtility.SetDirty(existing); return existing; }
+            AssetDatabase.CreateAsset(clip, clipPath);
             return clip;
         }
 

@@ -74,6 +74,7 @@ namespace Lulu
                 model.ikLeft = handL; model.ikRight = handR;
                 model.walkClipSpeed = slots.luluWalkSpeed;
                 model.runClipSpeed = slots.luluRunSpeed;
+                model.walkDrop = slots.luluWalkDrop; model.runDrop = slots.luluRunDrop;     // (Docs/art/LOCOMOTION.md)
                 rigid = slots.luluRigid;
                 foreach (var rend in root.GetComponentsInChildren<Renderer>())
                     if (!rend.transform.IsChildOf(model.transform)) rend.enabled = false;

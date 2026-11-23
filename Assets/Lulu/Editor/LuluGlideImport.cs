@@ -15,6 +15,9 @@ using UnityEngine;
 public static class LuluGlideImport
 {
     public const string GlidePath = "Assets/Art/Glide/Lulu_FlowerGlide.fbx";
+    // (Lulu 工程，2026-11-22，Docs/art/LOCOMOTION.md) 同事的走 / 跑 / 待机（01_source/Locomotion HANDOFF.md）：同一套骨骼，同样的问题
+    // （参考姿势要和游戏 Lulu 的一致），所以同一个导入器处理它；三段 Lulu_* 都循环。
+    public const string LocoPath = "Assets/Art/Locomotion/Lulu_Locomotion_Game_v3.fbx";
 
     [MenuItem("Tools/Lulu Glide/Apply Humanoid Import Settings")]
     static void Apply()
@@ -26,19 +29,42 @@ public static class LuluGlideImport
 
     /// <summary>Batch: -executeMethod LuluGlideImport.ApplyFromBatch (always re-applies).</summary>
     public static void ApplyFromBatch() { if (AssetImporter.GetAtPath(GlidePath) != null) ApplyTo(GlidePath); else Debug.LogWarning("[LuluGlide] no " + GlidePath); }
+    /// <summary>Batch: -executeMethod LuluGlideImport.ApplyLocoFromBatch (always re-applies).</summary>
+    public static void ApplyLocoFromBatch() { if (AssetImporter.GetAtPath(LocoPath) != null) ApplyTo(LocoPath); else Debug.LogWarning("[LuluGlide] no " + LocoPath); }
 
     /// <summary>Applies the settings once per game Lulu (path + its import hash), so ArtPipeline can call it every refresh.</summary>
-    public static void EnsureConfigured()
+    public static void EnsureConfigured() => EnsureConfigured(GlidePath, "luluglide:");
+    /// <summary>The same for the locomotion FBX (ArtPipeline calls both).</summary>
+    public static void EnsureConfiguredLoco() => EnsureConfigured(LocoPath, "lululoco:");
+
+    static void EnsureConfigured(string path, string prefix)
     {
-        var imp = AssetImporter.GetAtPath(GlidePath) as ModelImporter;
+        var imp = AssetImporter.GetAtPath(path) as ModelImporter;
         if (imp == null) return;
         string game = GameLuluPath();
-        string stamp = "luluglide:" + (game ?? "-") + ":" + (game != null ? AssetDatabase.GetAssetDependencyHash(game).ToString() : "");
+        // (Lulu 工程) and the file's own content: a new FBX under the same name is set up again
+        string stamp = prefix + (game ?? "-") + ":" + (game != null ? AssetDatabase.GetAssetDependencyHash(game).ToString() : "") + ":" + FileHash(path);
         if (imp.userData == stamp && imp.animationType == ModelImporterAnimationType.Human) return;
-        ApplyTo(GlidePath);
-        imp = AssetImporter.GetAtPath(GlidePath) as ModelImporter;
+        ApplyTo(path);
+        imp = AssetImporter.GetAtPath(path) as ModelImporter;
         imp.userData = stamp;
         imp.SaveAndReimport();
+    }
+
+    /// <summary>Whether this file's avatar copies the game Lulu's reference rotations (the glide: yes, same rig). For the locomotion
+    /// file it is a test switch for now (LuluLocoCheck measures both); see Docs/art/LOCOMOTION.md for which won.</summary>
+    public static bool LocoCopiesReference = true;
+    static bool CopyGameReference(string path) => path != LocoPath || LocoCopiesReference;
+
+    static string FileHash(string path)
+    {
+        try
+        {
+            using (var md5 = System.Security.Cryptography.MD5.Create())
+            using (var f = System.IO.File.OpenRead(path))
+                return System.BitConverter.ToString(md5.ComputeHash(f)).Replace("-", "").Substring(0, 16);
+        }
+        catch { return "-"; }
     }
 
     public static void ApplyTo(string path)
@@ -61,7 +87,7 @@ public static class LuluGlideImport
         }).ToArray();
         // 参考姿势要和游戏里的 Lulu 的 Avatar 一样，动画重定向到她身上才不会走样。游戏的 ArtPipeline 用她 FBX 自带的
         // 静止姿势（一个走路帧）当参考姿势；两个 FBX 的骨骼轴向相同，所以把她每根骨头（Hips 以下）的参考旋转照抄过来。
-        string game = GameLuluPath();
+        string game = CopyGameReference(path) ? GameLuluPath() : null;
         if (game != null)
         {
             var gs = ((ModelImporter)AssetImporter.GetAtPath(game)).humanDescription.skeleton;
@@ -92,9 +118,11 @@ public static class LuluGlideImport
         var clips = imp.defaultClipAnimations;
         foreach (var c in clips)
         {
+            // (Lulu 工程) Blender 导出的名字是 "Armature|Lulu_Walk"：取 Lulu_ / Glide_ 那一段（滑翔包的名字本来就没有 "|"，不变）
+            if (c.name.Contains("|")) c.name = c.name.Split('|').FirstOrDefault(x => x.StartsWith("Lulu_") || x.StartsWith("Glide_")) ?? c.name;
             c.ConfigureClipFromMask(mask);
             c.maskType = ClipAnimationMaskType.CreateFromThisModel;
-            c.loopTime = c.name == "Glide_Loop";
+            c.loopTime = c.name == "Glide_Loop" || c.name.StartsWith("Lulu_");
             c.lockRootRotation = true; c.lockRootHeightY = true; c.lockRootPositionXZ = true;
             c.keepOriginalOrientation = true; c.keepOriginalPositionY = true; c.keepOriginalPositionXZ = true;
             c.heightFromFeet = false;
