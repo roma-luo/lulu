@@ -198,6 +198,19 @@ namespace Lulu
             // ---- S03: he sinks 2–3 m and hangs; the flower floats, soaks, sinks past him to the bed
             float sink = FS("fall.sink"), sinkT = Mathf.Max(FS("fall.sink_time"), 0.1f);
             Vector3 p0 = new Vector3(p.x, top, p.z);
+            // (§11.17, Roma 2026-11-22: 到水中的时候摄像头自动进入参考图那样的视角) from down by the bed, up at the bright opening,
+            // the boat's bottom and the stems against it; he sinks into the frame. Held until he starts to swim.
+            bool upCam = FS("fall.up_k") > 0.5f;
+            if (upCam)
+            {
+                Vector3 fw = face * Vector3.forward, rt = face * Vector3.right;
+                Vector3 hang = p0 + Vector3.down * sink;
+                Vector3 camAt = hang + Vector3.down * FS("fall.up_down") - fw * FS("fall.up_back") + rt * FS("fall.up_side");
+                camAt.y = Mathf.Max(camAt.y, RiverCourse.GroundHeight(camAt.x, camAt.z) + 0.45f);
+                Vector3 lookAt = p0 + fw * FS("fall.up_ahead");
+                float upFov = FS("fall.up_fov");
+                Cam.SetOverride(() => CamPose.LookAt(camAt, lookAt, upFov), FS("fall.up_in"));
+            }
             PlayRiverAnim(AnimHooks.Hang, "Stand");
             float floatT = FS("fall.flower_float"), fSink = FS("fall.flower_sink");
             float flowerBed = RiverCourse.GroundHeight(flowerAt.x, flowerAt.z) + 0.3f;
@@ -236,6 +249,7 @@ namespace Lulu
             }
 
             // ---- S05 (first half): swimming to the boat
+            if (upCam) Cam.ClearOverride(FS("fall.up_out"));
             Beat("swim");
             swimming = true;
             PlayRiverAnim(AnimHooks.Swim, "Stand");
