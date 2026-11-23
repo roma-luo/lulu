@@ -164,18 +164,25 @@ SPARK2_RANGE = (14.0, 30.0, 220.0)   # m from the camera: fades in from the firs
 #   source (a soft sheen that breaks into glitter). The ripples and the grain are a bump (they catch the moonlight and
 #   break the sheen); the sheen and the glitter are painted from the view and the moon's direction (camera rays only;
 #   they do not know about cast shadows).
-SAND_RIPPLE = 0.05          # m, height of the fine wind ripples (0 = none)
+SAND_RIPPLE = 0.045         # m, height of the fine wind ripples (0 = none)
 SAND_RIPPLE_LEN = 0.55      # m, crest to crest
 SAND_RIPPLE_DIR = 70.0      # deg, the direction the ripples march in (they lie across it); 90 = along the route
 SAND_RIPPLE_CONTOUR = 1.6   # how much they bend to follow the slopes' contours (0 = straight lines over everything)
 SAND_RIPPLE_WAVY = (1.6, 7.0)   # (m of sideways wander, over m): how wavy the lines are
 SAND_RIPPLE_FADE = (10.0, 45.0)  # m from the camera: full until the first, gone by the second (finer than a pixel beyond)
-SAND_RIPPLE2 = 0.13         # m, height of the broad ripples that carry on into the distance (0 = none)
+SAND_RIPPLE2 = 0.12         # m, height of the broad ripples that carry on into the distance (0 = none)
 SAND_RIPPLE2_LEN = 2.6      # m, crest to crest
 SAND_RIPPLE2_DIR = 58.0     # deg
 SAND_RIPPLE2_WAVY = (5.0, 22.0)
 SAND_RIPPLE2_FADE = (15.0, 40.0, 150.0, 380.0)   # m: in from the first to the second, out from the third to the fourth
-SAND_RIPPLE_PATCH = 0.75   # 0..1, how much the ripples come and go in big patches (0 = everywhere alike)
+SAND_RIPPLE_IRREG = 0.45    # 0..1, how irregular the lines are: they kink, run together, start and stop (0 = even)
+SAND_RIPPLE_PATCH_SIZE = 45.0   # m, the size of the patches the ripples come and go in
+SAND_RIPPLE_PATCH_CUT = (0.43, 0.53)  # where in the patch noise they begin / are full (higher = less ground rippled)
+SAND_RIPPLE_SIDE = 0.0  # 0..1, how much they keep to the slopes facing the wind (0 = any ground; Roma 11-22:
+                            #   "only on a part of the slopes")
+SAND_RIPPLE_WIND = 250.0    # deg, the side the wind comes from (the slopes facing it carry the ripples)
+SAND_RIPPLE_SIDE_CUT = (0.02, 0.12)   # how far a slope must lean to the wind: begins / full (sine of the lean)
+SAND_RIPPLE_PATCH = 1.0  # 0..1, how much the ripples come and go in big patches (0 = everywhere alike)
 SAND_GRAIN = 0.012          # m, height of the grain (0 = none)
 SAND_GRAIN_SCALE = 60.0    # grains per metre
 SAND_GRAIN_FADE = (3.0, 30.0)   # m from the camera: full until the first, gone by the second
@@ -1194,8 +1201,16 @@ def sand_ripples(n, pos, p, length, direction, wavy):
     u = n.math("ADD", n.math("MULTIPLY", p["X"], math.cos(a)), n.math("MULTIPLY", p["Y"], math.sin(a)))
     u = n.math("ADD", u, n.math("MULTIPLY", p["Z"], SAND_RIPPLE_CONTOUR))
     u = n.math("ADD", u, n.math("MULTIPLY", n.math("SUBTRACT", n.noise(pos, 1.0 / max(wavy[1], 0.01), 2.0), 0.5), 2.0 * wavy[0]))
+    if SAND_RIPPLE_IRREG > 0:
+        # a second, shorter wander (the lines kink and run together) and breaks along the lines (they start and stop)
+        u = n.math("ADD", u, n.math("MULTIPLY", n.math("SUBTRACT", n.noise(pos, 2.2 / length, 3.0), 0.5),
+                                    1.6 * length * SAND_RIPPLE_IRREG))
     s = n.math("SINE", n.math("MULTIPLY", u, 2.0 * math.pi / length))
-    return n.math("ADD", n.math("MULTIPLY", s, 0.5), 0.5)
+    h = n.math("ADD", n.math("MULTIPLY", s, 0.5), 0.5)
+    if SAND_RIPPLE_IRREG > 0:
+        br = n.ramp(n.noise(pos, 0.5 / length, 2.0, stretch=(1.0, 1.0, 1.0)), 0.5 - 0.12, 0.5 + 0.18)
+        h = n.math("MULTIPLY", h, n.math("SUBTRACT", 1.0, n.math("MULTIPLY", br, min(1.0, SAND_RIPPLE_IRREG))))
+    return h
 
 
 def sand_surface(n, geo, pos, p, bs, camr):
@@ -1211,8 +1226,14 @@ def sand_surface(n, geo, pos, p, bs, camr):
 
     patch = 1.0
     if SAND_RIPPLE_PATCH > 0:
-        pt = n.ramp(n.noise(pos, 0.035, 2.0), 0.35, 0.65)
+        pt = n.ramp(n.noise(pos, 1.0 / SAND_RIPPLE_PATCH_SIZE, 2.0), SAND_RIPPLE_PATCH_CUT[0], SAND_RIPPLE_PATCH_CUT[1])
         patch = n.math("ADD", 1.0 - SAND_RIPPLE_PATCH, n.math("MULTIPLY", pt, SAND_RIPPLE_PATCH))
+    if SAND_RIPPLE_SIDE > 0:
+        # only on the slopes that face the wind (flat ground and the lee slopes keep SAND_RIPPLE_SIDE's remainder)
+        a = math.radians(SAND_RIPPLE_WIND)
+        side = n.ramp(n.dot(geo.outputs["Normal"], (math.cos(a), math.sin(a), 0.0)), SAND_RIPPLE_SIDE_CUT[0], SAND_RIPPLE_SIDE_CUT[1])
+        side = n.math("ADD", 1.0 - SAND_RIPPLE_SIDE, n.math("MULTIPLY", side, SAND_RIPPLE_SIDE))
+        patch = n.math("MULTIPLY", side, patch)
     if SAND_RIPPLE > 0:
         k = n.math("MULTIPLY", n.ramp(vd, SAND_RIPPLE_FADE[1], SAND_RIPPLE_FADE[0]), SAND_RIPPLE)
         k = n.math("MULTIPLY", k, patch)
