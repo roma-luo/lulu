@@ -109,33 +109,36 @@ WALL_STEP = 2.5             # m between cross-sections (mesh resolution along th
 WALL_BURY = 9.0             # m, the face starts this far below the local floor (the sand buries its foot)
 WALL_LIP = 6.0              # m, the buried lip reaches this far into the valley under the floor
 FACE_LEAN = 0.13            # m back per m up: how far the faces lean back from vertical (0 = vertical)
-FACE_LEAN_VAR = 0.5         # 0..1, how much that lean wanders along the wall
+FACE_LEAN_VAR = 0.3         # 0..1, how much that lean changes along the wall (in straight segments ~45 m long)
 LEDGES = [(0.33, 7.0, 5.0), (0.68, 6.0, 4.0)]   # (height as share of the visible face, width m, rise m): the shelves
                             #   (rise ~0.7 x width: sloping shelves, read as tilted planes, not stacked boxes)
-LEDGE_VAR = (0.18, 0.85)    # wander of a ledge's height (share) and width (share) along the wall (the tiers do not
-                            #   line up into horizontal bands)
-LEDGE_VAR_LEN = 60.0        # m, wavelength of that wander
-RIM_ROUND = 3.5             # m, radius of the rounded brink between face and plateau
-TOP_VAR = 20.0             # m, the tops' height wanders by about this much
-TOP_VAR_LEN = 60.0          # m, over this
+LEDGE_COUNT = 1            # how many of LEDGES are used (0 = sheer faces; the facet rows still follow FACET_UP)
+LEDGE_VAR = (0.18, 0.85)    # how far a ledge's height (share) and width (share) change along the wall (straight segments)
+LEDGE_VAR_LEN = 60.0        # m, length of those segments
+RIM_ROUND = 1.5             # m, radius of the brink between face and top (small: a crisp brink)
+TOP_VAR = 20.0             # m, the tops' height changes by up to this, in straight segments
+TOP_VAR_LEN = 60.0          # m, length of those segments
 PLATEAU_BACK = 700.0        # m, the upland rises PLATEAU_RISE over this distance back from the brink
 PLATEAU_RISE = 6.0          # m
-CORNER_CUT = 1             # Chaikin passes that round the section's corners (0 = sharp ledges)
+CORNER_CUT = 0              # Chaikin passes that round the section's corners (0 = sharp; FACET_SOFT does the softening)
 M_FACE = 64                 # points up a section from foot to brink
 M_TOP = 8                   # points over the plateau
-# facets: big planes with soft edges pushed in and out of the swept wall: (cell size m, depth m, tilt, sharpness,
-#   vertical stretch, weight on the plateau, seed). Bigger sharpness = crisper edges between planes.
-FACETS = [(42.0, 0.0, 0.5, 14.0, 1.8, 0.4, 3), (14.0, 0.0, 0.5, 14.0, 1.5, 0.3, 4)]
-# prisms: the main source of the big planes. Each tier of the face (below the first ledge, between ledges, above the
-#   last) is pushed in and out along the wall by a piecewise-linear function: flat planes turned a little to each other,
-#   meeting at vertical edges softened over PRISM_SOFT m. Each tier has its own planes, so the tiers do not line up.
-PRISM_AMP = 12.0            # m, how far a plane's ends stand in or out of the wall's line
-PRISM_LEN = (16.0, 50.0)    # m, range of a plane's width along the wall
-PRISM_SOFT = 0.5          # m, softening of the edges between planes (0 = sharp)
-PRISM_TIER_SOFT = 0.04      # share of the face height over which one tier's planes give way to the next
-PRISM_SEED = 12
-PRISM_TILT = 0.12           # m back per m up: each plane also leans on its own, +- this (slanting edges between planes)
-PRISM_OUT = 0.25            # a plane stands out into the valley by at most this share of the half width
+# FACETS (2026-11-23, replaces the prisms): each wall's face is a set of big FLAT planes. Rows of knots across the face
+#   (at the ledges and every <= FACET_UP of its height), knots FACET_ALONG apart on each row (each row its own spacing),
+#   joined into triangles: every triangle is one plane, neighbouring planes meet along straight, mostly slanting edges.
+FACET_ALONG = (50.0, 120.0)  # m, range of a plane's width along the wall (bigger = fewer, calmer planes)
+FACET_UP = 0.7              # share of the face height: the most a row of planes spans up the face (between ledges)
+FACET_AMP = 9.0             # m, how far a plane's corners stand in or out: the tilt between neighbouring planes is
+                            #   about 2 x this / their size (9 m over 50 m ~ 20 deg)
+FACET_ROW_JITTER = 0.6      # 0..1, how much each corner moves up or down off its row (more = more slanting edges)
+FACET_SOFT = 1.0            # m, the bevel: radius over which the edges between planes are rounded (0 = knife edges)
+FACET_EDGE_ZONE = 6.0       # m, the band along an edge counted as a crease (moss keeps to it)
+FACET_OUT = 0.25            # a plane stands out into the valley by at most this share of the half width
+FACET_SEED = 12
+DIAG_PER_KM = 5.0           # long diagonal folds per km of wall (0 = none)
+DIAG_STRENGTH = 0.18        # m per m: how sharply the face turns across a fold
+DIAG_ANGLE = (30.0, 60.0)   # deg from horizontal (either way)
+DIAG_LEN = (90.0, 200.0)    # m, a fold's reach along the wall (it fades over 15 m at each end)
 # robustness (2026-11-23): the sections are laid out along the FRAME, the foot line smoothed over FRAME_SMOOTH m, and
 #   never reach deeper into the rock than SECTION_SAFETY x the frame's radius of curvature there (squeezed if needed);
 #   only face + brink + a short strip are swept, the top of the range behind it is the floor's height field (UPLAND)
@@ -161,7 +164,7 @@ TONGUE_AMP = 1.4            # m, the tongues' height either side of the base (ba
 TONGUE_LEN = 55.0           # m, their length along the line (elongated with the flow)
 TONGUE_W = 14.0             # m, their width across
 TONGUE_SEED = 21
-LANDING = (214.0, 2.0, 7.0, 0.32)   # (s, u, radius m, height m): a raised tongue where the boat lands (Lulu stands)
+LANDING = (214.0, 2.0, 9.0, 0.6)  # (s, u, radius m, height m): a raised tongue where the boat lands (Lulu stands)
 FLOOR_NOISE = 0.3           # m, soft swells on the dry floor
 FLOOR_NOISE_LEN = 38.0      # m, their size
 FLOOR_NOISE_S = (260.0, 360.0)   # fade in over this s (none on the pool's bed)
@@ -195,10 +198,10 @@ WATER_Z = 0.0               # m, the pool's surface
 WATER_END = 300.0          # m, s where the pool's sheet ends (the floor is above it beyond)
 WATER_CELL = 2.0            # m, the sheet's grid (it carries the depth)
 WATER_CLEAR_DEPTH = 1.6     # m, depth at which the water has gone 63% of the way from clear to its deep colour
-WATER_OPAQUE = 0.93         # 0..1, how opaque the deepest water gets
+WATER_OPAQUE = 0.8        # 0..1, how opaque the deepest water gets
 WATER_TINT = (0.80, 0.95, 0.90)   # shallow water's tint over the floor (sRGB)
-WATER_DEEP = (0.14, 0.52, 0.60)  # deep water's own colour by day (sRGB): slightly blue-green
-WATER_GLOSS = 0.6          # mirror strength by day (times Fresnel); at night the ending's WATER_REFLECT
+WATER_DEEP = (0.20, 0.64, 0.52)# deep water's own colour by day (sRGB): slightly blue-green
+WATER_GLOSS = 0.4         # mirror strength by day (times Fresnel); at night the ending's WATER_REFLECT
 WATER_ROUGH_DAY = 0.015     # mirror roughness
 WATER_NIGHT_DEEP = (0.016, 0.018, 0.090)   # deep colour at t = 1 (the ending's WATER_COLOUR)
 
@@ -211,7 +214,7 @@ SAND_DARK = 0.74            # the darker patches as a share of the colour (the e
 SAND_PATCH_SCALE = 0.09     # their noise scale (per m; as the ending)
 WET_BAND = 0.25             # m above the water over which the sand is wet
 WET_DARK = 0.2            # 0..1, how much darker wet sand is
-FLOOR_MOSS_COLOUR = (0.34, 0.42, 0.17)
+FLOOR_MOSS_COLOUR = (0.30, 0.38, 0.17)
 FLOOR_MOSS_S = (40.0, 110.0)    # moss on the floor above water: full before the first s, none after the second
 FLOOR_MOSS_CUT = 0.42       # 0..1 noise level: more = fewer moss patches
 ROCK_KEYS = [(-330, (0.58, 0.54, 0.62)), (150, (0.72, 0.66, 0.64)), (260, (0.70, 0.64, 0.64)),
@@ -224,13 +227,13 @@ ROCK_PATCH = 70.0           # m, their size
 ROCK_STREAK = 0.35          # 0..1, faint vertical streaks
 ROCK_STREAK_DARK = 0.85
 ROCK_STREAK_SIZE = 18.0     # m
-MOSS_COLOUR = (0.38, 0.52, 0.14)
-MOSS_NZ = (0.08, 0.40)      # normal.z: moss starts on faces tilted up this much, full by the second
+MOSS_COLOUR = (0.30, 0.40, 0.18)
+MOSS_NZ = (0.22, 0.60)     # normal.z: moss starts on faces tilted up this much, full by the second
 MOSS_H = (45.0, 105.0)      # m above the base floor: full below the first, none above the second
 MOSS_S = (60.0, 260.0)      # along s: full before the first, none after the second
 MOSS_EDGE = 0.6             # 0..1, how much moss keeps to the creases between planes
 MOSS_PATCH = 22.0           # m, breakup noise size
-MOSS_CUT = 0.24            # 0..1, noise level: more = less moss
+MOSS_CUT = 0.38           # 0..1, noise level: more = less moss
 SAND_NZ = (0.55, 0.85)      # sand settles on rock faces tilted up this much (ledges, the plateau)
 SAND_LEDGE_S = (280.0, 480.0)   # along s: none before the first, full from the second
 ROCK_SHEEN = 0.0            # grazing sheen on rock (0 = fully matte)
@@ -250,11 +253,11 @@ LULU_EAR = (0.92, 0.48, 0.12)
 
 # ---- mist bands: (s, base above the floor m, height m, length along s m, density per m, low 0..1 (1 = lies on its
 #      base, 0 = a floating band), extra width m beyond the walls)
-MIST_BANDS = [(255.0, 0.0, 34.0, 130.0, 0.004, 1.0, 20.0),
+MIST_BANDS = [(265.0, 0.0, 18.0, 110.0, 0.007, 1.0, 20.0),
               (430.0, 28.0, 45.0, 150.0, 0.004, 0.0, 30.0),
               (560.0, 0.0, 26.0, 120.0, 0.005, 1.0, 20.0),
               (650.0, 0.0, 16.0, 140.0, 0.007, 1.0, 60.0)]
-MIST_LUMP = 0.55            # 0..1, lumpy density inside a band
+MIST_LUMP = 0.0          # 0..1, lumpy density inside a band
 MIST_LUMP_SIZE = 30.0       # m
 MIST_ANISO = 0.35           # forward scattering: backlit mist glows
 MIST_KEYS = [(0.0, (1.0, 0.94, 0.86)), (0.5, (0.80, 0.78, 0.92)), (1.0, (0.55, 0.65, 1.0))]   # scatter colour by t
@@ -266,11 +269,11 @@ T_SHALLOWS = 0.25
 T_DRY = 0.45
 T_SINK = 0.5
 T_MOUTH = 1.0
-SUN_KEYS = [(0.0, -158.0, 30.0, 3.6, (1.0, 0.86, 0.62)),
-            (0.25, -160.0, 24.0, 3.4, (1.0, 0.80, 0.56)),
+SUN_KEYS = [(0.0, -110.0, 38.0, 5.0, (1.0, 0.84, 0.58)),
+            (0.25, -150.0, 26.0, 4.4, (1.0, 0.78, 0.52)),
             (0.4, -140.0, 10.0, 3.0, (1.0, 0.66, 0.42)),
-            (0.42, 60.0, 9.0, 3.0, (1.0, 0.64, 0.40)),
-            (0.5, 65.0, 8.0, 3.0, (1.0, 0.60, 0.36)),
+            (0.42, 60.0, 9.0, 6.0, (1.0, 0.58, 0.36)),
+            (0.5, 65.0, 8.0, 6.0, (1.0, 0.54, 0.34)),
             (0.68, 72.0, 4.0, 3.0, (1.0, 0.50, 0.28)),
             (0.8, 75.0, -1.0, 0.0, (1.0, 0.45, 0.25)),
             (1.0, 70.0, -10.0, 0.0, (1.0, 0.45, 0.25))]   # (t, azimuth deg (0 = +y, + = right), elevation, strength, colour)
@@ -281,8 +284,8 @@ SKY_TOP_KEYS = [(0.0, (0.40, 0.58, 0.84)), (0.25, (0.33, 0.47, 0.80)), (0.5, (0.
 SKY_HORIZON_KEYS = [(0.0, (0.97, 0.91, 0.76)), (0.25, (0.96, 0.84, 0.68)), (0.5, (0.62, 0.64, 0.85)),
                     (0.75, (0.30, 0.34, 0.62)), (1.0, None)]
 SKY_GRAD = 0.7              # sin elevation where the sky has reached its top colour (the ending's 0.7)
-SKY_LIGHT_KEYS = [(0.0, 0.8), (0.25, 1.1), (0.5, 1.8), (0.7, 2.8), (1.0, None)]   # the sky's strength as light
-SKY_LIGHT_COLOUR_KEYS = [(0.0, (0.56, 0.58, 1.0)), (0.5, (0.72, 0.72, 1.0)), (0.7, (0.66, 0.68, 1.0)), (1.0, None)]
+SKY_LIGHT_KEYS = [(0.0, 0.8), (0.25, 0.9), (0.5, 1.8), (0.7, 2.8), (1.0, None)]   # the sky's strength as light
+SKY_LIGHT_COLOUR_KEYS = [(0.0, (0.42, 0.48, 1.0)), (0.3, (0.46, 0.50, 1.0)), (0.5, (0.80, 0.76, 1.0)), (0.7, (0.66, 0.68, 1.0)), (1.0, None)]
 SUN_GLOW_KEYS = [(0.0, (0.35, 0.25, 0.12)), (0.25, (0.45, 0.28, 0.12)), (0.5, (0.55, 0.22, 0.10)),
                  (0.7, (0.0, 0.0, 0.0)), (1.0, (0.0, 0.0, 0.0))]   # warm glow low in the sky at the sun's azimuth
 SUN_GLOW_SHARP = 6.0        # how narrow sideways
@@ -292,8 +295,8 @@ NIGHT_FADE = (0.55, 1.0)    # t over which the night-only parts of the sky come 
 STAR_FADE = (0.35, 0.8)     # t over which the stars come out
 MOON_SHOW = (0.4, 0.75)     # t over which the moon's disc appears
 MOONLIGHT_FADE = (0.5, 1.0) # t over which the moonlight (and fill) comes up to the ending's
-EXPOSURE_KEYS = [(0.0, 0.2), (0.25, 0.2), (0.45, 1.0), (0.56, 1.3), (0.7, 0.8), (0.9, 0.0), (1.0, 0.0)]   # stops (0 at t = 1: the ending's)
-AIR_KEYS = [(0.0, 80.0, 1600.0, 1.0), (0.5, 60.0, 1000.0, 1.05), (0.75, 80.0, 800.0, 1.1), (1.0, 300.0, 1100.0, 1.15)]
+EXPOSURE_KEYS = [(0.0, 0.4), (0.25, 0.4), (0.45, 1.0), (0.56, 1.3), (0.7, 0.8), (0.9, 0.0), (1.0, 0.0)]   # stops (0 at t = 1: the ending's)
+AIR_KEYS = [(0.0, 150.0, 5000.0, 0.9), (0.3, 150.0, 4000.0, 0.9), (0.5, 60.0, 1400.0, 1.05), (0.75, 80.0, 800.0, 1.1), (1.0, 300.0, 1100.0, 1.15)]
 #   (t, m before any air, reach m (63% at start + this), brightness of the air as a multiple of the sky's)
 MOON_AZ = 8.0               # deg, the moon over the gate (overrides the ending's, whose frame looked elsewhere)
 MOON_EL = 16.6              # deg (the ending's)
@@ -301,14 +304,14 @@ MOON_EL = 16.6              # deg (the ending's)
 # ---- cameras. cam / look: (s, u, height m above the ground there (water or floor); or absolute z if "abs"),
 #      lens mm, Lulu (s, u) or None, boat (s, u, extra yaw deg, on "water" / "beach") or None, Lulu in the boat
 SHOTS = {
-    "overview": {"cam": (-150.0, -25.0, 150.0), "look": (260.0, 0.0, 0.0), "abs": True, "lens": 22.0,
+    "overview": {"cam": (-95.0, -20.0, 100.0), "look": (250.0, 0.0, 0.0), "abs": True, "lens": 22.0,
                  "lulu": (62.0, 0.0), "boat": (62.0, 0.0, 15.0, "water"), "in_boat": True},
     "pool": {"cam": (20.0, -3.0, 2.8), "look": (260.0, 2.0, 26.0), "lens": 26.0,
              "lulu": (42.0, -2.0), "boat": (42.0, -2.0, 0.0, "water"), "in_boat": True},
     "shallows": {"cam": (184.0, 3.0, 5.0), "look": (340.0, -6.0, 12.0), "lens": 26.0,
                  "lulu": (214.0, 2.5), "boat": (213.0, -1.2, 30.0, "beach"), "in_boat": False},
     "dry": {"cam": (328.0, -2.0, 2.4), "look": (520.0, 2.0, 12.0), "lens": 26.0, "lulu": (352.0, 3.0)},
-    "sink": {"cam": (425.0, 3.0, 3.0), "look": (600.0, 0.0, 18.0), "lens": 22.0, "lulu": (452.0, -4.0)},
+    "sink": {"cam": (425.0, 3.0, 3.0), "look": (600.0, 0.0, 18.0), "lens": 22.0, "lulu": (444.0, -3.0)},
     "mouth": {"cam": (574.0, 0.0, 2.4), "look": (720.0, 0.0, 6.0), "lens": 18.0, "lulu": (597.0, -1.0)},
 }
 ASPECT = 1376 / 768         # the targets' width / height
@@ -603,55 +606,64 @@ class Wall:
         r = int(SECTION_WINDOW)
         dl = np.pad(dlim, r, mode="edge")
         self.dlim = np.lib.stride_tricks.sliding_window_view(dl, 2 * r + 1).min(axis=1)
-        self.top = TOP(self.s) + TOP_VAR * (vnoise1(w / TOP_VAR_LEN, 5 + side) - 0.5) * 2
+        # the brink's height wanders in straight segments (not a smooth wave): clean tops with corners
+        self.top = TOP(self.s) + TOP_VAR * (pwl(w, TOP_VAR_LEN, 5 + 7 * side) * 2.0 - 1.0)
         self.build_sections()
 
     def build_sections(self):
         """Every 1 m: the cross-section (d into the rock from the raw foot, z), and where the upland takes over."""
         side = self.side
         npt = len(self.x)
-        nt = len(LEDGES) + 1
-        PR, PT = prisms(self)
         hwk = HW(np.minimum(self.s, S_MOUTH))
-        PR = np.maximum(PR, -PRISM_OUT * hwk[None, :])          # planes never stand out far into the valley
+        FF = FacetField(self)
+        # the face's height range for the facet field: smooth along the wall (so a plane stays a plane)
+        zvs = gsmooth(BASE(self.s) + DISH(self.s) + 0.5 * RAMP_H(self.s), 20.0, "edge")
+        tops = gsmooth(self.top, 20.0, "edge")
+        leans = FACE_LEAN * (1.0 - FACE_LEAN_VAR + 2 * FACE_LEAN_VAR * pwl(self.w, 45.0, 7 + 3 * side))
+        ledge_n = [(pwl(self.w, LEDGE_VAR_LEN, 30 + li + 3 * side), pwl(self.w, LEDGE_VAR_LEN, 40 + li + 3 * side))
+                   for li in range(len(LEDGES))]
         self.secs = np.empty((npt, 1 + M_FACE + M_TOP, 2))
         self.upland_in = np.empty(npt)
+        self.edge = np.zeros((npt, 1 + M_FACE + M_TOP))
+        OFF = np.zeros((npt, 1 + M_FACE + M_TOP))
+        DR = np.zeros(npt)
         self.squeezed = 0
         for k in range(npt):
             s, w = float(self.s[k]), float(self.w[k])
             z0 = float(BASE(s)) - WALL_BURY
             zv = float(BASE(s) + DISH(s) + 0.5 * RAMP_H(s))
             top = float(self.top[k])
-            lean = FACE_LEAN * (1.0 - FACE_LEAN_VAR + 2 * FACE_LEAN_VAR * float(vnoise1(np.array(w / 45.0), 7 + side)))
             led = []
-            for li, (fr, wd, rs) in enumerate(LEDGES):
-                n1 = float(vnoise1(np.array(w / LEDGE_VAR_LEN), 30 + li + 3 * side))
-                n2 = float(vnoise1(np.array(w / LEDGE_VAR_LEN + 7.7), 40 + li + 3 * side))
+            for li, (fr, wd, rs) in enumerate(LEDGES[:max(0, LEDGE_COUNT)]):
+                n1, n2 = float(ledge_n[li][0][k]), float(ledge_n[li][1][k])
                 led.append((fr + LEDGE_VAR[0] * (n1 - 0.5) * 2, wd * (1 - LEDGE_VAR[1] + 2 * LEDGE_VAR[1] * n2), rs))
-            sec, d_r = wall_section(z0, zv, top, lean, led)
-            # prisms: each tier's plane (offset + tilt), tiers split at the ledges' heights
-            hfr = np.clip((sec[:, 1] - zv) / max(top - zv, 1.0), -0.5, 1.5)
-            hfr[M_FACE + 1:] = 2.0
-            tier = np.zeros(len(sec))
-            for fr, _, _ in led:
-                tier += nsstep(fr - PRISM_TIER_SOFT, fr + PRISM_TIER_SOFT, hfr)
-            lo = np.clip(np.floor(tier).astype(int), 0, nt - 1)
-            hi = np.clip(lo + 1, 0, nt - 1)
-            f = tier - np.floor(tier)
-            tb = np.array([zv] + [zv + fr * (top - zv) for fr, _, _ in led] + [top] * (nt - 1 - len(led)))[:nt]
-            zz = np.minimum(sec[:, 1], top)
-            ol = PR[lo, k] + PT[lo, k] * np.maximum(zz - tb[lo], 0.0)
-            oh = PR[hi, k] + PT[hi, k] * np.maximum(zz - tb[hi], 0.0)
-            dd = sec[:, 0] + ol + (oh - ol) * f
-            d_brink = d_r + PR[nt - 1, k] + PT[nt - 1, k] * max(top - tb[nt - 1], 0.0)
+            sec, d_r = wall_section(z0, zv, top, float(leans[k]), led)
+            # the facet field: a flat-planed offset, the same field for all sections (planes span many sections)
+            hn = max(float(tops[k] - zvs[k]), 5.0)
+            h = (np.minimum(sec[:, 1], top) - zvs[k]) / hn
+            off, edge = FF.at(w, h, hn)
+            off = np.maximum(off, -FACET_OUT * float(hwk[k]))       # planes never stand out far into the valley
+            off[0] = 0.0
+            self.edge[k] = edge
+            self.secs[k, :, 0] = sec[:, 0]
+            self.secs[k, :, 1] = sec[:, 1]
+            OFF[k] = off
+            DR[k] = d_r
+        # the bevel: the planes' offsets softened over FACET_SOFT m along the wall and up the face (only the offsets:
+        #   the planes stay flat inside, their meeting edges get a small round)
+        if FACET_SOFT > 0:
+            OFF = np.apply_along_axis(lambda v: gsmooth(v, FACET_SOFT, "edge"), 0, OFF)
+            step = max(float(np.median(np.hypot(*np.diff(self.secs[len(self.x) // 2, 1:M_FACE + 1], axis=0).T))), 0.3)
+            OFF[:, 1:] = np.apply_along_axis(lambda v: gsmooth(v, FACET_SOFT / step, "edge"), 1, OFF[:, 1:])
+        for k in range(npt):
+            dd = self.secs[k, :, 0] + OFF[k]
+            d_brink = DR[k] + float(OFF[k, M_FACE])
             # never deeper than the frame allows (squeeze the section towards its foot)
             sc = 1.0
             if dd.max() - self.o[k] > self.dlim[k]:
                 sc = max(0.15, (self.dlim[k] + self.o[k]) / max(dd.max(), 1e-3))
                 self.squeezed += 1
-            dd = np.where(dd > 0, dd * sc, dd)
-            self.secs[k, :, 0] = dd
-            self.secs[k, :, 1] = sec[:, 1]
+            self.secs[k, :, 0] = np.where(dd > 0, dd * sc, dd)
             self.upland_in[k] = sc * (d_brink + UPLAND_GAP)
 
     def upland(self, X, Y):
@@ -959,27 +971,106 @@ def facets(P, size, depth, tilt, sharp, vstretch, seed):
     return depth * (W * Vv).sum(1) / ws, 1.0 - W.max(1) / ws
 
 
-def prisms(wall):
-    """Per tier, sampled on the wall's 1 m grid: a piecewise-linear offset (m, + = into the rock) and a piecewise-
-    constant lean (m back per m up) that changes at the same knots: each plane is turned AND tilted on its own, so
-    neighbouring planes meet along slanting edges."""
-    rnd = random.Random(PRISM_SEED + 100 * (wall.side > 0))
-    offs, tilts = [], []
-    for tier in range(len(LEDGES) + 1):
-        kn, kv, kt, w = [], [], [], -rnd.uniform(0, PRISM_LEN[1])
-        while w < wall.w[-1] + PRISM_LEN[1]:
-            kn.append(w)
-            kv.append(rnd.uniform(-PRISM_AMP, PRISM_AMP))
-            kt.append(rnd.uniform(-PRISM_TILT, PRISM_TILT))
-            w += rnd.uniform(*PRISM_LEN)
-        v = np.interp(wall.w, kn, kv)
-        tl = np.array(kt)[np.clip(np.searchsorted(kn, wall.w) - 1, 0, len(kt) - 1)]
-        if PRISM_SOFT > 0:
-            v = gsmooth(v, PRISM_SOFT, "edge")
-            tl = gsmooth(tl, PRISM_SOFT, "edge")
-        offs.append(v)
-        tilts.append(tl)
-    return np.array(offs), np.array(tilts)
+def pwl(w, mean_len, seed):
+    """0..1 along w in straight segments between random knots ~mean_len apart (0.6..1.4 x): no smooth waves."""
+    rnd = random.Random(seed * 7919 + 13)
+    kn, kv, x = [], [], float(w[0]) - rnd.uniform(0, mean_len)
+    while x < float(w[-1]) + 2 * mean_len:
+        kn.append(x)
+        kv.append(rnd.uniform(0.0, 1.0))
+        x += rnd.uniform(0.6 * mean_len, 1.4 * mean_len)
+    return np.interp(w, kn, kv)
+
+
+class FacetField:
+    """The face's big planes. Knots in (w = m along the wall, h = share of the face height: 0 at the ramp's middle, 1 at
+    the brink) carry an offset into the rock (+-FACET_AMP); rows of knots at the ledges and every <= FACET_UP of the
+    height, knots FACET_ALONG apart, each row on its own spacing; the rows are joined into triangles, and each triangle
+    is ONE flat plane, so neighbouring planes meet along straight (mostly slanting) edges. On top, a few long hinge
+    folds (DIAG_*): straight diagonal creases over which the face turns by DIAG_STRENGTH m per m."""
+
+    def __init__(self, wall):
+        rnd = random.Random(FACET_SEED + 100 * (wall.side > 0))
+        w0, w1 = float(wall.w[0]), float(wall.w[-1])
+        self.w0 = w0
+        fr = [-0.6] + sorted(l[0] for l in LEDGES[:max(0, LEDGE_COUNT)]) + [1.6]
+        rows = []
+        for a, b in zip(fr[:-1], fr[1:]):
+            n = max(0, int(math.ceil((b - a) / FACET_UP)) - 1)
+            hs = [a] + sorted(rnd.uniform(a + (b - a) * 0.15, b - (b - a) * 0.15) for _ in range(n))
+            rows += hs
+        rows.append(fr[-1])
+        knots = []
+        for ri, h in enumerate(rows):
+            gap = min(abs(h - rows[ri - 1]) if ri > 0 else 9, abs(rows[ri + 1] - h) if ri < len(rows) - 1 else 9)
+            jit = 0.0 if ri in (0, len(rows) - 1) else FACET_ROW_JITTER * 0.45 * gap
+            x = w0 - rnd.uniform(FACET_ALONG[0], FACET_ALONG[1]) - 5.0
+            row = []
+            while True:
+                row.append((x, h + rnd.uniform(-jit, jit), rnd.uniform(-FACET_AMP, FACET_AMP)))
+                if x > w1 + 5.0:
+                    break
+                x += rnd.uniform(*FACET_ALONG)
+            knots.append(row)
+        tris = []
+        for A, B in zip(knots[:-1], knots[1:]):
+            i = j = 0
+            while i < len(A) - 1 or j < len(B) - 1:
+                if j >= len(B) - 1 or (i < len(A) - 1 and A[i + 1][0] < B[j + 1][0]):
+                    tris.append((A[i], B[j], A[i + 1]))
+                    i += 1
+                else:
+                    tris.append((A[i], B[j], B[j + 1]))
+                    j += 1
+        self.T = np.array(tris, float)                            # (n, 3 vertices, (w, h, offset))
+        nb = int(w1 - w0) + 2
+        self.bins = [[] for _ in range(nb)]
+        for t, tri in enumerate(self.T):
+            a, b = int(math.floor(tri[:, 0].min() - w0)), int(math.ceil(tri[:, 0].max() - w0))
+            for q in range(max(a, 0), min(b, nb - 1) + 1):
+                self.bins[q].append(t)
+        # hinge folds: (centre w, centre h, angle deg from the along-wall direction, strength m per m, length m)
+        n = int(round(DIAG_PER_KM * (w1 - w0) / 1000.0))
+        self.diag = [(rnd.uniform(w0, w1), rnd.uniform(0.25, 0.85), rnd.choice((-1, 1)) * rnd.uniform(*DIAG_ANGLE),
+                      rnd.choice((-1, 1)) * DIAG_STRENGTH * rnd.uniform(0.6, 1.0), rnd.uniform(*DIAG_LEN))
+                     for _ in range(n)]
+        print(f"[gorge] facets: {len(rows)} rows, {len(self.T)} planes, {n} diagonal folds")
+
+    def at(self, w, h, hn):
+        """(offset m, edge 0..0.5) at one wall position w for heights h (shares; hn m = the face height there)."""
+        hc = np.clip(h, -0.6, 1.6)
+        off = np.zeros(len(h))
+        dist = np.full(len(h), 1e9)
+        got = np.zeros(len(h), bool)
+        for t in self.bins[min(max(int(w - self.w0), 0), len(self.bins) - 1)]:
+            (x1, y1, v1), (x2, y2, v2), (x3, y3, v3) = self.T[t]
+            y1, y2, y3 = y1 * hn, y2 * hn, y3 * hn                # metres up, so edge distances are in metres
+            det = (y2 - y3) * (x1 - x3) + (x3 - x2) * (y1 - y3)
+            if abs(det) < 1e-9:
+                continue
+            yy = hc * hn
+            l1 = ((y2 - y3) * (w - x3) + (x3 - x2) * (yy - y3)) / det
+            l2 = ((y3 - y1) * (w - x3) + (x1 - x3) * (yy - y3)) / det
+            l3 = 1.0 - l1 - l2
+            ins = (l1 >= -1e-6) & (l2 >= -1e-6) & (l3 >= -1e-6) & ~got
+            if not ins.any():
+                continue
+            off[ins] = (l1 * v1 + l2 * v2 + l3 * v3)[ins]
+            area2 = abs(det)
+            e1, e2, e3 = math.hypot(x2 - x3, y2 - y3), math.hypot(x3 - x1, y3 - y1), math.hypot(x1 - x2, y1 - y2)
+            dmin = np.minimum(np.minimum(l1 * area2 / max(e1, 1e-6), l2 * area2 / max(e2, 1e-6)), l3 * area2 / max(e3, 1e-6))
+            dist[ins] = dmin[ins]
+            got |= ins
+        zm = hc * hn
+        for wc, hcn, ang, k, ln in self.diag:
+            a = math.radians(ang)
+            sd = -math.sin(a) * (w - wc) + math.cos(a) * (zm - hcn * hn)
+            win = min(1.0, max(0.0, (ln * 0.5 - abs(w - wc)) / 15.0))
+            if win > 0:
+                off = off + k * np.maximum(sd, 0.0) * win
+                dist = np.minimum(dist, np.abs(sd) + (1.0 - win) * 50.0)
+        edge = 0.5 * (1.0 - np.clip(dist / FACET_EDGE_ZONE, 0.0, 1.0))
+        return off, edge
 
 
 def gsmooth(v, sigma, mode="odd"):
@@ -1029,17 +1120,7 @@ def build_wall(wall, name):
     Nn = np.vstack(norms)
     Nn /= np.maximum(np.linalg.norm(Nn, axis=1, keepdims=True), 1e-9)
     sv = np.concatenate(svals)
-    col = np.tile(np.arange(M), R)
-    plateau = (col > M_FACE).astype(float)
-    off = np.zeros(len(P))
-    edge = np.zeros(len(P))
-    for size, depth, tilt, sharp, vst, ktop, seed in FACETS:
-        o, e = facets(P, size, depth, tilt, sharp, vst, seed + 50 * (wall.side > 0))
-        k = 1.0 - plateau * (1.0 - ktop)
-        off += o * k
-        edge = np.maximum(edge, e)
-    off[col == 0] = 0.0
-    P = P + Nn * off[:, None]
+    edge = wall.edge[idx].ravel()                              # (near an edge between planes: moss keeps to it)
     me = grid_mesh(name, P, R, M)
     # orientation: the faces' normals should point to the open side
     me.update()
