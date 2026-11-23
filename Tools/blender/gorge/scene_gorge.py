@@ -197,11 +197,11 @@ SWELL_LEN = 140.0
 WATER_Z = 0.0               # m, the pool's surface
 WATER_END = 300.0          # m, s where the pool's sheet ends (the floor is above it beyond)
 WATER_CELL = 2.0            # m, the sheet's grid (it carries the depth)
-WATER_CLEAR_DEPTH = 1.6     # m, depth at which the water has gone 63% of the way from clear to its deep colour
+WATER_CLEAR_DEPTH = 3.0    # m, depth at which the water has gone 63% of the way from clear to its deep colour
 WATER_OPAQUE = 0.8        # 0..1, how opaque the deepest water gets
 WATER_TINT = (0.80, 0.95, 0.90)   # shallow water's tint over the floor (sRGB)
 WATER_DEEP = (0.20, 0.64, 0.52)# deep water's own colour by day (sRGB): slightly blue-green
-WATER_GLOSS = 0.4         # mirror strength by day (times Fresnel); at night the ending's WATER_REFLECT
+WATER_GLOSS = 0.3        # mirror strength by day (times Fresnel); at night the ending's WATER_REFLECT
 WATER_ROUGH_DAY = 0.015     # mirror roughness
 WATER_NIGHT_DEEP = (0.016, 0.018, 0.090)   # deep colour at t = 1 (the ending's WATER_COLOUR)
 
@@ -239,17 +239,110 @@ SAND_LEDGE_S = (280.0, 480.0)   # along s: none before the first, full from the 
 ROCK_SHEEN = 0.0            # grazing sheen on rock (0 = fully matte)
 
 # ---- lotus, boat, Lulu (placeholders)
-PAD_REGIONS = [(-150.0, -10.0, 170, 0.75), (8.0, 95.0, 170, 0.8)]   # (s from, s to, count, share of the half width)
-PAD_R = (0.5, 1.3)          # m, pad radius range
-PAD_SEED = 5
-PAD_COLOUR = (0.42, 0.68, 0.24)
-FLOWER_SHARE = 0.12        # share of pads with a flower
-FLOWER_COLOUR = (0.96, 0.58, 0.52)   # coral pink (TASTE 11-22)
-BOAT_LEN = 2.7              # m
-BOAT_COLOUR = (0.46, 0.31, 0.19)
-LULU_H = 1.1                # m
-LULU_COLOUR = (0.88, 0.85, 0.78)
-LULU_EAR = (0.92, 0.48, 0.12)
+# ---- THE LOTUS (2026-11-23, Roma: the lotus must be the stream's own world; lotus_kit.py builds it from the real assets)
+#      Standing clusters: (s, u, spread along s m, spread across m, leaves, navel height range m, leaf radius range m,
+#      flowers, buds). Leaves are clumped round each centre (gaussian), sizes spread by LOTUS_SIZE_POW (most small, a few
+#      giant), faces turned to the open water. Dense round the outlet and the near banks, fewer and smaller further out.
+LOTUS_CLUSTERS = [
+    (-70.0, 9.0, 40.0, 8.0, 60, (2.0, 8.0), (1.4, 4.2), 6, 4),       # the outlet's mouth, left bank
+    (-70.0, -9.0, 40.0, 8.0, 60, (2.0, 8.0), (1.4, 4.2), 5, 4),      # ... right bank
+    (-25.0, 20.0, 30.0, 14.0, 70, (2.5, 9.0), (1.5, 4.5), 6, 4),     # where the outlet opens into the pool, left
+    (-25.0, -20.0, 30.0, 14.0, 70, (2.5, 9.0), (1.5, 4.5), 6, 4),    # ... right
+    (5.0, 32.0, 26.0, 14.0, 60, (2.0, 8.5), (1.4, 4.2), 4, 3),       # beside the camera, left bank
+    (5.0, -32.0, 26.0, 14.0, 60, (2.0, 8.5), (1.4, 4.2), 4, 3),      # ... right bank
+    (38.0, 28.0, 30.0, 14.0, 60, (2.5, 8.5), (1.4, 4.4), 5, 4),      # the near left bank ahead (in the left cliff's shade)
+    (38.0, -28.0, 30.0, 14.0, 64, (2.5, 9.0), (1.4, 4.4), 6, 4),     # the near right bank ahead
+    (30.0, 17.0, 14.0, 7.0, 60, (0.8, 6.5), (1.4, 4.5), 4, 3),       # the lane's sides in front of the camera (in frame),
+    (30.0, -17.0, 14.0, 7.0, 64, (0.8, 7.0), (1.4, 4.5), 5, 3),      #   low to tall, overlapping; the lane |u| < ~9 open
+    (56.0, 21.0, 20.0, 8.0, 34, (0.8, 6.0), (1.0, 3.4), 3, 2),
+    (56.0, -21.0, 20.0, 8.0, 36, (0.8, 6.0), (1.0, 3.4), 3, 2),
+    (72.0, -40.0, 30.0, 12.0, 26, (2.0, 6.5), (1.0, 3.2), 3, 2),     # further along the right bank, thinner, smaller
+    (75.0, 40.0, 28.0, 12.0, 22, (2.0, 6.0), (1.0, 3.0), 2, 2),      # ... left bank
+    (108.0, -46.0, 20.0, 8.0, 9, (1.5, 4.0), (0.8, 2.2), 1, 1),      # the last few
+    (112.0, 46.0, 18.0, 8.0, 6, (1.2, 3.5), (0.7, 2.0), 1, 0),
+]
+LOTUS_FRAME = [(34.0, 8.5, 4.2, 3.6, 25.0), (36.0, -9.0, 4.8, 4.0, 20.0), (32.0, 11.0, 2.6, 2.6, 30.0),
+               (38.0, -12.0, 2.8, 2.8, 30.0), (31.0, 3.5, 6.2, 3.8, 12.0), (33.0, -4.5, 6.6, 3.4, 15.0),
+               (33.0, 8.0, 1.6, 2.4, 28.0), (34.0, -8.0, 2.0, 2.6, 25.0),
+               (26.5, 5.0, 3.6, 2.8, 20.0), (26.5, -6.5, 4.0, 3.0, 18.0), (28.0, 9.0, 2.2, 2.4, 30.0)]
+#   framing leaves for the pool shot, by hand: (s, u, navel height m, radius m, tilt deg): 11..18 m ahead of the camera,
+#   high, at both sides and over the top, so the cliffs, the gap and the boat stay open in the middle
+LOTUS_FRAME_FLOWERS = [(37.0, -7.0, 2.8, 1.4, False), (35.0, 7.5, 2.2, 1.0, True), (41.0, 10.0, 3.6, 1.6, False)]
+#   (s, u, height m, size m, bud)
+LOTUS_PADS = [(-140.0, 20.0, 260, 0.75, 0.5, 1.6, 1.0),           # (s from, s to, count, share of the half width,
+              (20.0, 130.0, 160, 0.85, 0.5, 1.8, 2.2)]             #   radius lo, hi m, thinning: >1 = fewer towards s to)
+LOTUS_PAD_STEM_S = 60.0     # pads before this s show their stems going down into the clear water
+LOTUS_PAD_STEM_DEPTH = 2.0  # m, how far those stems go down (or to the floor)
+LOTUS_SEED = 7
+LOTUS_SUN = 0.0            # strength of a sun that lights ONLY the lotus (leaves, stems, pads, flowers) and whose
+                            #   shadows only the lotus casts (Cycles light + shadow linking): so leaves in the cliffs'
+                            #   shade can still glow from behind. 0 = off (physically consistent); it is a cheat: with
+                            #   SUN_KEYS t=0 (-110, 38) the left cliff shades the whole pool, so without it nothing glows
+LOTUS_SUN_DIR = (-150.0, 60.0)   # (azimuth, elevation) deg of that sun (0 = +y, + = right)
+LOTUS_SUN_COLOUR = (1.0, 0.88, 0.62)
+LOTUS_SIZE_POW = 2.2        # >1 = most leaves small, a few giant (big differences in size)
+LOTUS_TILT = (10.0, 38.0)   # deg, a standing leaf's tilt towards the open water
+LOTUS_LEAN = 0.06           # the stem's lean (share of its height)
+LOTUS_STEM_BOW = 0.08       # the stem's bow (share of its height)
+LOTUS_STEM_W = 0.05         # m, stem radius (x 0.6 + 0.25 x the leaf's radius)
+LOTUS_STEM_COLOUR = (0.45, 0.60, 0.26)
+LOTUS_MAX_BANK = 0.4        # m: no lotus where the ground stands higher than this above the water
+LOTUS_TALL_AT = 5.0         # m: leaves with the navel above this use the TALL tones (yellow-green)
+LOTUS_LOW_AT = 2.8          # m: below this LOW tones (deep teal)
+LOTUS_FLOWER_H = (1.4, 4.5) # m, flower height above the water
+LOTUS_FLOWER_SIZE = (0.8, 1.7)   # m across
+# the leaf's colours (as on screen): (deep low, deep high, light low, light high) per layer, from scene_layers.py LEAF_TONES
+LOTUS_TONES = {"NEAR": [(0.03, 0.22, 0.16), (0.06, 0.30, 0.22), (0.11, 0.38, 0.28), (0.16, 0.46, 0.32)],
+               "LOW": [(0.10, 0.48, 0.42), (0.12, 0.52, 0.44), (0.22, 0.70, 0.52), (0.27, 0.77, 0.56)],
+               "MID": [(0.14, 0.58, 0.48), (0.18, 0.62, 0.46), (0.36, 0.80, 0.46), (0.46, 0.85, 0.44)],
+               "TALL": [(0.22, 0.66, 0.44), (0.28, 0.70, 0.42), (0.48, 0.84, 0.44), (0.58, 0.88, 0.44)],
+               "PAD": [(0.40, 0.60, 0.30), (0.48, 0.66, 0.32), (0.66, 0.80, 0.40), (0.80, 0.90, 0.48)]}
+LEAF_DARK_AT = 0.2          # navel -> rim: where the deep colour gives way, and where the light colour has taken over
+LEAF_LIGHT_AT = 0.95
+LEAF_WASH = 0.45            # how much a lumpy wash moves that line (0 = clean rings)
+LEAF_WASH_SCALE = 1.4       # its size (per leaf radius)
+LEAF_SHIFT = 0.5          # per-leaf shift (some leaves mostly deep, some mostly light)
+LEAF_VEINS = 18             # veins round a leaf (cycles_kit's)
+LEAF_VEIN_WIDTH = 0.07
+LEAF_VEIN_PALE = 0.55       # how pale the veins are on the face
+LEAF_VEIN_DARK = 0.55       # how dark they are in the light through (cycles_kit's)
+LEAF_NAVEL_DARK = 0.5       # the dark dot at the navel
+LEAF_TRANS = 0.6            # share of the light through a leaf (cycles_kit 0.72)
+LEAF_TRANS_TINT = (0.70, 0.90, 0.24) # (cycles_kit's) saturated warm yellow-green
+LEAF_TRANS_MIX = 0.55
+LEAF_TRANS_GAIN = 1.7
+LEAF_SHADOW_PASS = 0.15
+LEAF_SHADOW_TINT = (0.70, 0.95, 0.35)
+STEM_TRANS = 0.45
+PAD_TRANS = 0.15            # pads let little light through (they lie on the water)
+PAD_PATCH = 0.6             # soft darker and yellower patches on the pads
+PAD_PATCH_SCALE = 1.2
+PAD_YELLOW = (0.82, 0.86, 0.40)
+FLOWER_INNER = (1.0, 0.93, 0.82)    # a petal's colour at its root (scene_layers.py FLOWER_INNER, as on screen)
+FLOWER_OUTER = (0.98, 0.60, 0.48)   # ... at its tip: coral (by the asset's "Tip" layer, as scene_layers.py)
+FLOWER_GAIN = 1.5          # x this
+FLOWER_TRANS = 0.8          # (cycles_kit's)
+FLOWER_TRANS_TINT = (1.0, 0.55, 0.45)
+FLOWER_TRANS_MIX = 0.5
+FLOWER_TRANS_GAIN = 1.8
+FLOWER_SHADOW_PASS = 0.55
+FLOWER_SHADOW_TINT = (1.0, 0.55, 0.55)
+FIREFLY_CLUSTERS = 6        # the first N clusters get fireflies
+FIREFLY_PER = 4
+FIREFLY_H = (0.6, 3.5)      # m above the water
+FIREFLY_R = 0.05            # m
+FIREFLY_COLOUR = (1.0, 0.62, 0.22)
+FIREFLY_BRIGHT = 25.0
+# the boat (prop_boat_v1 + prop_oar_v1, orange as in the game), Lulu (char_lulu_v02), the dog (char_dog_v01)
+BOAT_TINT = (0.95, 0.42, 0.12)   # the boat's orange (as on screen)
+BOAT_TINT_MIX = 0.85        # 0 = the asset's own vertex colours, 1 = all BOAT_TINT (its light and dark kept)
+BOAT_SINK = -0.16           # m, the hull's bottom under the water (the river scene's)
+OAR_SPREAD = 1.25           # rad, the oars' angle out from the boat (the river scene's)
+LULU_H = 1.1                # m (char_lulu_v03, the robot Lulu the game uses; v02 is Eva's boy in a coat)
+LULU_ARM_OUT = 0.25         # the robot's arms, lowered from its rest pose: how far out from straight down
+DOG_H = 0.42                # m (the river scene's)
+DOG_IN_BOAT = (0.0, -1.0, 0.12)   # (sideways, along, up) m from the boat's middle: the dog at the bow
+DOG_BESIDE = (0.8, 0.5)     # (sideways, ahead) m from Lulu on land
 
 # ---- mist bands: (s, base above the floor m, height m, length along s m, density per m, low 0..1 (1 = lies on its
 #      base, 0 = a floating band), extra width m beyond the walls)
@@ -263,13 +356,13 @@ MIST_ANISO = 0.35           # forward scattering: backlit mist glows
 MIST_KEYS = [(0.0, (1.0, 0.94, 0.86)), (0.5, (0.80, 0.78, 0.92)), (1.0, (0.55, 0.65, 1.0))]   # scatter colour by t
 
 # ---- time of day. Keys over t (0 late afternoon .. 0.5 dusk .. 1 night); a None value at t = 1 means "the ending's"
-T_OVERVIEW = 0.3
+T_OVERVIEW = 0.0
 T_POOL = 0.0
 T_SHALLOWS = 0.25
 T_DRY = 0.45
 T_SINK = 0.5
 T_MOUTH = 1.0
-SUN_KEYS = [(0.0, -110.0, 38.0, 5.0, (1.0, 0.84, 0.58)),
+SUN_KEYS = [(0.0, -150.0, 48.0, 5.0, (1.0, 0.84, 0.58)),
             (0.25, -150.0, 26.0, 4.4, (1.0, 0.78, 0.52)),
             (0.4, -140.0, 10.0, 3.0, (1.0, 0.66, 0.42)),
             (0.42, 60.0, 9.0, 6.0, (1.0, 0.58, 0.36)),
@@ -307,7 +400,7 @@ SHOTS = {
     "overview": {"cam": (-95.0, -20.0, 100.0), "look": (250.0, 0.0, 0.0), "abs": True, "lens": 22.0,
                  "lulu": (62.0, 0.0), "boat": (62.0, 0.0, 15.0, "water"), "in_boat": True},
     "pool": {"cam": (20.0, -3.0, 2.8), "look": (260.0, 2.0, 26.0), "lens": 26.0,
-             "lulu": (42.0, -2.0), "boat": (42.0, -2.0, 0.0, "water"), "in_boat": True},
+             "lulu": (48.0, -2.0), "boat": (48.0, -2.0, 0.0, "water"), "in_boat": True, "fstop": 4.0},
     "shallows": {"cam": (184.0, 3.0, 5.0), "look": (340.0, -6.0, 12.0), "lens": 26.0,
                  "lulu": (214.0, 2.5), "boat": (213.0, -1.2, 30.0, "beach"), "in_boat": False},
     "dry": {"cam": (328.0, -2.0, 2.4), "look": (520.0, 2.0, 12.0), "lens": 26.0, "lulu": (352.0, 3.0)},
@@ -1207,129 +1300,6 @@ def build_mist():
     return obs
 
 
-def build_pads():
-    rnd = random.Random(PAD_SEED)
-    pts = []
-    for s0, s1, count, share in PAD_REGIONS:
-        for _ in range(count):
-            s = rnd.uniform(s0, s1)
-            u = rnd.uniform(-1, 1) * float(HW(s)) * share
-            px, py = PATH.point(s)
-            tx, ty = PATH.tangent(s)
-            pts.append((float(px - u * ty), float(py + u * tx), rnd.uniform(*PAD_R), rnd.random()))
-    X = np.array([p[0] for p in pts])
-    Y = np.array([p[1] for p in pts])
-    z, _, _, _, _ = floor_eval(X, Y)
-    bm = bmesh.new()
-    fbm_ = bmesh.new()
-    kept = 0
-    for (x, y, r, rr), zz in zip(pts, z):
-        if zz > WATER_Z - 0.15:
-            continue
-        kept += 1
-        res = bmesh.ops.create_circle(bm, cap_ends=True, segments=20, radius=r)
-        a = rr * 6.283
-        for v in res["verts"]:
-            vx, vy = v.co.x, v.co.y
-            v.co.x = x + vx * math.cos(a) - vy * math.sin(a)
-            v.co.y = y + vx * math.sin(a) + vy * math.cos(a)
-            v.co.z = WATER_Z + 0.012
-        if rr < FLOWER_SHARE:
-            res = bmesh.ops.create_uvsphere(fbm_, u_segments=10, v_segments=6, radius=0.13)
-            for v in res["verts"]:
-                v.co.x += x
-                v.co.y += y
-                v.co.z = WATER_Z + 0.1 + v.co.z * 0.8
-    me = bpy.data.meshes.new("pads")
-    bm.to_mesh(me)
-    bm.free()
-    ob = link(bpy.data.objects.new("pads", me))
-    ob.data.materials.append(flat_material("pad", PAD_COLOUR, 0.0))
-    me2 = bpy.data.meshes.new("flowers")
-    fbm_.to_mesh(me2)
-    fbm_.free()
-    ob2 = link(bpy.data.objects.new("flowers", me2))
-    ob2.data.materials.append(flat_material("flower", FLOWER_COLOUR, 0.0))
-    print(f"[gorge] lotus pads: {kept} on the water")
-    return ob, ob2
-
-
-def flat_material(name, rgb, sheen=0.0):
-    m = bpy.data.materials.new(name)
-    m.use_nodes = True
-    bs = m.node_tree.nodes.get("Principled BSDF")
-    bs.inputs["Base Color"].default_value = S(rgb)
-    bs.inputs["Roughness"].default_value = 0.9
-    try:
-        bs.inputs["Specular IOR Level"].default_value = 0.1
-    except Exception:
-        pass
-    return m
-
-
-def build_boat():
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=12, radius=1.0)
-    for v in list(bm.verts):
-        if v.co.z > 0.05:
-            bm.verts.remove(v)
-    for v in bm.verts:
-        v.co.x *= 0.62
-        v.co.y *= BOAT_LEN * 0.5
-        v.co.z *= 0.36
-        v.co.z += 0.22
-    me = bpy.data.meshes.new("boat")
-    bm.to_mesh(me)
-    bm.free()
-    ob = link(bpy.data.objects.new("boat", me))
-    sol = ob.modifiers.new("solid", "SOLIDIFY")
-    sol.thickness = 0.05
-    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
-    me.materials.append(flat_material("boat", BOAT_COLOUR))
-    return ob
-
-
-def build_lulu():
-    """A stand-in 1.1 m tall: a round white head with two orange ear discs, an egg body, short legs (faces +y)."""
-    k = LULU_H / 1.1
-    parts = []
-
-    def ellipsoid(c, r, mat):
-        bm = bmesh.new()
-        bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=14, radius=1.0)
-        for v in bm.verts:
-            v.co.x = c[0] + v.co.x * r[0]
-            v.co.y = c[1] + v.co.y * r[1]
-            v.co.z = c[2] + v.co.z * r[2]
-        parts.append((bm, mat))
-
-    body, ear = flat_material("lulu", LULU_COLOUR), flat_material("lulu_ear", LULU_EAR)
-    ellipsoid((0, 0, 0.88 * k), (0.21 * k, 0.20 * k, 0.21 * k), 0)       # head (top at 1.09)
-    ellipsoid((0, 0, 0.52 * k), (0.17 * k, 0.13 * k, 0.21 * k), 0)       # body
-    ellipsoid((-0.08 * k, 0, 0.17 * k), (0.06 * k, 0.07 * k, 0.17 * k), 0)   # legs
-    ellipsoid((0.08 * k, 0, 0.17 * k), (0.06 * k, 0.07 * k, 0.17 * k), 0)
-    ellipsoid((-0.2 * k, 0, 0.5 * k), (0.045 * k, 0.05 * k, 0.15 * k), 0)    # arms
-    ellipsoid((0.2 * k, 0, 0.5 * k), (0.045 * k, 0.05 * k, 0.15 * k), 0)
-    ellipsoid((-0.21 * k, 0, 0.88 * k), (0.035 * k, 0.08 * k, 0.08 * k), 1)  # ears
-    ellipsoid((0.21 * k, 0, 0.88 * k), (0.035 * k, 0.08 * k, 0.08 * k), 1)
-    me = bpy.data.meshes.new("lulu")
-    big = bmesh.new()
-    for bm, mat in parts:
-        tmp = bpy.data.meshes.new("tmp")
-        bm.to_mesh(tmp)
-        bm.free()
-        for p in tmp.polygons:
-            p.material_index = mat
-        big.from_mesh(tmp)
-        bpy.data.meshes.remove(tmp)
-    big.to_mesh(me)
-    big.free()
-    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
-    me.materials.append(body)
-    me.materials.append(ear)
-    return link(bpy.data.objects.new("lulu", me))
-
-
 # ================================================================ node helper (from the ending script) + materials
 class N:
     def __init__(self, tree):
@@ -1940,6 +1910,7 @@ def apply_time(t):
     for ob in MIST_OBS:
         ob.data.materials.clear()
         ob.data.materials.append(mist_material(ob, tm))
+    lotus_kit.apply_materials(tm)
     sc = bpy.context.scene
     sc.view_settings.exposure = tm["exposure"]
     gl = sc.compositing_node_group.nodes.get("glow") if sc.compositing_node_group else None
@@ -1978,28 +1949,52 @@ def set_shot(name):
     cam.data.lens = sh["lens"]
     boat = bpy.data.objects["boat"]
     lulu = bpy.data.objects["lulu"]
+    dog = bpy.data.objects["dog"]
+
+    def show(root, on):
+        for o in [root] + list(root.children_recursive):
+            o.hide_render = not on
+    # (the assets' fronts face -y: turned by pi to face along the line, away from the camera)
     if sh.get("boat"):
         bs, bu, byaw, where = sh["boat"]
         bx, by, bz, tx, ty = ground_at(bs, bu)
-        boat.location = (bx, by, WATER_Z - 0.06 if where == "water" else bz - 0.02)
-        boat.rotation_euler = (0.0, 0.0, math.atan2(-tx, ty) + math.radians(byaw))
-        boat.hide_render = False
+        boat.location = (bx, by, WATER_Z if where == "water" else bz - BOAT_SINK - 0.05)
+        boat.rotation_euler = (0.0, 0.0, math.atan2(-tx, ty) + math.pi + math.radians(byaw))
+        show(boat, True)
     else:
-        boat.hide_render = True
+        show(boat, False)
+    show(dog, False)
     if sh.get("lulu"):
         ls_, lu_ = sh["lulu"]
+        _, _, _, tx, ty = ground_at(ls_, lu_)
+        yaw = math.atan2(-tx, ty) + math.pi
         if sh.get("in_boat") and sh.get("boat"):
-            lx_, ly_, lz_ = boat.location.x, boat.location.y, WATER_Z + 0.05
-            _, _, _, tx, ty = ground_at(ls_, lu_)
+            bpy.context.view_layer.update()
+            p = boat.matrix_world @ Vector((0.0, 0.35, BOAT_SINK + 0.14))
+            lx_, ly_, lz_ = p.x, p.y, p.z
+            d = boat.matrix_world @ Vector(DOG_IN_BOAT[:2] + (BOAT_SINK + DOG_IN_BOAT[2],))
+            dog.location = (d.x, d.y, d.z - dog["foot"])
+            dog.rotation_euler = boat.rotation_euler.copy()
+            yaw = boat.rotation_euler.z
         else:
             lx_, ly_, lz_, tx, ty = ground_at(ls_, lu_)
-        lulu.location = (lx_, ly_, lz_)
-        lulu.rotation_euler = (0.0, 0.0, math.atan2(-tx, ty))
-        lulu.hide_render = False
+            ox, oy = DOG_BESIDE
+            dx_, dy_, dz_, _, _ = ground_at(ls_ + oy, lu_ + ox)
+            dog.location = (dx_, dy_, dz_ - dog["foot"])
+            dog.rotation_euler = (0.0, 0.0, yaw - 0.4)
+        show(dog, True)
+        lulu.location = (lx_, ly_, lz_ - lulu["foot"])
+        lulu.rotation_euler = (0.0, 0.0, yaw)
+        show(lulu, True)
         dist = (Vector((lx_, ly_, lz_)) - cam.location).length
         print(f"[gorge] shot {name}: Lulu {dist:.0f} m from the camera")
+        cam.data.dof.use_dof = bool(sh.get("fstop"))
+        if sh.get("fstop"):
+            cam.data.dof.focus_distance = dist
+            cam.data.dof.aperture_fstop = sh["fstop"]
     else:
-        lulu.hide_render = True
+        show(lulu, False)
+        cam.data.dof.use_dof = False
     print(f"[gorge] shot {name}: cam s {cs} at ({cx:.1f}, {cy:.1f}, {cz:.1f}) looking at s {ls} z {lz:.1f}, t {shot_t(name)}")
 
 
@@ -2133,9 +2128,12 @@ FLOOR_OB = build_floor()
 WALL_OBS = [build_wall(WALLS[0], "wall_left"), build_wall(WALLS[1], "wall_right")]
 WATER_OBS = build_water()
 MIST_OBS = build_mist()
-build_pads()
-build_boat()
-build_lulu()
+sys.path.insert(0, HERE)
+import lotus_kit  # noqa: E402  (next to this file)
+lotus_kit.setup(globals())
+lotus_kit.build_all()
+lotus_kit.build_props()
+print("[gorge] lotus assets: " + ", ".join(sorted(set(lotus_kit.REPORT))))
 _c = bpy.data.cameras.new("cam")
 _c.sensor_width = 36.0
 _c.sensor_fit = "HORIZONTAL"
