@@ -190,6 +190,7 @@ namespace Lulu
             ("drop.gap_r", new[] { 7.5f }, "(at load) m: its mean radius round RiverCourse.DropPoint (Blender GAP_R)"),
             ("drop.gap_irreg", new[] { 0.38f }, "(at load) how ragged its outline is (GAP_IRREG)"),
             ("drop.gap_reach", new[] { 0.35f }, "(at load) share of a leaf's radius that counts (GAP_REACH: leaves hang in over the edge)"),
+            ("drop.gap_tall_r", new[] { 7f }, "(11.18, at load) m: every great high leaf (the lid, MTall) whose middle is this near the drop point goes (0 = none)"),
             ("drop.gap_pad_r", new[] { 0f }, "(11.17, at load) m round the drop point where the pads lying on the water are taken out too (0 = they stay)"),
             ("drop.gap_min_z", new[] { 1.0f }, "(at load) m: only leaves and heads higher than this over the water are taken out (GAP_MIN_Z)"),
             ("water.abyss", new[] { 0.04f, 0.22f, 0.24f }, "(11.11) sRGB: the deep water's colour (where the bed is far down)"),

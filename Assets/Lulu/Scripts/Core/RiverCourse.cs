@@ -230,7 +230,8 @@ namespace Lulu
         public static float BedPow = 1.2f, BedNoise = 0.3f;
         /// <summary>The drop stretch: z from..to (DropRamp metres of slope at each end), DropDeep metres in its middle,
         /// DropPow its bowl. Lulu comes down at DropPoint (on the stream's line, DropAt along it).</summary>
-        public static float DropZ0 = 478f, DropZ1 = 516f, DropRamp = 8f, DropDeep = 5f, DropPow = 0.8f, DropAt = 496f;
+        public static float DropZ0 = 478f, DropZ1 = 516f, DropRamp = 8f, DropDeep = 8.5f,   // (§11.18: 8.5, was 5: the Blender frame's DIG_DEPTH)
+                             DropPow = 0.8f, DropAt = 496f;
         public static Vector3 DropPoint => new Vector3(CenterX(DropAt), WaterY, DropAt);
         /// <summary>0..1: how much of the drop stretch's depth is at z.</summary>
         public static float DropAmount(float z) =>

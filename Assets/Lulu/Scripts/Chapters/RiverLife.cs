@@ -689,7 +689,19 @@ namespace Lulu
                     Vector2 d = new Vector2(leaves[i].pos.x - c.x, leaves[i].pos.z - c.z);
                     if (d.magnitude - leaves[i].radius * 0.5f < padR) { Collapse(leaves[i].stem); leaves.RemoveAt(i); np++; }
                 }
-            Debug.Log($"[Lulu] RiverLife: the drop gap at {c} (r {gr} m): {nl} leaves, {nh} heads, {np} pads taken out");
+            // (§11.18) the great high leaves (the lid, MTall, 8–11 m over the water, up to 5.5 m across): one whose middle is just outside the
+            // ragged circle still spread over the opening, and from under the water, through the bright top, it was the big lit leaf in the
+            // middle of the look-up picture. Every MTall leaf whose middle is within drop.gap_tall_r of the drop point goes, with its stem
+            float tallR = RiverLight.Static("drop.gap_tall_r")[0];
+            int nt = 0;
+            if (tallR > 0f)
+                for (int i = leaves.Count - 1; i >= 0; i--)
+                {
+                    if (leaves[i].mat != MTall) continue;
+                    Vector2 d = new Vector2(leaves[i].pos.x - c.x, leaves[i].pos.z - c.z);
+                    if (d.magnitude < tallR) { Collapse(leaves[i].stem); leaves.RemoveAt(i); nt++; }
+                }
+            Debug.Log($"[Lulu] RiverLife: the drop gap at {c} (r {gr} m): {nl} leaves, {nh} heads, {np} pads, {nt} great high leaves taken out");
         }
 
         /// <summary>scene_layers.standing_leaf(): a leaf at `height` over the water, `out` metres past the shore line,

@@ -940,3 +940,11 @@ Roma：「河道挖深」。
 - **「Hold RMB · Listen」**：唯一的一次本来就在第一章，草甸里第一个声音（嗡鸣）走近时出现，按下后 `HintShown` 置为已出过。跳过图书馆不影响它。
 - **第一章一进场就掉穿地面**：`AlpineDirector.Start()` 里一个悬空的 else。从标题或第一章进来时，它刚 `Activate()` 完就立刻把草甸连同地面碰撞体隐藏掉了。`-explore` 走的是 `ChapterWake`，所以没出问题。改成 `else if (!ours)`。另外加了测试入口 `-chapter 1 -ch1-end`：直接站到路线尽头，从拔花那一拍开始。
 - 参数（`river_tune.json`）：`fall.height_from_clouds` 25、`fall.from_clouds_blend` 2.5、`fall.cloud_hold` 0.6、`fall.cloud_clear` 1.5。
+
+### 11.18 第十二趟：落水段挖到 8.5 m，拿掉亮口正中的大荷叶（2026-11-23）
+
+- **挖深**：`RiverCourse.DropDeep` 从 5 改成 8.5，和 Blender 的 `DIG_DEPTH` 一致。`DropRamp` 8、`DropWideHalf/Ramp` 和碗形剖面都没改（平底、缓壁，池壁大约 45°）。只重建了 30_River（`river_valley.asset`、`30_River.unity`）。
+- 跟着池底一起变、不用改的：池里的茎（`RiverLife.Ground()` 在池里一直到底，`PoolStems` 的茎脚 = 床面 − 0.2）、游泳的软边界（床面 + 0.35）、花沉到的床面（`GroundHeight` + 0.3）、萤火虫出生点（花经过他脚下那一刻的位置）、AutoSwim（目标是船底和船舷）。这些都是按 `GroundHeight` 现算的。
+- 水下的雾和变暗：深处变暗按 `under.fog_depth` 4 m 封顶，8.5 m 处和 4 m 处一样暗，不会全黑；河床的雾按 `under.bed_fog` 加倍，所以几米外的底融进水色，不会露出没雾的底。从水上看，`water.abyss_*` 按指数饱和：5 m 深时约 0.90，8.5 m 深时约 0.98，只深一点。这些值都没改。
+- **那片大荷叶**：是一片「盖子」高叶（MTall，`RiverLife.Generate` 里的 lid），在 (4.5, 14.0, 501.3)，半径 4.9 m，离水面 9 m，中心离落点 5.7 m，就在他前上方。缺口的判断是「中心距 + 半径 × reach(0.35) < 参差的缺口半径」，这片 5.7 + 1.7 = 7.4，正好压在 7.5 的边上，加上参差就留下来了。它的叶面盖过亮口，从水下透过水面看，正好在仰视画面中间。旁边还有一片 (3.8, 15.3, 501.8)、半径 4.3 的同类。新参数 `drop.gap_tall_r` 默认 7：中心离落点 7 m 以内的 MTall 叶连同茎一起拿掉，这次拿掉了 2 片（日志 `2 great high leaves taken out`）。
+- **船旁边的暗椭圆**：就是那条船，从下面看到的暗船底；它上面浅色的一圈是船舷，弯的那根是桨。
