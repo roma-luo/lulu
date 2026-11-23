@@ -273,13 +273,17 @@ MESH_GROW = 0.06            # beyond that, the cell grows by this many m per m
 MESH_MAX = 30.0             # m, the biggest cell
 MESH_EXTENT = 2600.0        # m from the route's middle to the edge of the ground (the edge melts into the sky: FOG)
 # air: far ground fades into the sky's own colour in that direction (so there is no edge and the dunes go back in layers)
-FOG_START = 15.0           # m from the camera before any fading
-FOG_DIST = 180.0         # m, the fading's reach (63% faded at FOG_START + this)
-FOG_BRIGHT = 1.35           # the colour it fades to as a multiple of the sky's (>1 = paler far dunes, a luminous haze)
+FOG_START = 4.0          # m from the camera before any fading
+FOG_DIST = 55.0        # m, the fading's reach (63% faded at FOG_START + this)
+FOG_BRIGHT = 2.3           # the colour it fades to as a multiple of the sky's (>1 = paler far dunes, a luminous haze)
 # the haze lies low (Roma 11-22, the desert reference: dunes' feet melt, their crests stand clear, layer behind layer)
-FOG_LOW = 0.75              # 0..1, how much of the haze keeps to low ground (0 = the same at every height)
+WATER_FOG = 0.2             # 0..1, how much of the haze lies over the water (0 = the water stays clear and black far off;
+                            #   0.5 washed the whole lake out seen from the crest)
+FOG_BANKS = 0.7             # 0..1, how patchy the haze is: banks of it lying here and there (0 = even)
+FOG_BANK_SIZE = 70.0        # m, the size of those banks
+FOG_LOW = 0.85            # 0..1, how much of the haze keeps to low ground (0 = the same at every height)
 FOG_BASE = 2.0              # m above the water: at and below this height the haze is at full strength
-FOG_HEIGHT = 12.0          # m: the haze thins to 37% this far above FOG_BASE (smaller = a thinner layer hugging the ground)
+FOG_HEIGHT = 9.0         # m: the haze thins to 37% this far above FOG_BASE (smaller = a thinner layer hugging the ground)
 
 # ---- camera positions on the route (TERRAIN_MODE "desert"): every shot stands on the route CAM_ABOVE m over the
 #      ground, looking along it. (s m from the start, < 0 = m back from the route's end, i.e. FROM THE WATER'S EDGE;
@@ -972,6 +976,10 @@ def ground_material():
             up = n.math("MAXIMUM", n.math("SUBTRACT", zp, FOG_BASE), 0.0)
             hf = n.math("EXPONENT", n.math("MULTIPLY", up, -1.0 / max(FOG_HEIGHT, 0.01)))
             fd = n.math("MULTIPLY", fd, n.math("ADD", n.math("MULTIPLY", hf, FOG_LOW), 1.0 - FOG_LOW))
+        if FOG_BANKS > 0:
+            # banks: the haze is thicker in some places and thinner in others (big soft patches fixed to the land)
+            bk = n.ramp(n.noise(pos, 1.0 / max(FOG_BANK_SIZE, 1.0), 2.0), 0.30, 0.70)
+            fd = n.math("MULTIPLY", fd, n.math("ADD", n.math("MULTIPLY", bk, 2.0 * FOG_BANKS), 1.0 - FOG_BANKS))
         ff = n.math("SUBTRACT", 1.0, n.math("EXPONENT", n.math("MULTIPLY", fd, -1.0)))
         ff = n.math("MULTIPLY", ff, n.math("MAXIMUM", camr, lp.outputs["Is Glossy Ray"]))
         mx = n.new("ShaderNodeMixShader")
@@ -1038,6 +1046,27 @@ def water_material():
         n.t.links.new(sh, add.inputs[0])
         n.t.links.new(n.emit(S(GLINT_COLOUR), g), add.inputs[1])
         sh = add.outputs[0]
+    if DESERT and FOG_DIST > 0 and WATER_FOG > 0:
+        # the haze lies over the water too: far water fades into the sky's colour like the ground does
+        lpw = n.new("ShaderNodeLightPath")
+        camw = n.new("ShaderNodeCameraData")
+        vi = n.sep(geo.outputs["Incoming"])
+        cv = n.new("ShaderNodeCombineXYZ")
+        n.link(n.math("MULTIPLY", vi["X"], -1.0), cv.inputs[0])
+        n.link(n.math("MULTIPLY", vi["Y"], -1.0), cv.inputs[1])
+        n.link(n.math("MAXIMUM", n.math("MULTIPLY", vi["Z"], -1.0), 0.0), cv.inputs[2])
+        nv = n.new("ShaderNodeVectorMath", operation="NORMALIZE")
+        n.link(cv.outputs[0], nv.inputs[0])
+        fogc = n.scale(sky_colour(n, nv.outputs[0]), FOG_BRIGHT)
+        fd = n.math("DIVIDE", n.math("MAXIMUM", n.math("SUBTRACT", camw.outputs["View Distance"], FOG_START), 0.0),
+                    FOG_DIST / WATER_FOG)
+        ff = n.math("SUBTRACT", 1.0, n.math("EXPONENT", n.math("MULTIPLY", fd, -1.0)))
+        ff = n.math("MULTIPLY", ff, lpw.outputs["Is Camera Ray"])
+        mxw = n.new("ShaderNodeMixShader")
+        n.link(ff, mxw.inputs[0])
+        n.t.links.new(sh, mxw.inputs[1])
+        n.t.links.new(n.emit(fogc, 1.0), mxw.inputs[2])
+        sh = mxw.outputs[0]
     n.t.links.new(sh, out.inputs["Surface"])
     return m
 
