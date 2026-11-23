@@ -183,6 +183,10 @@ Shader "Lulu/Flat"
                     lit = LRDark(lit, darkK, _LuluDarkColour.rgb, _DarkStem > 0.5);
                     col = lerp(col, lit, _LuluRiverLit);
                 }
+                // (§11.15) seen from under the water, a stem or reed standing up out of it is against the bright top: a dark
+                // shape, not its sunlit colour (it showed as a white needle through the top)
+                if (_RiverUnder > 0.001 && i.positionWS.y > _RiverUnderA.w - 0.05)
+                    col = lerp(col, col * _RiverUnderG.x, _RiverUnder);
                 col = LRFinish(col, i.positionWS, _AirMax, _ScreenMatch);
                 col = MixFog(col, i.fog);
                 return half4(col, 1);

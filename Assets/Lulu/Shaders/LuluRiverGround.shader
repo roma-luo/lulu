@@ -287,7 +287,7 @@ Shader "Lulu/RiverGround"
                     r = LRAir(LRDepth(r, dist), i.positionWS, 1.0);
                     col = lerp(col, r, _LuluRiverLit * _Painted);
                 }
-                col = lerp(col, LRUnderBed(col, i.positionWS), _Painted);    // (§11.13)
+                col = LRUnderBed(col, i.positionWS);    // (§11.13; §11.15: whatever _Painted is, or the unpainted ground stayed bare under the water)
                 col = MixFog(col, i.fog);
                 return half4(col, 1);
             }

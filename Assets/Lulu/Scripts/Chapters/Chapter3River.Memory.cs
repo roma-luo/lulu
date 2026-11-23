@@ -22,7 +22,25 @@ namespace Lulu
     public partial class Chapter3River
     {
         readonly List<OrangeFly> fallOranges = new List<OrangeFly>();
-        Light heartLight, boatLight;
+        // (§11.15) no lamps (a point light filled the whole boat with flat red): two soft warm spots that only the under-water
+        // light of Lulu/Toon reads (LuluRiver.hlsl _RiverUnderSpotA / B)
+        static readonly int SpotAId = Shader.PropertyToID("_RiverUnderSpotA"), SpotACId = Shader.PropertyToID("_RiverUnderSpotAC"),
+            BoatRId = Shader.PropertyToID("_RiverUnderBoatR"), SpotBId = Shader.PropertyToID("_RiverUnderSpotB"), SpotBCId = Shader.PropertyToID("_RiverUnderSpotBC");
+        void SpotA(Vector3 at, float k)
+        {
+            Color c = FC("fire.glow_colour").linear * (FS("fire.glow_k") * k);
+            Shader.SetGlobalVector(SpotAId, new Vector4(at.x, at.y, at.z, k > 0f ? FS("fire.glow_r") : 0f));
+            Shader.SetGlobalVector(SpotACId, new Vector4(c.r, c.g, c.b, FS("fire.plank_w")));
+            Vector3 r = boat.transform.right;
+            Shader.SetGlobalVector(BoatRId, new Vector4(r.x, r.y, r.z, FS("fire.seam_dark")));
+        }
+        void SpotB(Vector3 at, float k)
+        {
+            Color c = FC("fire.glow_colour").linear * (FS("fire.heart_k") * k);
+            Shader.SetGlobalVector(SpotBId, new Vector4(at.x, at.y, at.z, k > 0f ? FS("fire.heart_glow_r") : 0f));
+            Shader.SetGlobalVector(SpotBCId, new Vector4(c.r, c.g, c.b, 0f));
+        }
+        Transform heartAt;
         bool firefliesGathered;
         float gatherAt = -1f;
 
@@ -33,15 +51,6 @@ namespace Lulu
         {
             fallOranges.Clear();
             foreach (var o in Swarm.oranges) if (o.alive) { o.brightness = 0f; fallOranges.Add(o); }
-        }
-
-        Light MakeLight(string name, Vector3 at, Color c, float range)
-        {
-            var go = new GameObject(name);
-            go.transform.position = at;
-            var l = go.AddComponent<Light>();
-            l.type = LightType.Point; l.color = c; l.range = range; l.intensity = 0f; l.shadows = LightShadows.None;
-            return l;
         }
 
         /// <summary>The boat's bottom (world): the lowest point of its renderers, under its middle.</summary>
@@ -64,9 +73,9 @@ namespace Lulu
             int n = Mathf.Clamp(Mathf.RoundToInt(FS("fire.count")), 1, 30);
             while (fallOranges.Count < n) { var o = Swarm.AddOrange(at, OrangeMode.FlyTo); o.brightness = 0f; fallOranges.Add(o); }
             // the heart lights up
-            heartLight = MakeLight("FallHeartLight", at + Vector3.up * 0.1f, FC("fire.colour"), FS("fire.heart_range"));
-            float heartK = FS("fire.heart_k"), heartT = Mathf.Max(FS("fire.heart_time"), 0.1f);
-            for (float t = 0f; t < heartT; t += Time.deltaTime) { heartLight.intensity = heartK * Mathf.SmoothStep(0f, 1f, t / heartT); yield return null; }
+            Vector3 Heart() => heartAt != null ? heartAt.position : at;
+            float heartT = Mathf.Max(FS("fire.heart_time"), 0.1f);
+            for (float t = 0f; t < heartT; t += Time.deltaTime) { SpotB(Heart(), Mathf.SmoothStep(0f, 1f, t / heartT)); yield return null; }
             // out from between the petals, one after another
             var rnd = new System.Random(19);
             float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
@@ -74,6 +83,7 @@ namespace Lulu
             {
                 var o = fallOranges[i];
                 o.color = FC("fire.colour");
+                o.size = FS("fire.size"); o.halo = FS("fire.halo"); o.haloK = FS("fire.halo_k"); o.steady = true;
                 o.pos = at + new Vector3(R(-0.06f, 0.06f), R(0f, 0.06f), R(-0.06f, 0.06f));
                 float a = i / (float)fallOranges.Count * Mathf.PI * 2f + R(-0.3f, 0.3f);
                 o.mode = OrangeMode.FlyTo; o.speed = FS("fire.emerge_speed");
@@ -83,7 +93,7 @@ namespace Lulu
             float emerge = Mathf.Max(FS("fire.emerge_time"), 0.1f);
             for (float t = 0f; t < emerge; t += Time.deltaTime)
             {
-                if (heartLight != null) heartLight.transform.position = at + Vector3.up * 0.1f;
+                SpotB(Heart(), 1f);
                 for (int i = 0; i < fallOranges.Count; i++)
                     fallOranges[i].brightness = Mathf.SmoothStep(0f, FS("fire.brightness"), (t - i * emerge * 0.5f / fallOranges.Count) / (emerge * 0.5f));
                 yield return null;
@@ -99,10 +109,10 @@ namespace Lulu
             }
             for (float t = 0f; t < orbitT; t += Time.deltaTime)
             {
-                if (heartLight != null) heartLight.intensity = heartK * (1f - Mathf.SmoothStep(0f, 1f, t / orbitT));
+                SpotB(Heart(), 1f - Mathf.SmoothStep(0f, 1f, t / orbitT));
                 yield return null;
             }
-            if (heartLight != null) Destroy(heartLight.gameObject);
+            SpotB(Vector3.zero, 0f);
             // up under the boat: it lights warm (the planks show in the light)
             Vector3 bottom = BoatBottom();
             float gr = FS("fire.gather_r");
@@ -113,16 +123,18 @@ namespace Lulu
                 o.target = bottom + new Vector3(Mathf.Cos(a) * d, -R(0.12f, 0.4f), Mathf.Sin(a) * d * 1.6f);
             }
             gatherAt = Time.time;
-            boatLight = MakeLight("FallBoatLight", bottom + Vector3.down * FS("fire.light_down"), FC("fire.colour"), FS("fire.light_range"));
+            Vector3 spot = bottom + Vector3.down * FS("fire.light_down");
             float gT = Mathf.Max(FS("fire.gather_time"), 0.1f);
             bool shot = false;
             for (float t = 0f; t < gT; t += Time.deltaTime)
             {
-                boatLight.intensity = FS("fire.light_k") * Mathf.SmoothStep(0f, 1f, t / gT);
+                // the light grows as they come: it is theirs (its middle where they are)
+                Vector3 mid = Vector3.zero; foreach (var o in fallOranges) mid += o.pos; mid /= Mathf.Max(fallOranges.Count, 1);
+                SpotA(Vector3.Lerp(mid, spot, Mathf.SmoothStep(0f, 1f, t / gT)), Mathf.SmoothStep(0f, 1f, t / gT));
                 if (!shot && t > gT * 0.75f) { shot = true; BeatShotOnly("fireflies"); }
                 yield return null;
             }
-            boatLight.intensity = FS("fire.light_k");
+            SpotA(spot, 1f);
             firefliesGathered = true;
         }
 
@@ -133,6 +145,7 @@ namespace Lulu
             {
                 if (!o.alive) continue;
                 o.mode = OrangeMode.Orbit; o.speed = 3f; o.brightness = Mathf.Max(o.brightness, 1f);
+                o.size = 1f; o.halo = 0f; o.steady = false;           // (out of the water: as they are everywhere else)
                 o.orbitRadius = Random.Range(0.6f, 1.4f); o.orbitHeight = Random.Range(0.5f, 1.5f);
                 o.orbitSpeed = Random.Range(25f, 70f) * (Random.value < 0.5f ? -1 : 1);
             }
@@ -140,8 +153,38 @@ namespace Lulu
 
         void FallLightsOff()
         {
-            if (heartLight != null) Destroy(heartLight.gameObject);
-            if (boatLight != null) Destroy(boatLight.gameObject);
+            SpotA(Vector3.zero, 0f); SpotB(Vector3.zero, 0f);
+        }
+
+        // a soft round blot (white, alpha the same): the memory's images are light on the wood, no edge anywhere
+        static Texture2D blot;
+        static Texture2D Blot()
+        {
+            if (blot != null) return blot;
+            const int N = 64;
+            blot = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "memory_blot" };
+            var px = new Color32[N * N];
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+            {
+                float dx = (x + 0.5f) / N * 2f - 1f, dy = (y + 0.5f) / N * 2f - 1f;
+                float r2 = dx * dx + dy * dy;
+                float a = r2 >= 1f ? 0f : Mathf.Exp(-r2 * 3.2f) * (1f - r2);
+                byte b = (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f);
+                px[y * N + x] = new Color32(b, b, b, b);
+            }
+            blot.SetPixels32(px); blot.Apply();
+            return blot;
+        }
+        Transform Blob(Transform parent, Vector3 pos, Vector2 size, float turn, Material m)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Destroy(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localRotation = Quaternion.Euler(90f, turn, 0f);       // lying on the planks
+            go.transform.localScale = new Vector3(size.x, size.y, 1f);
+            go.GetComponent<Renderer>().sharedMaterial = m;
+            return go.transform;
         }
 
         Transform MemPart(PrimitiveType type, Transform parent, Vector3 pos, Vector3 scale, Material m)
@@ -165,13 +208,18 @@ namespace Lulu
             mem.position = bottom + Vector3.down * FS("memory.below") + bt.right * FS("memory.side");
             mem.rotation = Quaternion.LookRotation(bt.forward, Vector3.down);
             var wc = FC("memory.warm"); var gc = FC("memory.wash");
-            var warm = new Material(Mats.AdditiveBase) { mainTexture = Texture2D.whiteTexture, color = new Color(wc.r, wc.g, wc.b, FS("memory.hand_alpha")) };
-            var wash = new Material(Mats.AdditiveBase) { mainTexture = Texture2D.whiteTexture, color = new Color(gc.r, gc.g, gc.b, FS("memory.wash_alpha")) };
-            MemPart(PrimitiveType.Cube, mem, Vector3.zero, new Vector3(0.62f, 0.005f, 0.42f), wash);
+            var warm = new Material(Mats.AdditiveBase) { mainTexture = Blot(), color = new Color(wc.r, wc.g, wc.b, FS("memory.hand_alpha")) };
+            var wash = new Material(Mats.AdditiveBase) { mainTexture = Blot(), color = new Color(gc.r, gc.g, gc.b, FS("memory.wash_alpha")) };
+            // the wash: two overlapping blots, wider than the hand's path, melting into the planks all round
+            Blob(mem, new Vector3(-0.04f, 0.004f, 0.01f), new Vector2(0.95f, 0.7f), 8f, wash);
+            Blob(mem, new Vector3(0.08f, 0.005f, -0.03f), new Vector2(0.7f, 0.55f), -14f, wash);
             var words = new List<Vector3>();
             for (int row = 0; row < 3; row++) for (int c = 0; c < 4; c++) words.Add(new Vector3(-0.18f + c * 0.12f, 0.02f, 0.1f - row * 0.09f));
-            var hand = MemPart(PrimitiveType.Sphere, mem, words[0] + new Vector3(0, 0.04f, -0.06f), new Vector3(0.07f, 0.04f, 0.08f), warm);
-            for (int f = 0; f < 4; f++) MemPart(PrimitiveType.Capsule, hand, new Vector3(-0.3f + f * 0.2f, 0, 0.7f), new Vector3(0.18f, 0.5f, 0.18f), warm).localRotation = Quaternion.Euler(90, 0, 0);
+            // her hand: a soft palm, four soft fingers closed round his finger, a trace of her wrist (light, not a shape)
+            var hand = new GameObject("her_hand").transform; hand.SetParent(mem, false); hand.localPosition = words[0] + new Vector3(0, 0.04f, -0.06f);
+            Blob(hand, new Vector3(0f, 0f, 0f), new Vector2(0.15f, 0.13f), 0f, warm);
+            for (int f = 0; f < 4; f++) Blob(hand, new Vector3(-0.045f + f * 0.03f, 0.001f, 0.075f), new Vector2(0.045f, 0.1f), (f - 1.5f) * 6f, warm);
+            Blob(hand, new Vector3(0.01f, -0.001f, -0.13f), new Vector2(0.11f, 0.22f), 4f, warm);
 
             // he drifts to under it, his hand up to the planks
             Vector3 from = lp, to = mem.position + Vector3.down * FS("memory.reach") - bt.right * 0.12f;

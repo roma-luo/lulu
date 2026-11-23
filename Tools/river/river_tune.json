@@ -126,14 +126,14 @@
   "under.on": 1, "under.shallow": [0.02, 0.19, 0.25], "under.deep": [0.003, 0.025, 0.07], "under.visibility": 6, "under.fog_depth": 4,
   "under.depth_darken": 0.8, "under.glow": [0.40, 0.90, 0.88], "under.glow_k": 0.15, "under.glow_width": 0.15,
   "under.sun_elev": 63, "under.sun_az": 8,
-  "under.shaft": [0.45, 1.0, 0.92], "under.shaft_k": 0.3, "under.beam_scale": 0.45, "under.shaft_reach": 8, "under.shaft_fall": 5, "under.shaft_open": 1.5,
+  "under.shaft": [0.45, 1.0, 0.92], "under.shaft_k": 0, "under.beam_scale": 0.45, "under.shaft_reach": 8, "under.shaft_fall": 5, "under.shaft_open": 1.5,
   "under.opening": [0.82, 0.98, 0.95], "under.opening_k": 0.9, "under.surface_gain": 1.25, "under.window": 0.66, "under.refract": 0.015,
   "under.bed": [0.03, 0.09, 0.11],
   // (8th pass, retour 1) the look up / along / down, things lit by the water, the bed melting in, the soft top, the pool's stems, the flower
   "under.up": [0.22, 0.66, 0.62], "under.obj_k": 0.45, "under.bed_fog": 3.5,
   "under.toon_amb": 0.08, "under.toon_top": 0.9, "under.toon_rim": 0.5, "under.toon_through": 2.0,
   "under.gap_glow_w": 1.6, "under.gap_glow_k": 0.12, "under.surface_blur": 2, "under.pool_stems": 70,
-  "fall.flower_bloom": 55, "fall.flower_bloom_time": 3, "fall.flower_through": 1.2, "fall.flower_tint": [1.0, 0.55, 0.48],
+  "fall.flower_bloom": 55, "fall.flower_bloom_time": 3, "fall.flower_tint": [1.0, 0.62, 0.5],
   // (8th pass) the fall into the water (-river-fall; read when it starts) and the dog (hidden in the river chapter)
   "fall.height": 25, "fall.descent": 1.0, "fall.forward": 1.2, "fall.cam_dist": 6, "fall.cam_pitch": 25,
   "fall.swim_cam_dist": 3.6, "fall.swim_cam_pitch": -40, "fall.sink": 2.5, "fall.sink_time": 3,
@@ -142,14 +142,16 @@
   "fall.boat_ahead": 5, "fall.board_dist": 1.0, "fall.board_time": 1.2,
   // (9th pass) ripples from below, leaves lit through from below, the shafts, the orange fireflies, the memory under the boat
   "under.ripple_k": 0.25, "under.top_fog": 0.5, "under.leaf_through": 1.3, "under.leaf_mix": 0.85,
-  "under.ray_count": 5, "under.ray_k": 0.35, "under.ray_colour": [0.62, 1.0, 0.86], "under.ray_width": 0.9, "under.ray_spread": 1.4,
+  "under.ray_count": 7, "under.ray_k": 0.22, "under.ray_colour": [0.62, 1.0, 0.86], "under.ray_width": 0.35, "under.ray_spread": 2.2, "under.ray_fan": 7, "under.stem_above": 0.35, "under.obj_cap": 0.3, "fall.petal_root": 0.15,
   "under.ray_len": 8, "under.ray_from": 0.6, "under.ray_sway": 3,
   "fire.count": 14, "fire.colour": [1.0, 0.55, 0.18], "fire.brightness": 1.0, "fire.heart_k": 1.5, "fire.heart_range": 1.6, "fire.heart_time": 1.2,
   "fire.emerge_time": 1.6, "fire.emerge_speed": 0.5, "fire.orbit_time": 4, "fire.gather_r": 0.45, "fire.gather_speed": 1.4, "fire.gather_time": 3,
   "fire.light_k": 0.8, "fire.light_range": 3.2, "fire.light_down": 0.35,
-  "memory.seconds": 45, "memory.below": 0.02, "memory.side": 0.1, "memory.reach": 1.3, "memory.warm": [1.0, 0.55, 0.2], "memory.hand_alpha": 0.5,
-  "memory.wash": [1.0, 0.6, 0.25], "memory.wash_alpha": 0.08, "memory.cam_side": 0.9, "memory.cam_down": 0.75, "memory.cam_fov": 42,
-  "fall.flower_petal_len": 0.18,
+  "memory.seconds": 45, "memory.below": 0.02, "memory.side": 0.1, "memory.reach": 1.3, "memory.warm": [1.0, 0.78, 0.5], "memory.hand_alpha": 0.8,
+  "memory.wash": [1.0, 0.6, 0.25], "memory.wash_alpha": 0.25, "memory.cam_side": 1.2, "memory.cam_down": 1.0, "memory.cam_fov": 42,
+  "fall.flower_petal_len": 0.35, "fall.flower_through": 0.45,
+  "fire.size": 1.8, "fire.halo": 4, "fire.halo_k": 0.22, "fire.glow_colour": [1.0, 0.62, 0.26], "fire.glow_k": 1.1, "fire.glow_r": 0.55,
+  "fire.plank_w": 0.13, "fire.seam_dark": 0.7, "fire.heart_glow_r": 0.16,
   "river.dog": 0,
   "fish.deep_dark": 0.65,            // a fish's brightness at full depth
   "fish.see": 1, "fish.see_depth": 1.8, "fish.see_blur": 4,   // a fish shows through the water by its own curve (apart from the shallows)

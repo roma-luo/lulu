@@ -351,6 +351,11 @@ float4 _RiverUnderGap;                        // xyz the gap's middle on the top
 float4 _RiverUnderF;                          // (§11.14) x ripples / wake seen from below, y fog on things over the water (x), z leaves seen from below: light through, w how much
 // the top seen from under the water: x window edge (|cos|), y what is above x, z blur (px), w ripple bending; opening rgb, a how much
 float4 _RiverUnderC, _RiverUnderOpen;
+// (§11.15) warm light under the water, set by Chapter3River while the fall runs (w 0 = none):
+// A the oranges gathered under the boat (xyz middle, w radius; colour rgb, w plank width), R the boat's right (xyz), w the seams' darkness
+// B the flower's heart lit from inside (xyz, w radius; colour rgb)
+float4 _RiverUnderSpotA, _RiverUnderSpotAC, _RiverUnderBoatR, _RiverUnderSpotB, _RiverUnderSpotBC;
+float4 _RiverUnderG;                          // (§11.15) x stems and reeds out of the water seen from below: their brightness kept, y the most light a thing under the water keeps (luminance), z a petal's root: its share of light
 
 // the water's own colour along a ray: bright looking up, deep teal looking along, deep blue-black looking down; a glow towards the gap
 float3 LRUnderColour(float3 dir, float z)
@@ -377,6 +382,10 @@ float3 LRUnderCore(float3 col, float3 positionWS, float objK, float fogK)
     // only the part of the ray under the water counts (a leaf over the water is seen through the surface)
     float distW = positionWS.y > top ? dist * saturate((top - cam.y) / max(positionWS.y - cam.y, 1e-4)) : dist;
     float3 c = col * lerp(1.0, objK, under);
+    // (§11.15) under the water nothing is lit by the sun above as brightly as over it: a thing's light is capped (under.obj_cap),
+    // softly (the foot of a sunlit reed just under the top read as a white needle)
+    float cl = dot(c, float3(0.3, 0.59, 0.11));
+    c *= lerp(1.0, min(1.0, _RiverUnderG.y / max(cl, 1e-4)), under);
     c *= lerp(1.0, 1.0 - _RiverUnderA.z, saturate((top - min(positionWS.y, top)) / max(_RiverUnderA.y, 0.1)));
     // things over the water (the leaves, the sky through the top) keep more of their own colour (§11.14: their light through)
     float f = 1.0 - exp(-distW * fogK * lerp(1.0, _RiverUnderF.y, 1.0 - under) / max(_RiverUnderA.x, 0.1));

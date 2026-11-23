@@ -71,6 +71,9 @@ namespace Lulu
         static readonly int PetalHeadId = Shader.PropertyToID("_PetalHead");
 
         /// <summary>(§11.14) Its heart for Lulu/Toon's under-water light: from the root of a petal (deeper, less light through) to its tip.</summary>
+        /// <summary>The flower's heart (Flower_Head), once Underwater has found it.</summary>
+        public Transform Heart => petalHead;
+
         public void PetalLight(float length)
         {
             if (petalHead == null || riverMats.Count == 0) return;

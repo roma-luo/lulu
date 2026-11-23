@@ -14,7 +14,7 @@ namespace Lulu
         Material mat;
         Mesh quad;
         MaterialPropertyBlock mpb;
-        struct Ray { public Vector2 off; public float w, k, phase, len; }
+        struct Ray { public Vector2 off; public float w, k, phase, len; public Vector2 fan; }
         Ray[] rays = new Ray[0];
         int builtFor = -1;
         static readonly int OId = Shader.PropertyToID("_RayO"), DId = Shader.PropertyToID("_RayD"), CId = Shader.PropertyToID("_RayC");
@@ -43,7 +43,9 @@ namespace Lulu
             {
                 float a = (float)r.NextDouble() * Mathf.PI * 2f, d = Mathf.Sqrt((float)r.NextDouble());
                 rays[i] = new Ray { off = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d, w = Mathf.Lerp(0.6f, 1.4f, (float)r.NextDouble()),
-                                    k = Mathf.Lerp(0.5f, 1.2f, (float)r.NextDouble()), phase = (float)r.NextDouble() * 6.28f, len = Mathf.Lerp(0.7f, 1.2f, (float)r.NextDouble()) };
+                                    k = Mathf.Lerp(0.5f, 1.2f, (float)r.NextDouble()), phase = (float)r.NextDouble() * 6.28f, len = Mathf.Lerp(0.7f, 1.2f, (float)r.NextDouble()),
+                fan = new Vector2((float)r.NextDouble() * 2f - 1f, (float)r.NextDouble() * 2f - 1f) };
+                rays[i].w = Mathf.Lerp(0.4f, 1.6f, (float)r.NextDouble());
             }
             builtFor = n;
         }
@@ -66,7 +68,8 @@ namespace Lulu
             {
                 var R = rays[i];
                 // each sways a few degrees, slowly, about the sun's line
-                Quaternion sw = Quaternion.Euler(Mathf.Sin(t * 0.21f + R.phase) * sway, 0f, Mathf.Sin(t * 0.17f + R.phase * 1.7f) * sway);
+                float fanDeg = F("under.ray_fan");
+                Quaternion sw = Quaternion.Euler(R.fan.x * fanDeg + Mathf.Sin(t * 0.21f + R.phase) * sway, 0f, R.fan.y * fanDeg + Mathf.Sin(t * 0.17f + R.phase * 1.7f) * sway);
                 Vector3 down = sw * -toSun;
                 Vector3 o = c0 + new Vector3(R.off.x, 0f, R.off.y) * gr;
                 mpb.SetVector(OId, new Vector4(o.x, o.y, o.z, width * R.w));

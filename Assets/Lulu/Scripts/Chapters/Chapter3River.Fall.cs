@@ -131,7 +131,8 @@ namespace Lulu
             Transform loose = flower != null ? flower.Release() : null;
             Vector3 flowerAt = loose != null ? loose.position : p + Vector3.up * 1.5f;
             Quaternion flowerRot = loose != null ? loose.rotation : Quaternion.identity;
-            if (loose != null) { var ft = RiverLight.Static("fall.flower_tint"); flower.Underwater(FS("fall.flower_through"), new Color(ft[0], ft[1], ft[2]).linear); }
+            heartAt = loose;
+            if (loose != null) { var ft = RiverLight.Static("fall.flower_tint"); flower.Underwater(FS("fall.flower_through"), new Color(ft[0], ft[1], ft[2]).linear); if (flower.Heart != null) heartAt = flower.Heart; }
             float bloomDeg = FS("fall.flower_bloom"), bloomT = Mathf.Max(FS("fall.flower_bloom_time"), 0.1f);
             Cam.SetProfile(new CamProfile { distance = FS("fall.swim_cam_dist"), shoulder = 0.2f, pivotHeight = 0.3f, pitch = FS("fall.swim_cam_pitch"), fov = 48f, minPitch = -70f, maxPitch = 60f }, 1.5f);
 

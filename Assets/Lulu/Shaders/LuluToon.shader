@@ -284,11 +284,32 @@ Shader "Lulu/Toon"
                     if (_PetalHead.w > 0.0)
                     {
                         float g = saturate(distance(i.positionWS, _PetalHead.xyz) / _PetalHead.w);
-                        uc *= lerp(0.5, 1.1, g);
-                        thr *= lerp(0.25, 1.3, g * g);
+                        uc *= lerp(_RiverUnderG.z, 1.1, g);
+                        thr *= lerp(0.0, 1.6, g * g * g);
+                        // a petal turned away from the light (under another, or edge-on) gets less through it
+                        thr *= lerp(0.35, 1.0, saturate(abs(dot(n, _RiverUnderSun.xyz)) * 1.4));
                     }
                     uc += _TransTint.rgb * (0.25 + albedo) * thr;
-                    uc += addL;                     // lamps (the oranges under the boat) light it as anywhere
+                    uc += addL;
+                    // (§11.15) the oranges' warm light on the boat's bottom: a soft round patch, falling off fast, the planks' seams
+                    // and grain in it; and the flower's heart lit from inside
+                    if (_RiverUnderSpotA.w > 0.0)
+                    {
+                        float3 d = i.positionWS - _RiverUnderSpotA.xyz;
+                        float f = exp(-dot(d, d) / (_RiverUnderSpotA.w * _RiverUnderSpotA.w));
+                        float3 R = _RiverUnderBoatR.xyz, Fw = normalize(cross(R, float3(0, 1, 0)));
+                        float lat = dot(d, R) / max(_RiverUnderSpotAC.w, 0.02), lon = dot(d, Fw);
+                        float seam = 1.0 - smoothstep(0.03, 0.1, abs(frac(lat + 0.5) - 0.5));
+                        float grain = 0.82 + 0.18 * sin(lon * 9.0 + sin(lat * 6.283 * 0.5 + lon * 2.3) * 2.0 + floor(lat) * 1.7);
+                        float fac = saturate(dot(n, normalize(-d)) * 0.7 + 0.3);
+                        float lum = dot(albedo, float3(0.3, 0.5, 0.2));
+                        uc += _RiverUnderSpotAC.rgb * f * fac * grain * (1.0 - _RiverUnderBoatR.w * seam) * (0.35 + lum);
+                    }
+                    if (_RiverUnderSpotB.w > 0.0)
+                    {
+                        float3 d = i.positionWS - _RiverUnderSpotB.xyz;
+                        uc += _RiverUnderSpotBC.rgb * exp(-dot(d, d) / (_RiverUnderSpotB.w * _RiverUnderSpotB.w));
+                    }
                     col = lerp(col, LRUnderCore(uc, i.positionWS, 1.0, 1.0), _RiverUnder);
                 }
                 col = MixFog(col, i.fog);

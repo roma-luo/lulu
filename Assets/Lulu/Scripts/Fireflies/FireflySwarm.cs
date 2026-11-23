@@ -41,6 +41,9 @@ namespace Lulu
         public bool talkLong = true;    // which half of the long-short exchange this one blinks
         public float speed = 3f;
         public Color color = new Color(1f, 0.55f, 0.15f);
+        // (river, §11.15) a soft halo round it (x its size; 0 = none, as everywhere else) and how bright; steady = no late blink
+        public float halo, haloK = 0.25f;
+        public bool steady;
         public bool syncBlink;          // white strays blink with the queue
         public bool Arrived => (pos - target).sqrMagnitude < 0.04f;
     }
@@ -485,7 +488,9 @@ namespace Lulu
                 if (!o.alive || o.brightness <= 0.001f) continue;
                 float b = o.syncBlink ? Blink(t) : Blink(t - o.lag);
                 if (o.talk > 0f) b = TalkBlink(o.talkLong);
+                if (o.steady) b = 0.88f + 0.12f * Mathf.Sin(t * 0.7f + o.seed);
                 float sz = orangeSize * o.size * (o.isFirst ? 1.1f : 1f);
+                if (o.halo > 0f && n < MaxEntities - 1) Put(bufE, ref n, o.pos, sz * o.halo, o.color * (b * o.brightness * orangeBrightness * o.haloK));
                 Put(bufE, ref n, o.pos, sz, o.color * b * o.brightness * orangeBrightness);
             }
             psEntities.SetParticles(bufE, n);
