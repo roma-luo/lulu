@@ -75,7 +75,7 @@ EXPOSURE = 0.0              # stops (the view transform is Standard, no look)
 
 # ---- sky (world; camera rays see these colours as they are)
 SKY_TOP = (0.042, 0.060, 0.305)       # straight up
-SKY_HORIZON = (0.044, 0.062, 0.310)   # at the horizon ("upper dark, lower a touch lighter")
+SKY_HORIZON = (0.090, 0.115, 0.420)   # at the horizon ("upper dark, lower a touch lighter")
 SKY_LEFT = (0.026, 0.024, 0.200)      # what the left side goes towards (darker, more violet)
 SKY_LEFT_AMOUNT = 0.85                # 0 = no left darkening, 1 = all the way to SKY_LEFT at the left edge
 SKY_GLOW = (0.090, 0.110, 0.200)      # added low in the sky under the moon (the right side's paler horizon)
@@ -273,9 +273,13 @@ MESH_GROW = 0.06            # beyond that, the cell grows by this many m per m
 MESH_MAX = 30.0             # m, the biggest cell
 MESH_EXTENT = 2600.0        # m from the route's middle to the edge of the ground (the edge melts into the sky: FOG)
 # air: far ground fades into the sky's own colour in that direction (so there is no edge and the dunes go back in layers)
-FOG_START = 30.0            # m from the camera before any fading
-FOG_DIST = 450.0          # m, the fading's reach (63% faded at FOG_START + this)
-FOG_BRIGHT = 1.25           # the colour it fades to as a multiple of the sky's (>1 = paler far dunes)
+FOG_START = 15.0           # m from the camera before any fading
+FOG_DIST = 180.0         # m, the fading's reach (63% faded at FOG_START + this)
+FOG_BRIGHT = 1.35           # the colour it fades to as a multiple of the sky's (>1 = paler far dunes, a luminous haze)
+# the haze lies low (Roma 11-22, the desert reference: dunes' feet melt, their crests stand clear, layer behind layer)
+FOG_LOW = 0.75              # 0..1, how much of the haze keeps to low ground (0 = the same at every height)
+FOG_BASE = 2.0              # m above the water: at and below this height the haze is at full strength
+FOG_HEIGHT = 12.0          # m: the haze thins to 37% this far above FOG_BASE (smaller = a thinner layer hugging the ground)
 
 # ---- camera positions on the route (TERRAIN_MODE "desert"): every shot stands on the route CAM_ABOVE m over the
 #      ground, looking along it. (s m from the start, < 0 = m back from the route's end, i.e. FROM THE WATER'S EDGE;
@@ -962,6 +966,12 @@ def ground_material():
         n.link(cv.outputs[0], nv.inputs[0])
         fogc = n.scale(sky_colour(n, nv.outputs[0]), FOG_BRIGHT)
         fd = n.math("DIVIDE", n.math("MAXIMUM", n.math("SUBTRACT", vd, FOG_START), 0.0), FOG_DIST)
+        if FOG_LOW > 0:
+            # low haze: thinner on ground that stands above FOG_BASE, so crests come clear of it
+            zp = n.sep(geo.outputs["Position"])["Z"]
+            up = n.math("MAXIMUM", n.math("SUBTRACT", zp, FOG_BASE), 0.0)
+            hf = n.math("EXPONENT", n.math("MULTIPLY", up, -1.0 / max(FOG_HEIGHT, 0.01)))
+            fd = n.math("MULTIPLY", fd, n.math("ADD", n.math("MULTIPLY", hf, FOG_LOW), 1.0 - FOG_LOW))
         ff = n.math("SUBTRACT", 1.0, n.math("EXPONENT", n.math("MULTIPLY", fd, -1.0)))
         ff = n.math("MULTIPLY", ff, n.math("MAXIMUM", camr, lp.outputs["Is Glossy Ray"]))
         mx = n.new("ShaderNodeMixShader")
