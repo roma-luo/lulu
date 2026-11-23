@@ -677,7 +677,19 @@ namespace Lulu
                 var st = stems[heads[i].stem];
                 if (Inside(st.top, 0.4f)) { Collapse(heads[i].stem); heads.RemoveAt(i); nh++; }
             }
-            Debug.Log($"[Lulu] RiverLife: the drop gap at {c} (r {gr} m): {nl} leaves, {nh} heads taken out");
+            // (§11.17) the pads lying on the water right over where he hangs: from below they fill the bright opening with
+            // lit-through green (the reference and the Blender frame: open bright water there, pads round its edge)
+            float padR = RiverLight.Static("drop.gap_pad_r")[0];
+            int np = 0;
+            if (padR > 0f)
+                for (int i = leaves.Count - 1; i >= 0; i--)
+                {
+                    // the pads, and the low leaves the roof's cut leaves alone (under drop.gap_min_z)
+                    if (leaves[i].mat != MPad && leaves[i].pos.y >= RiverCourse.WaterY + minZ) continue;
+                    Vector2 d = new Vector2(leaves[i].pos.x - c.x, leaves[i].pos.z - c.z);
+                    if (d.magnitude - leaves[i].radius * 0.5f < padR) { Collapse(leaves[i].stem); leaves.RemoveAt(i); np++; }
+                }
+            Debug.Log($"[Lulu] RiverLife: the drop gap at {c} (r {gr} m): {nl} leaves, {nh} heads, {np} pads taken out");
         }
 
         /// <summary>scene_layers.standing_leaf(): a leaf at `height` over the water, `out` metres past the shore line,

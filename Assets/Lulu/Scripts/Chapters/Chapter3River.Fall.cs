@@ -132,7 +132,10 @@ namespace Lulu
             HideOranges();                       // (§11.14) they come out of the flower
             // the boat waits on the drop stretch, ahead of where he comes down
             float bz = RiverCourse.DropAt + FS("fall.boat_ahead");
-            boat.transform.SetPositionAndRotation(new Vector3(RiverCourse.CenterX(bz), boat.transform.position.y, bz), Quaternion.LookRotation(RiverCourse.Tangent(bz)));
+            // (§11.17) fall.boat_side / boat_turn: where it lies in the look-up picture (the Blender frame: swung 40 degrees, to the right)
+            Vector3 btan = RiverCourse.Tangent(bz), bright = new Vector3(btan.z, 0f, -btan.x);
+            boat.transform.SetPositionAndRotation(new Vector3(RiverCourse.CenterX(bz), boat.transform.position.y, bz) + bright * FS("fall.boat_side"),
+                Quaternion.LookRotation(btan) * Quaternion.Euler(0f, FS("fall.boat_turn"), 0f));
             if (Dog != null) Dog.mode = DogMode.Ride;
             // the water's sheet has a collider (walkable from the dock): the camera would bump on it going under
             var waterCol = waterSheet != null ? waterSheet.GetComponent<Collider>() : null;
@@ -207,7 +210,11 @@ namespace Lulu
                 Vector3 hang = p0 + Vector3.down * sink;
                 Vector3 camAt = hang + Vector3.down * FS("fall.up_down") - fw * FS("fall.up_back") + rt * FS("fall.up_side");
                 camAt.y = Mathf.Max(camAt.y, RiverCourse.GroundHeight(camAt.x, camAt.z) + 0.45f);
+                // fall.up_pitch > 0: aimed by angles like the Blender frame's camera (scene_underwater.py UNDER_PITCH / UNDER_YAW);
+                // 0: looking at the point fall.up_ahead in front of where he went in, on the water's top
                 Vector3 lookAt = p0 + fw * FS("fall.up_ahead");
+                float upPitch = FS("fall.up_pitch");
+                if (upPitch > 0f) lookAt = camAt + face * Quaternion.Euler(-upPitch, FS("fall.up_yaw"), 0f) * Vector3.forward * 10f;
                 float upFov = FS("fall.up_fov");
                 Cam.SetOverride(() => CamPose.LookAt(camAt, lookAt, upFov), FS("fall.up_in"));
             }
