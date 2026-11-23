@@ -100,10 +100,33 @@ WARM_RADIUS = 26.0          # deg, the cluster's reach
 WARM_SOFT = 0.45            # 0..1, share of the radius over which it fades out
 WARM_SCALE = 52.0           # cell density of the warm stars
 WARM_DENSITY = 0.55         # share of cells holding a warm star inside the cluster
-WARM_SIZE = (2.0, 4.8)      # warm star radius range, mrad
+WARM_SIZE = (1.0, 5.0)      # warm star radius range, mrad (was 2.0..4.8: "all one size")
+WARM_SIZE_POW = 3.0         # >1 = most warm stars small, a few big (was 1.6)
 WARM_COLOUR = (1.0, 0.80, 0.58)       # warm orange
 WARM_BRIGHT = 5.0           # warm star brightness
 WARM_REPLACE = 0.85         # how much the cool stars give way inside the cluster (1 = none left)
+# ---- STARS, uneven (2026-11-22, Roma: "the stars are too even and all one size", target_ending_stars.png). When
+#   STAR_LAYERS is not empty it replaces the single cool layer above (STAR_SCALE..STAR_SIZE_POW); the warm cluster stays.
+#   Each layer: (cell density, share of cells with a star where the sky is richest, radius lo mrad, radius hi mrad,
+#   size power (>1 = most small), brightness, how much it keeps to the rich parts of the sky 0..1, share that is warm)
+STAR_LAYERS = [(300.0, 0.60, 0.45, 0.85, 1.5, 1.5, 0.92, 0.00),    # dust: a great many, faint, almost only in the band
+               (120.0, 0.45, 0.70, 1.50, 2.0, 2.8, 0.80, 0.10),    # small
+               (48.0, 0.45, 1.30, 2.80, 2.2, 4.6, 0.55, 0.22),     # middle
+               (15.0, 0.45, 2.60, 5.20, 1.8, 6.5, 0.15, 0.35)]     # a few big ones, anywhere
+STAR_WARM_TINT = (1.0, 0.78, 0.55)    # the warm ones among them
+STAR_BAND_AZ = -20.0        # deg, where the band of stars (the rich part of the sky) rises from the horizon
+STAR_BAND_TILT = 24.0       # deg, how far it leans over (0 = straight up through the zenith)
+STAR_BAND_WIDTH = 0.26     # its half width (sine of the angle off its middle line)
+STAR_CLUMPS = 0.75          # 0..1, loose clouds of stars away from the band (0 = the band only)
+STAR_CLUMP_SCALE = 2.6      # their size (higher = smaller, more of them)
+# ---- the sky's colour varies (same request: "a little variation, a gradient"). All added to the sky above; 0 = off
+SKY_BAND = (0.120, 0.075, 0.250)    # a faint violet light along the band of stars
+SKY_BAND_CLOUD = 0.6                  # 0..1, how broken that light is (0 = an even stripe)
+SKY_NEBULA = (0.130, 0.030, 0.100)  # faint wine-coloured patches here and there
+SKY_NEBULA_SCALE = 1.7                # their size (higher = smaller)
+SKY_LOW = (0.018, 0.060, 0.085)     # added towards the horizon all round (a little lighter and greener low down)
+SKY_LOW_HEIGHT = 0.35                 # how high that reaches (sine of elevation)
+SKY_ZENITH_DARK = 0.30                # 0..1, how much darker the sky goes straight up
 STAR_GLOW = 0.5             # 0 = none; soft glow round bright points in the compositor (stars, moon; NOT the lamp), no spikes
 STAR_GLOW_SIZE = 5          # glow size (Fog Glow size, 1..9-ish)
 
@@ -714,7 +737,8 @@ def dots(n, vec, scale, density, size_cells, seed_ofs=0.0):
     rc = n.new("ShaderNodeSeparateColor")
     n.link(vo.outputs["Color"], rc.inputs[0])
     r, g, b = rc.outputs[0], rc.outputs[1], rc.outputs[2]
-    keep = n.math("GREATER_THAN", r, 1.0 - density)
+    thr = n.math("SUBTRACT", 1.0, density) if isinstance(density, bpy.types.NodeSocket) else 1.0 - density
+    keep = n.math("GREATER_THAN", r, thr)
     if isinstance(size_cells, tuple):
         lo, hi, pw = size_cells
         rad = n.math("ADD", lo, n.math("MULTIPLY", n.math("POWER", g, pw), hi - lo))
@@ -1618,7 +1642,55 @@ def sky_colour(n, d):
     mh = sky_dir(MOON_AZ, 0.0)
     g = n.math("POWER", n.math("MAXIMUM", n.dot(d, mh), 0.0), SKY_GLOW_SHARP)
     g = n.math("MULTIPLY", g, n.ramp(p["Z"], SKY_GLOW_HEIGHT, 0.0))
-    return n.addc(sky, n.scale(S(SKY_GLOW), g))
+    sky = n.addc(sky, n.scale(S(SKY_GLOW), g))
+    if SKY_ZENITH_DARK > 0:
+        sky = n.scale(sky, n.ramp(p["Z"], 0.25, 1.0, 1.0, 1.0 - SKY_ZENITH_DARK))
+    if max(SKY_LOW) > 0:
+        sky = n.addc(sky, n.scale(S(SKY_LOW), n.ramp(p["Z"], SKY_LOW_HEIGHT, 0.0)))
+    if max(SKY_BAND) > 0:
+        b = star_band(n, d)
+        if SKY_BAND_CLOUD > 0:
+            cl = n.ramp(n.noise(d, 3.0, 4.0), 0.30, 0.72)
+            b = n.math("MULTIPLY", b, n.math("ADD", 1.0 - SKY_BAND_CLOUD, n.math("MULTIPLY", cl, 1.6 * SKY_BAND_CLOUD)))
+        sky = n.addc(sky, n.scale(S(SKY_BAND), b))
+    if max(SKY_NEBULA) > 0:
+        off = n.new("ShaderNodeVectorMath", operation="ADD")
+        n.link(d, off.inputs[0])
+        off.inputs[1].default_value = (4.1, 9.3, 2.7)
+        nb = n.ramp(n.noise(off.outputs[0], SKY_NEBULA_SCALE, 3.0), 0.52, 0.78)
+        sky = n.addc(sky, n.scale(S(SKY_NEBULA), n.math("MULTIPLY", nb, n.ramp(p["Z"], 0.02, 0.3))))
+    return sky
+
+
+def star_band(n, d):
+    """0..1: how near direction d is to the middle line of the band of stars (STAR_BAND_*)."""
+    bn = sky_dir(STAR_BAND_AZ + 90.0, STAR_BAND_TILT)
+    x = n.math("DIVIDE", n.dot(d, bn), STAR_BAND_WIDTH)
+    return n.math("EXPONENT", n.math("MULTIPLY", n.math("MULTIPLY", x, x), -1.0))
+
+
+def star_layers(n, d):
+    """The uneven stars (STAR_LAYERS) as a colour: dust, small, middle and a few big ones; many in the band and in
+    loose clouds, few elsewhere; some of them warm."""
+    rich = star_band(n, d)
+    if STAR_CLUMPS > 0:
+        cl = n.ramp(n.noise(d, STAR_CLUMP_SCALE, 3.0), 0.50, 0.75)
+        rich = n.math("MAXIMUM", rich, n.math("MULTIPLY", cl, STAR_CLUMPS))
+    # finer breaking up inside the rich parts, so the dust is in knots and lanes, not an even carpet
+    rich = n.math("MULTIPLY", rich, n.ramp(n.noise(d, 9.0, 3.0), 0.30, 0.62, 0.25, 1.0))
+    mr = 1e-3
+    tot = None
+    for li, (scale, dens, s0, s1, pw, bright, keepto, warm) in enumerate(STAR_LAYERS):
+        f = n.math("ADD", 1.0 - keepto, n.math("MULTIPLY", rich, keepto))
+        m, rnd = dots(n, d, scale, n.math("MULTIPLY", f, dens), (s0 * mr * scale, s1 * mr * scale, pw), seed_ofs=31.0 + 7.0 * li)
+        m = n.math("MULTIPLY", m, n.math("ADD", 0.35, n.math("MULTIPLY", rnd, 0.65)))
+        col = S(STAR_COLOUR)
+        if warm > 0:
+            pick = n.math("LESS_THAN", n.math("FRACT", n.math("MULTIPLY", rnd, 7.31)), warm)
+            col = n.mixc(pick, S(STAR_COLOUR), S(STAR_WARM_TINT))
+        c = n.scale(col, n.math("MULTIPLY", m, bright * STAR_BRIGHT / 3.5))
+        tot = c if tot is None else n.addc(tot, c)
+    return tot
 
 
 def world():
@@ -1645,11 +1717,16 @@ def world():
     cool = n.math("MULTIPLY", cool, n.math("ADD", 0.35, n.math("MULTIPLY", crnd, 0.65)))
     cool_gl = n.math("MULTIPLY", cool, n.ramp(p["Z"], WATER_STAR_LOW_FADE[0], WATER_STAR_LOW_FADE[1]))
     cool = n.math("MULTIPLY", cool, low)
-    warm, wrnd = dots(n, d, WARM_SCALE, WARM_DENSITY, (WARM_SIZE[0] * mr * WARM_SCALE, WARM_SIZE[1] * mr * WARM_SCALE, 1.6), seed_ofs=5.0)
+    warm, wrnd = dots(n, d, WARM_SCALE, WARM_DENSITY, (WARM_SIZE[0] * mr * WARM_SCALE, WARM_SIZE[1] * mr * WARM_SCALE, WARM_SIZE_POW), seed_ofs=5.0)
     warm = n.math("MULTIPLY", n.math("MULTIPLY", warm, cw), n.math("ADD", 0.4, n.math("MULTIPLY", wrnd, 0.6)))
     warmc = n.scale(S(WARM_COLOUR), n.math("MULTIPLY", warm, WARM_BRIGHT))
-    stars = n.addc(n.scale(S(STAR_COLOUR), n.math("MULTIPLY", cool, STAR_BRIGHT)), warmc)
-    stars_gl = n.addc(n.scale(S(STAR_COLOUR), n.math("MULTIPLY", cool_gl, STAR_BRIGHT)), warmc)
+    if STAR_LAYERS:
+        lay = n.scale(star_layers(n, d), n.math("SUBTRACT", 1.0, n.math("MULTIPLY", cw, WARM_REPLACE * 0.5)))
+        stars = n.addc(n.scale(lay, low), warmc)
+        stars_gl = n.addc(n.scale(lay, n.ramp(p["Z"], WATER_STAR_LOW_FADE[0], WATER_STAR_LOW_FADE[1])), warmc)
+    else:
+        stars = n.addc(n.scale(S(STAR_COLOUR), n.math("MULTIPLY", cool, STAR_BRIGHT)), warmc)
+        stars_gl = n.addc(n.scale(S(STAR_COLOUR), n.math("MULTIPLY", cool_gl, STAR_BRIGHT)), warmc)
     # the moon: a disc with a disc bitten out of it, and a faint halo
     md = sky_dir(MOON_AZ, MOON_EL)
     right = md.cross(Vector((0, 0, 1))).normalized()
