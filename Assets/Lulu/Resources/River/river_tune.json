@@ -161,7 +161,13 @@
   "under.rip_scale": 5.5, "under.rip_stretch": 3.4, "under.rip_dir": 0, "under.rip_turn": 24, "under.rip_drift": 0.25,
   "under.rip_thr": 0.57, "under.rip_soft": 0.03, "under.rip_bite": 0.12, "under.rip_warp": 0.0025,
   "under.rip_edge": 0.8, "under.rip_in": 0.05, "under.rip_out": 0.05, "under.rip_ring": 0.8, "under.rip_ring_w": 0.22, "under.rip_mid": 0.35, "under.rip_far": 1.4,
-  "under.ray_ring": 1, "under.ray_ring_jitter": 0.18, "under.ray_vary_w": [0.35, 1.4], "under.ray_vary_len": [0.5, 1.15], "under.ray_vary_k": [0.35, 1.1], "under.ray_stripes": 0,
+  "under.ray_ring": 1, "under.ray_ring_jitter": 0.18, "under.ray_vary_w": [0.35, 1.4], "under.ray_vary_len": [0.5, 1.15], "under.ray_vary_k": [0.35, 1.1], "under.ray_stripes": 0, "under.ray_dist_comp": 1,
+  // (14th pass) the flower under the water, its heart, the fireflies out of it
+  "fall.petal_col": [1.0, 0.36, 0.22], "fall.petal_col_mix": 0.75, "fall.petal_through_col": [1.0, 0.55, 0.28], "fall.petal_through_k": 1.6,
+  "fall.petal_light": 2.2, "fall.heart_r": 0.35, "fall.petal_fog": 0.35, "fall.petal_cap": 0.9, "fall.heart_col": [1.0, 0.78, 0.38], "fall.heart_top": 0.15, "fall.heart_deep": 1.0, "fall.heart_depth": 5,
+  "fall.heart_on_petals": 1.2, "fall.heart_dot": 0.9, "fall.heart_dot_size": 3.5, "fall.heart_dot_halo": 3.5, "fall.heart_dot_halo_k": 0.25,
+  "fire.emerge_gap": 0.5, "fire.emerge_out": 0.9, "fire.emerge_r": 0.45, "fire.orbit_r": 1.2, "fire.orbit_turns": 1.3, "fire.rise": 1.4,
+  "fire.chain_gap": 0.3, "fire.size_under": 6.5, "fire.halo_under": 5, "fire.heart_boost": 1.2,
   "river.dog": 0,
   "fish.deep_dark": 0.65,            // a fish's brightness at full depth
   "fish.see": 1, "fish.see_depth": 1.8, "fish.see_blur": 4,   // a fish shows through the water by its own curve (apart from the shallows)

@@ -402,7 +402,16 @@ float3 LRUnderColour(float3 dir, float z)
 }
 
 // objK: how much of a thing's own colour is kept under the water (it is lit by the water, not by the sun); fogK: x the fog's rate
-float3 LRUnderCore(float3 col, float3 positionWS, float objK, float fogK)
+// (§11.23) the glide flower under the water (Lulu/Toon with _PetalHead): its own colour, light through its thin edges, how much
+// water it lets over it and how bright it may stay. Col: rgb petal colour (linear), a how much of it instead of the texture's;
+// Thru: rgb light through (linear), a strength; E: x fog (x the water's), y the brightness cap under water (luminance), z the heart's
+// light on the petals' inner side (x), w how bright the water's light makes them (x its luminance)
+float4 _RiverPetalCol, _RiverPetalThru, _RiverPetalE;
+
+float3 LRUnderCoreCap(float3 col, float3 positionWS, float objK, float fogK, float cap);
+float3 LRUnderCore(float3 col, float3 positionWS, float objK, float fogK) { return LRUnderCoreCap(col, positionWS, objK, fogK, _RiverUnderG.y); }
+
+float3 LRUnderCoreCap(float3 col, float3 positionWS, float objK, float fogK, float cap)
 {
     float3 cam = _WorldSpaceCameraPos;
     float3 v = positionWS - cam;
@@ -416,7 +425,7 @@ float3 LRUnderCore(float3 col, float3 positionWS, float objK, float fogK)
     // (§11.15) under the water nothing is lit by the sun above as brightly as over it: a thing's light is capped (under.obj_cap),
     // softly (the foot of a sunlit reed just under the top read as a white needle)
     float cl = dot(c, float3(0.3, 0.59, 0.11));
-    c *= lerp(1.0, min(1.0, _RiverUnderG.y / max(cl, 1e-4)), under);
+    c *= lerp(1.0, min(1.0, cap / max(cl, 1e-4)), under);
     c *= lerp(1.0, 1.0 - _RiverUnderA.z, saturate((top - min(positionWS.y, top)) / max(_RiverUnderA.y, 0.1)));
     // things over the water (the leaves, the sky through the top) keep more of their own colour (§11.14: their light through)
     float f = 1.0 - exp(-distW * fogK * lerp(1.0, _RiverUnderF.y, 1.0 - under) / max(_RiverUnderA.x, 0.1));

@@ -967,3 +967,26 @@ Roma：「河道挖深」。
 - **涟漪**：under.rip_scale 3.6 -> 5.5，rip_thr 0.6 -> 0.57。
 - **调参文件进包**：Editor/RiverTuneBake 出包前把 Tools/river/river_tune.json 复制到 Resources/River；没有 -river-tune 时 RiverLight 读这份。测试用 python Tools/river/make_test_tune.py 生成 Logs/tune_test.json（fall.up_in 0.5 等只在测试里用的值），不要改主文件。
 - 已知：码头入口划过落点上游时，船会压过一两片新加的小浮叶（正式流程船从落点往下游走，不经过）。从云里下来的路线，仰视镜头前有几根很粗的暗茎和一根尖刺。
+
+### 11.23 第十四趟：沉下去的花、花心、从花里出来的萤火虫、光束左右（2026-11-23）
+
+- **花瓣**（`LuluToon` 水下分支，只对带 `_PetalHead` 的材质生效）：
+  - 原因：花瓣原来是「贴图色 × 水的光」，水的光是青绿色，红花瓣在它下面几乎变黑；又被水下亮度上限 `under.obj_cap` 0.3 和 8 米的雾压住，所以读成一片平的暗红。
+  - 现在的做法：
+    - 用自己的颜色：`fall.petal_col` 珊瑚红，混入比例 `petal_col_mix`。
+    - 只按水光的亮度来照（`fall.petal_light`），不再乘它的青绿色。
+    - 瓣根深、瓣尖亮。
+    - 逆光时边缘和薄处透亮：`fall.petal_through_col` 橘，强度 `petal_through_k`。
+    - 雾只受 `fall.petal_fog` 那一部分，亮度上限用它自己的 `fall.petal_cap`（新增 `LRUnderCoreCap`）。
+- **花心**（`HeartGlow()`，从脱手一直到上船）：
+  - 亮度随深度变：`fall.heart_top` → `fall.heart_deep`，在 `fall.heart_depth` 米处到最亮；萤火虫出来时再加 `fire.heart_boost`。
+  - 照亮周围的花瓣，朝花心那一面多（SpotB，半径 `fall.heart_r`，强度 `fall.heart_on_petals`）。
+  - 花心本身是一颗小的暖光，用的是群里的一只橘色光点（`fall.heart_dot*`）。
+  - 花在他游泳的时候继续沉到底。
+- **萤火虫**（`FireflyBirth()`）：
+  - 先后顺序：花心先亮起来（`fire.heart_time`），然后一只接一只从花心冒出来（间隔 `fire.emerge_gap`，每只用 `fire.emerge_out` 秒出来、离花心 `fire.emerge_r`）。
+  - 接着绕着花和她转（半径 `fire.orbit_r`、`fire.orbit_turns` 圈、`fire.orbit_time` 秒），同时上升 `fire.rise`。
+  - 最后一只接一只离开，游向船底（间隔 `fire.chain_gap`）。
+  - 水下的大小和光晕：`fire.size_under`、`fire.halo_under`。
+  - 自动通关等它们开始离开才游，所以仰视镜头一直能拍到它们；截图节拍 `fall_fireflies_out`、`fall_fireflies_round`、`fall_fireflies`。
+- **光束左侧弱**：镜头不在亮口的正中，偏右 0.8 m（`fall.up_side`）、后退 3 m，还转了 −8°。所以右边（近侧）的光束离镜头近，在画面上更宽更亮；左边的远一截，又窄又暗，压在左侧暗的池壁和茎前面就看不出来。现在每束按它离镜头的距离和整圈的平均距离之比放宽、加亮，比例由 `under.ray_dist_comp` 控制（1 = 全补）。

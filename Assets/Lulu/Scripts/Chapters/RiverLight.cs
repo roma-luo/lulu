@@ -219,6 +219,7 @@ namespace Lulu
             ("fire.count", new[] { 14f }, "orange fireflies out of the flower (the swarm's own: the jump-in's are reused)"),
             ("fire.colour", new[] { 1.0f, 0.55f, 0.18f }, "sRGB: their light (and the lamps')"),
             ("fire.brightness", new[] { 1.0f }, "their brightness (x the swarm's)"),
+            ("fire.heart_boost", new[] { 1.2f }, "the heart flares while they come out (x)"),
             ("fire.heart_k", new[] { 1.5f }, "the flower's heart lighting up: lamp intensity"),
             ("fire.heart_range", new[] { 1.6f }, "m: its reach"),
             ("fire.heart_time", new[] { 1.2f }, "s it takes to light"),
@@ -255,7 +256,18 @@ namespace Lulu
             ("under.ray_vary_len", new[] { 0.5f, 1.15f }, "its length: x under.ray_len, from .. to"),
             ("under.ray_vary_k", new[] { 0.35f, 1.1f }, "its brightness: x under.ray_k, from .. to"),
             ("under.ray_stripes", new[] { 0f }, "thin light and dark lines along each shaft (0 = none, 2-3 = a few)"),
+            ("under.ray_dist_comp", new[] { 1f }, "(11.23) 0..1: a shaft further from the eye is made wider and brighter by this much of the distance ratio (the near side's shafts no longer outshine the far side's)"),
             ("under.ray_fan", new[] { 7f }, "degrees the shafts fan apart from the sun's line"),
+            // (11.23) out of the flower, one after another; round the flower and him; up to the boat in a string
+            ("fire.emerge_gap", new[] { 0.5f }, "s between one and the next coming out of the heart"),
+            ("fire.emerge_out", new[] { 0.9f }, "s each takes to come out (and light up)"),
+            ("fire.emerge_r", new[] { 0.45f }, "m out from the heart it comes"),
+            ("fire.orbit_r", new[] { 1.2f }, "m: the circle round the flower and him (each ±20 %)"),
+            ("fire.orbit_turns", new[] { 1.3f }, "how many times round"),
+            ("fire.rise", new[] { 1.4f }, "m they rise while they go round"),
+            ("fire.chain_gap", new[] { 0.3f }, "s between one and the next leaving for the boat (a string, not a swarm)"),
+            ("fire.size_under", new[] { 6.5f }, "under the water their size (x the swarm's orange size; was fire.size)"),
+            ("fire.halo_under", new[] { 5f }, "and their halo (x their size)"),
             ("fire.size", new[] { 1.8f }, "under the water: their size (x the swarm's orange size)"),
             ("fire.halo", new[] { 4f }, "their soft halo (x their size; 0 = none)"),
             ("fire.halo_k", new[] { 0.22f }, "its brightness"),
@@ -280,6 +292,24 @@ namespace Lulu
             ("memory.cam_side", new[] { 1.2f }, "m: the camera to the boat's right of the projection"),
             ("memory.cam_down", new[] { 1.0f }, "m: and under it"),
             ("memory.cam_fov", new[] { 42f }, "degrees"),
+            // (11.23) the glide flower under the water (live)
+            ("fall.petal_col", new[] { 1.0f, 0.36f, 0.22f }, "sRGB: its petals' own colour under the water (coral red)"),
+            ("fall.petal_col_mix", new[] { 0.75f }, "how much of that instead of the texture's colour"),
+            ("fall.petal_through_col", new[] { 1.0f, 0.55f, 0.28f }, "sRGB: the light through its thin edges and tips, backlit (coral to orange)"),
+            ("fall.petal_through_k", new[] { 1.6f }, "its strength"),
+            ("fall.petal_light", new[] { 2.2f }, "how bright the water's light makes the petals (x its brightness; their colour is their own)"),
+            ("fall.heart_r", new[] { 0.35f }, "m: how far the heart's light reaches on the petals (0 = fire.heart_glow_r)"),
+            ("fall.petal_fog", new[] { 0.35f }, "x the water's fog on it (it stays the warmest, most saturated thing in the water)"),
+            ("fall.petal_cap", new[] { 0.9f }, "the most light it keeps under the water (luminance; everything else: under.obj_cap)"),
+            ("fall.heart_col", new[] { 1.0f, 0.78f, 0.38f }, "sRGB: the flower's heart (warm yellow to orange)"),
+            ("fall.heart_top", new[] { 0.15f }, "the heart's light just under the top (x fire.heart_k)"),
+            ("fall.heart_deep", new[] { 1.0f }, "and at fall.heart_depth and below"),
+            ("fall.heart_depth", new[] { 5f }, "m under the top where it is at its brightest"),
+            ("fall.heart_on_petals", new[] { 1.2f }, "how much the heart lights the petals round it (their inner side most)"),
+            ("fall.heart_dot", new[] { 0.9f }, "a small warm light at the heart itself (0 = none; one of the swarm's orange lights, its brightness)"),
+            ("fall.heart_dot_size", new[] { 3.5f }, "its size (x the swarm's orange size)"),
+            ("fall.heart_dot_halo", new[] { 3.5f }, "its halo (x its size)"),
+            ("fall.heart_dot_halo_k", new[] { 0.25f }, "the halo's brightness"),
             ("fall.flower_petal_len", new[] { 0.35f }, "m from the flower's heart to its petals' tips (the under-water light's root-to-tip)"),
             ("under.up", new[] { 0.22f, 0.66f, 0.62f }, "sRGB: the water looking up (towards the bright top)"),
             ("under.obj_k", new[] { 0.45f }, "how much of a thing's own light is kept under the water (leaves, stems, fish: the rest is the water's)"),
@@ -632,7 +662,7 @@ namespace Lulu
             BounceWaterId = Shader.PropertyToID("_RiverBounceWater"), BounceBId = Shader.PropertyToID("_RiverBounceB"),
             WaterBId = Shader.PropertyToID("_RiverWaterB"), WaterDeepId = Shader.PropertyToID("_RiverWaterDeep"), KeySoftId = Shader.PropertyToID("_RiverFlowerKeySoft"), AbyssId = Shader.PropertyToID("_RiverWaterAbyss"), AbyssDepthId = Shader.PropertyToID("_RiverWaterAbyssDepth"), FaceSoftId = Shader.PropertyToID("_RiverFaceSoft"),
             NearId = Shader.PropertyToID("_RiverNear"), NearBId = Shader.PropertyToID("_RiverNearB"), WaterCId = Shader.PropertyToID("_RiverWaterC"), ToonRiverId = Shader.PropertyToID("_LuluToonRiver"),
-            RollAId = Shader.PropertyToID("_RiverRollA"), UnderId = Shader.PropertyToID("_RiverUnder"), UnderShallowId = Shader.PropertyToID("_RiverUnderShallow"), UnderDeepId = Shader.PropertyToID("_RiverUnderDeep"), UnderAId = Shader.PropertyToID("_RiverUnderA"), UnderGlowId = Shader.PropertyToID("_RiverUnderGlow"), UnderSunId = Shader.PropertyToID("_RiverUnderSun"), UnderShaftId = Shader.PropertyToID("_RiverUnderShaft"), UnderBId = Shader.PropertyToID("_RiverUnderB"), UnderCId = Shader.PropertyToID("_RiverUnderC"), UnderOpenId = Shader.PropertyToID("_RiverUnderOpen"), UnderBedId = Shader.PropertyToID("_RiverUnderBed"), UnderUpId = Shader.PropertyToID("_RiverUnderUp"), UnderDId = Shader.PropertyToID("_RiverUnderD"), UnderEId = Shader.PropertyToID("_RiverUnderE"), UnderGapId = Shader.PropertyToID("_RiverUnderGap"), UnderFId = Shader.PropertyToID("_RiverUnderF"), UnderGId = Shader.PropertyToID("_RiverUnderG"), RipAId = Shader.PropertyToID("_RiverUnderRipA"), RipBId = Shader.PropertyToID("_RiverUnderRipB"), RipCId = Shader.PropertyToID("_RiverUnderRipC"), RipDId = Shader.PropertyToID("_RiverUnderRipD"), RollZId = Shader.PropertyToID("_RiverRollZ"),
+            RollAId = Shader.PropertyToID("_RiverRollA"), UnderId = Shader.PropertyToID("_RiverUnder"), UnderShallowId = Shader.PropertyToID("_RiverUnderShallow"), UnderDeepId = Shader.PropertyToID("_RiverUnderDeep"), UnderAId = Shader.PropertyToID("_RiverUnderA"), UnderGlowId = Shader.PropertyToID("_RiverUnderGlow"), UnderSunId = Shader.PropertyToID("_RiverUnderSun"), UnderShaftId = Shader.PropertyToID("_RiverUnderShaft"), UnderBId = Shader.PropertyToID("_RiverUnderB"), UnderCId = Shader.PropertyToID("_RiverUnderC"), UnderOpenId = Shader.PropertyToID("_RiverUnderOpen"), UnderBedId = Shader.PropertyToID("_RiverUnderBed"), UnderUpId = Shader.PropertyToID("_RiverUnderUp"), UnderDId = Shader.PropertyToID("_RiverUnderD"), UnderEId = Shader.PropertyToID("_RiverUnderE"), UnderGapId = Shader.PropertyToID("_RiverUnderGap"), UnderFId = Shader.PropertyToID("_RiverUnderF"), UnderGId = Shader.PropertyToID("_RiverUnderG"), RipAId = Shader.PropertyToID("_RiverUnderRipA"), PetalColId = Shader.PropertyToID("_RiverPetalCol"), PetalThruId = Shader.PropertyToID("_RiverPetalThru"), PetalEId = Shader.PropertyToID("_RiverPetalE"), RipBId = Shader.PropertyToID("_RiverUnderRipB"), RipCId = Shader.PropertyToID("_RiverUnderRipC"), RipDId = Shader.PropertyToID("_RiverUnderRipD"), RollZId = Shader.PropertyToID("_RiverRollZ"),
             FishAId = Shader.PropertyToID("_RiverFishA"), FishBId = Shader.PropertyToID("_RiverFishB"), FishCId = Shader.PropertyToID("_RiverFishC"), FishWaterId = Shader.PropertyToID("_RiverFishWater"), WaterDId = Shader.PropertyToID("_RiverWaterD"), WaterEId = Shader.PropertyToID("_RiverWaterE");
 
         static Vector4 V(Color c, float w = 0f) => new Vector4(c.r, c.g, c.b, w);
@@ -695,6 +725,9 @@ namespace Lulu
                 Shader.SetGlobalVector(UnderOpenId, V(Lin("under.opening") * F("under.opening_k"), 1f));
                 Shader.SetGlobalVector(UnderBedId, V(Lin("under.bed")));
                 Shader.SetGlobalVector(UnderUpId, V(Lin("under.up")));
+                Shader.SetGlobalVector(PetalColId, V(Lin("fall.petal_col"), F("fall.petal_col_mix")));
+                Shader.SetGlobalVector(PetalThruId, V(Lin("fall.petal_through_col"), F("fall.petal_through_k")));
+                Shader.SetGlobalVector(PetalEId, new Vector4(F("fall.petal_fog"), F("fall.petal_cap"), F("fall.heart_on_petals"), F("fall.petal_light")));
                 Shader.SetGlobalVector(RipAId, new Vector4(F("under.rip_scale"), F("under.rip_stretch"), F("under.rip_dir"), F("under.rip_drift")));
                 Shader.SetGlobalVector(RipBId, new Vector4(F("under.rip_thr"), F("under.rip_soft"), F("under.rip_bite"), F("under.rip_warp")));
                 Shader.SetGlobalVector(RipCId, new Vector4(F("under.rip_edge"), F("under.rip_in"), F("under.rip_out"), F("under.rip_ring")));
