@@ -158,8 +158,8 @@
   "fall.up_fov": 65, "fall.up_in": 2.0, "fall.up_out": 2.5,
   "fall.boat_side": 2.2, "fall.boat_turn": 40,
   // (13th pass) the top seen from below: ripples; many thin shafts round the opening
-  "under.rip_scale": 3.6, "under.rip_stretch": 3.4, "under.rip_dir": 0, "under.rip_turn": 24, "under.rip_drift": 0.25,
-  "under.rip_thr": 0.6, "under.rip_soft": 0.03, "under.rip_bite": 0.12, "under.rip_warp": 0.0025,
+  "under.rip_scale": 5.5, "under.rip_stretch": 3.4, "under.rip_dir": 0, "under.rip_turn": 24, "under.rip_drift": 0.25,
+  "under.rip_thr": 0.57, "under.rip_soft": 0.03, "under.rip_bite": 0.12, "under.rip_warp": 0.0025,
   "under.rip_edge": 0.8, "under.rip_in": 0.05, "under.rip_out": 0.05, "under.rip_ring": 0.8, "under.rip_ring_w": 0.22, "under.rip_mid": 0.35, "under.rip_far": 1.4,
   "under.ray_ring": 1, "under.ray_ring_jitter": 0.18, "under.ray_vary_w": [0.35, 1.4], "under.ray_vary_len": [0.5, 1.15], "under.ray_vary_k": [0.35, 1.1], "under.ray_stripes": 0,
   "river.dog": 0,

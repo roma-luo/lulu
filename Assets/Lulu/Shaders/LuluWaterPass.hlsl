@@ -102,7 +102,8 @@
                 // the sky the brightest; outside the window (looking flat along the top) the mirror goes to the deep colour
                 if (_RiverUnder > 0.5 && _WorldSpaceCameraPos.y < i.positionWS.y)
                 {
-                    float2 suv = i.positionCS.xy / _ScaledScreenParams.xy + slope * _RiverUnderC.w;
+                    float2 uv0 = i.positionCS.xy / _ScaledScreenParams.xy;
+                    float2 suv = uv0 + slope * _RiverUnderC.w;
                     // (§11.19) the ripples: where on the top relative to the gap (the ring round its edge is where they are strongest)
                     float rBlob = 0.0, rCres = 0.0, rEdge = 0.0, rIn = 0.0, rOut = 0.0;
                     if (_RiverUnderRipC.x + _RiverUnderRipC.y + _RiverUnderRipC.z > 0.001)
@@ -127,8 +128,13 @@
                         float a = k * 1.5708 + 0.7854;
                         float2 o = k == 0 ? float2(0, 0) : float2(cos(a), sin(a));
                         float2 tuv = suv + o * bpx;
+                        float td = LinearEyeDepth(SampleSceneDepth(tuv), _ZBufferParams);
+                        // (§11.21) a bent or softened tap that lands on something in front of the top (Lulu, a fish, a stem under
+                        // the water) picked up its colour: a second outline round every silhouette. Such a tap looks straight
+                        // through instead (this pixel itself is the top, so nothing is in front of it here)
+                        if (td < i.eyeDepth - 0.05) { tuv = uv0; td = LinearEyeDepth(SampleSceneDepth(uv0), _ZBufferParams); }
                         above += SampleSceneColor(tuv);
-                        sky += step(300.0, LinearEyeDepth(SampleSceneDepth(tuv), _ZBufferParams));
+                        sky += step(300.0, td);
                     }
                     above /= 5.0; sky /= 5.0;
                     float3 view = normalize(i.positionWS - _WorldSpaceCameraPos);

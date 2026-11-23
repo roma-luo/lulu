@@ -959,3 +959,11 @@ Roma：「河道挖深」。
 - **光束**：`RiverUnderRays` 的上限从 16 提到 48。起点均匀分布在缺口边上一圈（`under.ray_ring` 1，`ray_ring_jitter` 0.18），每束朝外偏 `under.ray_fan` 度，往下呈扇形散开。每束的宽、长、亮度在 `ray_vary_w / ray_vary_len / ray_vary_k` 的范围里随机取。可以选择在束内加几道细的明暗条（`ray_stripes`，默认 0）。原来的键（count、k、width、spread、len、from、sway、colour、fan）意思都没变，只有 fan 从「随机歪」改成了「朝外偏」。
 - **原来左边看不到光束的原因**：8 束的起点是在缺口圆盘里随机取的（种子 83），碰巧大多落在一侧；而且所有光束方向都一样（沿水下太阳的反方向，往 −z 斜下，朝着镜头），落在镜头这一侧的不是在镜头后面，就是贴着镜头被淡掉了。
 - 推荐的光束取值写在 `Logs/tune_rip.json` 里，主文件没改：`ray_count` 32、`ray_width` 0.14、`ray_k` 0.22。
+
+### 11.20 浮叶从水下看得见；11.21 去掉剪影外的重影（2026-11-23，主会话）
+
+- **浮叶（11.20）**：浮叶在水面下 5 毫米，从水下看是直接画的；8 米外被水下的雾冲到「往上看的水色」，融进亮口。LuluLeaf.shader 的水下分支里，贴着水面的叶子（高出水面 0.55 米以内）改成固定的深橄榄绿（under.pad_through），并在 LRFinish 之后再拉回七成，不被雾冲掉。LuluWaterPass.hlsl 里缺口的光晕在叶子上只加 0.35 倍。RiverLife.PoolStems 末尾加一圈带茎的小浮叶（under.ring_pads、ring_pads_r、ring_pads_size；下游的船道不放；自己的随机序列）。under.rip_warp 0.008 -> 0.0025。
+- **重影（11.21）**：水面背面取场景颜色时，被折射或柔化偏移的取样点落到水面前面的东西上（Lulu、鱼、水下的茎），就把它的颜色带过来，成了剪影外的一圈。现在取样点的深度比水面近就改取本像素正对的位置。
+- **涟漪**：under.rip_scale 3.6 -> 5.5，rip_thr 0.6 -> 0.57。
+- **调参文件进包**：Editor/RiverTuneBake 出包前把 Tools/river/river_tune.json 复制到 Resources/River；没有 -river-tune 时 RiverLight 读这份。测试用 python Tools/river/make_test_tune.py 生成 Logs/tune_test.json（fall.up_in 0.5 等只在测试里用的值），不要改主文件。
+- 已知：码头入口划过落点上游时，船会压过一两片新加的小浮叶（正式流程船从落点往下游走，不经过）。从云里下来的路线，仰视镜头前有几根很粗的暗茎和一根尖刺。
