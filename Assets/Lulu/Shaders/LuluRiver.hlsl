@@ -464,10 +464,25 @@ float3 LRUnder(float3 col, float3 positionWS)
     return lerp(col, LRUnderCore(col, positionWS, _RiverUnderD.x, 1.0), _RiverUnder);
 }
 // the bed and the banks: thicker water (they melt into it a few metres off)
+// (§11.25) the bed and the pool's sides seen from under the water: they took the water's colour for the eye's direction alone, so a
+// near side wall was one flat dark block. H: x the least of the water's colour on them, y lift near the top (x the up colour), z how far
+// under the top the lift reaches (m), w extra dark with depth; I: x unevenness (a slow mottle on the lift and the dark), y its size (per m)
+float4 _RiverUnderH, _RiverUnderI;
 float3 LRUnderBed(float3 col, float3 positionWS)
 {
     if (_RiverUnder <= 0.001) return col;
-    return lerp(col, LRUnderCore(col, positionWS, _RiverUnderD.x, max(_RiverUnderE.x, 0.1)), _RiverUnder);
+    float3 c = LRUnderCore(col, positionWS, _RiverUnderD.x, max(_RiverUnderE.x, 0.1));
+    if (_RiverUnderH.x + _RiverUnderH.y + _RiverUnderH.w > 0.0001)
+    {
+        float3 dir = normalize(positionWS - _WorldSpaceCameraPos);
+        float top = _RiverUnderA.w, depth = max(top - positionWS.y, 0.0);
+        float mott = _RiverUnderI.x > 0.0 ? (LRnoise(float3(positionWS.xz * _RiverUnderI.y, positionWS.y * _RiverUnderI.y * 0.7), 1.0) - 0.5) * 2.0 * _RiverUnderI.x : 0.0;
+        c = lerp(c, LRUnderColour(dir, -depth), _RiverUnderH.x);                                       // at least this much water
+        float lift = saturate(1.0 - depth / max(_RiverUnderH.z, 0.1) + mott);                          // brighter near the top (ragged)
+        c += _RiverUnderUp.rgb * _RiverUnderH.y * lift * lift;
+        c *= 1.0 - _RiverUnderH.w * saturate(depth / max(_RiverUnderA.y, 0.1) - mott * 0.5);           // down into the dark
+    }
+    return lerp(col, c, _RiverUnder);
 }
 
 

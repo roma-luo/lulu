@@ -259,6 +259,15 @@ namespace Lulu
             ("under.ray_dist_comp", new[] { 1f }, "(11.23) 0..1: a shaft further from the eye is made wider and brighter by this much of the distance ratio (the near side's shafts no longer outshine the far side's)"),
             ("under.cattail_roots", new[] { 3f }, "(11.24, at load) stems from the bed up into each bank cattail clump standing in the deep water (0 = none)"),
             ("under.stem_cam_clear", new[] { 3.2f }, "(11.24, at load) m: no pool stem passes nearer than this to the look-up camera (its foot is moved; 0 = off)"),
+            ("under.stem_lulu_clear", new[] { 1.0f }, "(11.25, at load) m at her distance: no pool stem in the look-up camera's sight of Lulu on her way down (its foot is moved; 0 = off)"),
+            // (11.25) the bed and the pool's sides from under the water (live; all 0 = as before)
+            ("under.ground_fog_min", new[] { 0f }, "the least of the water's colour on the bed and sides (0..1)"),
+            ("under.ground_lift", new[] { 0f }, "the sides brighter near the top, in the opening's teal-green (x the up colour)"),
+            ("under.ground_lift_h", new[] { 2.5f }, "m under the top that lift reaches (fading down)"),
+            ("under.ground_deep", new[] { 0f }, "extra dark going down (0..1 at under.fog_depth)"),
+            ("under.ground_mottle", new[] { 0f }, "unevenness on the lift and the dark (a slow mottle; breaks the straight edge of the lit part)"),
+            ("under.ground_mottle_scale", new[] { 0.6f }, "its size: per m"),
+            ("under.stem_lulu_pads", new[] { 0f }, "(11.25, at load) 1 = a stem whose pad holds it in her sight is moved with its pad (sideways on the water: changes the picture over the water a little); 0 = only feet"),
             ("under.near_off", new[] { 0f }, "(11.24) 1 = under the water nothing near the eye is thinned or dissolved (near.*). Off: it was not what cut the stems (that was their feet), and on, a stem right at the lens filled a corner"),
             ("under.stem_root_zone", new[] { 40f }, "(11.24, at load) m beyond the drop stretch within which every stem goes down to the bed (0 = only the pool)"),
             ("under.ray_fan", new[] { 7f }, "degrees the shafts fan apart from the sun's line"),
@@ -364,7 +373,7 @@ namespace Lulu
             ("fall.up_k", new[] { 1f }, "(11.17) 1 = the look-up camera while he sinks and hangs, 0 = the swim camera at once"),
             ("fall.up_down", new[] { 2.0f }, "m the camera is below where he comes to hang"),
             ("fall.up_back", new[] { 2.5f }, "m behind him (against the stream's direction)"),
-            ("fall.up_side", new[] { 1.0f }, "m to his right"),
+            ("fall.up_side", new[] { 0f }, "m to his right"),
             ("fall.up_ahead", new[] { 2.5f }, "m ahead of where he went in: the point on the water's top the camera looks at (the boat is fall.boat_ahead)"),
             ("fall.up_fov", new[] { 65f }, "degrees"),
             ("fall.up_pitch", new[] { 52f }, "degrees up the camera is aimed (the Blender frame: 52); 0 = aimed at the fall.up_ahead point instead"),
@@ -666,7 +675,7 @@ namespace Lulu
             BounceWaterId = Shader.PropertyToID("_RiverBounceWater"), BounceBId = Shader.PropertyToID("_RiverBounceB"),
             WaterBId = Shader.PropertyToID("_RiverWaterB"), WaterDeepId = Shader.PropertyToID("_RiverWaterDeep"), KeySoftId = Shader.PropertyToID("_RiverFlowerKeySoft"), AbyssId = Shader.PropertyToID("_RiverWaterAbyss"), AbyssDepthId = Shader.PropertyToID("_RiverWaterAbyssDepth"), FaceSoftId = Shader.PropertyToID("_RiverFaceSoft"),
             NearId = Shader.PropertyToID("_RiverNear"), NearBId = Shader.PropertyToID("_RiverNearB"), WaterCId = Shader.PropertyToID("_RiverWaterC"), ToonRiverId = Shader.PropertyToID("_LuluToonRiver"),
-            RollAId = Shader.PropertyToID("_RiverRollA"), UnderId = Shader.PropertyToID("_RiverUnder"), NearOffId = Shader.PropertyToID("_RiverNearOff"), UnderShallowId = Shader.PropertyToID("_RiverUnderShallow"), UnderDeepId = Shader.PropertyToID("_RiverUnderDeep"), UnderAId = Shader.PropertyToID("_RiverUnderA"), UnderGlowId = Shader.PropertyToID("_RiverUnderGlow"), UnderSunId = Shader.PropertyToID("_RiverUnderSun"), UnderShaftId = Shader.PropertyToID("_RiverUnderShaft"), UnderBId = Shader.PropertyToID("_RiverUnderB"), UnderCId = Shader.PropertyToID("_RiverUnderC"), UnderOpenId = Shader.PropertyToID("_RiverUnderOpen"), UnderBedId = Shader.PropertyToID("_RiverUnderBed"), UnderUpId = Shader.PropertyToID("_RiverUnderUp"), UnderDId = Shader.PropertyToID("_RiverUnderD"), UnderEId = Shader.PropertyToID("_RiverUnderE"), UnderGapId = Shader.PropertyToID("_RiverUnderGap"), UnderFId = Shader.PropertyToID("_RiverUnderF"), UnderGId = Shader.PropertyToID("_RiverUnderG"), RipAId = Shader.PropertyToID("_RiverUnderRipA"), PetalColId = Shader.PropertyToID("_RiverPetalCol"), PetalThruId = Shader.PropertyToID("_RiverPetalThru"), PetalEId = Shader.PropertyToID("_RiverPetalE"), RipBId = Shader.PropertyToID("_RiverUnderRipB"), RipCId = Shader.PropertyToID("_RiverUnderRipC"), RipDId = Shader.PropertyToID("_RiverUnderRipD"), RollZId = Shader.PropertyToID("_RiverRollZ"),
+            RollAId = Shader.PropertyToID("_RiverRollA"), UnderId = Shader.PropertyToID("_RiverUnder"), NearOffId = Shader.PropertyToID("_RiverNearOff"), UnderShallowId = Shader.PropertyToID("_RiverUnderShallow"), UnderDeepId = Shader.PropertyToID("_RiverUnderDeep"), UnderAId = Shader.PropertyToID("_RiverUnderA"), UnderGlowId = Shader.PropertyToID("_RiverUnderGlow"), UnderSunId = Shader.PropertyToID("_RiverUnderSun"), UnderShaftId = Shader.PropertyToID("_RiverUnderShaft"), UnderBId = Shader.PropertyToID("_RiverUnderB"), UnderCId = Shader.PropertyToID("_RiverUnderC"), UnderOpenId = Shader.PropertyToID("_RiverUnderOpen"), UnderBedId = Shader.PropertyToID("_RiverUnderBed"), UnderUpId = Shader.PropertyToID("_RiverUnderUp"), UnderDId = Shader.PropertyToID("_RiverUnderD"), UnderEId = Shader.PropertyToID("_RiverUnderE"), UnderGapId = Shader.PropertyToID("_RiverUnderGap"), UnderFId = Shader.PropertyToID("_RiverUnderF"), UnderGId = Shader.PropertyToID("_RiverUnderG"), RipAId = Shader.PropertyToID("_RiverUnderRipA"), PetalColId = Shader.PropertyToID("_RiverPetalCol"), GroundHId = Shader.PropertyToID("_RiverUnderH"), GroundIId = Shader.PropertyToID("_RiverUnderI"), PetalThruId = Shader.PropertyToID("_RiverPetalThru"), PetalEId = Shader.PropertyToID("_RiverPetalE"), RipBId = Shader.PropertyToID("_RiverUnderRipB"), RipCId = Shader.PropertyToID("_RiverUnderRipC"), RipDId = Shader.PropertyToID("_RiverUnderRipD"), RollZId = Shader.PropertyToID("_RiverRollZ"),
             FishAId = Shader.PropertyToID("_RiverFishA"), FishBId = Shader.PropertyToID("_RiverFishB"), FishCId = Shader.PropertyToID("_RiverFishC"), FishWaterId = Shader.PropertyToID("_RiverFishWater"), WaterDId = Shader.PropertyToID("_RiverWaterD"), WaterEId = Shader.PropertyToID("_RiverWaterE");
 
         static Vector4 V(Color c, float w = 0f) => new Vector4(c.r, c.g, c.b, w);
@@ -730,6 +739,8 @@ namespace Lulu
                 Shader.SetGlobalVector(UnderOpenId, V(Lin("under.opening") * F("under.opening_k"), 1f));
                 Shader.SetGlobalVector(UnderBedId, V(Lin("under.bed")));
                 Shader.SetGlobalVector(UnderUpId, V(Lin("under.up")));
+                Shader.SetGlobalVector(GroundHId, new Vector4(F("under.ground_fog_min"), F("under.ground_lift"), F("under.ground_lift_h"), F("under.ground_deep")));
+                Shader.SetGlobalVector(GroundIId, new Vector4(F("under.ground_mottle"), F("under.ground_mottle_scale"), 0f, 0f));
                 Shader.SetGlobalVector(PetalColId, V(Lin("fall.petal_col"), F("fall.petal_col_mix")));
                 Shader.SetGlobalVector(PetalThruId, V(Lin("fall.petal_through_col"), F("fall.petal_through_k")));
                 Shader.SetGlobalVector(PetalEId, new Vector4(F("fall.petal_fog"), F("fall.petal_cap"), F("fall.heart_on_petals"), F("fall.petal_light")));
