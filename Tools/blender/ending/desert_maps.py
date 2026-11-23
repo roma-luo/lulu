@@ -97,8 +97,10 @@ def to_px(x, y, x0, y0, h, px):
 # ---------------------------------------------------------------- route map
 rx = [p[0] for p in D.route]
 ry = [p[1] for p in D.route]
-x0, x1 = min(rx) - a.margin, max(rx) + a.margin
-y0, y1 = min(ry) - a.margin, max(ry) + a.margin
+LR = J["cfg"]["LAKE_R"]
+lake_reach = LR + J["cfg"]["RIM_DIST_FAR"] + 60.0       # (the lake and its far rim are on the map too)
+x0, x1 = min(min(rx) - a.margin, D.lx - lake_reach), max(max(rx) + a.margin, D.lx + lake_reach)
+y0, y1 = min(min(ry) - a.margin, D.ly - lake_reach), max(max(ry) + a.margin, D.ly + lake_reach)
 w, h = int((x1 - x0) / a.px), int((y1 - y0) / a.px)
 print(f"[maps] route map {w} x {h} px ...")
 H = heightmap(x0, y0, w, h, a.px)
@@ -118,9 +120,16 @@ dr.line([to_px(px_, py_, x0, y0, h, a.px) for px_, py_ in D.route], fill=(230, 1
 sx, sy = to_px(*D.route[0], x0, y0, h, a.px)
 dr.ellipse([sx - 7, sy - 7, sx + 7, sy + 7], fill=(20, 160, 60))
 dr.text((sx + 10, sy - 8), "START", fill=(0, 0, 0), font=FONT)
-c = J["cfg"]
-lx, ly = to_px(c["LAKE_X"], c["LAKE_Y"], x0, y0, h, a.px)
-dr.text((lx + 16, ly - 8), "LAKE", fill=(0, 0, 0), font=FONT)
+lx, ly = to_px(D.lx, D.ly, x0, y0, h, a.px)
+dr.text((lx - 16, ly - 8), "LAKE", fill=(255, 255, 255), font=FONT)
+# the rim's crest line
+rim = []
+for k in range(361):
+    th = math.radians(k - 180.0)
+    rr = LR + D.rim_dist(th)
+    ang = math.atan2(D.ay, D.ax) + th
+    rim.append(to_px(D.lx + rr * math.cos(ang), D.ly + rr * math.sin(ang), x0, y0, h, a.px))
+dr.line(rim, fill=(150, 40, 150), width=1)
 for nm, s in J["shots"].items():
     px_, py_ = to_px(s["x"], s["y"], x0, y0, h, a.px)
     yaw = math.radians(s["yaw"])
@@ -180,12 +189,10 @@ for nm, s in J["shots"].items():
     q = P(s["s"], s["ground"])
     dp.ellipse([q[0] - 4, q[1] - 4, q[0] + 4, q[1] + 4], fill=(200, 30, 30))
     dp.text((q[0] - 12, q[1] - 22), nm, fill=(150, 0, 0), font=FONT)
-# lake camera (not on a route s by construction: nearest)
-dl, sl = D.route_dist_exact(0.0, 0.0)
-q = P(sl, D.height(0.0, 0.0))
-dp.ellipse([q[0] - 4, q[1] - 4, q[0] + 4, q[1] + 4], fill=(30, 60, 200))
-dp.text((q[0] - 12, q[1] - 22), "lake", fill=(30, 60, 200), font=FONT)
-dp.text((m, 10), f"ground height along the route ({L:.0f} m, start left -> lake right); metres along the bottom", fill=(0, 0, 0), font=FONT)
+dp.line([P(L - 1, 0.0), P(L, 0.0)], fill=(30, 60, 200), width=4)
+dp.text((P(L, 0.0)[0] - 40, P(L, 0.0)[1] + 4), "water", fill=(30, 60, 200), font=FONT)
+dp.text((m, 10), f"ground height along the route ({L:.0f} m, start left -> the water's edge right); metres along the bottom",
+        fill=(0, 0, 0), font=FONT)
 p = os.path.join(a.out, "desert_profile.png")
 pr.save(p)
 print(f"[maps] {p}")

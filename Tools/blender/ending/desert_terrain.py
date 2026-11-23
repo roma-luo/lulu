@@ -14,21 +14,27 @@ height = GROUND_Z + over-dunes + (land in the lake's bowl and its hollow), where
     land   = floor + (natural - floor) * k(d)                  k = 1 - exp(-(max(0, d - w(s)) / VALLEY_BANK)^2)
 
 d = distance to the route (a spline from the start to the lake), w(s) = the valley floor's half width along it.
-trend rises smoothly away from the lake (TREND_DROP over ~TREND_R), so the walk goes slowly downhill.
+trend rises smoothly away from TREND_AT (TREND_DROP over ~TREND_R), so the walk goes slowly downhill.
 fbm: 2D gradient noise, a few octaves, low frequency only. dunes: anisotropic gaussians (one side gentler).
-Near the lake the land is flattened into a bowl (BOWL_R, BOWL_SOFT) and the lake's round hollow is cut into it.
+
+2026-11-22, the big lake: the route ends at the water's edge and the lake (radius LAKE_R, a true circle) lies straight
+ahead of its last leg. Round it, a basin is laid over the desert (basin()): the sand rises from the water to a rim of
+dunes (RIM_*: 25 m on the arrival side, where the route crosses it and first sees the water; higher round the far side),
+beyond the rim it gives way to the desert again; RING_DUNES stand on and behind the rim (one beyond another).
 """
 import math
 import random
 
 CFG_KEYS = (
-    "GROUND_Z", "TREND_DROP", "TREND_BEHIND", "TREND_R",
+    "GROUND_Z", "TREND_DROP", "TREND_BEHIND", "TREND_R", "TREND_AT",
     "FBM_SEED", "FBM_SCALE", "FBM_AMP", "FBM_OCTAVES", "FBM_GAIN", "FBM_LACUNARITY",
-    "DUNE_SEED", "DUNE_RINGS", "DUNE_ALIGN", "DUNE_ASYM", "DUNES_FIXED", "DUNES_OVER", "DUNE_CLEAR", "DUNE_BLEND_P", "LAKE_VIEW",
+    "DUNE_SEED", "DUNE_RINGS", "DUNE_ALIGN", "DUNE_ASYM", "DUNES_FIXED", "DUNES_OVER", "DUNE_BLEND_P",
+    "DUNE_FRAME_ROUTE", "DUNE_CLEAR", "LAKE_VIEW",
     "VALLEY_DISH",
     "ROUTE", "ROUTE_STEP", "VALLEY_WIDTH", "VALLEY_BANK", "VALLEY_RISE", "FLOOR_NOISE",
-    "LAKE_X", "LAKE_Y", "LAKE_R", "LAKE_DEPTH", "LAKE_SHORE", "LAKE_WOBBLE",
-    "BOWL_R", "BOWL_SOFT", "BOWL_UNDULATE",
+    "LAKE_R", "LAKE_OFFSET", "LAKE_DEPTH", "SHORE_SLOPE",
+    "RIM_H_NEAR", "RIM_H_FAR", "RIM_DIST_NEAR", "RIM_DIST_FAR", "RIM_TURN", "RIM_H_VAR", "RIM_DIST_VAR", "RIM_VAR_SEED",
+    "RIM_POW", "RIM_ROUND", "RIM_BACK", "BASIN_UNDULATE", "RING_DUNES",
 )
 
 
@@ -135,8 +141,24 @@ class Desert:
         self.cum = [i * self.length / (len(self.route) - 1) for i in range(len(self.route))]
         self.wmax = max(v for _, v in c["VALLEY_WIDTH"]) * 0.5
         self.infl = self.wmax + 3.2 * c["VALLEY_BANK"]
+        # the lake: the route ends at its water's edge; the lake lies straight ahead of the route's last leg (its middle
+        # LAKE_R further on, moved sideways by LAKE_OFFSET). (ax, ay) = unit vector from the lake's middle back towards
+        # the route's end: the "arrival" direction, angle 0 of the rim.
+        (px, py), (qx, qy) = c["ROUTE"][-2], c["ROUTE"][-1]
+        l = math.hypot(qx - px, qy - py) or 1.0
+        fx, fy = (qx - px) / l, (qy - py) / l
+        self.shore_pt = (qx, qy)
+        off = max(-0.9 * c["LAKE_R"], min(0.9 * c["LAKE_R"], c["LAKE_OFFSET"]))
+        ahead = math.sqrt(c["LAKE_R"] ** 2 - off * off)        # (so the route's end stays on the water's edge)
+        self.lx = qx + fx * ahead + fy * off
+        self.ly = qy + fy * ahead - fx * off
+        ax, ay = qx - self.lx, qy - self.ly
+        al = math.hypot(ax, ay) or 1.0
+        self.ax, self.ay = ax / al, ay / al
+        self.r_max = c["LAKE_R"] + max(c["RIM_DIST_NEAR"], c["RIM_DIST_FAR"]) + abs(c["RIM_DIST_VAR"]) + 3.5 * c["RIM_BACK"]
         self._build_raster()
         self._build_dunes()
+        self._build_ring()
 
     # -- route helpers
     def point_at(self, s):
@@ -161,7 +183,7 @@ class Desert:
         return dx / l, dy / l
 
     def half_width(self, s):
-        return 0.5 * keyed(self.c["VALLEY_WIDTH"], s / self.length)
+        return 0.5 * keyed(self.c["VALLEY_WIDTH"], s)          # (keys in metres from the start)
 
     def route_dist_exact(self, x, y, stride=1):
         best = (1e18, 0.0)
@@ -242,9 +264,14 @@ class Desert:
         c = self.c
         rnd = random.Random(c["DUNE_SEED"])
         dunes = [list(d) for d in c["DUNES_FIXED"]]
-        xs = [p[0] for p in self.route]
-        ys = [p[1] for p in self.route]
-        coarse = self.route[::4]
+        # the scattered dunes are rolled against a fixed frame (the route and lake of 11-22's first desert), so that
+        # moving the lake or lengthening the route does not re-roll every dune (the start and mid frames stay put)
+        frame = resample(catmull_rom([tuple(p) for p in c["DUNE_FRAME_ROUTE"]]), c["ROUTE_STEP"])[0] \
+            if c["DUNE_FRAME_ROUTE"] else self.route
+        xs = [p[0] for p in frame]
+        ys = [p[1] for p in frame]
+        coarse = frame[::4]
+        clear_x, clear_y, clear_r = c["DUNE_CLEAR"]
         for count, (d0, d1), (h0, h1), (a0, a1), (b0, b1) in c["DUNE_RINGS"]:
             made, tries = 0, 0
             while made < count and tries < count * 400:
@@ -254,7 +281,7 @@ class Desert:
                 dr = min(math.hypot(x - px, y - py) for px, py in coarse)
                 if not (d0 <= dr <= d1):
                     continue
-                if math.hypot(x - c["LAKE_X"], y - c["LAKE_Y"]) < c["DUNE_CLEAR"]:
+                if math.hypot(x - clear_x, y - clear_y) < clear_r:
                     continue
                 u = rnd.random()
                 rot = c["DUNE_ALIGN"][0] + rnd.uniform(-1, 1) * c["DUNE_ALIGN"][1]
@@ -282,6 +309,27 @@ class Desert:
             for gx in range(int(math.floor((d[0] - rr) / self.dcell)), int(math.floor((d[0] + rr) / self.dcell)) + 1):
                 for gy in range(int(math.floor((d[1] - rr) / self.dcell)), int(math.floor((d[1] + rr) / self.dcell)) + 1):
                     self.dgrid.setdefault((gx, gy), []).append(k)
+
+    def _build_ring(self):
+        """Big dunes standing on and behind the basin's rim (not in the arrival sector): RING_DUNES."""
+        c = self.c
+        rd = c["RING_DUNES"]
+        self.ring = []
+        if not rd:
+            return
+        rnd = random.Random(rd["seed"])
+        base = math.atan2(self.ay, self.ax)
+        for _ in range(rd["count"]):
+            th = math.radians(rnd.uniform(rd["clear"], 360.0 - rd["clear"]))
+            th = (th + math.pi) % (2.0 * math.pi) - math.pi
+            rim = c["LAKE_R"] + self.rim_dist(th)
+            r = rim + rnd.uniform(*rd["offset"])
+            a = base + th
+            x, y = self.lx + r * math.cos(a), self.ly + r * math.sin(a)
+            # long axis roughly along the rim (tangent), give or take
+            rot = math.degrees(a) + 90.0 + rnd.uniform(-25.0, 25.0)
+            self.ring.append(self._dune([x, y, rnd.uniform(*rd["height"]), rnd.uniform(*rd["long"]),
+                                         rnd.uniform(*rd["short"]), rot, rnd.uniform(*c["DUNE_ASYM"])]))
 
     @staticmethod
     def _dune_h(x, y, d):
@@ -318,32 +366,46 @@ class Desert:
         return s / tot
 
     def trend(self, x, y):
-        """The broad lie of the land: rising towards the start (TREND_DROP), falling away beyond the lake
-        (TREND_BEHIND, negative = down), both over ~TREND_R; the side is judged by direction from the lake, softly."""
+        """The broad lie of the land: rising towards the start (TREND_DROP), falling away beyond TREND_AT
+        (TREND_BEHIND, negative = down), both over ~TREND_R; the side is judged by direction from TREND_AT, softly.
+        (TREND_AT is where the small lake was; the big lake's basin is laid over all this.)"""
         c = self.c
-        dx, dy = x - c["LAKE_X"], y - c["LAKE_Y"]
+        dx, dy = x - c["TREND_AT"][0], y - c["TREND_AT"][1]
         r = math.hypot(dx, dy)
         if r < 1e-6:
             return 0.0
         g = 1.0 - math.exp(-(r / c["TREND_R"]) ** 2)
-        front = sstep(-0.6, 0.6, -dy / r)          # 1 = towards the start (-y), 0 = beyond the lake
+        front = sstep(-0.6, 0.6, -dy / r)          # 1 = towards the start (-y), 0 = beyond
         return g * (c["TREND_DROP"] * front + c["TREND_BEHIND"] * (1.0 - front))
 
     def lake_d(self, x, y):
-        """Distance from the lake's middle as a share of its radius (< ~1 is water). Round unless LAKE_WOBBLE."""
-        c = self.c
-        dx, dy = x - c["LAKE_X"], y - c["LAKE_Y"]
-        d = math.hypot(dx, dy) / c["LAKE_R"]
-        if c["LAKE_WOBBLE"]:
-            a = math.atan2(dy, dx)
-            d /= 1.0 + c["LAKE_WOBBLE"] * (0.6 * math.sin(2 * a + 0.7) + 0.4 * math.sin(3 * a + 2.1))
-        return d
+        """Distance from the lake's middle as a share of its radius (< 1 is water: the edge is a true circle)."""
+        return math.hypot(x - self.lx, y - self.ly) / self.c["LAKE_R"]
 
-    def bowl_level(self, x, y):
-        return self.c["BOWL_UNDULATE"] * (math.sin(x * 0.13 + 1.3) * math.sin(y * 0.09 + 0.4) + 0.5 * math.sin(x * 0.31 + y * 0.17))
+    def theta(self, x, y):
+        """Angle (radians, -pi..pi) round the lake's middle from the arrival direction (0 = where the route comes in)."""
+        dx, dy = x - self.lx, y - self.ly
+        return math.atan2(dx * self.ay - dy * self.ax, dx * self.ax + dy * self.ay)
+
+    def _rim_mix(self, th, near, far, var, seed):
+        c = self.c
+        a = abs(th) * 57.29578
+        k = sstep(c["RIM_TURN"][0], c["RIM_TURN"][1], a)
+        wob = perlin(1.7 * math.cos(th) + 5.0, 1.7 * math.sin(th) - 3.0, seed) * sstep(0.0, c["RIM_TURN"][0], a)
+        return near + (far - near) * k + var * wob
+
+    def rim_h(self, th):
+        """The rim's height above the water at angle th (RIM_H_NEAR on the arrival side, RIM_H_FAR round the rest)."""
+        c = self.c
+        return max(2.0, self._rim_mix(th, c["RIM_H_NEAR"], c["RIM_H_FAR"], c["RIM_H_VAR"], c["RIM_VAR_SEED"]))
+
+    def rim_dist(self, th):
+        """How far the rim's crest stands back from the water's edge at angle th, m."""
+        c = self.c
+        return max(10.0, self._rim_mix(th, c["RIM_DIST_NEAR"], c["RIM_DIST_FAR"], c["RIM_DIST_VAR"], c["RIM_VAR_SEED"] + 7))
 
     def land(self, x, y):
-        """The desert without the lake's hollow and the over-dunes (relative to GROUND_Z)."""
+        """The desert without the lake's basin and the over-dunes (relative to GROUND_Z)."""
         c = self.c
         tr = self.trend(x, y)
         f = c["FBM_AMP"] * self.fbm(x, y)
@@ -352,17 +414,56 @@ class Desert:
         natural = tr + f + self.dunes_at(x, y) + c["VALLEY_RISE"]
         e = max(0.0, d - w) / c["VALLEY_BANK"]
         k = 1.0 - math.exp(-e * e) if e < 6 else 1.0
-        h = floor + (natural - floor) * k
-        r = math.hypot(x - c["LAKE_X"], y - c["LAKE_Y"])
-        wb = 1.0 if r <= c["BOWL_R"] else math.exp(-((r - c["BOWL_R"]) / c["BOWL_SOFT"]) ** 2)
-        return h + (self.bowl_level(x, y) - h) * wb
+        return floor + (natural - floor) * k
+
+    def basin(self, x, y):
+        """(height of the lake's basin, its weight 0..1 over the desert). The water's edge is at r = LAKE_R exactly
+        (crossing z 0 with slope SHORE_SLOPE, never tangent: a clean line); from it the sand rises to the rim's crest
+        (RIM_H at RIM_DIST from the water), steepening towards the top (RIM_POW: a dune's slip face seen from below),
+        the brink rounded by RIM_ROUND m; beyond the crest the basin gives way to the desert over RIM_BACK m."""
+        c = self.c
+        R = c["LAKE_R"]
+        r = math.hypot(x - self.lx, y - self.ly)
+        u = r - R
+        s0 = c["SHORE_SLOPE"]
+        if u <= 0.0:
+            return -c["LAKE_DEPTH"] * (1.0 - math.exp(u * s0 / c["LAKE_DEPTH"])), 1.0
+        th = self.theta(x, y)
+        H, D = self.rim_h(th), self.rim_dist(th)
+        a = min(0.9, s0 * D / H)
+        p = c["RIM_POW"]
+        t = u / D
+        if t <= 1.0:
+            z = H * (a * t + (1.0 - a) * t ** p)
+        else:                                       # (the lake side carried on past the crest, for the rounding)
+            z = H * (1.0 + (a + p * (1.0 - a)) * (t - 1.0))
+        k = c["RIM_ROUND"]
+        if k > 0:                                   # smooth minimum with the crest's height: a rounded brink
+            z = 0.5 * (z + H - math.sqrt((z - H) ** 2 + k * k)) + 0.5 * (math.sqrt(H * H + k * k) - H) * (1.0 - min(1.0, t))
+        if c["BASIN_UNDULATE"]:
+            z += c["BASIN_UNDULATE"] * self.fbm(x * 2.3 + 311.0, y * 2.3 - 157.0) * sstep(0.0, 40.0, u)
+        wgt = 1.0 if u <= D else math.exp(-((u - D) / c["RIM_BACK"]) ** 2)
+        return z, wgt
+
+    def ring_at(self, x, y):
+        if not self.ring:
+            return 0.0
+        u = math.hypot(x - self.lx, y - self.ly) - self.c["LAKE_R"]
+        if u <= 0.0:
+            return 0.0
+        s = sum(self._dune_h(x, y, d) ** 3 for d in self.ring)
+        return (s ** (1.0 / 3.0) if s > 0 else 0.0) * sstep(0.0, 0.7 * self.c["RIM_DIST_FAR"], u)
 
     def height(self, x, y):
         c = self.c
-        dl = self.lake_d(x, y)
-        outside = sstep(c["LAKE_SHORE"][0], c["LAKE_SHORE"][1], dl)
-        h = self.land(x, y) if outside > 0 else 0.0
-        return self.gz + self.over_at(x, y) + h * outside - c["LAKE_DEPTH"] * (1.0 - outside)
+        r = math.hypot(x - self.lx, y - self.ly)
+        if r <= c["LAKE_R"]:                        # (under the water: the basin alone)
+            return self.basin(x, y)[0]
+        land = self.gz + self.over_at(x, y) + self.land(x, y)
+        if r > self.r_max:
+            return land + self.ring_at(x, y)
+        z, w = self.basin(x, y)
+        return land + (z - land) * w + self.ring_at(x, y)
 
     def normal(self, x, y, e=0.5):
         hx = (self.height(x + e, y) - self.height(x - e, y)) / (2 * e)
