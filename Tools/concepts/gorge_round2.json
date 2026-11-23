@@ -1,0 +1,80 @@
+{
+  "model": "gemini-3-pro-image",
+  "aspect": "16:9",
+  "size": "1K",
+  "out": "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/gorge/round_2",
+  "style": "This is a concept picture for the END of one passage of a quiet, wordless game. A small robot has walked through a deep gorge of giant cliffs whose floor has dried from water to earth to sand. Now the gorge must END IN A DESERT OF DUNES AT NIGHT, and the rock and the sand must belong together as one landscape.\n\nHOW THE ROCK AND THE SAND MEET (the point of every picture): the cliffs do NOT break up into separate pillars or standing stones. No lone towers of rock stuck in sand. Instead the SAME continuous cliffs grow lower and lower while the sand grows deeper: sand lies in long smooth ramps against the feet of the walls, climbs them, fills their gullies, spills over their lowest shoulders, until the rock shows only as a rim or a few low rounded backs, and then there is only dune. The rock and the sand are nearly the same colour, so that a buried cliff reads as a dune with a rock edge. The curves of the sand continue the curves of the rock.\n\nTHE FIRST REFERENCE IMAGE IS THE LOOK OF THE GAME, ALREADY APPROVED (a night desert built in 3D: smooth rounded dunes with a real moonlit side and a real shadow side, fine wind ripples on some slopes, clear deep blue air, a sky of small round stars of unequal size). Every picture must look as if it were the same world made the same way: smooth, simple, slightly rounded forms; real light from one direction; soft cast shadows; large calm areas; clean matte surfaces; clear air. For the night pictures take its colour and its sky exactly. Do NOT copy its composition.\n\nTHE SECOND REFERENCE IMAGE IS THE GORGE JUST BEFORE THIS PLACE, ALREADY ACCEPTED (enormous blue-violet cliffs made of a few big planes, sand drifted against their feet, a last thread of water, mist far off, a small robot walking). Keep its cliffs, its scale and the way its sand lies against the rock. The new picture continues from it.\n\nMANNER: like a still from a hand-painted animated film with the solidity of a simple 3D scene: rounded stylised forms, soft smooth gradients inside clean shapes, very little visible brushwork. Cliffs are big simple masses with a few large planes and softened corners. Shadows are deep, pure and cool, never grey or black. Mist is a thin low band of pale air, never a bank of cloud. Few hues. Quiet, meditative.\n\nLULU: a small child-sized robot, 1.1 m tall: a rounded cream-white box-shaped head with a round amber disc on each side like ears, a plump cream-white barrel body, short thin dark-brown arms and legs, chunky cream-white hands and feet. No hair, no clothes, no bag. Seen from behind, painted with a few strokes, and VERY SMALL: only 3 percent of the frame height, a tiny figure in a huge place. Where a reference image shows the robot in close-up, take only the look of the robot from it, never its size.\n\nAVOID: lone pillars, towers, spires, monoliths or standing stones of rock; rock arches; scattered boulders; many small stones; bushes, trees, grass; photorealism, PBR materials, lens flare, film grain, dust specks, floating particles, noise texture, hard outlines, cel-shaded look, flat cut-paper look, clutter, grey or black darkness, heavy fog, cloud banks, neon colours, stars drawn as crosses or four-pointed sparkles, a photographic Milky Way, text, logos, watermarks, UI, borders, black bars, human figures, animals, birds, buildings, roads, wheel ruts.\n\nFORMAT: 16:9 wide frame, the picture fills the whole frame.",
+  "shots": [
+    {
+      "id": "01_walls_sink_in_sand_dusk",
+      "prompt": "THE WALLS GROW LOWER, THE SAND GROWS DEEPER, DUSK. What this picture tests: the first step after the second reference image.\n\nCOMPOSITION: low camera behind Lulu, who walks away from us in the lower centre-left, 3 percent of the frame height, with a faint line of footprints. The gorge is wider here. Its walls are still continuous on both sides but only half as high as before, and half buried: great smooth ramps of sand lean against them and reach up to half their height, with soft knife-edge crests where two ramps meet. The floor is all sand now, in low long swells, with fine wind ripples on one near slope; the last water is gone. Ahead the walls keep sinking, each farther section lower and more buried, and at the far end they are only a low rim with open dunes and a clear sky beyond. The left wall keeps a last trace of warm light on its top; everything else is blue-violet dusk. The first stars. The brightest area is the pale sky and far dunes at the end of the gorge.\n\nPALETTE: dusk: blue-violet rock, sand of nearly the same colour and one step lighter, twilight blue sky.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/ending/current_mid1.png",
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/gorge/round_1/04_dry_gorge_dusk.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "02_only_rims_of_rock_night",
+      "prompt": "ALMOST ALL SAND, NIGHT. What this picture tests: the last of the rock, shown only as rims and low backs in the dunes.\n\nCOMPOSITION: wide, low camera. Lulu is in the lower left third, 3 percent of the frame height, walking up a smooth dune. The land is dunes, as in the first reference image, but along the crest of the long dune on the right a low dark rim of the cliff still shows, a continuous band of rock a few metres high running away into the distance, sand banked against it on both sides and spilling over it in two places. On the left, farther off, one more low rounded back of the same rock lies along a dune like the spine of a buried hill. Farther still there is no rock at all: only overlapping moonlit dunes into clear deep blue air, and, small between two of them, a faint pale shine of still water. The sky takes the upper half: the sky of the first reference image, with a thin crescent moon. The brightest area is the moonlit crest ahead of Lulu.\n\nPALETTE: night: the deep ultramarine blue of the first reference image, exactly; rock one step darker than sand, the same hue.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/ending/current_crest.png",
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/gorge/round_1/04_dry_gorge_dusk.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "03_mouth_of_the_gorge_night",
+      "prompt": "THE MOUTH OF THE GORGE, SEEN FROM INSIDE, NIGHT. What this picture tests: the other way to end, a gate: the gorge stays high to its very end and opens all at once onto the desert.\n\nCOMPOSITION: low camera behind Lulu, who stands in the lower centre, 3 percent of the frame height, at the top of a rise of sand. The two great walls fill the left and right quarters of the frame and leave its top: dark deep-blue masses with a few big planes, the upper face of the left one lit by the moon. Sand fills the floor between them in one smooth saddle and pours out through the opening. Through the opening, in the middle of the frame, the desert: moonlit dunes in overlapping layers, pale and luminous against the dark walls, going down and away to a low clear horizon, with a small pale shine of still water far off. Above the dunes a tall wedge of the starry sky of the first reference image, with the thin crescent moon. A thin band of mist lies low in the opening. The brightest area is the moonlit dunes framed by the dark walls.\n\nPALETTE: night: the deep ultramarine blue of the first reference image, exactly.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/ending/current_crest.png",
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/gorge/round_1/04_dry_gorge_dusk.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "04_mouth_of_the_gorge_dusk",
+      "prompt": "THE MOUTH OF THE GORGE, SEEN FROM INSIDE, LAST LIGHT. What this picture tests: the same gate as a change of light, the warm end of the day behind, the blue night ahead.\n\nCOMPOSITION: low camera behind Lulu, who walks in the lower centre-right, 3 percent of the frame height, up a smooth rise of sand. The two great walls stand left and right and leave the top of the frame, big simple masses; the top of the right wall holds the last band of warm rose-gold light, the rest is blue-violet. Long ramps of sand lie against both walls and meet in a saddle in the opening. Through the opening the dunes begin and run down and away, already in the blue of night, with the first stars above them and a thin crescent moon. The sky grades from pale twilight blue just above the dunes to deep blue at the top. The brightest area is the band of last light on the wall.\n\nPALETTE: dusk turning to night: blue-violet rock with one band of rose-gold, sand cooling from dusty ochre near us to ultramarine beyond the opening.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/ending/current_mid1.png",
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/gorge/round_1/04_dry_gorge_dusk.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "05_looking_back_at_the_range_night",
+      "prompt": "LOOKING BACK FROM THE FIRST DUNE, NIGHT. What this picture tests: what the mountains look like from the desert, as one long range behind the dunes.\n\nCOMPOSITION: wide. The camera is on a dune in the desert, looking back at where we came from. Lulu stands in the lower right third on the crest of the dune, 3 percent of the frame height, seen from behind, facing the range. Across the whole middle of the frame runs one long continuous range of cliffs, a single dark blue wall of big simple planes, higher toward the left, sinking toward the right until it disappears under the sand. Sand is banked high against its whole foot in long smooth ramps, so that the dunes seem to break against it like slow waves. In the range, left of centre, the gorge is a narrow dark cleft with a little pale mist glowing in it; Lulu's faint footprints lead from it across two dunes to him. In front, smooth moonlit dunes with ripples. Above the range, the starry sky of the first reference image and a thin crescent moon. The brightest area is the moonlit sand ramp at the foot of the range below the cleft.\n\nPALETTE: night: the deep ultramarine blue of the first reference image, exactly.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/ending/current_crest.png",
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/gorge/round_1/04_dry_gorge_dusk.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "06_rock_shaped_like_dunes_night",
+      "prompt": "ROCK WITH THE SHAPES OF DUNES, NIGHT. What this picture tests: a third way to join them, smooth wind-worn rock whose forms are already dune forms.\n\nCOMPOSITION: low camera behind Lulu, who walks in the lower centre-left, 3 percent of the frame height. The cliffs here have been worn by wind into low, smooth, rounded domes and long swelling backs of bare rock, without ledges, cracks or corners, each one shaped like a dune and two to four times the height of the robot near us, lower farther on. Sand lies between them and over their lower parts in the same curves, so that one cannot tell at once where rock ends and sand begins: the rock is only a step darker and has no ripples, the sand is a step lighter and finely rippled. Farther on, the domes are fewer and lower, and then there are only dunes. Moonlight from the left gives every dome and dune a lit side and a shadow side. The upper 45 percent is the starry sky of the first reference image with a thin crescent moon. The brightest area is the moonlit side of the nearest dome.\n\nPALETTE: night: the deep ultramarine blue of the first reference image, exactly.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/ending/current_mid1.png",
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/gorge/round_1/04_dry_gorge_dusk.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "07_second_half_from_above",
+      "prompt": "THE SECOND HALF OF THE PASSAGE FROM HIGH UP, DUSK TURNING TO NIGHT. What this picture tests: the layout of the end, seen in one view.\n\nCOMPOSITION: a high oblique view, as from a cliff top, looking along the gorge toward the desert. At the bottom of the frame, nearest to us, the dry floor of the gorge between two giant cliffs: pale sand with the last thin thread of water ending in a still pool, and Lulu walking, 2 percent of the frame height. From there the gorge runs away from us in one gentle curve and slowly widens like a funnel. Its two walls stay continuous the whole way but sink steadily, while the sand rises against them in long smooth ramps, higher and higher, until far off the walls are only two low rims in the sand, and beyond them there is nothing but dunes in overlapping layers to a low clear horizon, with a small pale shine of still water among them. No separate rocks anywhere. A thin band of mist lies across the gorge near us. The light changes with distance: a last warm glow on the cliff tops near us, blue dusk in the middle, and over the far dunes the deep blue of night with stars and a thin crescent moon. The brightest area is the pale funnel of sand in the middle distance.\n\nPALETTE: near: violet-grey rock and dusty ochre sand; far: the deep ultramarine blue of the first reference image.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/ending/current_crest.png",
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/gorge/round_1/07_whole_passage_from_above.jpg",
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/lulu/current_close.png"
+      ]
+    },
+    {
+      "id": "08_whole_passage_from_above_corrected",
+      "prompt": "THE WHOLE PASSAGE IN ONE VIEW, CORRECTED. What this picture tests: the second reference image for this shot (the whole passage from above, which was liked) with only its far end changed.\n\nFor THIS shot the second reference image is the view from above: a narrow stream of lotus leaves at the bottom opening into a wide still pool with a tiny boat, then a winding valley floor of shallow water and sandbars between giant cliffs, then dunes far away. Repeat that picture closely: the same viewpoint, the same pool, boat, lotus leaves, winding water, sandbars, cliffs, mist and light. CHANGE ONLY THE FAR END: remove the separate pillars and towers of rock that stand in the distance. Instead the two cliff walls continue unbroken into the distance, growing lower and lower while pale sand ramps up against them, until they vanish under smooth dunes; beyond are only dunes under a deep blue night sky with stars. Also make the near foreground simpler: fewer, larger, calmer mossy rocks.\n\nPALETTE: near: moss green, cream-gold and violet-grey; middle: pale ochre; far: deep ultramarine night.",
+      "refs": [
+        "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Docs/shots/ending/current_crest.png",
+        "D:/harvard/ADV 9672/w12-lulu/01_source/generated/scenes/gorge/round_1/07_whole_passage_from_above.jpg"
+      ]
+    }
+  ]
+}
