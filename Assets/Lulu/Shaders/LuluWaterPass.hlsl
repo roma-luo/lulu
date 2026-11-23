@@ -103,6 +103,22 @@
                 if (_RiverUnder > 0.5 && _WorldSpaceCameraPos.y < i.positionWS.y)
                 {
                     float2 suv = i.positionCS.xy / _ScaledScreenParams.xy + slope * _RiverUnderC.w;
+                    // (§11.19) the ripples: where on the top relative to the gap (the ring round its edge is where they are strongest)
+                    float rBlob = 0.0, rCres = 0.0, rEdge = 0.0, rIn = 0.0, rOut = 0.0;
+                    if (_RiverUnderRipC.x + _RiverUnderRipC.y + _RiverUnderRipC.z > 0.001)
+                    {
+                        LRRipples(i.positionWS.xz, rBlob, rCres);
+                        float gR = max(_RiverUnderGap.w, 0.5);
+                        float dgr = length(i.positionWS.xz - _RiverUnderGap.xz) / gR;
+                        float ringR = _RiverUnderRipC.w, ringW = max(_RiverUnderRipD.x, 0.02);
+                        rEdge = exp(-pow((dgr - ringR) / ringW, 2.0));
+                        float mid = LRramp(dgr, _RiverUnderRipD.y * 0.5, _RiverUnderRipD.y);          // none at the very middle
+                        float far = 1.0 - LRramp(dgr, _RiverUnderRipD.z * 0.7, _RiverUnderRipD.z);    // none far off
+                        rIn = (1.0 - LRramp(dgr, ringR - ringW, ringR)) * mid;
+                        rOut = LRramp(dgr, ringR, ringR + ringW) * far;
+                        // the ripples bend the bright opening's edge (the sky and the leaves seen through it), most at the ring
+                        suv += (float2(rBlob, rCres) - 0.35) * _RiverUnderRipB.w * (0.35 + rEdge);
+                    }
                     // soft: a ring of taps (under.surface_blur pixels at 1080 lines), so the gap and the leaves' edges are not cut
                     float2 bpx = _RiverUnderC.z * (_ScaledScreenParams.y / 1080.0) / _ScaledScreenParams.xy;
                     float3 above = 0; float sky = 0;
@@ -116,7 +132,14 @@
                     }
                     above /= 5.0; sky /= 5.0;
                     float3 view = normalize(i.positionWS - _WorldSpaceCameraPos);
-                    float window = LRramp(abs(view.y), _RiverUnderC.x, _RiverUnderC.x + 0.12);
+                    // (§11.19b, Roma 2026-11-23: 水是有涟漪的) the window's edge is where the reference's ripples are: the edge is
+                    // pushed in and out by the ripple blobs and cut hard, so the bright breaks into wavelets against the dark
+                    // instead of fading; the crescents gather there too (wEdge)
+                    float ripK = _RiverUnderRipC.x;
+                    float wEdge = exp(-pow((abs(view.y) - _RiverUnderC.x - 0.03) / 0.09, 2.0));
+                    rEdge = max(rEdge * 0.4, wEdge);
+                    float window = LRramp(abs(view.y) + ((rBlob - 0.45) * 0.11 + (rCres - 0.2) * 0.05) * saturate(ripK),
+                                          _RiverUnderC.x, _RiverUnderC.x + lerp(0.12, 0.035, saturate(ripK)));
                     // (§11.14) what is over the water has had its own share of the water in its own shader: only the sky gets it here
                     float3 skyC = LRUnderCore(_RiverUnderOpen.rgb, i.positionWS, 1.0, 1.0);
                     float3 c = lerp(above * _RiverUnderC.y, skyC, sky * _RiverUnderOpen.a);
@@ -124,6 +147,15 @@
                     float dg = length(i.positionWS.xz - _RiverUnderGap.xz) / max(_RiverUnderGap.w * _RiverUnderE.z, 0.5);
                     c += _RiverUnderOpen.rgb * exp(-dg * dg) * _RiverUnderE.w;
                     c = lerp(LRUnderColour(view, -_RiverUnderA.y), c, window);
+                    // (§11.19) painted ripples: dark crescents biting the opening's edge, faint dark marks inside it, a few bright ones out on the dark
+                    if (_RiverUnderRipC.x + _RiverUnderRipC.y + _RiverUnderRipC.z > 0.001)
+                    {
+                        float3 deepC = LRUnderColour(view, -_RiverUnderA.y) * 0.55;
+                        c = lerp(c, deepC, saturate(rCres * _RiverUnderRipC.x * rEdge) * window);
+                        c = lerp(c, c * 0.72 + deepC * 0.28, saturate(rBlob * _RiverUnderRipC.y * rIn));
+                        // (not where the top is seen nearly edge-on, far off: there they massed into a net)
+                        c += _RiverUnderUp.rgb * (rCres * _RiverUnderRipC.z * rOut * LRramp(abs(view.y), 0.25, 0.55));
+                    }
                     return half4(c, 1.0);
                 }
 

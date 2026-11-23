@@ -26,7 +26,7 @@ Shader "Lulu/UnderRay"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             CBUFFER_START(UnityPerMaterial)
-                float4 _RayO, _RayD, _RayC;
+                float4 _RayO, _RayD, _RayC, _RayS;    // S: x thin lines along it (0 = none), y its own phase
             CBUFFER_END
             float _RiverUnder;
             float4 _RiverUnderA;     // x the water's visibility (m)
@@ -56,6 +56,8 @@ Shader "Lulu/UnderRay"
                 float across = 1.0 - u * u; across *= across;                      // a bell: nothing at its edges
                 float along = smoothstep(0.0, 0.12, t) * pow(1.0 - t, 1.6);
                 float a = across * along;
+                // (§11.19) a few thinner light and dark lines along the shaft
+                if (_RayS.x > 0.01) a *= 0.6 + 0.4 * (0.5 + 0.5 * cos((u * _RayS.x + _RayS.y) * 3.14159));
                 // soft where it meets the bed, the stems, Lulu; nothing right at the camera
                 float2 suv = i.positionCS.xy / _ScaledScreenParams.xy;
                 float sceneZ = LinearEyeDepth(SampleSceneDepth(suv), _ZBufferParams);

@@ -355,6 +355,37 @@ float4 _RiverUnderC, _RiverUnderOpen;
 // A the oranges gathered under the boat (xyz middle, w radius; colour rgb, w plank width), R the boat's right (xyz), w the seams' darkness
 // B the flower's heart lit from inside (xyz, w radius; colour rgb)
 float4 _RiverUnderSpotA, _RiverUnderSpotAC, _RiverUnderBoatR, _RiverUnderSpotB, _RiverUnderSpotBC;
+// (§11.19) the water's top seen from below breaks into ripples: painted crescents, not a caustic net.
+// A x scale (per m), y how drawn out along the wave (x), z the main direction (deg), w drift (m/s)
+// B x threshold (0..1: up = fewer, smaller), y edge softness, z the crescent's bite (m), w how far the ripples bend what is seen (screen)
+// C x the opening's edge: dark crescents, y inside the opening: faint dark marks, z on the dark water outside: bright marks, w the ring (x gap radius)
+// D x the ring's width (x gap radius), y nothing at the very middle (x gap radius), z gone by this far out (x gap radius), w a second layer's turn (deg)
+float4 _RiverUnderRipA, _RiverUnderRipB, _RiverUnderRipC, _RiverUnderRipD;
+
+// one layer: blobs drawn out along the direction, and the crescent each one leaves (the blob minus itself pushed along by the bite)
+void LRRipLayer(float2 xz, float ang, inout float blob, inout float cres)
+{
+    float2 d = float2(cos(ang), sin(ang)), n = float2(-d.y, d.x);
+    float sc = max(_RiverUnderRipA.x, 0.01), st = max(_RiverUnderRipA.y, 0.1);
+    float t = _LuluTime * _RiverUnderRipA.w;
+    float u = dot(xz, d), v = dot(xz, n);
+    float3 q = float3((u + t) * sc / st, v * sc, _LuluTime * 0.07);
+    float th = _RiverUnderRipB.x, sf = max(_RiverUnderRipB.y, 0.005);
+    float a = LRramp(LRnoise(q, 0.0), th - sf, th + sf);
+    float b = LRramp(LRnoise(q + float3(_RiverUnderRipB.z * sc / st, 0.0, 0.0), 0.0), th - sf, th + sf);
+    blob = max(blob, a);
+    cres = max(cres, a * (1.0 - b));
+}
+
+// the ripples at a point of the top: blob (0..1) and crescent (0..1)
+void LRRipples(float2 xz, out float blob, out float cres)
+{
+    blob = 0.0; cres = 0.0;
+    float a0 = radians(_RiverUnderRipA.z);
+    LRRipLayer(xz, a0, blob, cres);
+    LRRipLayer(xz * 1.37 + 11.3, a0 + radians(_RiverUnderRipD.w), blob, cres);
+}
+
 float4 _RiverUnderG;                          // (§11.15) x stems and reeds out of the water seen from below: their brightness kept, y the most light a thing under the water keeps (luminance), z a petal's root: its share of light
 
 // the water's own colour along a ray: bright looking up, deep teal looking along, deep blue-black looking down; a glow towards the gap

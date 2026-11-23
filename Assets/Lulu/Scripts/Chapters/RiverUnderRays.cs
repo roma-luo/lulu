@@ -17,7 +17,7 @@ namespace Lulu
         struct Ray { public Vector2 off; public float w, k, phase, len; public Vector2 fan; }
         Ray[] rays = new Ray[0];
         int builtFor = -1;
-        static readonly int OId = Shader.PropertyToID("_RayO"), DId = Shader.PropertyToID("_RayD"), CId = Shader.PropertyToID("_RayC");
+        static readonly int OId = Shader.PropertyToID("_RayO"), DId = Shader.PropertyToID("_RayD"), CId = Shader.PropertyToID("_RayC"), SId = Shader.PropertyToID("_RayS");
 
         void Start()
         {
@@ -35,27 +35,42 @@ namespace Lulu
 
         static float F(string n) => RiverLight.Current != null ? RiverLight.Current.F(n) : RiverLight.Static(n)[0];
 
+        static float[] V2(string n) => (RiverLight.Current != null ? RiverLight.Current.Values(n) : null) ?? RiverLight.Static(n);
+
         void Build(int n)
         {
             var r = new System.Random(83);
+            float R01() => (float)r.NextDouble();
             rays = new Ray[n];
+            // (§11.19) round the opening's edge, evenly with a little jitter (before: anywhere in the disc at random; with 8 of them most
+            // happened to fall on one side); each its own width, length and brightness within the under.ray_vary_* ranges
+            bool ring = F("under.ray_ring") > 0.5f;
+            float jit = F("under.ray_ring_jitter");
+            var vw = V2("under.ray_vary_w"); var vl = V2("under.ray_vary_len"); var vk = V2("under.ray_vary_k");
             for (int i = 0; i < n; i++)
             {
-                float a = (float)r.NextDouble() * Mathf.PI * 2f, d = Mathf.Sqrt((float)r.NextDouble());
-                rays[i] = new Ray { off = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d, w = Mathf.Lerp(0.6f, 1.4f, (float)r.NextDouble()),
-                                    k = Mathf.Lerp(0.5f, 1.2f, (float)r.NextDouble()), phase = (float)r.NextDouble() * 6.28f, len = Mathf.Lerp(0.7f, 1.2f, (float)r.NextDouble()),
-                fan = new Vector2((float)r.NextDouble() * 2f - 1f, (float)r.NextDouble() * 2f - 1f) };
-                rays[i].w = Mathf.Lerp(0.4f, 1.6f, (float)r.NextDouble());
+                float a = ring ? (i + (R01() - 0.5f) * 0.8f) / n * Mathf.PI * 2f : R01() * Mathf.PI * 2f;
+                float d = ring ? 1f + (R01() * 2f - 1f) * jit : Mathf.Sqrt(R01());
+                rays[i] = new Ray { off = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d,
+                                    w = Mathf.Lerp(vw[0], vw.Length > 1 ? vw[1] : vw[0], R01()),
+                                    k = Mathf.Lerp(vk[0], vk.Length > 1 ? vk[1] : vk[0], R01()),
+                                    phase = R01() * 6.28f,
+                                    len = Mathf.Lerp(vl[0], vl.Length > 1 ? vl[1] : vl[0], R01()),
+                                    fan = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (0.5f + 0.5f * R01()) };
             }
             builtFor = n;
+            buildStamp = Stamp();
         }
+        float buildStamp;
+        static float Stamp() => F("under.ray_ring") * 7f + F("under.ray_ring_jitter") * 13f + V2("under.ray_vary_w")[0] * 17f + V2("under.ray_vary_len")[0] * 19f + V2("under.ray_vary_k")[0] * 23f
+                                + (V2("under.ray_vary_w").Length > 1 ? V2("under.ray_vary_w")[1] * 29f : 0f) + (V2("under.ray_vary_k").Length > 1 ? V2("under.ray_vary_k")[1] * 31f : 0f);
 
         void LateUpdate()
         {
             if (mat == null || RiverLight.Under <= 0f) return;
-            int n = Mathf.Clamp(Mathf.RoundToInt(F("under.ray_count")), 0, 16);
+            int n = Mathf.Clamp(Mathf.RoundToInt(F("under.ray_count")), 0, 48);
             if (n == 0) return;
-            if (n != builtFor) Build(n);
+            if (n != builtFor || Mathf.Abs(Stamp() - buildStamp) > 1e-4f) Build(n);
             float elev = F("under.sun_elev") * Mathf.Deg2Rad, az = F("under.sun_az") * Mathf.Deg2Rad;
             Vector3 toSun = new Vector3(Mathf.Sin(az) * Mathf.Cos(elev), Mathf.Sin(elev), Mathf.Cos(az) * Mathf.Cos(elev)).normalized;
             Vector3 c0 = RiverCourse.DropPoint; c0.y = RiverCourse.WaterTop - 0.05f;
@@ -69,13 +84,15 @@ namespace Lulu
                 var R = rays[i];
                 // each sways a few degrees, slowly, about the sun's line
                 float fanDeg = F("under.ray_fan");
-                Quaternion sw = Quaternion.Euler(R.fan.x * fanDeg + Mathf.Sin(t * 0.21f + R.phase) * sway, 0f, R.fan.y * fanDeg + Mathf.Sin(t * 0.17f + R.phase * 1.7f) * sway);
-                Vector3 down = sw * -toSun;
+                Vector3 outward = new Vector3(R.fan.x, 0f, R.fan.y);
+                Vector3 down = (-toSun + outward * Mathf.Tan(fanDeg * Mathf.Deg2Rad)).normalized;
+                down = Quaternion.Euler(Mathf.Sin(t * 0.21f + R.phase) * sway, 0f, Mathf.Sin(t * 0.17f + R.phase * 1.7f) * sway) * down;
                 Vector3 o = c0 + new Vector3(R.off.x, 0f, R.off.y) * gr;
                 mpb.SetVector(OId, new Vector4(o.x, o.y, o.z, width * R.w));
                 mpb.SetVector(DId, new Vector4(down.x, down.y, down.z, len * R.len));
                 float flick = 0.85f + 0.15f * Mathf.Sin(t * 0.33f + R.phase * 2.3f);
                 mpb.SetVector(CId, new Vector4(col.r * R.k * flick, col.g * R.k * flick, col.b * R.k * flick, spread));
+                mpb.SetVector(SId, new Vector4(F("under.ray_stripes"), R.phase, 0f, 0f));
                 Graphics.DrawMesh(quad, Matrix4x4.identity, mat, 0, null, 0, mpb, false, false, false);
             }
         }

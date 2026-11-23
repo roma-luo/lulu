@@ -1,0 +1,178 @@
+// The stream's real light (Docs/RIVER_PORT_PLAN.md §11). Every name RiverLight reads, at its default value: the Blender
+// stream's (Tools/blender/river/scene_underwater.py --stream: STREAM over its LOOK block). Delete a line to fall back to
+// the default; the file is re-read while the game runs, a second after it is saved.
+//   Builds/Lulu/Lulu.exe -chapter 3 -river-tune "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Tools/river/river_tune.json"
+// Colours are as on screen (sRGB), like the LOOK block. Cycles' sun of strength S lights a white face square to it to S / pi:
+// RiverLight divides by pi, so sun.strength stays Blender's number.
+{
+  "realLight": 1,                    // 1 = real light, 0 = the flat paint as before (or -river-light flat|real)
+  "fade": 1.5,                       // s, in and out of the river chapter
+
+  // the sun (SUN_ELEV, SUN_AZ, SUN_STRENGTH, SUN_COLOUR). Azimuth: degrees from the way the boat goes (+z) towards +x
+  "sun.elevation": 40,
+  "sun.azimuth": 25,
+  "sun.strength": 4.5,
+  "sun.colour": [1.0, 0.95, 0.80],
+  "sun.plant_k": 1,                  // x the sun on the river's own shaders
+  "sun.unity_k": 1,                  // x the URP light (Lulu/Toon: Lulu, boat, dog): intensity = strength / pi x this
+
+  // the sky as light (DESC_SKY_TOP, DESC_SKY_HORIZON, STREAM DESC_SKY_LIGHT)
+  "sky.top": [0.50, 0.72, 0.95],
+  "sky.horizon": [0.80, 0.90, 0.95],
+  "sky.light": 0.95,                 // (3rd tuning, with the soft shadows in: Blender's 1.2 leaves the whole picture bright and even)
+  "sky.up_mix": 0.6,                 // a face looking up: this much top against horizon
+  "sky.ground": [0.30, 0.50, 0.45],  // light from below (bounce)
+  "sky.ground_light": 0.25,
+  "sky.cover_on": 1,                 // the sky's light taken away under the leaves (the darks' map)
+  "sky.cover": 0.28,                 // share left under a leaf. With hard shadows 0.3 gave black-green lumps and I raised it to
+                                     // 0.55; with soft shadows 0.55 has no deep darks at all (Roma: the light does not match Blender)
+  "sky.cover_tint": [0.55, 0.85, 0.75],
+  "sky.cover_margin": 0.45,          // m
+  "sky.cover_soft": 0.6,             // m
+  "sky.cover_depth": 0.4,            // (2nd pass) m under the roof for ~63 % of the cover: the dark deepens towards the stems and bank
+  // (2nd pass) light bounced into the shade: the lit leaves' yellow-green from above (under the roof), the water's blue-green from below
+  "bounce.leaf": [0.70, 0.90, 0.35], "bounce.leaf_k": 0.10,
+  "bounce.water": [0.30, 0.62, 0.58], "bounce.water_k": 0.15, "bounce.water_height": 1.5,
+  "sky.seen_on": 1,                  // the sky the camera sees
+  "sky.seen_top": [0.50, 0.72, 0.95],
+  "sky.seen_horizon": [0.80, 0.90, 0.95],
+
+  // shadows
+  "shadow.strength": 1.0,            // 0 none .. 1
+  "shadow.offset": 0.06,             // m out of a sheet towards the sun (no self shadow)
+  "shadow.along": 0.02,              // m along the sun
+  "shadow.range": 45,                // m along the river round the camera where leaves cast
+  "shadow.near": 1, "shadow.low": 1, "shadow.mid": 1, "shadow.tall": 1, "shadow.far": 0, "shadow.old": 1, "shadow.pad": 0,
+  "shadow.stems": 0,
+  "shadow.heads": 0,
+  "shadow.distance": 90,             // URP shadow distance (m) on the river; 0 = the project's
+  // (2nd pass) soft shadows: a disc of lookups across the sun; radius = soft + soft_k x (m of leaf over the point), at most soft_max
+  "shadow.soft": 0.04, "shadow.soft_k": 0.12, "shadow.soft_max": 0.6,
+  "shadow.taps": 8,                  // 1 = the hard one-lookup shadow of the first pass (up to 16)
+
+  // thin sheets: (1 - trans) x albedo x light on our side + trans x (albedo -> tint by mix) x gain x light from behind
+  "leaf.trans": 0.72, "leaf.mix": 0.35, "leaf.gain": 1.5, "leaf.tint": [0.80, 0.92, 0.22],
+  "leaf.pass": 0.15, "leaf.pass_tint": [0.40, 0.85, 0.70],   // the sun a leaf's shadow lets through, and its colour
+  "leaf.own": 0.04,                  // painted colour unlit
+  "leaf.veins": 18, "leaf.vein_dark": 0.55, "leaf.vein_width": 0.06,
+  "leaf.wrap": 0.35,                // (2nd pass) how far the light reaches round past the lit side's edge (0 = a hard terminator)
+  "leaf.flatten": 0.35,              // (2nd pass) normals pulled to the leaf's own mean normal (one soft gradient per leaf)
+  "stem.wrap": 0.4, "flower.wrap": 0.6, "flower.flatten": 0.6, "flower.key_soft": 0.4, "bank.wrap": 0.2,
+  "leaf.face_soft": 0.3, "stem.face_soft": 0.3, "flower.face_soft": 0.4,   // (2nd pass) the seen side turns softly, not per triangle
+  "stem.trans": 0.45, "stem.mix": 0.35, "stem.gain": 1.5, "stem.pass": 0.075, "stem.own": 0,
+  // (in the game the petals' own colour is pale cream: at Blender's mix 0.5 / gain 1.6 they clipped to white with odd red petals.
+  // Roma, 2026-11-22: coral pink)
+  "flower.trans": 0.80, "flower.mix": 0.85, "flower.gain": 1.0, "flower.tint": [1.0, 0.50, 0.48],
+  "flower.pass": 0.55, "flower.pass_tint": [1.0, 0.55, 0.55], "flower.own": 0,
+  "bank.albedo_k": 1, "bank.own": 0,
+  "seed.albedo_k": 1,
+
+  // air (STREAM AIR, AIR_START, AIR_DIST, AIR_COLOUR, AIR_LOW, AIR_LOW_TOP)
+  "air.amount": 0.5, "air.start": 9, "air.dist": 22,
+  "air.colour": [0.62, 0.86, 0.60], "air.low": [0.20, 0.46, 0.44], "air.low_top": 3,
+  "air.old_k": 0,                    // the old canopy air kept on top
+  "air.water_k": 1,                  // the water's share of the air
+
+  // water (STREAM DESC_WATER_SCATTER, DESC_WATER_MURK)
+  "water.matte": 0.3, "water.murk": [0.30, 0.66, 0.64],
+  "water.shadow": 0.55,              // the painted water's brightness in a full leaf shadow
+  "water.cover": 0.8,                // ... under the roof
+  "water.tint": [1, 1, 1],
+  // (2nd pass) the flat water's white grain and its reflection in real light (x their own); the deep still blue-green under the
+  // reflection; a leaf's shadow on the water: its penumbra x shadow_soft, its depth x shadow_k
+  "water.grain": 0.1, "water.refl": 1,
+  "water.deep": [0.08, 0.36, 0.36], "water.deep_k": 0.85,
+  "water.shadow_soft": 1.0, "water.shadow_k": 1.0,
+  // (3rd pass, B) the light bands across the water were the flat water's pale streaks; its strokes along the stream (x their own)
+  "water.streaks": 0, "water.strokes": 0,
+
+  // the boat and the crew (Lulu/Toon, lit; this share of their own colour unlit)
+  "boat.own": 0.4, "lulu.own": 0, "dog.own": 0,
+  "toon.shade_on": 1, "toon.shade": [0.42, 0.55, 0.55],
+  // (3rd pass, C) Lulu/Toon (boat, Lulu, dog, cypresses, rocks) in the stream: its soft shadow (radius x soft_k) and its air
+  "toon.soft": 1, "toon.soft_k": 1, "toon.air": 1,
+
+  // (3rd pass, A) near leaves shrink about their navel and stems thin, instead of dissolving into holes (near.smooth 0 = the old
+  // dissolve). Distances (m) from the eye to the nearest edge: gone at the first, whole at the second; centre = middle of the picture
+  "near.smooth": 1, "near.centre": [2.4, 4.8], "near.edge": [0.5, 1.3], "near.min_scale": 0, "near.reach": 0.9, "near.soft": 1,
+
+  // (3rd pass, U2) the banks rise and fall (Blender BANK_ROLL / _SIZE / _FROM; --stream 1.1). Read when the river is laid out:
+  // restart the game (or reload the chapter) after changing them. roll.on 0 = flat as before
+  "roll.on": 1, "roll.height": 3.0, "roll.size": 6.0, "roll.from": 1.0,
+
+  // (4th pass, U3) the goldfish in the water. Laid out when the river loads (restart after changing real / schools / count /
+  // length / depth / spread); the rest is live. fish.real 0 = the old flat fish on the water
+  "fish.real": 1, "fish.schools": 85, "fish.count": [14, 26], "fish.length": [0.34, 0.46],
+  "fish.depth": [0.04, 0.28], "fish.spread": [1.6, 0.55], "fish.speed": 1, "fish.avoid": 2.2, "fish.face": 0,
+  "fish.wag": 0.06, "fish.wag_freq": 2.2, "fish.wag_wave": 0.8, "fish.wag_from": 0.15,   // tail: sway (share of length), beats/s, waves along it, where it starts
+  "fish.own": 0.7,                   // own colour unlit (FISH3D_OWN)
+  "fish.water": [0.10, 0.40, 0.40], "fish.water_k": 0.6, "fish.water_depth": 0.3, "fish.water_dist": 45,   // sinking into the water
+  "water.see": 0.9, "water.see_depth": 0.45,   // what lies just under the surface shows through the painted water (fish, hull, shallows)
+  "fish.air_k": 1,
+  // (5th pass) depth layers (fish.depth above is the shallow one), kinds, the koi, the deep look, and the fish's own see-through
+  "fish.depth_mid": [0.4, 0.9], "fish.depth_deep": [1.1, 2.4], "fish.layers": [0.5, 0.3, 0.2], "koi.layers": [0.15, 0.45, 0.4],
+  "fish.depth_jitter": 0.08,
+  "fish.mix": [0.30, 0.30, 0.25, 0.15],   // goldfish a, goldfish c, yellow koi, white koi with black and orange
+  "fish.hero": 2,                    // extra schools at every sound of the stream: a goldfish school (shallow) and a koi school (top of the middle)
+  "koi.length": [0.55, 0.8], "koi.count": [5, 10], "koi.speed": 0.6, "koi.wag": 0.6, "koi.wag_freq": 0.6,
+  "koi.deep_k": 0.35,                // a koi keeps its colour this much deeper (x the depth in fish.water_depth / fish.deep_dark)
+  // (6th pass, at load) strays between the schools, and a few fish falling out of each school's formation
+  "fish.strays": 120, "fish.stray_group": [1, 3], "fish.stray_koi": 0.5, "fish.stray_pause": [0.3, 1.0],
+  "fish.loose": 0.1, "fish.loose_dist": [0.8, 1.2],
+  // (7th pass) the gap in the roof over the drop stretch (at load), and the dug river's deep water colour
+  "drop.gap": 1, "drop.gap_r": 7.5, "drop.gap_irreg": 0.38, "drop.gap_reach": 0.35, "drop.gap_min_z": 1.0, "drop.gap_pad_r": 5.0, "drop.gap_tall_r": 7,
+  "water.abyss": [0.04, 0.22, 0.24], "water.abyss_k": 0.75, "water.abyss_depth": 2.2,
+  // (8th pass) under the water (live): the Blender under-water picture
+  "under.on": 1, "under.shallow": [0.02, 0.19, 0.25], "under.deep": [0.003, 0.025, 0.07], "under.visibility": 6, "under.fog_depth": 4,
+  "under.depth_darken": 0.8, "under.glow": [0.40, 0.90, 0.88], "under.glow_k": 0.22, "under.glow_width": 0.15,
+  "under.sun_elev": 63, "under.sun_az": 8,
+  "under.shaft": [0.45, 1.0, 0.92], "under.shaft_k": 0, "under.beam_scale": 0.45, "under.shaft_reach": 8, "under.shaft_fall": 5, "under.shaft_open": 1.5,
+  "under.opening": [0.82, 0.98, 0.95], "under.opening_k": 1.3, "under.surface_gain": 1.5, "under.window": 0.66, "under.refract": 0.015,
+  "under.bed": [0.03, 0.09, 0.11],
+  // (8th pass, retour 1) the look up / along / down, things lit by the water, the bed melting in, the soft top, the pool's stems, the flower
+  "under.up": [0.22, 0.66, 0.62], "under.obj_k": 0.45, "under.bed_fog": 3.5,
+  "under.toon_amb": 0.08, "under.toon_top": 0.9, "under.toon_rim": 0.5, "under.toon_through": 2.0,
+  "under.gap_glow_w": 0.9, "under.gap_glow_k": 0.4, "under.surface_blur": 2, "under.pool_stems": 70,
+  "fall.flower_bloom": 55, "fall.flower_bloom_time": 3, "fall.flower_tint": [1.0, 0.62, 0.5],
+  // (8th pass) the fall into the water (-river-fall; read when it starts) and the dog (hidden in the river chapter)
+  "fall.height": 25, "fall.descent": 1.0, "fall.forward": 1.2, "fall.cam_dist": 6, "fall.cam_pitch": 25,
+  "fall.swim_cam_dist": 3.6, "fall.swim_cam_pitch": -40, "fall.sink": 2.5, "fall.sink_time": 3,
+  "fall.flower_float": 2, "fall.flower_sink": 0.6, "fall.flower_pull": 0.6,
+  "fall.swim_speed": 1.4, "fall.swim_accel": 1.8, "fall.buoyancy": 0.12, "fall.swim_lean": 35,
+  "fall.boat_ahead": 2.0, "fall.board_dist": 1.0, "fall.board_time": 1.2,
+  // (9th pass) ripples from below, leaves lit through from below, the shafts, the orange fireflies, the memory under the boat
+  "under.ripple_k": 0.25, "under.top_fog": 0.5, "under.leaf_through": 1.3, "under.leaf_mix": 0.85,
+  "under.ray_count": 28, "under.ray_k": 0.2, "under.ray_colour": [0.62, 1.0, 0.86], "under.ray_width": 0.14, "under.ray_spread": 1.8, "under.ray_fan": 14, "under.stem_above": 0.35, "under.obj_cap": 0.3, "fall.petal_root": 0.15,
+  "under.ray_len": 11, "under.ray_from": 0.6, "under.ray_sway": 3,
+  "fire.count": 14, "fire.colour": [1.0, 0.55, 0.18], "fire.brightness": 1.0, "fire.heart_k": 1.5, "fire.heart_range": 1.6, "fire.heart_time": 1.2,
+  "fire.emerge_time": 1.6, "fire.emerge_speed": 0.5, "fire.orbit_time": 4, "fire.gather_r": 0.45, "fire.gather_speed": 1.4, "fire.gather_time": 3,
+  "fire.light_k": 0.8, "fire.light_range": 3.2, "fire.light_down": 0.35,
+  "memory.seconds": 45, "memory.below": 0.02, "memory.side": 0.1, "memory.reach": 1.3, "memory.warm": [1.0, 0.78, 0.5], "memory.hand_alpha": 0.8,
+  "memory.wash": [1.0, 0.6, 0.25], "memory.wash_alpha": 0.25, "memory.cam_side": 1.2, "memory.cam_down": 1.0, "memory.cam_fov": 42,
+  "fall.flower_petal_len": 0.35, "fall.flower_through": 0.45,
+  "fire.size": 1.8, "fire.halo": 4, "fire.halo_k": 0.22, "fire.glow_colour": [1.0, 0.62, 0.26], "fire.glow_k": 1.1, "fire.glow_r": 0.55,
+  "fire.plank_w": 0.13, "fire.seam_dark": 0.7, "fire.heart_glow_r": 0.16,
+  // (11th pass) coming from chapter 1 through the clouds
+  "fall.height_from_clouds": 10, "fall.from_clouds_blend": 2.5, "fall.cloud_hold": 0.6, "fall.cloud_clear": 3.0,
+  "fall.up_k": 1, "fall.up_down": 4.4, "fall.up_back": 3.2, "fall.up_side": 0.8, "fall.up_ahead": 3.0, "fall.up_pitch": 52, "fall.up_yaw": -8, "fall.up_fov": 65, "fall.up_in": 2.0, "fall.up_out": 2.5,
+  "fall.boat_side": 2.2, "fall.boat_turn": 40,
+  // (13th pass) the top seen from below: ripples; many thin shafts round the opening
+  "under.rip_scale": 3.6, "under.rip_stretch": 3.4, "under.rip_dir": 0, "under.rip_turn": 24, "under.rip_drift": 0.25,
+  "under.rip_thr": 0.6, "under.rip_soft": 0.03, "under.rip_bite": 0.12, "under.rip_warp": 0.008,
+  "under.rip_edge": 0.8, "under.rip_in": 0.05, "under.rip_out": 0.05, "under.rip_ring": 0.8, "under.rip_ring_w": 0.22, "under.rip_mid": 0.35, "under.rip_far": 1.4,
+  "under.ray_ring": 1, "under.ray_ring_jitter": 0.18, "under.ray_vary_w": [0.35, 1.4], "under.ray_vary_len": [0.5, 1.15], "under.ray_vary_k": [0.35, 1.1], "under.ray_stripes": 0,
+  "river.dog": 0,
+  "fish.deep_dark": 0.65,            // a fish's brightness at full depth
+  "fish.see": 1, "fish.see_depth": 1.8, "fish.see_blur": 4,   // a fish shows through the water by its own curve (apart from the shallows)
+  "water.see_refract": 0.35, "water.see_refract_near": 4,      // the bending of what shows through: x the material's; less nearer than this (m)
+  // (4th pass, a) the boat's wake: the rows of short white dashes behind it (x its own; 0 = none)
+  "water.wake": 0.4,
+  // (4th pass) Lulu/Toon's soft shadow: 16 lookups in a fixed pattern (8 jittered ones were white specks on Lulu and the boat)
+  "toon.taps": 16, "toon.jitter": 0,
+
+  // the flat river's painted darks and dark far colour, kept in real light (0 = real shadows and air instead)
+  "dark.keep": 0, "depth.keep": 0,
+
+  // post (BOATCAM_EXPOSURE; Blender's Standard view: no tonemapping, no bloom, no vignette; KUWAHARA 2 px at 1600 wide)
+  "post.exposure": -0.12, "post.tonemap": 0, "post.bloom": 0, "post.vignette": 0, "post.kuwahara_radius": 2.4
+}

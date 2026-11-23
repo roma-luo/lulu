@@ -227,6 +227,30 @@ namespace Lulu
             ("under.stem_above", new[] { 0.35f }, "stems and reeds out of the water seen from below: how much of their sunlit colour (a dark shape against the top)"),
             ("under.obj_cap", new[] { 0.3f }, "the most light (luminance, linear) a thing under the water keeps of its own before the water"),
             ("fall.petal_root", new[] { 0.15f }, "a petal's root under the water: its share of light (the tip has all)"),
+            // (11.19) the top seen from below: ripples (live)
+            ("under.rip_scale", new[] { 2.2f }, "the ripples' size: per m (up = smaller, more of them)"),
+            ("under.rip_stretch", new[] { 1.7f }, "how drawn out each is along its wave (1 = round)"),
+            ("under.rip_dir", new[] { 20f }, "degrees: the main way the waves run (on the top, from +x towards +z)"),
+            ("under.rip_turn", new[] { 70f }, "degrees: the second layer turned from the first"),
+            ("under.rip_drift", new[] { 0.25f }, "m/s they drift"),
+            ("under.rip_thr", new[] { 0.64f }, "0..1: how much of the top is a ripple (up = fewer, smaller)"),
+            ("under.rip_soft", new[] { 0.03f }, "their edges' softness (small = clean painted edges)"),
+            ("under.rip_bite", new[] { 0.12f }, "m: how far the crescent is pushed out of its blob (the moon's thickness)"),
+            ("under.rip_warp", new[] { 0.008f }, "how far the ripples bend what is seen through the top (the opening's edge goes ragged)"),
+            ("under.rip_edge", new[] { 1.0f }, "the opening's edge: the dark crescents' strength"),
+            ("under.rip_in", new[] { 0.12f }, "inside the opening: the faint dark marks' strength"),
+            ("under.rip_out", new[] { 0.15f }, "on the dark water outside: the bright marks' strength"),
+            ("under.rip_ring", new[] { 0.8f }, "x the gap's radius: where the opening's edge is (the ring of crescents)"),
+            ("under.rip_ring_w", new[] { 0.22f }, "x the gap's radius: the ring's width"),
+            ("under.rip_mid", new[] { 0.35f }, "x the gap's radius: nothing nearer the middle than this"),
+            ("under.rip_far", new[] { 1.4f }, "x the gap's radius: gone by this far out"),
+            // (11.19) the shafts: many thin ones round the opening's edge
+            ("under.ray_ring", new[] { 1f }, "1 = the shafts start round the opening's edge (evenly, jittered); 0 = anywhere inside it (as before)"),
+            ("under.ray_ring_jitter", new[] { 0.18f }, "how far a shaft's start strays from the ring (x its radius)"),
+            ("under.ray_vary_w", new[] { 0.35f, 1.4f }, "a shaft's width: x under.ray_width, from .. to"),
+            ("under.ray_vary_len", new[] { 0.5f, 1.15f }, "its length: x under.ray_len, from .. to"),
+            ("under.ray_vary_k", new[] { 0.35f, 1.1f }, "its brightness: x under.ray_k, from .. to"),
+            ("under.ray_stripes", new[] { 0f }, "thin light and dark lines along each shaft (0 = none, 2-3 = a few)"),
             ("under.ray_fan", new[] { 7f }, "degrees the shafts fan apart from the sun's line"),
             ("fire.size", new[] { 1.8f }, "under the water: their size (x the swarm's orange size)"),
             ("fire.halo", new[] { 4f }, "their soft halo (x their size; 0 = none)"),
@@ -418,12 +442,21 @@ namespace Lulu
             var v = new Dictionary<string, float[]>();
             foreach (var d in Defaults) v[d.name] = d.v;
             string path = ArgOf("-river-tune");
-            if (!string.IsNullOrEmpty(path) && File.Exists(path))
+            string text = !string.IsNullOrEmpty(path) && File.Exists(path) ? File.ReadAllText(path) : BakedTune();
+            if (text != null)
             {
-                try { foreach (var kv in ParseFlatJson(File.ReadAllText(path))) if (v.ContainsKey(kv.Key)) v[kv.Key] = kv.Value; }
-                catch (System.Exception e) { Debug.LogWarning($"[Lulu] RiverLight: could not read {path} at load: {e.Message}"); }
+                try { foreach (var kv in ParseFlatJson(text)) if (v.ContainsKey(kv.Key)) v[kv.Key] = kv.Value; }
+                catch (System.Exception e) { Debug.LogWarning($"[Lulu] RiverLight: could not read the tune at load: {e.Message}"); }
             }
             staticP = v;
+        }
+
+        /// <summary>(2026-11-23) Tools/river/river_tune.json as it was at the build (Editor/RiverTuneBake): what the game uses
+        /// when no -river-tune is given, so a plain run shows the tuned stream and not the defaults in code.</summary>
+        static string BakedTune()
+        {
+            var ta = Resources.Load<TextAsset>("River/river_tune");
+            return ta != null ? ta.text : null;
         }
 
         public static void ApplyGeometry()
@@ -460,12 +493,15 @@ namespace Lulu
 
         void ReadTune(bool first)
         {
-            if (string.IsNullOrEmpty(tunePath)) return;
-            if (!File.Exists(tunePath)) { if (first) Debug.LogWarning($"[Lulu] RiverLight: no tune file at {tunePath}"); return; }
+            bool baked = string.IsNullOrEmpty(tunePath);
+            if (baked && !first) return;                       // the baked copy does not change while the game runs
+            string bakedText = baked ? BakedTune() : null;
+            if (baked && bakedText == null) return;
+            if (!baked && !File.Exists(tunePath)) { if (first) Debug.LogWarning($"[Lulu] RiverLight: no tune file at {tunePath}"); return; }
             try
             {
-                tuneStamp = File.GetLastWriteTimeUtc(tunePath);
-                var parsed = ParseFlatJson(File.ReadAllText(tunePath));
+                if (!baked) tuneStamp = File.GetLastWriteTimeUtc(tunePath);
+                var parsed = ParseFlatJson(baked ? bakedText : File.ReadAllText(tunePath));
                 ResetDefaults();
                 int n = 0;
                 foreach (var kv in parsed)
@@ -474,7 +510,7 @@ namespace Lulu
                     P[kv.Key] = kv.Value; overridden.Add(kv.Key); n++;
                 }
                 ApplyArgs();
-                Debug.Log($"[Lulu] RiverLight: {(first ? "read" : "re-read")} {n} values from {tunePath}; realLight {F("realLight")}");
+                Debug.Log($"[Lulu] RiverLight: {(first ? "read" : "re-read")} {n} values from {(baked ? "the baked tune (Resources/River/river_tune)" : tunePath)}; realLight {F("realLight")}");
             }
             catch (System.Exception e) { Debug.LogWarning($"[Lulu] RiverLight: could not read {tunePath}: {e.Message}"); }
         }
@@ -592,7 +628,7 @@ namespace Lulu
             BounceWaterId = Shader.PropertyToID("_RiverBounceWater"), BounceBId = Shader.PropertyToID("_RiverBounceB"),
             WaterBId = Shader.PropertyToID("_RiverWaterB"), WaterDeepId = Shader.PropertyToID("_RiverWaterDeep"), KeySoftId = Shader.PropertyToID("_RiverFlowerKeySoft"), AbyssId = Shader.PropertyToID("_RiverWaterAbyss"), AbyssDepthId = Shader.PropertyToID("_RiverWaterAbyssDepth"), FaceSoftId = Shader.PropertyToID("_RiverFaceSoft"),
             NearId = Shader.PropertyToID("_RiverNear"), NearBId = Shader.PropertyToID("_RiverNearB"), WaterCId = Shader.PropertyToID("_RiverWaterC"), ToonRiverId = Shader.PropertyToID("_LuluToonRiver"),
-            RollAId = Shader.PropertyToID("_RiverRollA"), UnderId = Shader.PropertyToID("_RiverUnder"), UnderShallowId = Shader.PropertyToID("_RiverUnderShallow"), UnderDeepId = Shader.PropertyToID("_RiverUnderDeep"), UnderAId = Shader.PropertyToID("_RiverUnderA"), UnderGlowId = Shader.PropertyToID("_RiverUnderGlow"), UnderSunId = Shader.PropertyToID("_RiverUnderSun"), UnderShaftId = Shader.PropertyToID("_RiverUnderShaft"), UnderBId = Shader.PropertyToID("_RiverUnderB"), UnderCId = Shader.PropertyToID("_RiverUnderC"), UnderOpenId = Shader.PropertyToID("_RiverUnderOpen"), UnderBedId = Shader.PropertyToID("_RiverUnderBed"), UnderUpId = Shader.PropertyToID("_RiverUnderUp"), UnderDId = Shader.PropertyToID("_RiverUnderD"), UnderEId = Shader.PropertyToID("_RiverUnderE"), UnderGapId = Shader.PropertyToID("_RiverUnderGap"), UnderFId = Shader.PropertyToID("_RiverUnderF"), UnderGId = Shader.PropertyToID("_RiverUnderG"), RollZId = Shader.PropertyToID("_RiverRollZ"),
+            RollAId = Shader.PropertyToID("_RiverRollA"), UnderId = Shader.PropertyToID("_RiverUnder"), UnderShallowId = Shader.PropertyToID("_RiverUnderShallow"), UnderDeepId = Shader.PropertyToID("_RiverUnderDeep"), UnderAId = Shader.PropertyToID("_RiverUnderA"), UnderGlowId = Shader.PropertyToID("_RiverUnderGlow"), UnderSunId = Shader.PropertyToID("_RiverUnderSun"), UnderShaftId = Shader.PropertyToID("_RiverUnderShaft"), UnderBId = Shader.PropertyToID("_RiverUnderB"), UnderCId = Shader.PropertyToID("_RiverUnderC"), UnderOpenId = Shader.PropertyToID("_RiverUnderOpen"), UnderBedId = Shader.PropertyToID("_RiverUnderBed"), UnderUpId = Shader.PropertyToID("_RiverUnderUp"), UnderDId = Shader.PropertyToID("_RiverUnderD"), UnderEId = Shader.PropertyToID("_RiverUnderE"), UnderGapId = Shader.PropertyToID("_RiverUnderGap"), UnderFId = Shader.PropertyToID("_RiverUnderF"), UnderGId = Shader.PropertyToID("_RiverUnderG"), RipAId = Shader.PropertyToID("_RiverUnderRipA"), RipBId = Shader.PropertyToID("_RiverUnderRipB"), RipCId = Shader.PropertyToID("_RiverUnderRipC"), RipDId = Shader.PropertyToID("_RiverUnderRipD"), RollZId = Shader.PropertyToID("_RiverRollZ"),
             FishAId = Shader.PropertyToID("_RiverFishA"), FishBId = Shader.PropertyToID("_RiverFishB"), FishCId = Shader.PropertyToID("_RiverFishC"), FishWaterId = Shader.PropertyToID("_RiverFishWater"), WaterDId = Shader.PropertyToID("_RiverWaterD"), WaterEId = Shader.PropertyToID("_RiverWaterE");
 
         static Vector4 V(Color c, float w = 0f) => new Vector4(c.r, c.g, c.b, w);
@@ -655,6 +691,10 @@ namespace Lulu
                 Shader.SetGlobalVector(UnderOpenId, V(Lin("under.opening") * F("under.opening_k"), 1f));
                 Shader.SetGlobalVector(UnderBedId, V(Lin("under.bed")));
                 Shader.SetGlobalVector(UnderUpId, V(Lin("under.up")));
+                Shader.SetGlobalVector(RipAId, new Vector4(F("under.rip_scale"), F("under.rip_stretch"), F("under.rip_dir"), F("under.rip_drift")));
+                Shader.SetGlobalVector(RipBId, new Vector4(F("under.rip_thr"), F("under.rip_soft"), F("under.rip_bite"), F("under.rip_warp")));
+                Shader.SetGlobalVector(RipCId, new Vector4(F("under.rip_edge"), F("under.rip_in"), F("under.rip_out"), F("under.rip_ring")));
+                Shader.SetGlobalVector(RipDId, new Vector4(F("under.rip_ring_w"), F("under.rip_mid"), F("under.rip_far"), F("under.rip_turn")));
                 Shader.SetGlobalVector(UnderGId, new Vector4(F("under.stem_above"), F("under.obj_cap"), F("fall.petal_root"), 0f));
                 Shader.SetGlobalVector(UnderFId, new Vector4(F("under.ripple_k"), F("under.top_fog"), F("under.leaf_through"), F("under.leaf_mix")));
                 Shader.SetGlobalVector(UnderDId, new Vector4(F("under.obj_k"), F("under.toon_amb"), F("under.toon_top"), F("under.toon_rim")));
