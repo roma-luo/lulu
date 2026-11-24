@@ -17,9 +17,14 @@ namespace Lulu
         static readonly List<SoundSource> sources = new List<SoundSource>();
         public static void Register(SoundSource s) { if (!sources.Contains(s)) sources.Add(s); }
         public static void Unregister(SoundSource s) { sources.Remove(s); }
+        /// <summary>Every source in the loaded scenes (read only; the Sound Garden looks for its scene's sounds).</summary>
+        public static IReadOnlyList<SoundSource> Sources => sources;
 
-        /// <summary>F + A, chosen in DECISIONS (2026-11-11). The other four stay in the lab (keys 1–5 there).</summary>
-        public const CalMethod DefaultMethod = CalMethod.FA_CloseTune;
+        /// <summary>
+        /// R · Rhythm, the Sound Garden's tapping (Eva 2026-11-23, Docs/SOUND_GARDEN.md). It replaces F + A, which DECISIONS
+        /// chose on 2026-11-11 as provisional: Roma has to agree before this reaches main. F + A and the others stay in the lab.
+        /// </summary>
+        public const CalMethod DefaultMethod = CalMethod.R_Rhythm;
         public static CalMethod Method = DefaultMethod;
         public static bool HintShown;
         /// <summary>
@@ -262,7 +267,8 @@ namespace Lulu
         {
             if (delay > 0f) yield return new WaitForSeconds(delay * 0.8f);
             Vector3 palm = lulu.body.PalmPoint;
-            var col = swarm.Find(s.kind);
+            // garden sounds share SoundKind.None, so each finds its own column by name
+            var col = string.IsNullOrEmpty(s.gardenId) ? swarm.Find(s.kind) : swarm.columns.Find(k => k.name == s.displayName);
             if (col != null && !col.absorbed) swarm.AddToColumn(col, palm);
             else swarm.AddColumn(s.displayName, s.kind, s.fireflyColor, 1, palm);
         }

@@ -110,10 +110,11 @@ namespace Lulu.Tests
         }
 
         [Test]
-        public void TheGamesMethod_IsFPlusA()
+        public void TheGamesMethod_IsRhythm()
         {
-            Assert.AreEqual(CalMethod.FA_CloseTune, CalibrationManager.DefaultMethod);                 // DECISIONS 2026-11-11
-            Assert.IsInstanceOf<MethodCloseTune>(CalibrationMethod.Create(CalibrationManager.DefaultMethod));
+            // was F + A (DECISIONS 2026-11-11, provisional); the Sound Garden's tapping since Eva 2026-11-23, pending Roma
+            Assert.AreEqual(CalMethod.R_Rhythm, CalibrationManager.DefaultMethod);
+            Assert.IsInstanceOf<MethodRhythm>(CalibrationMethod.Create(CalibrationManager.DefaultMethod));
             Assert.IsFalse(CalibrationManager.GreyboxHints, "only `Hold RMB · Listen` may ever be on screen (0.9)");
         }
 

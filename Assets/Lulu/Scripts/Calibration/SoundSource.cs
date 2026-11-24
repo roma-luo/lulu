@@ -16,6 +16,8 @@ namespace Lulu
         public SoundKind kind = SoundKind.Hum;
         public Color fireflyColor = new Color(0.82f, 0.9f, 1f);
         public bool optional;
+        [Tooltip("Sound Garden element (RhythmBook id, e.g. s2_frog): its rhythm, name, music layer and real recordings. Empty = an older sound.")]
+        public string gardenId = "";
 
         [Header("Behaviour")]
         public CalSpecial special = CalSpecial.Normal;

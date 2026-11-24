@@ -1,0 +1,139 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Lulu
+{
+    /// <summary>How a collected element's real recording comes back into the music.</summary>
+    public enum GardenAmbient { Off, OnBar, Random }
+
+    /// <summary>
+    /// One collectable sound of the Sound Garden (Eva 2026-11-23; Docs/SOUND_GARDEN.md): its name, the rhythm the
+    /// player taps back, the music layer it unlocks and how its real recording returns once collected.
+    /// A SoundSource with `gardenId` set to one of these ids is collected by tapping (MethodRhythm).
+    /// </summary>
+    public class GardenElement
+    {
+        public string id;              // "s2_frog": scene prefix + name; also the music layer and the Resources folder
+        public string name;            // shown while listening (MethodRhythm.ShowName)
+        public string scene;           // "s1".."s4"
+        public float bpm;
+        public int beatsPerBar;
+        public float[] beats;          // when each tap falls, in beats; the first is 0
+        public float cycle;            // the demonstration repeats every this many beats
+        public int midi;               // the woodblock's pitch for this element
+        public float tolerance;        // seconds allowed off each tap (plus 10% of the gap before it)
+        public Color color;
+        public GardenAmbient ambient;
+        public int minBars, maxBars;
+        public float offsetBeats;      // OnBar: where in the bar (0 = on the one, 0.5 = the off-beat)
+        public float volume;
+        public float pitchJitter;      // 0 for pitched sounds (tuned already), a little for wind, sand, grass
+
+        public string Layer => id;
+        public string BaseLayer => "garden_base_" + scene;
+        public double BeatLen => 60.0 / Mathf.Max(1f, bpm);
+        public float LastBeat => beats.Length == 0 ? 0f : beats[beats.Length - 1];
+        public string ClipFolder => "Audio/garden/" + id;
+    }
+
+    /// <summary>
+    /// The four scenes and their twelve elements, one table (the design doc: https://claude.ai/artifact/MCpaS45iSvV99KDhHejMm9).
+    /// Every number here is "to test": change it here, nothing else needs to know.
+    /// </summary>
+    public static class RhythmBook
+    {
+        public static readonly string[] Scenes = { "s1", "s2", "s3", "s4" };
+
+        public static readonly Dictionary<string, (float bpm, int bar, string title)> SceneInfo = new Dictionary<string, (float, int, string)>
+        {
+            { "s1", (72f, 4, "云上红花山") },
+            { "s2", (60f, 4, "荷花河") },
+            { "s3", (66f, 4, "岩壁沙漠") },
+            { "s4", (56f, 3, "环形湖") },
+        };
+
+        static GardenElement E(string id, string name, float[] beats, float cycle, int midi, float tol, Color c,
+            GardenAmbient amb, int minBars, int maxBars, float vol, float jitter = 0f, float offset = 0f)
+        {
+            string scene = id.Substring(0, 2);
+            var info = SceneInfo[scene];
+            return new GardenElement
+            {
+                id = id, name = name, scene = scene, bpm = info.bpm, beatsPerBar = info.bar, beats = beats, cycle = cycle,
+                midi = midi, tolerance = tol, color = c, ambient = amb, minBars = minBars, maxBars = maxBars,
+                volume = vol, pitchJitter = jitter, offsetBeats = offset,
+            };
+        }
+
+        public static readonly GardenElement[] All =
+        {
+            // 云上红花山（白天）G 大调 72 BPM 4/4
+            E("s1_grass",      "草丛的沙沙声",   new[] { 0f, 0.5f, 2f, 2.5f },          4, 84, 0.18f, new Color(0.55f, 1f, 0.55f),  GardenAmbient.Random, 2, 3, 0.30f, 0.08f),
+            E("s1_wind",       "山顶的风",       new[] { 0f, 1.5f, 3f },                4, 74, 0.18f, new Color(0.70f, 0.9f, 1f),   GardenAmbient.Random, 4, 8, 0.35f, 0.05f),
+            E("s1_skylark",    "云雀的歌",       new[] { 0f, 0.5f, 1f, 2f },            4, 91, 0.18f, new Color(1f, 0.85f, 0.4f),   GardenAmbient.OnBar,  4, 6, 0.30f, 0f, 2f),
+            // 荷花河（白天）D 大调 60 BPM 4/4
+            E("s2_fish",       "跃出水面的鱼",   new[] { 0f, 1f, 1.5f },                4, 86, 0.17f, new Color(1f, 0.6f, 0.45f),   GardenAmbient.OnBar,  4, 8, 0.35f, 0.05f),
+            E("s2_waves",      "拍岸的水波",     new[] { 0f, 1.5f, 2f, 3.5f },          4, 78, 0.17f, new Color(0.45f, 0.8f, 1f),   GardenAmbient.OnBar,  1, 2, 0.30f, 0.05f),
+            E("s2_frog",       "荷叶间的蛙鸣",   new[] { 0f, 1f, 1.5f, 3f },            4, 81, 0.17f, new Color(0.6f, 1f, 0.5f),    GardenAmbient.OnBar,  2, 4, 0.30f, 0f, 0.5f),
+            // 岩壁沙漠（日落）D 多利亚 66 BPM 4/4
+            E("s3_sandwind",   "风吹起黄沙",     new[] { 0f, 2f, 2.5f, 3f },            4, 72, 0.15f, new Color(1f, 0.75f, 0.4f),   GardenAmbient.Random, 3, 6, 0.35f, 0.06f),
+            E("s3_tumbleweed", "风滚草滚过地面", new[] { 0f, 1f / 3f, 2f / 3f, 1f, 2f }, 4, 79, 0.15f, new Color(0.9f, 0.7f, 0.45f),  GardenAmbient.Random, 4, 8, 0.30f, 0.08f),
+            E("s3_footsteps",  "踩在沙上的脚步", new[] { 0f, 1f, 2f, 2.5f },            4, 83, 0.15f, new Color(1f, 0.9f, 0.6f),    GardenAmbient.OnBar,  4, 4, 0.22f, 0.06f),
+            // 沙漠中的环形湖（夜晚）F 大调 56 BPM 3/4
+            E("s4_ripples",    "水波轻推岸边",   new[] { 0f, 1f, 3f, 4f },              6, 77, 0.14f, new Color(0.5f, 0.7f, 1f),    GardenAmbient.OnBar,  1, 2, 0.30f, 0.04f),
+            E("s4_insects",    "夜晚的虫鸣",     new[] { 0f, 0.5f, 1f, 3f, 3.5f, 4f },  6, 93, 0.14f, new Color(0.75f, 1f, 0.7f),   GardenAmbient.Random, 1, 3, 0.22f, 0.05f),
+            E("s4_owl",        "远处夜鸟的呼唤", new[] { 0f, 2f, 2.5f },                6, 69, 0.14f, new Color(0.85f, 0.75f, 1f),  GardenAmbient.OnBar,  6, 8, 0.30f),
+        };
+
+        static Dictionary<string, GardenElement> byId;
+
+        public static GardenElement Get(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            if (byId == null)
+            {
+                byId = new Dictionary<string, GardenElement>();
+                foreach (var e in All) byId[e.id] = e;
+            }
+            return byId.TryGetValue(id, out var r) ? r : null;
+        }
+
+        public static int CountIn(string scene)
+        {
+            int n = 0;
+            foreach (var e in All) if (e.scene == scene) n++;
+            return n;
+        }
+
+        /// <summary>
+        /// The element a source stands for: its gardenId, or for the story's existing sounds whose meaning matches an
+        /// element (the river's fish and waves). Null = an older sound: it still taps, with a rhythm made from its pulse.
+        /// </summary>
+        public static GardenElement For(SoundSource s)
+        {
+            if (s == null) return null;
+            var e = Get(s.gardenId);
+            if (e != null) return e;
+            switch (s.kind)
+            {
+                case SoundKind.RiverFish: return Get("s2_fish");
+                case SoundKind.RiverWave: return Get("s2_waves");
+                default: return null;
+            }
+        }
+
+        /// <summary>A rhythm for a sound that is not in the table: three or four taps from its own pulse.</summary>
+        public static GardenElement Fallback(SoundSource s)
+        {
+            float bpm = Mathf.Clamp((s != null ? s.pulseRate : 1f) * 60f, 50f, 100f);
+            int k = s != null ? Mathf.Abs((int)s.kind) % 3 : 0;
+            float[][] shapes = { new[] { 0f, 1f, 2f }, new[] { 0f, 1f, 1.5f, 2f }, new[] { 0f, 0.5f, 2f } };
+            return new GardenElement
+            {
+                id = "", name = s != null ? s.displayName : "", scene = "", bpm = bpm, beatsPerBar = 4,
+                beats = shapes[k], cycle = 4, midi = 84, tolerance = 0.18f,
+                color = s != null ? s.fireflyColor : Color.white, ambient = GardenAmbient.Off, volume = 0f,
+            };
+        }
+    }
+}

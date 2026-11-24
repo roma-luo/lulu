@@ -49,6 +49,7 @@ namespace Lulu
             Story.StartColumns = Tuning.I.startColumns;
             Story.ErrorSilent = Tuning.I.errorSilent;
             if (GetComponent<LuluInputDriver>() == null) gameObject.AddComponent<LuluInputDriver>();
+            if (GetComponent<SoundGarden>() == null) gameObject.AddComponent<SoundGarden>();
         }
 
         void OnDestroy() { if (I == this) I = null; }

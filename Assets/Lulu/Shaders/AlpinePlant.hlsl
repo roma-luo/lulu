@@ -15,6 +15,12 @@
 float4 _AlpineSkyLow, _AlpineSkyTop;      // the sky's light on the plants (colour x strength)
 float4 _AlpineBackCol, _AlpineBackDir;    // the glow from the horizon toward the sun (colour x strength), its direction
 float4 _AlpineWind;                        // x amplitude (m at 1 m height), y speed, z spatial scale, w gust
+// the Sound Garden (SoundGarden.cs): x groove sway (m at 1 m height), y its phase (rad, on the beat), z share of the
+// wind held back before the scene's sounds are collected, w the leaves' groove (LuluRiver.hlsl). 0,0,0,0 = no effect
+#ifndef LULU_GROOVE_DECLARED
+#define LULU_GROOVE_DECLARED
+float4 _LuluGroove;
+#endif
 float4 _AlpinePlantK;                      // x sun x, y sky x, z back x, w shadow strength (0 none .. 1 full)
 float4 _AlpineDistFade;                    // x: start (m), y: end (m) of the far fade-out (dithered); 0,0 = never
 
@@ -75,12 +81,16 @@ float3 ALPlantFinish(float3 col, float3 posWS, float3 n)
 // the wind: the plant sways about its foot, more the higher the vertex (metres above the origin)
 float3 ALWind(float3 posWS, float3 originWS, float hObj)
 {
-    if (_AlpineWind.x <= 0.0) return posWS;
+    float amp = _AlpineWind.x * (1.0 - saturate(_LuluGroove.z));
+    if (amp <= 0.0 && _LuluGroove.x <= 0.0) return posWS;
     float t = _Time.y * _AlpineWind.y;
     float ph = dot(originWS.xz, float2(0.13, 0.17)) * _AlpineWind.z * 10.0;
     float gust = 1.0 + _AlpineWind.w * (ALnoise(float3(originWS.xz * 0.05 + t * 0.2, 0)) - 0.5) * 2.0;
     float h = max(hObj, 0.0);
-    float2 sway = float2(sin(t + ph), cos(t * 0.83 + ph * 1.3)) * _AlpineWind.x * h * h * gust;
+    float2 sway = float2(sin(t + ph), cos(t * 0.83 + ph * 1.3)) * amp * h * h * gust;
+    // dancing on the beat: across the wind, a wave going through the field
+    float gp = dot(originWS.xz, float2(0.11, 0.07)) * 0.35;
+    sway += float2(0.94, 0.34) * sin(_LuluGroove.y + gp * 6.2832) * _LuluGroove.x * h * h;
     return posWS + float3(sway.x, 0, sway.y);
 }
 

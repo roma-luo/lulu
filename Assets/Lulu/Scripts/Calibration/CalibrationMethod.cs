@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Lulu
 {
-    public enum CalMethod { A_Pulse = 0, C_Trace = 1, F_Close = 2, H_Pitch = 3, FA_CloseTune = 4 }
+    public enum CalMethod { A_Pulse = 0, C_Trace = 1, F_Close = 2, H_Pitch = 3, FA_CloseTune = 4, R_Rhythm = 5 }
     public enum CalResult { Running, Success, Fail, Cancel, Done }
 
     /// <summary>Everything a method needs about the held sound and the frame.</summary>
@@ -72,6 +72,7 @@ namespace Lulu
                 case CalMethod.F_Close: return new MethodClose();
                 case CalMethod.H_Pitch: return new MethodPitch();
                 case CalMethod.A_Pulse: return new MethodPulse();
+                case CalMethod.R_Rhythm: return new MethodRhythm();
                 default: return new MethodCloseTune();
             }
         }

@@ -98,11 +98,18 @@ float3 LRNeutralInverse(float3 y)
 // matrix fixed (RiverLife's static buckets, 2026-11-14 stage 3a). A small turn of the vertex about the leaf's own origin:
 // about world x by the sway, and 0.4 of it about world z. _LuluLeafSway (global) is 0 on the old per-frame path.
 float _LuluLeafSway, _LuluWindBend, _LuluTime;
+// the Sound Garden (SoundGarden.cs): z = share of the breathing held back before the scene's sounds are collected,
+// w = degrees of the dance on the beat, y = its phase. Declared in AlpinePlant.hlsl too: guard against a double declaration
+#ifndef LULU_GROOVE_DECLARED
+#define LULU_GROOVE_DECLARED
+float4 _LuluGroove;
+#endif
 float3 LRSway(float3 positionWS, float3 originWS, float swayDeg)
 {
-    float k = swayDeg * _LuluLeafSway;
-    if (k <= 0.0) return positionWS;
-    float a = (sin(_LuluTime * 0.6 + originWS.z * 0.11 + originWS.x * 0.07) * k + _LuluWindBend * 10.0 * _LuluLeafSway) * 0.0174533;
+    float k = swayDeg * _LuluLeafSway * (1.0 - saturate(_LuluGroove.z));
+    float groove = swayDeg > 0.0 ? _LuluGroove.w * sin(_LuluGroove.y + (originWS.z * 0.11 + originWS.x * 0.07) * 2.2) : 0.0;
+    if (k <= 0.0 && groove == 0.0) return positionWS;
+    float a = (sin(_LuluTime * 0.6 + originWS.z * 0.11 + originWS.x * 0.07) * k + _LuluWindBend * 10.0 * _LuluLeafSway + groove) * 0.0174533;
     float3 r = positionWS - originWS;
     r = float3(r.x, r.y - a * r.z, r.z + a * r.y);                // about x
     r = float3(r.x - 0.4 * a * r.y, r.y + 0.4 * a * r.x, r.z);    // about z

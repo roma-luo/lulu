@@ -1,0 +1,68 @@
+# Sound Garden：节奏收集 + 声音驱动生态律动（Eva 2026-11-23）
+
+设计总表（四个场景、十二个元素、拟声层乐器、Suno 提示词）：https://claude.ai/artifact/MCpaS45iSvV99KDhHejMm9
+
+## 玩法
+
+1. Lulu 靠近一个声音（约 3 米）：它发光，Lulu 抬手；第一次出现 `Hold RMB · Listen`（原有流程，没改）。还没收集的声音每隔几秒在原地放一次它的真实录音，玩家循声找过去。
+2. 按住右键：镜头推到手上，世界音量压低（原有流程）。**掌心上方出现这个声音的名字**，木鱼把它的节奏敲两遍，掌心里的一排光点跟着亮；光点之间的间距就是节奏的间距。
+3. 光点下面出现一条细线 = 轮到你了。**右键继续按住**，用左键敲同样的节奏，每一下都有木鱼声：敲在点上，光点变成这个声音的颜色；偏了，变成暖橘色。
+4. 敲对（整体快慢允许差 ±15%）：**Lulu 合拢双手把它收进去**（听和敲的时候她双手捧着、张开），0.7 秒后走原有流程（叮咚、光缩成一只萤火虫飞进队列）。然后：
+   - 它的拟声旋律层从**下一小节**开始，用 1.5 小节淡入；
+   - 它的真实录音先响一次，之后按规则时不时回到背景里（对齐小节，或随机）；
+   - 这个场景的草木多“醒”三分之一。
+5. 敲错：约 1 秒后再示范一遍。**不会失败，也不会丢东西**（§10「不惩罚」）。松开右键 = 退出，下次再来。
+
+## 声音驱动生态律动
+
+- `Groove.Energy`（0..1）= 当前场景收集了几个 / 3，跟着旋律层的淡入一起慢慢长。当前场景 = 离 Lulu 最近的那个花园声音所属的场景（220 米内）。
+- **收集前屏息**：在花园场景里，世界原有的风先只保留 15%（`Groove.HoldBreath = 0.85`），收集越多越接近原来的样子。不在花园场景里，什么都不改。
+- **随拍子起舞**：两拍一个来回（`Groove.BeatsPerSway`），和音乐的拍子锁在一起（读 MusicDirector 的音频时钟）。
+  - 云上红花山的草和花（GPU 实例化绘制）：在 `AlpinePlant.hlsl` 的 `ALWind` 里加了一项，全部收集后约 7 cm（1 米高处，`Groove.PlantSway`），横着风向，像一阵波穿过花海。
+  - 荷花河的荷叶（`LuluLeaf`）：在 `LuluRiver.hlsl` 的 `LRSway` 里加了一项，全部收集后 4°（`Groove.LeafSway`）。`_Sway` 为 0 的浮叶不动（原来就设计成不动）。
+  - 有 Transform 的东西（香蒲、风滚草、云……）：挂 `BeatSway`，或在父物体上挂 `BeatSwayGroup`（菜单 `Lulu/Sound Garden/Make selection's children dance`）。`respondTo` 填一个元素 id，可以让它特别响应那个声音（荷叶 → `s2_waves`）。
+- Shader 全局变量 `_LuluGroove`：x 草花摆幅（米）、y 相位（弧度）、z 风被压住的比例、w 叶子摆角（度）。全 0 = 和改之前完全一样。
+
+## 改了哪些文件
+
+新增：
+- `Scripts/Calibration/MethodRhythm.cs`：新的收集方式 `CalMethod.R_Rhythm`。叙事附录 A 的五种情况都处理了：普通、不可能（橘色：每次示范节奏都会变，8 秒后自己结束）、加入（随便跟着敲，4.5 秒完成）、风（快敲对时她的笑声把它打散，10 秒后松手）、山顶。
+- `Scripts/SoundGarden/RhythmBook.cs`：**十二个元素的唯一数据表**（名字、BPM、节奏、木鱼音高、误差、颜色、背景出现规则）。要调就改这里。
+- `Scripts/SoundGarden/SoundGarden.cs`：`Groove` 和 `SoundGarden`（Game 在 00_Boot 上自动加）：旋律层解锁、真实录音、找声音的召唤、场景底乐、名字、`_LuluGroove`。
+- `Scripts/SoundGarden/BeatSway.cs`、`BeatSwayGroup.cs`
+- `Editor/SoundGardenMenu.cs`：菜单 `Lulu/Sound Garden`：`Place sound/…`（在 Scene 视图中心放一个元素的声音）、`Make selection's children dance`、`Check`
+- `Editor/Tests/SoundGardenTests.cs`：数据表、判定、每个元素都能用机器人敲对、各种特殊情况
+- `Resources/Audio/garden/README.txt`
+
+小改（每处几行）：
+- `CalibrationMethod.cs`：枚举加 `R_Rhythm`，`Create` 加一个分支
+- `CalibrationManager.cs`：`DefaultMethod` 改成 `R_Rhythm`；加只读的 `Sources`；花园声音按名字找自己的萤火虫队列（它们都是 `SoundKind.None`）
+- `SoundSource.cs`：加一个字段 `gardenId`
+- `MusicDirector.cs`：十二个元素各一层、四个场景各一个底乐层（都是**静音的占位**，有同名 stem 才出声）；加 `HasStem`
+- `Game.cs`：Awake 里加上 `SoundGarden`
+- `AlpinePlant.hlsl`、`LuluRiver.hlsl`：见上面
+- `LuluTests.cs`：`TheGamesMethod_IsFPlusA` 改成 `TheGamesMethod_IsRhythm`
+
+## 素材放哪（名字对上就自动接上）
+
+| 什么 | 放哪 |
+|---|---|
+| 元素的真实录音，3–5 段 | `Assets/Lulu/Resources/Audio/garden/<元素 id>/` 下面，文件名随意；按字母排第一个是收集那一刻播的 |
+| 元素的拟声旋律层（Suno 拆出来的那一轨） | `Assets/Lulu/Resources/Music/<元素 id>.wav` |
+| 场景的底乐 | `Assets/Lulu/Resources/Music/garden_base_s1.wav` … `s4` |
+
+元素 id：`s1_grass s1_wind s1_skylark s2_fish s2_waves s2_frog s3_sandwind s3_tumbleweed s3_footsteps s4_ripples s4_insects s4_owl`。
+同一个场景的底乐和三条旋律层要一样长（同样的采样数），MusicDirector 让所有 stem 在同一个 dsp 时刻开始循环。
+
+## 和现有规则冲突的地方（要 Roma 同意才能进 main）
+
+1. **玩家的收集操作换了，Lulu 的收集动作没换。**（Eva 2026-11-23：Roma 的收集是 Lulu 的动作，和玩家怎么操作不冲突；玩家敲完木鱼，Lulu 再做这个动作收集。）`DECISIONS.md` 2026-11-11 暂定的 F + A 是玩家用鼠标合拢双手；这个分支把玩家操作改成敲节奏（R · Rhythm），敲对后 Lulu 合拢双手收集。F + A 和其他方式都还在实验室里，改回去只要改 `CalibrationManager.DefaultMethod` 一行。
+2. **屏幕上多了元素的名字。** CLAUDE.md §4 和叙事 0.9 规定画面上只能有 `Hold RMB · Listen`。名字由 `MethodRhythm.ShowName` 控制，设成 false 就回到规则内。
+3. **收集前草木“屏息”。** §10 说「风一直在吹，东西一直在慢慢动」。现在只在花园场景里、只压到 15%；`Groove.HoldBreath = 0` 就完全不压。
+
+## 还没做 / 没验证
+
+- 现有的场景里还没有放这十二个声音（场景是 Roma 那边搭的）。用 `Place sound` 放。原来河里的鱼（RiverFish）和水波（RiverWave）已经自动对应到 `s2_fish`、`s2_waves`；其他旧声音用它自己的脉冲速度生成一个三四下的节奏，照样能敲。
+- 岩壁沙漠在游戏里还没有对应的空间。
+- 真实录音、旋律层 stem 都还没有：没有的时候，敲击和律动照常工作，只是收集后听不到新的音乐层。
+- Autopilot：默认模式下声音被自动判定成功（原来就这样）；`-autopilot-human` 模式下机器人会按节奏敲。

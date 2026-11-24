@@ -154,6 +154,10 @@ namespace Lulu
                 if (s % 4 == 0) engine.Schedule(t + rng.NextDouble() * 0.3 * BeatLen, Inst.Clarinet, Theme.Note((int)(s / 4)) + 12, 0.3f * l, (float)BeatLen * 1.6f);
                 if (s % 8 == 0) foreach (var n in Chord(s)) engine.Schedule(t, Inst.Piano, n, 0.2f * l);
             });
+            // the Sound Garden (Docs/SOUND_GARDEN.md): one layer per element and a base per scene, all silent until a
+            // Suno stem of the same name is in Resources/Music/ (the rhythm a player taps is not music: see MethodRhythm)
+            foreach (var g in RhythmBook.All) Add(g.Layer, (s, t, l) => { });
+            foreach (var sc in RhythmBook.Scenes) Add("garden_base_" + sc, (s, t, l) => { });
             // epilogue: solo piano, the journey backwards
             Add("epilogue", (s, t, l) => { if (s % 3 == 0) engine.Schedule(t + rng.NextDouble() * 0.2 * BeatLen, Inst.Piano, Theme.Note(1000 - (int)(s / 3)) + 12, 0.35f * l); });
         }
@@ -174,6 +178,9 @@ namespace Lulu
         }
 
         public float Level(string name) => layers.TryGetValue(name, out var l) ? l.level : 0f;
+
+        /// <summary>A real stem replaced this layer (Resources/Music/&lt;name&gt;).</summary>
+        public bool HasStem(string name) => layers.TryGetValue(name, out var l) && l.stem != null;
 
         public void SilenceAll(float fade = 0.01f)
         {
