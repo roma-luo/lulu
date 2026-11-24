@@ -34,6 +34,7 @@ namespace Lulu
                 }
             }
 #endif
+            if (start == Chapter.Title && Chapter1Wasteland.EndTestMode) start = Chapter.Wasteland;     // (test: straight to the cliff tip, no title)
             if (start == Chapter.Explore) { gameObject.AddComponent<ExploreDirector>(); yield break; }
 
             if (start == Chapter.Title || start == Chapter.Wasteland)

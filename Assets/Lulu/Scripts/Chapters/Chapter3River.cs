@@ -57,13 +57,20 @@ namespace Lulu
             if (Dog != null) { Dog.mode = DogMode.Guide; Dog.route.Clear(); Dog.route.Add(boat.bow.position); Dog.routeIndex = 0; }
 
             // (§11.13, test only for now: -river-fall) he comes down out of the sky into the drop stretch, sinks, swims up to the boat
-            if (FallMode || FromClouds != null) yield return Fall();
-            else yield return new WaitUntil(() => boatZone.Inside);
-
-            // aboard: he sits, the dog hops onto the bow
-            Lulu.Attach(boat.seat, MoveMode.Boat);
-            Body.sitting = true;
-            Body.seatHeight = 0.25f;                  // the bench, above the seat point
+            if (FallMode || FromClouds != null)
+            {
+                yield return Fall();
+                // (Eva 2026-11-23, leaf boat v4) out of the water: straight to her seat, hands on the oars (Lulu_RowIdle);
+                // Boat_Climb (from the water up over the leaf's edge) replaces the placeholder arc in Fall()
+                yield return SitFromWater();
+            }
+            else
+            {
+                // at the jetty, the player clicks the boat: she gets in
+                yield return new WaitUntil(() => boatZone.Inside && (ClickedBoat() || Autopilot.I != null));   // (the autopilot cannot click)
+                // aboard: he jumps in from the jetty, sits on the thwart and takes the oars (Lulu_Board); the dog hops onto the bow
+                yield return Board();
+            }
             if (Dog != null) { Dog.mode = DogMode.Ride; }
             // The rowing camera is the reference scene's (lotus_river.blend: 5.5 m behind the boat, 2.2 m above the
             // water, looking almost level through a 28 mm lens, which is a 40-degree field of view). Low and level,
@@ -140,6 +147,7 @@ namespace Lulu
             Cal.overrideSuccess = null;
             Cal.allowSessions = true;
             Swarm.cloudBrightness = 1f; Swarm.orangeBrightness = 1f;
+            Body.rowing = false;                      // she stays seated with the oars; chapter 4 takes her off the boat
             Done = true;
             var next = FindAnyObjectByType<Chapter4Hall>();
             while (next == null) { G.streamer.Load(SpaceStreamer.HallTower); yield return null; next = FindAnyObjectByType<Chapter4Hall>(); }
@@ -148,6 +156,93 @@ namespace Lulu
         }
 
         const float SpaceStreamerHallPreloadZ = 1180f; // 60 % of the river
+
+        // ---- boarding (Lulu_Boat.fbx, played by LuluBoatPose: Lulu_Board 3.3 s: jump, land on her feet, sit down, take the oars; then Lulu_RowIdle / Lulu_Row; Docs/LULU_BOAT.md)
+        const float BoardGripAt = 2.76f;     // her fists close on the resting oars here
+        const float BoardSwitchAt = 3.18f;   // 3.15..3.30 the clip holds the first frame of Lulu_RowIdle (same pose)
+        const float BoardTakeOff = 0.62f, BoardLand = 1.30f;   // the camera follows the jump between these
+
+        /// <summary>A left click on the leaf boat (the screen centre while the cursor is locked, else the mouse).</summary>
+        bool ClickedBoat()
+        {
+            if (!LuluInput.Live || !LuluInput.LmbDown || boat == null) return false;
+            var cam = Camera.main;
+            if (cam == null) return true;
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            Ray r = Cursor.lockState == CursorLockMode.Locked || mouse == null
+                ? cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f))
+                : cam.ScreenPointToRay(mouse.position.ReadValue());
+            Vector3 c = boat.transform.TransformPoint(new Vector3(0f, 0.25f, -0.05f));     // middle of the leaf
+            float along = Vector3.Dot(c - r.origin, r.direction);
+            return along > 0f && Vector3.Distance(r.origin + r.direction * along, c) < 1.4f;
+        }
+
+        IEnumerator Board()
+        {
+            var model = Body.Model;
+            var pose = Body.BoatPose;
+            var spot = boat.boardSpot;
+            bool animated = model != null && model.animator != null && pose != null && spot != null;
+            if (animated)
+            {
+                // on foot to the jetty edge, then settle exactly onto the spot, facing the boat
+                Lulu.WalkTo(spot.position, 1.2f);
+                yield return WaitUntilOr(() => Lulu.ScriptedArrived, 6f);
+                Lulu.mode = MoveMode.Locked;
+                Vector3 p0 = Lulu.transform.position; Quaternion r0 = Lulu.transform.rotation;
+                yield return Tween(0.35f, u => { float e = u * u * (3f - 2f * u); Lulu.Place(Vector3.Lerp(p0, spot.position, e), Quaternion.Slerp(r0, spot.rotation, e)); });
+                // the clip is authored in the spot's frame: the body jumps from here into the boat
+                Lulu.Attach(spot, MoveMode.Boat);
+                boat.AttachGrips(model.animator, Lulu);
+                boat.grip = 0f; boat.slide = 0f;
+                pose.Board(0.2f);
+                // the camera follows a point that travels with the jump and ends on the seat, so it does not lurch
+                // when her GameObject moves from the spot to the seat
+                var follow = new GameObject("BoardCamFollow").transform;
+                var camTarget = Cam.target;
+                follow.SetPositionAndRotation(spot.position, Lulu.transform.rotation);
+                Cam.target = follow;
+                while (pose.BoardTime < BoardSwitchAt)
+                {
+                    float t = pose.BoardTime;
+                    if (t >= BoardGripAt) boat.grip = 1f;
+                    float w = Mathf.InverseLerp(BoardTakeOff, BoardLand, t); w = w * w * (3f - 2f * w);
+                    // (the leaf sits boat.sink lower than the clip was made for: the jump starts on the jetty and comes down that much more onto the leaf)
+                    spot.localPosition = boat.boardSpotLocal + Vector3.up * (boat.sink * (1f - w));
+                    follow.SetPositionAndRotation(Vector3.Lerp(spot.position, boat.seat.position, w), Quaternion.Slerp(spot.rotation, boat.seat.rotation, w));
+                    yield return null;
+                }
+                follow.SetPositionAndRotation(boat.seat.position, boat.seat.rotation);
+                boardCamRestore = () => { Cam.target = camTarget; Destroy(follow.gameObject); };
+            }
+            // same pose, other frame: from the spot to the seat, and from Lulu_Board's last frame to Lulu_RowIdle
+            // (all in this one step, before this frame's LateUpdates: nothing moves on screen)
+            Lulu.Place(boat.seat.position, boat.seat.rotation);
+            Lulu.Attach(boat.seat, MoveMode.Boat);
+            Body.sitting = true;
+            Body.seatHeight = 0.25f;                  // (greybox only; the robot's height is in the animation)
+            if (animated) { pose.Sit(); boat.AttachGrips(model.animator, Lulu); }
+            boat.grip = animated ? 1f : 0f;
+            boardCamRestore?.Invoke(); boardCamRestore = null;
+        }
+        System.Action boardCamRestore;
+
+        /// <summary>(Eva 2026-11-23, leaf boat v4) The end of the fall: she has come up out of the water onto the leaf
+        /// (Fall(), S05). The second half of Board(): on her seat, hands on the oars (Lulu_RowIdle), fading in from
+        /// whatever the climb ended on.</summary>
+        IEnumerator SitFromWater()
+        {
+            var model = Body.Model;
+            var pose = Body.BoatPose;
+            bool animated = model != null && model.animator != null && pose != null;
+            Lulu.Place(boat.seat.position, boat.seat.rotation);
+            Lulu.Attach(boat.seat, MoveMode.Boat);
+            Body.sitting = true;
+            Body.seatHeight = 0.25f;                  // (greybox only; the robot's height is in the animation)
+            if (animated) { pose.Sit(0.3f); boat.AttachGrips(model.animator, Lulu); }
+            boat.grip = animated ? 1f : 0f;
+            yield return null;
+        }
 
         Vector3 Ribbon(int i, float t)
         {
@@ -290,6 +385,15 @@ namespace Lulu
         void Update()
         {
             if (!Running || Done || boat == null) return;
+            // in the boat: any of W/A/S/D rows (Lulu_Row, over and over while held), otherwise she sits holding the oars (Lulu_RowIdle). Her hands leave the
+            // oars whenever the story needs them (cupped for a sound, reaching to the water): LuluBoatPose opens her
+            // fists, the oars slide out to their pegs and stay there, then her arms go; and back.
+            if (Body.sitting && Lulu.attachedTo == boat.seat)
+            {
+                Body.rowing = boat.RowingInput && Body.pose == HandPose.Down;
+                var pose = Body.BoatPose;
+                if (pose != null && pose.IsSeated) { boat.grip = pose.OarGrip; boat.slide = pose.OarSlide; }
+            }
             // the dog rides on the bow and barks at the nearest sound
             if (Dog != null && Dog.mode == DogMode.Ride)
             {

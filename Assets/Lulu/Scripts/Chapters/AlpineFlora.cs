@@ -69,6 +69,18 @@ namespace Lulu
         [Header("Clearings (chapter 1)")]
         public List<Clearing> clearings = new List<Clearing>();
 
+        /// <summary>(Eva 2026-11-23) The opposite of a clearing: a place where the meadow grows although the masks say it
+        /// cannot (the cliff tip's mound, round the big flower). Inside `radius` (soft over its outer `soft` share) the
+        /// mask's A (can grow) is raised to 1 and R (flowers) to `flowers`. Set before the cells round it are filled.</summary>
+        [System.Serializable]
+        public struct Planting
+        {
+            public Vector2 xz;
+            public float radius, soft, flowers;
+            [Tooltip("Not below this height (the cliff under an overhang): only for points the masks did not already allow")] public float minY;
+        }
+        public List<Planting> plantings = new List<Planting>();
+
         // how much of a clearing reaches this point (0 none .. 1 its middle); which one is the strongest
         float ClearingAt(float x, float z, out int which)
         {
@@ -177,16 +189,38 @@ namespace Lulu
         }
 
         // the masks: R flower, G thin patches, B tall stands, A can grow (0..1)
-        Vector4 Mask(float x, float z)
+        Vector4 Mask(float x, float z) => Mask(x, z, out _);
+        // minY: the lowest a plant may stand here (only set where a planting, not the masks, let it grow)
+        Vector4 Mask(float x, float z, out float minY)
         {
+            minY = float.NegativeInfinity;
             float u = (x - maskBounds.x) / (maskBounds.y - maskBounds.x), v = (z - maskBounds.z) / (maskBounds.w - maskBounds.z);
-            if (!maskOk || u < 0f || u > 1f || v < 0f || v > 1f) return Vector4.zero;
-            if (maskCh < 0) { var c = masks.GetPixelBilinear(u, v); return new Vector4(c.r, c.g, c.b, c.a); }
-            int px = Mathf.Clamp((int)(u * maskW), 0, maskW - 1), py = Mathf.Clamp((int)(v * maskH), 0, maskH - 1);
-            int i = (py * maskW + px) * maskCh;
-            const float k = 1f / 65535f;
-            return maskCh >= 4 ? new Vector4(maskData[i] * k, maskData[i + 1] * k, maskData[i + 2] * k, maskData[i + 3] * k)
-                               : new Vector4(maskData[i] * k, 0.5f, 0.5f, 1f);
+            Vector4 m;
+            if (!maskOk || u < 0f || u > 1f || v < 0f || v > 1f) m = Vector4.zero;
+            else if (maskCh < 0) { var c = masks.GetPixelBilinear(u, v); m = new Vector4(c.r, c.g, c.b, c.a); }
+            else
+            {
+                int px = Mathf.Clamp((int)(u * maskW), 0, maskW - 1), py = Mathf.Clamp((int)(v * maskH), 0, maskH - 1);
+                int i = (py * maskW + px) * maskCh;
+                const float k = 1f / 65535f;
+                m = maskCh >= 4 ? new Vector4(maskData[i] * k, maskData[i + 1] * k, maskData[i + 2] * k, maskData[i + 3] * k)
+                                : new Vector4(maskData[i] * k, 0.5f, 0.5f, 1f);
+            }
+            bool masksAllow = m.w >= 0.5f;
+            for (int p = 0; p < plantings.Count; p++)
+            {
+                var pl = plantings[p];
+                if (pl.radius <= 0f) continue;
+                float d = Vector2.Distance(new Vector2(x, z), pl.xz);
+                if (d >= pl.radius) continue;
+                float inner = pl.radius * (1f - Mathf.Clamp01(pl.soft));
+                float w = d <= inner ? 1f : 1f - Mathf.SmoothStep(0f, 1f, (d - inner) / Mathf.Max(pl.radius - inner, 1e-3f));
+                if (!masksAllow && w >= 0.5f) minY = minY == float.NegativeInfinity ? pl.minY : Mathf.Min(minY, pl.minY);
+                m.w = Mathf.Max(m.w, w);
+                m.x = Mathf.Max(m.x, w * pl.flowers);
+                m.y = Mathf.Max(m.y, w);          // G: no thin patches (more grass kept)
+            }
+            return m;
         }
 
         bool Height(float x, float z, out float y)
@@ -204,6 +238,28 @@ namespace Lulu
             y = heightRange.x + val * (heightRange.y - heightRange.x);
             return true;
         }
+
+        /// <summary>(Eva 2026-11-23) The height map's ground at x, z (bilinear), for places the floor collider misses.</summary>
+        public bool GroundHeight(float x, float z, out float y)
+        {
+            y = 0f;
+            float u = (x - maskBounds.x) / (maskBounds.y - maskBounds.x), v = (z - maskBounds.z) / (maskBounds.w - maskBounds.z);
+            if (!heightOk || u < 0f || u > 1f || v < 0f || v > 1f) return false;
+            float val;
+            if (hCh < 0) val = heightMap.GetPixelBilinear(u, v).r;
+            else
+            {
+                float fx = u * hW - 0.5f, fy = v * hH - 0.5f;
+                int x0 = Mathf.Clamp(Mathf.FloorToInt(fx), 0, hW - 1), y0 = Mathf.Clamp(Mathf.FloorToInt(fy), 0, hH - 1);
+                int x1 = Mathf.Min(x0 + 1, hW - 1), y1 = Mathf.Min(y0 + 1, hH - 1);
+                float tx = Mathf.Clamp01(fx - x0), ty = Mathf.Clamp01(fy - y0);
+                float S(int a, int b) => heightData[(b * hW + a) * hCh] / 65535f;
+                val = Mathf.Lerp(Mathf.Lerp(S(x0, y0), S(x1, y0), tx), Mathf.Lerp(S(x0, y1), S(x1, y1), tx), ty);
+            }
+            y = heightRange.x + val * (heightRange.y - heightRange.x);
+            return true;
+        }
+        public bool HeightReady => heightOk;
 
         /// <summary>Throw away every cell (after a parameter change); they refill round the camera.</summary>
         public void Rebuild() { dirtyAll = true; }
@@ -343,6 +399,7 @@ namespace Lulu
             // candidates: grass (kind 0) and flowers (kind 1)
             var px = new List<float>(); var pz = new List<float>(); var kindL = new List<int>(); var idx = new List<int>(); var rr = new List<float>();
             var mk = new List<Vector4>();
+            var lowest = new List<float>();
             int examined = 0;
             for (int kind = j.kind; kind < 2 && examined < budget; kind++)
             {
@@ -366,7 +423,7 @@ namespace Lulu
                     float dBand = Mathf.Clamp(d, rRef, rNext);
                     float dens = kind == 0 ? GrassDens(dBand) : FlowerDens(dBand);
                     if (H(ix, iz, i, kind * 16 + 2) * dMax > dens) continue;
-                    var m = Mask(x, z);
+                    var m = Mask(x, z, out float minY);
                     if (m.w < 0.5f) continue;
                     float pfl = Mathf.Clamp01(flowerBase + m.x * maskGain);
                     if (kind == 0)
@@ -386,7 +443,7 @@ namespace Lulu
                             if (kind == 0) m.w = Mathf.Lerp(1f, Mathf.Max(clearings[cw].grassScale, 0.05f), ck);
                         }
                     }
-                    px.Add(x); pz.Add(z); kindL.Add(kind); idx.Add(i); rr.Add(d); mk.Add(m);
+                    px.Add(x); pz.Add(z); kindL.Add(kind); idx.Add(i); rr.Add(d); mk.Add(m); lowest.Add(minY);
                 }
             }
             int n2 = px.Count;
@@ -405,6 +462,7 @@ namespace Lulu
                     if (hits[i].collider != null) y = hits[i].point.y;
                     else if (heightFallbackFrom >= 0f && rr[i] > heightFallbackFrom && Height(px[i], pz[i], out y)) { }
                     else continue;
+                    if (y < lowest[i]) continue;          // (a planting's plant on the cliff under the tip: no)
                     int kind = kindL[i], k = idx[i], s = kind * 16;
                     float grow = Grow(rr[i]) * ThinSize(rr[i]);
                     Matrix4x4 mat;

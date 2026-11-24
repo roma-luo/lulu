@@ -17,6 +17,8 @@ namespace Lulu.EditorTools
         const string Incoming = "Assets/Art/Incoming";
         const string SlotsPath = "Assets/Lulu/Resources/ArtSlots.asset";
         const string ControllerPath = "Assets/Lulu/Animation/Lulu.controller";
+        /// <summary>Lulu's boat clips (Lulu_Board, Lulu_RowIdle, Lulu_Row): imported by LuluBoatImport, used by LuluBoatPose.</summary>
+        public const string BoatAnimPath = "Assets/Art/Boat/Lulu_Boat.fbx";
 
         static bool refreshing;
 
@@ -98,10 +100,21 @@ namespace Lulu.EditorTools
             bool v3loco = slots.luluRigid && AssetDatabase.LoadAllAssetsAtPath(LuluGlideImport.LocoPath).OfType<AnimationClip>().Any(x => x.name == "Lulu_Walk");
             slots.luluWalkDrop = v3loco ? 0.016f : 0f; slots.luluRunDrop = v3loco ? 0.021f : 0f;
             slots.luluGlide = AssetDatabase.LoadAssetAtPath<GameObject>(LuluGlideImport.GlidePath);
+            // Lulu in the leaf boat (2026-11-23): three Generic clips, sampled on her bones by LuluBoatPose
+            var boatClips = AssetDatabase.LoadAllAssetsAtPath(BoatAnimPath).OfType<AnimationClip>().Where(x => !x.name.StartsWith("__preview")).ToList();
+            slots.luluBoard = boatClips.FirstOrDefault(x => x.name == "Lulu_Board");
+            slots.luluRowIdle = boatClips.FirstOrDefault(x => x.name == "Lulu_RowIdle");
+            slots.luluRow = boatClips.FirstOrDefault(x => x.name == "Lulu_Row");
+            // (Eva 2026-11-23) standing and walking straight onto her bones (LuluLocoPose): Humanoid wrung her arms
+            var locoGeneric = AssetDatabase.LoadAllAssetsAtPath(LuluLocoGenericImport.Path).OfType<AnimationClip>().Where(x => !x.name.StartsWith("__preview")).ToList();
+            slots.luluIdleGeneric = locoGeneric.FirstOrDefault(x => x.name == "Lulu_Idle");
+            slots.luluWalkGeneric = locoGeneric.FirstOrDefault(x => x.name == "Lulu_Walk");
             if (slots.lulu != null) slots.lulu = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GetAssetPath(slots.lulu));
             EditorUtility.SetDirty(slots);
             AssetDatabase.SaveAssets();
-            Debug.Log($"[Lulu] art slots: lulu={Name(slots.lulu)} dog={Name(slots.dog)} robot={Name(slots.robot)} xiaohe={Name(slots.xiaohe)}");
+            Debug.Log($"[Lulu] art slots: lulu={Name(slots.lulu)} dog={Name(slots.dog)} robot={Name(slots.robot)} xiaohe={Name(slots.xiaohe)} " +
+                      $"boat clips={(slots.luluBoard != null && slots.luluRowIdle != null && slots.luluRow != null ? "Lulu_Board, Lulu_RowIdle, Lulu_Row" : "missing (" + BoatAnimPath + ")")} " +
+                      $"generic idle/walk={(slots.luluIdleGeneric != null && slots.luluWalkGeneric != null ? "yes" : "missing (" + LuluLocoGenericImport.Path + ")")}");
             ReportLulu(slots);
         }
 

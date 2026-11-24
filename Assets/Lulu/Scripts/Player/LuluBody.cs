@@ -23,6 +23,13 @@ namespace Lulu
         public float handTremble;        // hands shake (catching in ch4)
         public bool sitting;
         public float seatHeight;         // how far above his origin the surface he sits on is (the boat's bench)
+        [Tooltip("In the boat: rowing (Lulu_Row) rather than sitting with the oars (Lulu_RowIdle).")]
+        public bool rowing;
+        /// <summary>Eva's model, when it is in (null for the greybox).</summary>
+        public CharacterModel Model => model;
+        /// <summary>Lulu in the leaf boat (Lulu_Boat.fbx on her bones); null for the greybox or without the clips.</summary>
+        public LuluBoatPose BoatPose { get; private set; }
+        public LuluLocoPose LocoPose { get; private set; }
 
         Material bodyMat, clothMat, headMat;
         CharacterModel model;
@@ -76,6 +83,11 @@ namespace Lulu
                 model.runClipSpeed = slots.luluRunSpeed;
                 model.walkDrop = slots.luluWalkDrop; model.runDrop = slots.luluRunDrop;     // (Docs/art/LOCOMOTION.md)
                 rigid = slots.luluRigid;
+                BoatPose = LuluBoatPose.Attach(model.gameObject, slots.luluBoard, slots.luluRowIdle, slots.luluRow);
+                if (BoatPose != null) { BoatPose.ikLeft = handL; BoatPose.ikRight = handR; }
+                // (Eva 2026-11-23) standing and walking straight onto her bones; the Generic walk stands on the ground, no drop
+                LocoPose = LuluLocoPose.Attach(model, slots.luluIdleGeneric, slots.luluWalkGeneric);
+                if (LocoPose != null) model.walkDrop = 0f;
                 foreach (var rend in root.GetComponentsInChildren<Renderer>())
                     if (!rend.transform.IsChildOf(model.transform)) rend.enabled = false;
             }
@@ -158,6 +170,12 @@ namespace Lulu
                 model.footWeight = sitting ? 0f : crouchNow;
                 model.handWeight = Mathf.MoveTowards(model.handWeight, pose == HandPose.Down ? 0f : 1f, dt * 4f);
                 model.SetAnim(controller != null ? controller.Velocity.magnitude : 0f, crouchNow, sitting);
+                if (BoatPose != null)
+                {
+                    BoatPose.rowing = sitting && rowing;
+                    BoatPose.handsFree = pose != HandPose.Down;
+                    if (!sitting && BoatPose.IsSeated) BoatPose.Stop(0.3f);      // off the boat (chapter 4)
+                }
             }
             var em = dust.emission;
             em.rateOverTime = grey * 6f + peel * 40f;
