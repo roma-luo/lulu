@@ -15,12 +15,13 @@ How it hooks in (scene_gorge.py):
 Nothing here is seen from the pool shot (approved): SC_NEAR_HIDE / SC_FAR_SHOTS.
 """
 import math
+import os
 import random
 
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from mathutils import noise as mnoise
 from mathutils.bvhtree import BVHTree
 
@@ -136,7 +137,7 @@ SC_VEG_LEDGE_NZ = 0.55      # a shelf: ground whose normal points up at least th
 SC_VEG_BAR = 200            # tries for grass patches at the sandbars' edges
 SC_VEG_TREE = 0.0          # share of the foot and shelf plants that are small trees
 SC_VEG_SIZE = (1.0, 2.6)   # m, a bush's height range (most near the small end; it is ~2.5 x as wide)
-SC_TREE_SIZE = (4.0, 7.5)   # m, a small tree's height range
+SC_TREE_SIZE = (2.2, 3.5)  # m, a small tree's height range
 SC_VEG_LIGHT = (0.70, 0.72, 0.26)   # sRGB: the lit yellow-green (on the clumps' tops)
 SC_VEG_MID = (0.34, 0.47, 0.17)     # the body green
 SC_VEG_DARK = (0.05, 0.19, 0.21)    # the deep blue-green inside and under the clumps
@@ -157,13 +158,13 @@ SC_DEAD_COLOUR = (0.66, 0.56, 0.50)
 SC_DRYTUFT_COLOUR = (0.94, 0.74, 0.54)   # dry grass (with the dry bed's stone groups)
 # ---- B: stones
 SC_STONES_SHALLOWS = (420, 160.0, 305.0)   # (tries, s from, s to): on the sandbars, at their edges, in the shallow water
-SC_STONES_DRY = (150, 300.0, 450.0)        # fallen stones and pebbles on the dry bed (most near the walls' feet)
+SC_STONES_DRY = (100, 300.0, 450.0)        # fallen stones and pebbles on the dry bed (most near the walls' feet)
 SC_STONE_SIZE = (0.25, 3.0) # m across
 SC_STONE_POW = 2.4          # more = more small ones
 SC_STONE_FLAT = (0.4, 0.75) # height as a share of the width
 SC_STONE_BEVEL = 0.16       # share of the size: the rounding of a stone's edges (big planes, round edges)
 SC_STONE_CLUSTER = 0.46     # noise level below which no stones lie (more = fewer, in clearer groups)
-SC_STONE_SLAB = 0.0       # share of the stones made of a few big facets (the foreground's are all such)
+SC_STONE_SLAB = 0.35      # share of the stones made of a few big facets (the foreground's are all such)
 SC_FG_STONE_SUNK = 0.45     # share of a foreground stone's height under the water where it lies in water
 SC_FG_STONE_MOSS = 0.55     # moss on the foreground stones' tops (0..1)
 SC_STONE_SINK = 0.25       # share of its height sunk into the ground
@@ -172,7 +173,7 @@ SC_STONE_TINT = (0.62, 0.64, 0.80)   # x the wall's rock colour: stones are dark
 SC_STONE_COOL = ((0.50, 0.50, 0.62), 0.4)   # (sRGB grey-violet, 0..1 share) mixed into their colour (the anchor's stones)
 SC_STONE_TOP = 0.06        # how much lighter and warmer their tops are
 SC_STONE_MOSS = (0.4, 260.0, 340.0)   # moss on the tops: (amount, full before this s, none after this s)
-SC_KEEP = 3.0               # m: nothing nearer than this to a camera or to Lulu
+SC_KEEP = 7.0             # m: nothing nearer than this to a camera or to Lulu
 SC_KEEP_LINE = 2.2          # m: nothing nearer than this to the sight line from a camera to its Lulu
 # ---- B: the foreground that holds each shot's lower edge: (kind, s, u, size m, seed); kinds stone / bush / tuft /
 #      dead / dtuft
@@ -203,9 +204,56 @@ SC_BRUSH_GROUND_FADE = (50.0, 220.0)             # m from the camera: ground str
 SC_BRUSH_WIND = 70.0        # deg from +x: the ground strokes' direction
 SC_BRUSH_WARM = (1.06, 0.98, 0.90)
 SC_BRUSH_COOL = (0.92, 0.94, 1.06)
+# ---- generated assets (pass 4, 2026-11-24): per kind, the assets to use (01_source/generated/assets/<id>/<id>_clean.glb,
+#      else <id>.glb) with weights. A kind with none on disk falls back to its procedural shape; a missing file is
+#      skipped with one printed line -- so a new asset only needs its file put there.
+SC_ASSETS = {
+    "tuft": [("plant_alpine_grass_tuft", 1.0), ("plant_alpine_broadleaf", 0.2)],
+    "drytuft": [("plant_alpine_grass_tuft", 1.0)],
+    "bush": [("plant_alpine_shrub", 0.5), ("plant_gorge_shrub_low", 1.5), ("plant_gorge_shrub_round", 1.0)],
+    "stone": [("env_alpine_stones", 1.0), ("env_gorge_river_rock", 1.0)],
+    "boulder": [("env_alpine_boulder_b", 1.0), ("env_alpine_boulder", 0.0), ("env_gorge_river_rock", 1.2)],
+    "fgstone": [("env_gorge_river_rock", 1.0)],      # (the foreground's and the water's stones, when it exists)
+    "flower": [("plant_alpine_flower_daisy", 0.0), ("plant_alpine_flower_yellow", 0.0)],   # (pass 5: off -- 5-10 cm
+                            #   heads with no stems cannot be seen from either camera)
+    "tree": [("plant_gorge_cliff_tree", 1.0)],
+    "dead": [("plant_gorge_dead_bush", 1.0)],
+    "reeds": [("plant_gorge_reeds", 1.0)],
+}
+SC_ASSET_KINDS = {
+    #  measure: the size given is the asset's height (h) or width (w); target: sRGB colour the asset's own colour is
+    #  pulled towards by `pull` (None = the object's colour: the rock's at that s, for stones); tint: x its own colour;
+    #  var: +- value from instance to instance; trans: light through (plants); sink: share of its height below ground
+    "tuft": dict(measure="h", tint=(1.0, 1.0, 0.9), target=(0.52, 0.62, 0.22), pull=0.5, var=0.15, trans=0.25, sink=0.06),
+    "drytuft": dict(measure="h", tint=(1.0, 1.0, 1.0), target=(0.94, 0.74, 0.54), pull=0.8, var=0.12, trans=0.2, sink=0.06),
+    "bush": dict(measure="w", tint=(1.0, 1.0, 0.9), target=(0.36, 0.50, 0.17), pull=0.45, var=0.15, trans=0.2, sink=0.08),
+    "stone": dict(measure="w", tint=(1.0, 1.0, 1.0), target=None, pull=0.75, var=0.14, trans=0.0, sink=0.2, maxh=0.7),
+    "boulder": dict(measure="w", tint=(1.0, 1.0, 1.0), target=None, pull=0.7, var=0.12, trans=0.0, sink=0.25,
+                    maxh=0.5),        # (maxh: never taller than this x the size: the tall wedge stood up like a shard)
+    "fgstone": dict(measure="w", tint=(1.0, 1.0, 1.0), target=None, pull=0.7, var=0.1, trans=0.0, sink=0.25, maxh=0.6),
+    "flower": dict(measure="w", tint=(1.0, 1.0, 1.0), target=(1.0, 1.0, 1.0), pull=0.0, var=0.05, trans=0.3, sink=0.0),
+    "tree": dict(measure="h", tint=(1.0, 1.0, 0.9), target=(0.36, 0.50, 0.17), pull=0.35, var=0.12, trans=0.15, sink=0.05),
+    "dead": dict(measure="h", tint=(1.0, 1.0, 1.0), target=(0.66, 0.56, 0.50), pull=0.5, var=0.12, trans=0.0, sink=0.05),
+    "reeds": dict(measure="h", tint=(1.0, 1.0, 0.9), target=(0.58, 0.62, 0.28), pull=0.4, var=0.12, trans=0.25, sink=0.05),
+}
+SC_ASSET_PULL = {"env_gorge_river_rock": 0.35, "plant_gorge_shrub_low": 0.15, "plant_gorge_shrub_round": 0.2,
+                 "plant_gorge_cliff_tree": 0.15, "plant_gorge_reeds": 0.2, "plant_gorge_dead_bush": 0.3}
+#   per asset: how far its own colour is pulled to the kind's target (overrides SC_ASSET_KINDS pull; the gorge's own
+#   assets were drawn for this scene and keep most of their colour)
+SC_ASSET_NEAR = 45.0        # m: single tufts, tall grass and reeds only this near a ground camera (further they read as
+                            #   spikes; the bushes and the painted grass carry the far ground)
+SC_DRY_STONE = (300.0, 330.0, 0.74, (1.06, 1.0, 0.9))   # from s a to b the stones take the sand's colour x value (one
+                            #   step darker than the sand) x a warm tint, instead of the dark rock's
+SC_ASSET_ROCK_LUM = 0.6# a rock asset's own typical brightness (linear): brighter parts of it stay brighter than the
+                            #   scene's rock colour, darker ones darker (more = darker rocks overall)
+SC_ASSET_MAX_TRIS = 15000 # an asset with more faces is decimated to this (instanced hundreds of times)
+SC_BOULDER_FROM = 1.8      # m across: stones this big (and every foreground stone) are boulders
+SC_FLOWER_HEAD = 0.22       # m, a flower asset's width (the generated ones are 5-10 cm: too small to read)
+SC_REEDS = 0.35             # share of the sandbars' grass patches that are reeds instead (when the reeds asset exists)
+SC_VEG_TREE_ASSET = 0.05   # share of the shelf and foot plants that are trees, when the cliff tree asset exists
 # ---- A: tall grass and little flowers standing in the grass (few)
 SC_TALLGRASS = 70           # tries (s 165 .. 300, on the higher, grassy ground)
-SC_FLOWERS = 60             # tries for little flower clumps
+SC_FLOWERS = 0            # tries for little flower clumps
 SC_FLOWER_COLOURS = [(0.98, 0.95, 0.86), (0.98, 0.90, 0.58)]   # sRGB: warm white, pale yellow
 # ---- F: the open water (s > SC_WATER_S[0]): a mirror of the sky and the lit walls, sand showing through in the shallows
 SC_WATER_S = (150.0, 175.0) # s over which the gorge's old water turns into this
@@ -218,6 +266,7 @@ SC_WATER_TINT = (0.95, 0.97, 0.90)   # sRGB, the shallow water's tint over the s
 SC_WATER_DEEP = (0.34, 0.62, 0.62)   # sRGB, the deeper water's own colour (teal, as the anchor's)
 # ================================================================
 
+HERE_ = os.path.dirname(os.path.abspath(__file__))
 SG = {}                     # scene_gorge's live globals (its time-of-day globals change per shot)
 OBJ = {"far": [], "cloud": [], "near": [], "fg": {}}
 MESHES = {}
@@ -909,6 +958,12 @@ def stone_mesh(k):
             f.smooth = True                                # ... their edges are rounded
     except Exception as ex:
         print("[scenery] stone bevel:", ex)
+    # (pass 4: a slab once rendered pure black: the 14-degree dissolve leaves non-planar n-gons and the bevel can leave
+    #   zero-area faces whose normals are not defined; clean both and make every normal face outwards)
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-4, edges=list(bm.edges))
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_area() < 1e-7], context="FACES_ONLY")
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     zmin = min(v.co.z for v in bm.verts)
     for v in bm.verts:
         v.co.z -= zmin
@@ -962,14 +1017,158 @@ def stone_colour(s, rnd):
     rc = g("ROCK_COL")(np.array([s]))[0]
     a, s0, s1 = SC_STONE_MOSS
     moss = a * (1.0 - min(1.0, max(0.0, (s - s0) / max(s1 - s0, 1.0))))
-    return (float(rc[0]) * SC_STONE_TINT[0], float(rc[1]) * SC_STONE_TINT[1], float(rc[2]) * SC_STONE_TINT[2], moss)
+    col = [float(rc[c]) * SC_STONE_TINT[c] for c in range(3)]
+    # (pass 5) on the dry bed the stones are the sand's colour one step darker, a little warm -- not black spots
+    a0, a1, val, warm = SC_DRY_STONE
+    f = min(1.0, max(0.0, (s - a0) / max(a1 - a0, 1.0)))
+    sc_ = g("SAND_COL")(np.array([s]))[0]
+    col = [col[c] + (float(sc_[c]) * val * warm[c] - col[c]) * f for c in range(3)]
+    return (col[0], col[1], col[2], moss)
 
 
 def veg_colour(s):
     return (prof(SC_VEG_DRY, s), 0.0, 0.0, 1.0)
 
 
+# ================================================================ generated assets (pass 4: SC_ASSETS)
+ASSET_DIR = os.path.abspath(os.path.join(HERE_, "..", "..", "..", "..", "..", "01_source", "generated", "assets"))
+ASSETS = {}                 # asset id -> {"mesh", "w", "h", "col", "img"} or None (missing)
+
+
+def load_asset(aid):
+    """A generated asset as ONE mesh: base at z 0, centred, decimated to SC_ASSET_MAX_TRIS, its own materials dropped
+    (its colour kept: the clean GLBs' "_COL" attribute, else its texture through its UVs). None if the file is not
+    there (printed once)."""
+    if aid in ASSETS:
+        return ASSETS[aid]
+    d = os.path.join(ASSET_DIR, aid)
+    path = next((os.path.join(d, f) for f in (aid + "_clean.glb", aid + ".glb") if os.path.isfile(os.path.join(d, f))), None)
+    if path is None:
+        print(f"[scenery] asset {aid}: no file in {d} -- skipped (the procedural shape is used)")
+        ASSETS[aid] = None
+        return None
+    try:
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=path)
+        new = [o for o in bpy.data.objects if o not in before]
+        meshes = [o for o in new if o.type == "MESH"]
+        bpy.context.view_layer.update()
+        img = None
+        bm = bmesh.new()
+        for o in meshes:
+            for ms in o.material_slots:
+                if ms.material and ms.material.node_tree and img is None:
+                    for nd in ms.material.node_tree.nodes:
+                        if nd.type == "TEX_IMAGE" and nd.image:
+                            img = nd.image
+                            break
+            m2 = o.data.copy()
+            m2.transform(o.matrix_world)
+            bm.from_mesh(m2)
+            bpy.data.meshes.remove(m2)
+        me = bpy.data.meshes.new(f"sca_{aid}")
+        bm.to_mesh(me)
+        bm.free()
+        for o in new:
+            bpy.data.objects.remove(o, do_unlink=True)
+        me.materials.clear()
+        if len(me.polygons) > SC_ASSET_MAX_TRIS:
+            tmp = link(bpy.data.objects.new("sca_tmp", me))
+            md = tmp.modifiers.new("dec", "DECIMATE")
+            md.ratio = SC_ASSET_MAX_TRIS / len(me.polygons)
+            bpy.context.view_layer.update()
+            me2 = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+            bpy.data.objects.remove(tmp, do_unlink=True)
+            me = me2
+            me.name = f"sca_{aid}"
+        co = np.empty(len(me.vertices) * 3)
+        me.vertices.foreach_get("co", co)
+        co = co.reshape(-1, 3)
+        lo, hi = co.min(0), co.max(0)
+        me.transform(Matrix.Translation(Vector((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]))))
+        me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+        me.update()
+        info = {"mesh": me, "w": float(max(hi[0] - lo[0], hi[1] - lo[1])), "h": float(hi[2] - lo[2]),
+                "col": me.attributes.get("_COL") is not None, "img": img, "id": aid}
+        print(f"[scenery] asset {aid}: {len(me.polygons)} faces, {info['w']:.2f} x {info['h']:.2f} m, "
+              f"colour from {'_COL' if info['col'] else ('texture' if img else 'nothing (grey)')}")
+        ASSETS[aid] = info
+        return info
+    except Exception as ex:
+        print(f"[scenery] asset {aid}: could not be loaded ({ex}) -- skipped")
+        ASSETS[aid] = None
+        return None
+
+
+def pick_asset(kind, rnd):
+    """One of the kind's assets (SC_ASSETS, by weight), or None (then the procedural shape)."""
+    have = [(load_asset(aid), w) for aid, w in SC_ASSETS.get(kind, [])]
+    have = [(a, w) for a, w in have if a is not None and w > 0]
+    if not have:
+        return None
+    t = rnd.random() * sum(w for _, w in have)
+    for a, w in have:
+        t -= w
+        if t <= 0:
+            return a
+    return have[-1][0]
+
+
+def put_asset(name, kind, a, x, y, size, rnd, colour, fg=None, z=None, sink=None, tilt=0.08):
+    """An instance of asset a, scaled so its height (or width, SC_ASSET_KINDS measure) is `size` m, on the floor."""
+    spec = SC_ASSET_KINDS[kind]
+    k = size / max(a["h"] if spec["measure"] == "h" else a["w"], 1e-3)
+    if spec.get("maxh"):
+        k = min(k, spec["maxh"] * size / max(a["h"], 1e-3))
+    k *= rnd.uniform(0.85, 1.15)
+    hgt = a["h"] * k
+    if z is None:
+        z = floor_z(x, y) - hgt * (spec["sink"] if sink is None else sink)
+    ob = put(name, a["mesh"], x, y, z, k, rnd, colour, tilt, fg)
+    ob["akind"] = kind
+    ob["aid"] = a["id"]
+    return ob
+
+
+def asset_height(kind, a, size):
+    spec = SC_ASSET_KINDS[kind]
+    h = a["h"] * size / max(a["h"] if spec["measure"] == "h" else a["w"], 1e-3)
+    return min(h, spec["maxh"] * size) if spec.get("maxh") else h
+
+
+def near_cam(x, y, d):
+    """Within d m (in plan) of any ground camera."""
+    for sh in g("SHOTS").values():
+        if sh.get("abs"):
+            continue
+        cx, cy, _, _ = world_su(sh["cam"][0], sh["cam"][1])
+        if math.hypot(x - cx, y - cy) < d:
+            return True
+    return False
+
+
 def place_stone(name, s, x, y, size, rnd, fg=None):
+    kind = "boulder" if (fg is not None or size >= SC_BOULDER_FROM) else "stone"
+    if s < SC_DRY_STONE[0] and (fg is not None or (s < g("WATER_END") and floor_z(x, y) < g("WATER_Z"))) \
+            and pick_asset("fgstone", rnd):
+        kind = "fgstone"                                   # (the foreground's and the water's: the river rock)
+    a = pick_asset(kind, rnd) or (pick_asset("stone", rnd) if kind == "boulder" else None)
+    if a is not None:
+        kk = kind if SC_ASSETS.get(kind) and a["id"] in [i for i, _ in SC_ASSETS[kind]] else "stone"
+        h = asset_height(kk, a, size)
+        fz = floor_z(x, y)
+        z = fz - h * SC_ASSET_KINDS[kk]["sink"]
+        wz = g("WATER_Z")
+        if s < g("WATER_END"):
+            if fg is not None and fz < wz:
+                z = wz - SC_FG_STONE_SUNK * h
+            z = max(z, wz - 0.55 * h)
+        col = stone_colour(s, rnd)
+        if fg is not None:
+            col = col[:3] + (max(col[3], SC_FG_STONE_MOSS),)
+        ob = put_asset(name, kk, a, x, y, size, rnd, col, fg, z=z, tilt=0.12)
+        ob["dry"] = min(1.0, max(0.0, (s - SC_DRY_STONE[0]) / max(SC_DRY_STONE[1] - SC_DRY_STONE[0], 1.0)))
+        return ob
     slab = fg is not None or rnd.random() < SC_STONE_SLAB
     k = 100 + rnd.randrange(6) if slab else rnd.randrange(10)
     me = stone_mesh(k)
@@ -988,12 +1187,18 @@ def place_stone(name, s, x, y, size, rnd, fg=None):
 
 
 def place_bush(name, s, x, y, size, rnd, fg=None, z=None):
+    a = pick_asset("bush", rnd)
+    if a is not None:                                      # (size = the procedural bush's scale: ~2.4 x as wide)
+        return put_asset(name, "bush", a, x, y, size * 2.4, rnd, veg_colour(s), fg, z=z)
     me = bush_mesh(rnd.randrange(8))
     z = floor_z(x, y) - 0.1 * size if z is None else z
     return put(name, me, x, y, z, size, rnd, veg_colour(s), 0.1, fg)
 
 
 def place_tree(name, s, x, y, size, rnd, z=None):
+    a = pick_asset("tree", rnd)
+    if a is not None:
+        return put_asset(name, "tree", a, x, y, size, rnd, veg_colour(s), z=z, tilt=0.05)
     tm_, cm = tree_meshes(rnd.randrange(5))
     z = floor_z(x, y) - 0.1 if z is None else z
     r2 = random.Random(rnd.random())
@@ -1004,12 +1209,21 @@ def place_tree(name, s, x, y, size, rnd, z=None):
 
 
 def place_tuft(name, s, x, y, size, rnd, dry=False, fg=None, z=None):
+    if fg is None and not near_cam(x, y, SC_ASSET_NEAR):
+        return None                                        # (far off a tuft is a spike: leave it to the painted grass)
+    a = pick_asset("drytuft" if dry else "tuft", rnd)
+    if a is not None:
+        return put_asset(name, "drytuft" if dry else "tuft", a, x, y, size, rnd,
+                         veg_colour(s) if not dry else (1.0, 1.0, 0.0, 1.0), fg, z=z, tilt=0.12)
     me = tuft_mesh(rnd.randrange(6), dry)
     z = floor_z(x, y) - 0.05 if z is None else z
     return put(name, me, x, y, z, size, rnd, veg_colour(s) if not dry else (1.0, 1.0, 0.0, 1.0), 0.15, fg)
 
 
 def place_dead(name, s, x, y, size, rnd, fg=None):
+    a = pick_asset("dead", rnd)
+    if a is not None:
+        return put_asset(name, "dead", a, x, y, size, rnd, (1, 1, 1, 1), fg, tilt=0.1)
     me = dead_mesh(rnd.randrange(5))
     return put(name, me, x, y, floor_z(x, y) - 0.05, size, rnd, (1, 1, 1, 1), 0.15, fg)
 
@@ -1039,6 +1253,9 @@ def build_near():
     BASE, HW, TOP = g("BASE"), g("HW"), g("TOP")
     WZ = g("WATER_Z")
     cnt = {"bush": 0, "tree": 0, "tuft": 0, "stone": 0, "dead": 0, "ledge": 0}
+    have_tree = any(load_asset(a) is not None for a, _ in SC_ASSETS.get("tree", []))
+    tree_share = SC_VEG_TREE_ASSET if have_tree else SC_VEG_TREE     # (the procedural trees stay off)
+    have_reeds = any(load_asset(a) is not None for a, _ in SC_ASSETS.get("reeds", []))
     # --- plants at the walls' feet
     for i in range(SC_VEG_FOOT):
         s = rnd.uniform(SC_VEG_S[0][0], SC_VEG_S[-1][0])
@@ -1052,7 +1269,7 @@ def build_near():
         q = P + N * rnd.uniform(0.3, 3.0)
         if not clear_of(q.x, q.y, keep):
             continue
-        if rnd.random() < SC_VEG_TREE:
+        if rnd.random() < tree_share:
             place_tree(f"sc_tree_f{i}", s, q.x, q.y, rnd.uniform(*SC_TREE_SIZE), rnd)
             cnt["tree"] += 1
         else:
@@ -1089,7 +1306,7 @@ def build_near():
         if n2.z < SC_VEG_LEDGE_NZ or h2[0].z < zf + 4.0:
             continue
         q = h2[0]
-        if rnd.random() < SC_VEG_TREE * 0.7:
+        if rnd.random() < tree_share * 0.7:
             place_tree(f"sc_tree_l{i}", s, q.x, q.y, rnd.uniform(*SC_TREE_SIZE) * 0.8, rnd, z=q.z - 0.2)
             cnt["tree"] += 1
         else:
@@ -1127,6 +1344,13 @@ def build_near():
             continue
         p = edge_point(s, rnd.uniform(-0.92, 0.92) * float(HW(s)))
         if p is None or not clear_of(p[0], p[1], keep):
+            continue
+        if have_reeds and rnd.random() < SC_REEDS:          # (reeds at the water's edge, when the asset exists)
+            ra = pick_asset("reeds", rnd)
+            cnt["tuft"] += group(f"sc_reeds_{i}", s, p[0], p[1], rnd.randint(3, 6), rnd.uniform(1.0, 2.2),
+                                 lambda nm, s_, x_, y_, j: put_asset(nm, "reeds", ra, x_, y_, rnd.uniform(1.0, 1.8),
+                                                                     rnd, veg_colour(s_))
+                                 if near_cam(x_, y_, SC_ASSET_NEAR * 1.3) else None)
             continue
         cnt["tuft"] += group(f"sc_tuft_b{i}", s, p[0], p[1], rnd.randint(4, 9), rnd.uniform(1.2, 3.0),
                              lambda nm, s_, x_, y_, j: place_tuft(nm, s_, x_, y_, size_of(SC_TUFT_H, 0.8), rnd))
@@ -1217,9 +1441,17 @@ def build_near():
             cnt["tuft"] += group(f"sc_tuft_t{i}", s, x, y, rnd.randint(2, 4), 1.2,
                                  lambda nm, s_, x_, y_, j: place_tuft(nm, s_, x_, y_, rnd.uniform(1.3, 2.0), rnd))
         else:
-            c = SC_FLOWER_COLOURS[rnd.randrange(len(SC_FLOWER_COLOURS))]
-            put(f"sc_flower_{i}", flower_mesh(rnd.randrange(4)), x, y, z - 0.03, rnd.uniform(0.5, 0.8), rnd,
-                (lin(c)[0], lin(c)[1], lin(c)[2], 1.0), 0.1)
+            fa = pick_asset("flower", rnd)
+            if fa is not None:                             # (a little patch of the generated flower heads)
+                for j in range(rnd.randint(4, 9)):
+                    a2 = pick_asset("flower", rnd)
+                    xx, yy = x + rnd.uniform(-0.6, 0.6), y + rnd.uniform(-0.6, 0.6)
+                    put_asset(f"sc_flower_{i}_{j}", "flower", a2, xx, yy, SC_FLOWER_HEAD, rnd, (1, 1, 1, 1),
+                              z=floor_z(xx, yy) + 0.04, tilt=0.25)
+            else:
+                c = SC_FLOWER_COLOURS[rnd.randrange(len(SC_FLOWER_COLOURS))]
+                put(f"sc_flower_{i}", flower_mesh(rnd.randrange(4)), x, y, z - 0.03, rnd.uniform(0.5, 0.8), rnd,
+                    (lin(c)[0], lin(c)[1], lin(c)[2], 1.0), 0.1)
             cnt["flower"] = cnt.get("flower", 0) + 1
     # --- each shot's foreground (by hand: SC_FG)
     for shot, items in SC_FG.items():
@@ -1376,6 +1608,67 @@ def foliage_material(tm, name="sc_foliage", dry_grass=False):
     return m
 
 
+def asset_material(tm, kind, a):
+    """A generated asset in this scene's way: its own colour (the "_COL" sRGB numbers, else its texture) only as the base
+    colour, x tint, pulled towards the scene's colour for its kind (rocks: the rock's colour at that s, in the object's
+    colour), +- value per instance, the dry plants going olive (object colour red); matte, no PBR highlight, a little
+    light through for plants, the scene's haze on top."""
+    spec = SC_ASSET_KINDS[kind]
+    m, n = g("new_material")(f"sca_{kind}_{a['id']}")
+    MATS.append(m)
+    out = n.new("ShaderNodeOutputMaterial")
+    geo = n.new("ShaderNodeNewGeometry")
+    lp = n.new("ShaderNodeLightPath")
+    oi = _obinfo(n)
+    if a["col"]:
+        at = n.new("ShaderNodeAttribute", attribute_type="GEOMETRY", attribute_name="_COL")
+        gm = n.new("ShaderNodeGamma")                      # (sRGB numbers -> linear, near enough)
+        n.link(at.outputs["Color"], gm.inputs["Color"])
+        gm.inputs["Gamma"].default_value = 2.2
+        own = gm.outputs[0]
+    elif a["img"] is not None:
+        tx = n.new("ShaderNodeTexImage")
+        tx.image = a["img"]
+        own = tx.outputs["Color"]
+    else:
+        own = (0.5, 0.5, 0.5, 1.0)
+    col = g("_mul_colour")(n, own, spec["tint"])
+    if spec["target"] is None:
+        # rocks: take the scene rock's hue and value (object colour) but keep the asset's own light/dark and its moss
+        lum = n.new("ShaderNodeRGBToBW")
+        n.link(col, lum.inputs[0])
+        rel = n.math("DIVIDE", lum.outputs[0], SC_ASSET_ROCK_LUM)
+        # on the dry bed (object property "dry" 0..1): the sand-darker colour almost entirely, its own light and dark
+        #   kept only a little, and no moss
+        dry = n.new("ShaderNodeAttribute", attribute_type="OBJECT", attribute_name="dry").outputs["Fac"]
+        rel = n.math("ADD", n.math("MULTIPLY", rel, n.math("SUBTRACT", 1.0, n.math("MULTIPLY", dry, 0.7))),
+                     n.math("MULTIPLY", dry, 0.7))
+        tgt = n.scale(oi.outputs["Color"], rel)
+        pull = n.math("ADD", SC_ASSET_PULL.get(a["id"], spec["pull"]),
+                      n.math("MULTIPLY", dry, 0.92 - SC_ASSET_PULL.get(a["id"], spec["pull"])))
+    else:
+        tgt = S(spec["target"])
+        pull = SC_ASSET_PULL.get(a["id"], spec["pull"])
+    col = n.mixc(pull, col, tgt)
+    col = n.scale(col, n.math("ADD", 1.0 - spec["var"], n.math("MULTIPLY", oi.outputs["Random"], 2.0 * spec["var"])))
+    if kind in ("tuft", "bush", "tree", "reeds"):
+        dsep = n.new("ShaderNodeSeparateColor")
+        n.link(oi.outputs["Color"], dsep.inputs[0])
+        col = n.mixc(dsep.outputs[0], col, S(SC_VEG_OLIVE))
+    bs = g("principled")(n, col, 0.0)
+    surf = bs.outputs[0]
+    if spec["trans"] > 0:
+        tr = n.new("ShaderNodeBsdfTranslucent")
+        n.link(col, tr.inputs["Color"])
+        mx = n.new("ShaderNodeMixShader")
+        mx.inputs[0].default_value = spec["trans"]
+        n.t.links.new(surf, mx.inputs[1])
+        n.t.links.new(tr.outputs[0], mx.inputs[2])
+        surf = mx.outputs[0]
+    n.t.links.new(g("haze")(n, geo, lp, surf, tm), out.inputs["Surface"])
+    return m
+
+
 def flower_material(tm):
     """Green stems, the heads in the object's colour (SC_FLOWER_COLOURS, set per clump)."""
     m, n = g("new_material")("sc_flower")
@@ -1427,8 +1720,19 @@ def apply_materials(tm):
     ded = plain_material(tm, "sc_deadwood", SC_DEAD_COLOUR)
     flw = flower_material(tm)
     allnear = OBJ["near"] + [o for v in OBJ["fg"].values() for o in v]
+    amats = {}
     for ob in allnear:
         nm = ob.data.name
+        if ob.get("akind"):
+            # (generated asset: its material sits on the object -- one mesh may serve two kinds, e.g. the river rock)
+            key = (ob["akind"], ob["aid"])
+            if key not in amats:
+                amats[key] = asset_material(tm, ob["akind"], ASSETS[ob["aid"]])
+            if len(ob.data.materials) == 0:
+                ob.data.materials.append(None)
+            ob.material_slots[0].link = "OBJECT"
+            ob.material_slots[0].material = amats[key]
+            continue
         if nm.startswith("sc_flower"):
             ob.data.materials.clear()
             ob.data.materials.append(flw)
