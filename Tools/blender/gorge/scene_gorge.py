@@ -192,6 +192,27 @@ DUNE_CLEAR = (40.0, S_MOUTH + 170.0)   # no dune centre within the first m of th
 DUNE_P = 3.0                # how overlapping dunes merge (as the ending)
 SWELL_AMP = 3.5             # m, soft swells over the open desert
 SWELL_LEN = 140.0
+# drifts in the gorge (2026-11-23): small dunes with a crest line on the floor and the banked ramps, growing along s so the
+#   gorge grows into the night desert. Real height (in the floor field); kept off the walking line.
+DRIFT_KEYS = [(-330, 0.0), (240, 0.0), (330, 1.6), (430, 3.5), (520, 5.5), (600, 5.0), (720, 4.0), (820, 0.0)]
+#   (s, m): the drifts' height along s (0 at the water; past the mouth the big dunes take over)
+DRIFT_LEN = 38.0           # m, crest to crest (more = fewer, longer drifts)
+DRIFT_DIR = 115.0          # deg: the way the wind blows, from along +s; 180 = from the desert towards the pool, so the
+                            #   steep slip faces look back towards the cameras (0 = they face away)
+DRIFT_SLIP = 0.16          # share of a drift's length taken by the steep slip face (less = steeper, sharper crest)
+DRIFT_BACK_POW = 1.3        # the windward back's shape (more = flatter at the foot, steeper near the crest)
+DRIFT_ROUND = 0.06         # 0..1, rounding of the crest and the foot (0 = a knife crest)
+DRIFT_WARP = 0.35           # how far the crest lines wander (in crest spacings; more = more curved, crescent-like)
+DRIFT_WARP_LEN = 60.0       # m, the size of that wander
+DRIFT_PATCH = 0.6           # 0..1, how much the drifts come and go in pieces (0 = unbroken lines across the valley)
+DRIFT_PATCH_LEN = 70.0      # m, the size of the pieces
+DRIFT_PATCH_CUT = (0.40, 0.62)   # noise level where a piece begins / is full (higher = fewer drifts)
+DRIFT_CLEAR = (6.0, 16.0)   # m from the line: no drift nearer than the first, full by the second (the walking line,
+                            #   Lulu's and the cameras' places stay level)
+# the ending's wind ripples and its sheen + glitter, brought in along s (weights on its own numbers, 0 by the water)
+RIPPLE_S_KEYS = [(-330, 0.0), (240, 0.0), (330, 0.5), (450, 1.0), (2000, 1.0)]   # (s, 0..1) ripples (more = deeper)
+GLITTER_S_KEYS = [(-330, 0.0), (320, 0.0), (480, 0.5), (600, 1.0), (2000, 1.0)]  # (s, 0..1) sheen and glitter
+GLITTER_DAY = 0.25          # 0..1, the glints' strength while the sun is up, as a share of the night's (towards the sun)
 
 # ---- water
 WATER_Z = 0.0               # m, the pool's surface
@@ -221,7 +242,7 @@ ROCK_KEYS = [(-330, (0.58, 0.54, 0.62)), (150, (0.72, 0.66, 0.64)), (260, (0.70,
              (340, (0.56, 0.52, 0.60)), (470, (0.50, 0.47, 0.60)), (570, (0.44, 0.43, 0.60)), (650, (0.34, 0.35, 0.54)),
              (2000, (0.33, 0.34, 0.53))]
 #   rock colour along s: mossy violet-grey at the pool -> warm pale -> bare, close to the sand at the desert end
-ROCK_VAR = 0.45             # 0..1, big darker patches on the rock
+ROCK_VAR = 0.7            # 0..1, big darker patches on the rock
 ROCK_DARK = 0.78            # their colour as a share
 ROCK_PATCH = 70.0           # m, their size
 ROCK_STREAK = 0.35          # 0..1, faint vertical streaks
@@ -230,13 +251,43 @@ ROCK_STREAK_SIZE = 18.0     # m
 MOSS_COLOUR = (0.30, 0.40, 0.18)
 MOSS_NZ = (0.22, 0.60)     # normal.z: moss starts on faces tilted up this much, full by the second
 MOSS_H = (45.0, 105.0)      # m above the base floor: full below the first, none above the second
-MOSS_S = (60.0, 260.0)      # along s: full before the first, none after the second
+MOSS_S = (120.0, 400.0)     # along s: full before the first, none after the second
 MOSS_EDGE = 0.6             # 0..1, how much moss keeps to the creases between planes
 MOSS_PATCH = 22.0           # m, breakup noise size
 MOSS_CUT = 0.38           # 0..1, noise level: more = less moss
 SAND_NZ = (0.55, 0.85)      # sand settles on rock faces tilted up this much (ledges, the plateau)
 SAND_LEDGE_S = (280.0, 480.0)   # along s: none before the first, full from the second
 ROCK_SHEEN = 0.0            # grazing sheen on rock (0 = fully matte)
+# joints (2026-11-23, target_gorge_valley_style.png): long slanting cracks that cut a face into big slabs; in the wall's
+#   own coordinates (w = m along the wall, z = m up), straight lines of a few families, broken into long pieces
+JOINTS = [(58.0, 46.0, 1.0), (-70.0, 70.0, 0.6), (8.0, 60.0, 0.3)]
+#   (angle deg from horizontal (+ = rising along the wall), spacing m, weight 0..1): mostly steep diagonals, one faint
+#   bedding family; less spacing = more joints
+JOINT_WIDTH = 0.6           # m, a joint's half width (more = thicker lines)
+JOINT_DARK = 0.38           # 0..1, how dark a joint is (0 = none)
+JOINT_TINT = (0.86, 0.88, 1.0)   # the joint's colour as a multiplier (cooler than the rock)
+JOINT_WARP = 0.05          # how much a joint wavers (share of its spacing; 0 = ruler-straight)
+JOINT_SEG_LEN = 45.0        # m, length of the pieces a joint is broken into
+JOINT_SEG_CUT = 0.42        # 0..1, noise level: more = more gaps, shorter joints
+JOINT_STEEP = (0.7, 0.4)    # |normal.z| where joints start / are full (only on steep faces, not on ledges or tops)
+JOINT_FADE = (80.0, 450.0)  # m from the camera: full until the first, gone by the second
+JOINT_S = (300.0, 600.0, 0.6)   # along s: full until the first, x the third by the second (drier, sanded rock)
+JOINT_GROOVE = 0.25         # strength of the groove in the shading (a bump; the low sun catches its edge; 0 = paint only)
+JOINT_SEED = 3.0            # moves the joints' pieces
+# recess tone: where the face stands back (the facet field's offset into the rock) and under overhangs, darker and cooler
+RECESS = 0.65              # 0..1, strength (0 = off)
+RECESS_RANGE = (0.0, 7.0)   # m set back into the rock: from where the tone starts to where it is full
+RECESS_TINT = (0.80, 0.82, 0.95)   # its colour as a multiplier (cool)
+RECESS_UNDER = 0.5          # 0..1, the same under overhangs (faces turned down)
+# moss along the joints and on ledges as long streaks (MOSS_S / MOSS_H / MOSS_COLOUR still rule where it may grow)
+MOSS_JOINT = 0.3           # 0..1, moss following the joints (0 = only on ledges)
+MOSS_JOINT_W = 1.6          # m, the band along a joint it may fill (more = wider streaks)
+MOSS_STREAK_LEN = 16.0      # m, the length of the streaks along the wall (more = longer)
+MOSS_STREAK_H = 2.0         # m, their height (less = thinner horizontal streaks on the ledges)
+# strata: faint horizontal bands in the rock's tone
+STRATA = 0.0              # 0..1, strength (0 = none)
+STRATA_SPACING = 7.0        # m between bands
+STRATA_WARP = 2.5           # m, how much the bands waver
 
 # ---- lotus, boat, Lulu (placeholders)
 # ---- THE LOTUS (2026-11-23; Docs/art/STREAM_LOOK_GUIDE.md): the stream's own assets, its layer recipe and its Cycles
@@ -328,7 +379,7 @@ T_OVERVIEW = 0.0
 T_POOL = 0.0
 T_SHALLOWS = 0.25
 T_DRY = 0.45
-T_SINK = 0.5
+T_SINK = 0.76
 T_MOUTH = 1.0
 SUN_KEYS = [(0.0, -128.0, 46.0, 4.5, (1.0, 0.93, 0.76)),
             (0.25, -150.0, 26.0, 4.4, (1.0, 0.78, 0.52)),
@@ -355,7 +406,7 @@ NIGHT_FADE = (0.55, 1.0)    # t over which the night-only parts of the sky come 
                             #   moon glow, zenith dark, sand glitter, specks, rim line, star glow in the compositor)
 STAR_FADE = (0.35, 0.8)     # t over which the stars come out
 MOON_SHOW = (0.4, 0.75)     # t over which the moon's disc appears
-MOONLIGHT_FADE = (0.5, 1.0) # t over which the moonlight (and fill) comes up to the ending's
+MOONLIGHT_FADE = (0.45, 0.9) # t over which the moonlight (and fill) comes up to the ending's
 EXPOSURE_KEYS = [(0.0, 0.15), (0.25, 0.4), (0.45, 1.0), (0.56, 1.3), (0.7, 0.8), (0.9, 0.0), (1.0, 0.0)]   # stops (0 at t = 1: the ending's)
 AIR_KEYS = [(0.0, 150.0, 5000.0, 0.9), (0.3, 150.0, 4000.0, 0.9), (0.5, 60.0, 1400.0, 1.05), (0.75, 80.0, 800.0, 1.1), (1.0, 300.0, 1100.0, 1.15)]
 #   (t, m before any air, reach m (63% at start + this), brightness of the air as a multiple of the sky's)
@@ -365,7 +416,7 @@ MOON_EL = 16.6              # deg (the ending's)
 # ---- cameras. cam / look: (s, u, height m above the ground there (water or floor); or absolute z if "abs"),
 #      lens mm, Lulu (s, u) or None, boat (s, u, extra yaw deg, on "water" / "beach") or None, Lulu in the boat
 SHOTS = {
-    "overview": {"cam": (-95.0, -20.0, 100.0), "look": (250.0, 0.0, 0.0), "abs": True, "lens": 22.0,
+    "overview": {"cam": (25.0, 0.0, 88.0), "look": (270.0, 0.0, 0.0), "abs": True, "lens": 22.0,
                  "lulu": (62.0, 0.0), "boat": (62.0, 0.0, 15.0, "water"), "in_boat": True},
     "pool": {"cam": (-12.0, -0.5, 3.1), "look": (260.0, 2.0, 8.0), "lens": 26.0,
              "lulu": (-1.0, 0.4), "boat": (-1.0, 0.4, 0.0, "water"), "in_boat": True, "fstop": 4.0},
@@ -597,6 +648,7 @@ class Path:
 PATH = Path(PATH_POINTS, PATH_ORIGIN)
 BASE, HW, DISH, TOP = Prof(BASE_KEYS), Prof(HW_KEYS), Prof(DISH_KEYS), Prof(TOP_KEYS)
 RAMP_H, RAMP_W = Prof(RAMP_H_KEYS), Prof(RAMP_W_KEYS)
+DRIFT, RIPK, GLITK = Prof(DRIFT_KEYS), Prof(RIPPLE_S_KEYS), Prof(GLITTER_S_KEYS)
 _night_sand = violet(GROUND_COLOUR, GROUND_PURPLE)
 SAND_COL = Prof([(k[0], [lin(c) for c in (k[1] if k[1] is not None else _night_sand)]) for k in SAND_KEYS])
 ROCK_COL = Prof([(k[0], [lin(c) for c in k[1]]) for k in ROCK_KEYS])
@@ -716,6 +768,7 @@ class Wall:
             OFF = np.apply_along_axis(lambda v: gsmooth(v, FACET_SOFT, "edge"), 0, OFF)
             step = max(float(np.median(np.hypot(*np.diff(self.secs[len(self.x) // 2, 1:M_FACE + 1], axis=0).T))), 0.3)
             OFF[:, 1:] = np.apply_along_axis(lambda v: gsmooth(v, FACET_SOFT / step, "edge"), 1, OFF[:, 1:])
+        self.recess = OFF.copy()                               # (m the face stands back into the rock: the recess tone)
         for k in range(npt):
             dd = self.secs[k, :, 0] + OFF[k]
             d_brink = DR[k] + float(OFF[k, M_FACE])
@@ -801,6 +854,24 @@ def dunes_at(X, Y):
     return acc ** (1.0 / DUNE_P)
 
 
+def drifts(X, Y, s, u):
+    """0..~1 per point: the drift field's shape (before DRIFT's height): parallel crest lines across the wind, bent by a
+    slow warp, each a sawtooth with a gentle back and a steep slip face, broken into pieces, zero near the line."""
+    a = math.radians(DRIFT_DIR)
+    ph = (s * math.cos(a) + u * math.sin(a)) / DRIFT_LEN
+    ph = ph + DRIFT_WARP * (fbm2(X / DRIFT_WARP_LEN, Y / DRIFT_WARP_LEN, 41) - 0.5) * 2.0
+    x = ph - np.floor(ph)
+    rise = 1.0 - DRIFT_SLIP
+    back = np.clip(x / rise, 0.0, 1.0) ** DRIFT_BACK_POW                     # the windward back, up to the crest
+    slip = 1.0 - np.clip((x - rise) / DRIFT_SLIP, 0.0, 1.0)                  # the slip face, down from it
+    f = np.where(x < rise, back, slip)
+    f = f + DRIFT_ROUND * (f * f * (3.0 - 2.0 * f) - f)
+    if DRIFT_PATCH > 0:
+        pz = fbm2(X / DRIFT_PATCH_LEN, Y / DRIFT_PATCH_LEN, 43)
+        f = f * (1.0 - DRIFT_PATCH + DRIFT_PATCH * nsstep(DRIFT_PATCH_CUT[0], DRIFT_PATCH_CUT[1], pz))
+    return f * nsstep(DRIFT_CLEAR[0], DRIFT_CLEAR[1], np.abs(u))
+
+
 def floor_eval(X, Y, want_upland=False):
     """Heights and attributes of the floor at world points: (z, s, u, chan, ramp) [+ upland share 0..1]."""
     X = np.asarray(X, float)
@@ -823,6 +894,11 @@ def floor_eval(X, Y, want_upland=False):
     if FLOOR_NOISE > 0:
         z = z + FLOOR_NOISE * nsstep(FLOOR_NOISE_S[0], FLOOR_NOISE_S[1], s) * \
             (fbm2(X / FLOOR_NOISE_LEN, Y / FLOOR_NOISE_LEN, 7) - 0.5) * 2.0
+    # drifts: small dunes with a crest line, a long gentle windward back and a short steep slip face (the ending's
+    #   dunes' asymmetry), growing along s; kept off the walking line (DRIFT_CLEAR) and broken into pieces (DRIFT_PATCH)
+    dh = DRIFT(s)
+    if np.any(dh > 0.01):
+        z = z + drifts(X, Y, s, u) * dh
     # the thread's channel
     t0, t1, t2, t3 = THREAD_S
     cwin = nsstep(t0, t1, s) * (1.0 - nsstep(t2, t3, s))
@@ -943,6 +1019,8 @@ def build_floor():
     set_colour(me, "rockc", ROCK_COL(s))
     set_colour(me, "sandc", SAND_COL(s))
     set_attr(me, "s", s)
+    set_attr(me, "ripk", RIPK(s))                           # (the ending's wind ripples, by s)
+    set_attr(me, "glitk", GLITK(s))                         # (its sheen and glitter, by s)
     wet = np.where(s < WATER_END + 15.0, 1.0 - nsstep(WATER_Z, WATER_Z + WET_BAND, z), 0.0)
     wet = np.maximum(wet, nsstep(0.04, 0.2, chan))
     set_attr(me, "wet", wet)
@@ -1195,6 +1273,8 @@ def build_wall(wall, name):
     set_attr(me, "s", sv)
     set_attr(me, "hf", P[:, 2] - BASE(sv))
     set_attr(me, "edge", edge)
+    set_attr(me, "w", np.repeat(wall.w[idx] + (2500.0 if wall.side > 0 else 0.0), M))   # (m along the wall: the joints)
+    set_attr(me, "recess", wall.recess[idx].ravel())
     set_colour(me, "rockc", ROCK_COL(sv))
     set_colour(me, "sandc", SAND_COL(sv))
     ob = link(bpy.data.objects.new(name, me))
@@ -1410,9 +1490,10 @@ def sand_ripples(n, pos, p, length, direction, wavy):
     return h
 
 
-def sand_surface(n, geo, pos, p, bs, camr, light, kem):
+def sand_surface(n, geo, pos, p, bs, camr, light, kem, ripk=1.0, glitk=1.0):
     """(the ending's, with the light's direction and an emission weight as arguments) ripples and grain as a bump;
-    the sheen and glitter towards `light` as an emission colour times kem (None when kem is 0)."""
+    the sheen and glitter towards `light` as an emission colour times kem (None when kem is 0). ripk / glitk: per-point
+    weights (sockets) of the ripples and of the sheen + glitter (the gorge's RIPPLE_S_KEYS / GLITTER_S_KEYS)."""
     cam = n.new("ShaderNodeCameraData")
     vd = cam.outputs["View Distance"]
     nrm = geo.outputs["Normal"]
@@ -1425,6 +1506,7 @@ def sand_surface(n, geo, pos, p, bs, camr, light, kem):
     if SAND_RIPPLE_PATCH > 0:
         pt = n.ramp(n.noise(pos, 1.0 / SAND_RIPPLE_PATCH_SIZE, 2.0), SAND_RIPPLE_PATCH_CUT[0], SAND_RIPPLE_PATCH_CUT[1])
         patch = n.math("ADD", 1.0 - SAND_RIPPLE_PATCH, n.math("MULTIPLY", pt, SAND_RIPPLE_PATCH))
+    patch = n.math("MULTIPLY", patch, ripk)
     if SAND_RIPPLE > 0:
         k = n.math("MULTIPLY", n.ramp(vd, SAND_RIPPLE_FADE[1], SAND_RIPPLE_FADE[0]), SAND_RIPPLE)
         k = n.math("MULTIPLY", k, patch)
@@ -1453,6 +1535,7 @@ def sand_surface(n, geo, pos, p, bs, camr, light, kem):
     n.link(hv.outputs[0], hn.inputs[0])
     half = hn.outputs[0]
     lit = n.math("MULTIPLY", n.ramp(n.dot(geo.outputs["Normal"], light), 0.0, 0.12), n.math("MULTIPLY", camr, kem))
+    lit = n.math("MULTIPLY", lit, glitk)
     em = None
     if SAND_SHINE > 0:
         sh = n.math("POWER", n.math("MAXIMUM", n.dot(nrm, half), 0.0), SAND_SHINE_POW)
@@ -1535,7 +1618,11 @@ def floor_material(tm):
     col = n.scale(col, n.math("SUBTRACT", 1.0, n.math("MULTIPLY", n.attr("wet"), WET_DARK)))
     bs = principled(n, col, GROUND_SHEEN * tm["nf"])
     nf = tm["nf"]
-    nrm, sand_em = sand_surface(n, geo, pos, p, bs, camr, tm["moon_dir"], nf)
+    # the glints towards the key light: the sun while it is up, the moon after; by day a share GLITTER_DAY of the night's
+    saz, sel, sst, _ = tm["sun"]
+    key = sky_dir(saz, sel) if (sst > 0 and sel > 0) else tm["moon_dir"]
+    kem = GLITTER_DAY + (1.0 - GLITTER_DAY) * nf
+    nrm, sand_em = sand_surface(n, geo, pos, p, bs, camr, key, kem, ripk=n.attr("ripk"), glitk=n.attr("glitk"))
     em = sand_em
     if nf > 0.001:
         # the ending's specks (on ground facing the moon) and the pale rim line along crests, by night only
@@ -1575,6 +1662,15 @@ def floor_material(tm):
     return m
 
 
+def _mul_colour(n, col, rgb):
+    """col x rgb (a colour multiplier, as given)."""
+    mx = n.new("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY")
+    mx.inputs[0].default_value = 1.0
+    n.link(col, mx.inputs[6])
+    mx.inputs[7].default_value = (rgb[0], rgb[1], rgb[2], 1.0)
+    return mx.outputs[2]
+
+
 def rock_material(tm):
     m, n = new_material("rock")
     out = n.new("ShaderNodeOutputMaterial")
@@ -1587,16 +1683,75 @@ def rock_material(tm):
     col = n.mixc(patch, base, n.scale(base, ROCK_DARK))
     st = n.math("MULTIPLY", n.ramp(n.noise(pos, 1.0 / ROCK_STREAK_SIZE, 2.0, stretch=(1.0, 1.0, 0.2)), 0.42, 0.68), ROCK_STREAK)
     col = n.mixc(st, col, n.scale(base, ROCK_STREAK_DARK))
-    # moss: on faces tilted up, low, near the pool, in the creases, broken up
-    moss = n.math("MULTIPLY", n.ramp(nz, MOSS_NZ[0], MOSS_NZ[1]), n.ramp(n.attr("hf"), MOSS_H[1], MOSS_H[0]))
-    moss = n.math("MULTIPLY", moss, n.ramp(n.attr("s"), MOSS_S[1], MOSS_S[0]))
-    moss = n.math("MULTIPLY", moss, n.math("ADD", 1.0 - MOSS_EDGE, n.math("MULTIPLY", n.ramp(n.attr("edge"), 0.04, 0.22), MOSS_EDGE)))
-    moss = n.math("MULTIPLY", moss, n.ramp(n.noise(pos, 1.0 / MOSS_PATCH, 3.0), MOSS_CUT, MOSS_CUT + 0.12))
+    w_ = n.attr("w")
+    zz = n.sep(pos)["Z"]
+    sa = n.attr("s")
+    # strata: faint horizontal bands (wavering)
+    if STRATA > 0:
+        zw = n.math("ADD", zz, n.math("MULTIPLY", n.math("SUBTRACT", n.noise(pos, 1.0 / 40.0, 2.0), 0.5), 2.0 * STRATA_WARP))
+        band = n.math("ADD", 0.5, n.math("MULTIPLY", n.math("SINE", n.math("MULTIPLY", zw, 2.0 * math.pi / STRATA_SPACING)), 0.5))
+        col = n.scale(col, n.math("SUBTRACT", 1.0, n.math("MULTIPLY", band, STRATA)))
+    # recess: darker and cooler where the face stands back into the rock, and under overhangs
+    if RECESS > 0:
+        rec = n.ramp(n.attr("recess"), RECESS_RANGE[0], RECESS_RANGE[1])
+        rec = n.math("MAXIMUM", rec, n.math("MULTIPLY", n.ramp(nz, 0.0, -0.35), RECESS_UNDER))
+        col = n.mixc(n.math("MULTIPLY", rec, RECESS), col, _mul_colour(n, col, RECESS_TINT))
+    # joints: long slanting cracks in the wall's own (w, z), a few families, broken into long pieces
+    joint, near = None, None
+    steep = n.ramp(n.math("ABSOLUTE", nz), JOINT_STEEP[0], JOINT_STEEP[1])
+    cam = n.new("ShaderNodeCameraData")
+    fade = n.ramp(cam.outputs["View Distance"], JOINT_FADE[1], JOINT_FADE[0])
+    sfade = n.ramp(sa, JOINT_S[1], JOINT_S[0], JOINT_S[2], 1.0)
+    for fi, (ang, spacing, weight) in enumerate(JOINTS):
+        a = math.radians(ang)
+        q = n.math("ADD", n.math("MULTIPLY", w_, -math.sin(a)), n.math("MULTIPLY", zz, math.cos(a)))     # across the family
+        al = n.math("ADD", n.math("MULTIPLY", w_, math.cos(a)), n.math("MULTIPLY", zz, math.sin(a)))     # along it
+        wob = n.new("ShaderNodeCombineXYZ")
+        n.link(n.math("DIVIDE", al, 30.0), wob.inputs[0])
+        n.link(n.math("DIVIDE", q, 30.0), wob.inputs[1])
+        wob.inputs[2].default_value = fi * 3.7 + JOINT_SEED
+        q = n.math("ADD", q, n.math("MULTIPLY", n.math("SUBTRACT", n.noise(wob.outputs[0], 1.0, 2.0), 0.5), 2.0 * JOINT_WARP * spacing))
+        qs = n.math("DIVIDE", q, spacing)
+        fr = n.math("FRACT", qs)
+        d = n.math("MULTIPLY", n.math("MINIMUM", fr, n.math("SUBTRACT", 1.0, fr)), spacing)      # m to the nearest joint
+        idx = n.math("FLOOR", n.math("ADD", qs, 0.5))
+        seg = n.new("ShaderNodeCombineXYZ")
+        n.link(n.math("DIVIDE", al, JOINT_SEG_LEN), seg.inputs[0])
+        n.link(n.math("MULTIPLY", idx, 7.31), seg.inputs[1])
+        seg.inputs[2].default_value = fi * 11.3 + JOINT_SEED
+        pieces = n.ramp(n.noise(seg.outputs[0], 1.0, 2.0), JOINT_SEG_CUT, JOINT_SEG_CUT + 0.08)
+        line = n.math("MULTIPLY", n.ramp(d, JOINT_WIDTH, JOINT_WIDTH * 0.3), n.math("MULTIPLY", pieces, weight))
+        band_ = n.math("MULTIPLY", n.ramp(d, MOSS_JOINT_W, MOSS_JOINT_W * 0.3), n.math("MULTIPLY", pieces, weight))
+        joint = line if joint is None else n.math("MAXIMUM", joint, line)
+        near = band_ if near is None else n.math("MAXIMUM", near, band_)
+    if joint is not None:
+        jk = n.math("MULTIPLY", n.math("MULTIPLY", steep, fade), sfade)
+        joint = n.math("MULTIPLY", joint, jk)
+        near = n.math("MULTIPLY", near, steep)
+        col = n.mixc(n.math("MULTIPLY", joint, JOINT_DARK), col, _mul_colour(n, col, tuple(c * 0.35 for c in JOINT_TINT)))
+    # moss: on ledges (faces tilted up) as long horizontal streaks, and along the joints; low, near the pool
+    streak = n.new("ShaderNodeCombineXYZ")
+    n.link(n.math("DIVIDE", w_, MOSS_STREAK_LEN), streak.inputs[0])
+    n.link(n.math("DIVIDE", zz, MOSS_STREAK_H), streak.inputs[1])
+    streak.inputs[2].default_value = 0.5
+    brk = n.ramp(n.noise(streak.outputs[0], 1.0, 3.0), MOSS_CUT, MOSS_CUT + 0.12)
+    ledge = n.math("MULTIPLY", n.ramp(nz, MOSS_NZ[0], MOSS_NZ[1]), n.math("ADD", 1.0 - MOSS_EDGE,
+                                                                          n.math("MULTIPLY", n.ramp(n.attr("edge"), 0.04, 0.22), MOSS_EDGE)))
+    moss = ledge if near is None else n.math("MAXIMUM", ledge, n.math("MULTIPLY", near, MOSS_JOINT))
+    moss = n.math("MULTIPLY", moss, brk)
+    moss = n.math("MULTIPLY", moss, n.ramp(n.attr("hf"), MOSS_H[1], MOSS_H[0]))
+    moss = n.math("MULTIPLY", moss, n.ramp(sa, MOSS_S[1], MOSS_S[0]))
     col = n.mixc(moss, col, S(MOSS_COLOUR))
     # sand settled on ledges and tops towards the desert
-    sand = n.math("MULTIPLY", n.ramp(nz, SAND_NZ[0], SAND_NZ[1]), n.ramp(n.attr("s"), SAND_LEDGE_S[0], SAND_LEDGE_S[1]))
+    sand = n.math("MULTIPLY", n.ramp(nz, SAND_NZ[0], SAND_NZ[1]), n.ramp(sa, SAND_LEDGE_S[0], SAND_LEDGE_S[1]))
     col = n.mixc(sand, col, n.cattr("sandc"))
     bs = principled(n, col, ROCK_SHEEN)
+    if joint is not None and JOINT_GROOVE > 0:
+        bp = n.new("ShaderNodeBump")
+        bp.inputs["Strength"].default_value = JOINT_GROOVE
+        bp.inputs["Distance"].default_value = 0.3
+        n.link(n.math("MULTIPLY", joint, -1.0), bp.inputs["Height"])
+        n.t.links.new(bp.outputs["Normal"], bs.inputs["Normal"])
     surf = air(n, geo, lp, bs.outputs[0], *tm["air"])
     n.t.links.new(surf, out.inputs["Surface"])
     return m
