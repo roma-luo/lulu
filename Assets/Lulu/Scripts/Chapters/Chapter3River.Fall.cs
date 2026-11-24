@@ -100,20 +100,49 @@ namespace Lulu
             if (Autopilot.I != null) Autopilot.I.BeatShot("fall_" + name);
         }
         bool swimming;
+        /// <summary>(§11.26) -autopilot-human: the autopilot plays the fall the player's way (WASD, the camera's pitch, a real LMB
+        /// click to board), through the same code the player goes through. Without it the autopilot drives (AutoDrives).</summary>
+        static readonly bool humanArg = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-autopilot-human") >= 0;
+        static bool AutoDrives => Autopilot.I != null && !humanArg;
+        static readonly float swimSide = ArgF("-river-swim-side");
+        static float ArgF(string n) { var a = System.Environment.GetCommandLineArgs(); int i = System.Array.IndexOf(a, n); return i >= 0 && i + 1 < a.Length && float.TryParse(a[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) ? v : 0f; }
+        bool swimReady, boardPromptUp, memoryOnF;
+        static readonly bool memoryLeaveArg = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-river-memory-leave") >= 0;
+        /// <summary>(§11.26) the memory under the boat is playing (and for how long): the autopilot's test of swimming off out of it</summary>
+        bool memoryLive; float memoryClock;
+        /// <summary>(§11.26) -autopilot-human: the autopilot clicks LMB (a device event) while this is set.</summary>
+        public bool FallWantsLmb { get; private set; }
 
         Vector3 swimVel; Vector3? autoTarget; bool underBoatHit;
 
         /// <summary>The autopilot's swim (-river-fall runs): towards the boat's side, rising to it; it steers the camera too.</summary>
         public Vector2? AutoSwim()
         {
-            if (!FallActive || !swimming) return null;
+            FallWantsLmb = false;
+            if (!FallActive) return null;
+            // (§11.26) the player's way: a key once he may swim; then on to the boat; a click when "LMB · Board" is up
+            if (!swimming)
+            {
+                // (§11.26 test: -river-memory-leave) the player swims off out of the memory, a while into it
+                if (humanArg && memoryLive) return memoryLeaveArg && memoryClock > 8f ? new Vector2(0f, 1f) : Vector2.zero;
+                return humanArg && swimReady ? new Vector2(0f, 1f) : (Vector2?)null;
+            }
+            if (humanArg && boardPromptUp) { FallWantsLmb = Time.frameCount % 30 < 4; return Vector2.zero; }
             // (§11.14) the autopilot waits for the oranges to gather under the boat: they show the way
             if (!firefliesGathered && gatherAt < 0f) return Vector2.zero;
             if (!firefliesGathered && Time.time < gatherAt + 1.5f) return Vector2.zero;
             // under the boat first (the memory's hook), then up to its side
-            autoTarget = underBoatHit ? BoardPoint() : boat.transform.position + Vector3.down * 1.8f;
+            autoTarget = underBoatHit || !memoryOnF ? BoardPoint() : boat.transform.position + Vector3.down * 1.8f;
+            // (§11.26 test: -river-swim-side <m>) the player's likely way: straight to the boat's side at that distance, about 1.2 m down
+            if (humanArg && swimSide > 0f) autoTarget = boat.transform.position + boat.transform.right * swimSide + Vector3.down * 1.2f;
             Vector3 d = autoTarget.Value - Lulu.transform.position; d.y = 0f;
             if (d.sqrMagnitude > 0.01f) Cam.yaw = Mathf.LerpAngle(Cam.yaw, Quaternion.LookRotation(d).eulerAngles.y, Time.deltaTime * 3f);
+            if (humanArg)
+            {
+                // (the player rises and sinks with the camera's pitch: the mouse's job, done here)
+                Vector3 d3 = autoTarget.Value - Lulu.transform.position;
+                Cam.pitch = Mathf.Lerp(Cam.pitch, Mathf.Clamp(-Mathf.Atan2(d3.y, Mathf.Max(d.magnitude, 0.3f)) * Mathf.Rad2Deg, -60f, 55f), Time.deltaTime * 3f);
+            }
             return new Vector2(0f, 1f);
         }
 
@@ -344,11 +373,12 @@ namespace Lulu
                 if (below && orbitAt < 0f) orbitAt = Time.time + FS("fall.orbit_delay");
                 // (Eva 2026-11-24) the player's: not before the look-up camera has gone round to his side (the shot plays out first)
                 bool orbitDone = !upCam || (orbitAt > 0f && Time.time > orbitAt + FS("fall.orbit_time") + FS("fall.swim_hint_after"));
-                bool canSwim = sank && (below || t3 > sinkT + 6f) && (Autopilot.I != null || orbitDone);
-                swimHint.show = canSwim && Autopilot.I == null;
+                bool canSwim = sank && (below || t3 > sinkT + 6f) && (AutoDrives || orbitDone);
+                swimHint.show = canSwim && !AutoDrives;
+                swimReady = canSwim && (!humanArg || (below && gatherAt > 0f));
                 // (§11.23: the autopilot waits for the fireflies to leave for the boat, so the look-up camera sees them come out)
                 // (Eva 2026-11-24: the player's Lulu is not stood up by a timeout: she waits, lying back, for the first key)
-                if (canSwim && (input || (Autopilot.I != null && ((below && gatherAt > 0f) || t3 > sinkT + 40f)))) swimStarted = true;
+                if (canSwim && (input || (AutoDrives && ((below && gatherAt > 0f) || t3 > sinkT + 40f)))) swimStarted = true;
                 yield return null;
             }
 
@@ -365,7 +395,7 @@ namespace Lulu
                 Cam.ClearOverride(FS("fall.swim_cam_in"));
             }
             Beat("swim");
-            swimming = true;
+            swimming = true; swimReady = false;
             PlayRiverAnim(AnimHooks.Swim, "Stand");
             if (wPose != null) wPose.mode = madeSwim ? LuluWaterPose.Mode.Swim : LuluWaterPose.Mode.Off;
             float swumFor = 0f;
@@ -383,9 +413,12 @@ namespace Lulu
             orangesFading = false;
             swimVel = Vector3.zero;
             bool underBoat = false; underBoatHit = false; float underT = 0f;
+            // (§11.26) one way for the player and the autopilot: the memory when fall.under_boat_memory is 1 (the default)
+            memoryOnF = FS("fall.under_boat_memory") > 0.5f;
+            float promptR = FS("fall.board_prompt_r"), promptDeep = FS("fall.board_prompt_deep");
             float speed = FS("fall.swim_speed"), accel = FS("fall.swim_accel"), buoy = FS("fall.buoyancy"), boardD = FS("fall.board_dist");
             Quaternion bodyRot = face;
-            float ts = 0f;
+            float ts = 0f, diagT = 0f;
             while (true)
             {
                 float dt = Time.deltaTime; ts += dt;
@@ -398,7 +431,7 @@ namespace Lulu
                 want = (ct.forward * m.y + ct.right * m.x);
                 if (want.sqrMagnitude > 1f) want.Normalize();
                 want *= speed;
-                if (autoTarget.HasValue && Autopilot.I != null)
+                if (autoTarget.HasValue && AutoDrives)
                 {
                     // the autopilot also rises and sinks to its target (the player does it with the camera's pitch)
                     Vector3 d = autoTarget.Value - lp;
@@ -426,7 +459,7 @@ namespace Lulu
                 float lean = Mathf.Clamp(swimVel.magnitude / Mathf.Max(speed, 0.01f), 0f, 1f) * FS("fall.swim_lean");
                 if (wPose != null) wPose.effort = Mathf.Clamp01(swimVel.magnitude / Mathf.Max(speed, 0.01f));
                 if (m.sqrMagnitude > 0.04f) swumFor += dt;
-                swimHint.show = swumFor < 1.5f && swimming && Autopilot.I == null;
+                swimHint.show = swumFor < 1.5f && swimming && !AutoDrives;
                 float rise = Mathf.SmoothStep(0f, 1f, ts / riseT);
                 Quaternion swimRot = Quaternion.Slerp(lieRot0, bodyRot * Quaternion.Euler(lean, 0f, 0f), rise);
                 Lulu.Place(lp + (hipUpS - swimRot * hipUpS) * (1f - rise) + Vector3.up * Mathf.Sin(ts * 1.1f) * 0.04f * rise, swimRot);
@@ -435,8 +468,12 @@ namespace Lulu
                 RiverLight.ClearK = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(top - FS("fall.clear_from"), top - FS("fall.clear_to"), lp.y));
                 // (Roma's E02–E04, the memory on the boat's bottom: it took him and held him under the leaf. Eva 2026-11-24: the
                 // player swims freely to the boat; fall.under_boat_memory 1 brings it back. The autopilot still plays it)
-                bool memoryOn = Autopilot.I != null || FS("fall.under_boat_memory") > 0.5f;
-                if (memoryOn && !underBoat && toBoat.magnitude < 1.5f && lp.y < top - 0.5f)
+                // (§11.26) Eva found it held him under the boat: it only took him within 1.5 m of the boat's middle (under the leaf,
+                // where the player cannot see), and until it had, "LMB · Board" never showed: swimming up to the boat's side (2-3 m off)
+                // nothing happened, ever. Now it takes him wherever the prompt would have shown (or under the leaf, as before)
+                bool memoryOn = memoryOnF;
+                bool inReach = toBoat.magnitude < promptR && lp.y > top - promptDeep;
+                if (memoryOn && !underBoat && (inReach || (toBoat.magnitude < 1.5f && lp.y < top - 0.5f)))
                 {
                     underBoat = true; underBoatHit = true; Beat("under_boat"); UnderBoat?.Invoke(lp);
                     // (§11.14) E02–E04: the memory on the boat's bottom, then on to its side
@@ -445,19 +482,20 @@ namespace Lulu
                     swimVel = Vector3.zero; swimming = true; FallBeat = "under_boat"; underT = ts;
                     Debug.Log("[Lulu] river fall: hook E02-E04 (the memory under the boat) at " + lp);
                 }
-                if (Autopilot.I != null)
+                if (Autopilot.I != null && (diagT += dt) > 1f)
                 {
-                    if (toBoat.magnitude < 0.65f + boardD && lp.y > top - 2.0f && underBoatHit && ts > underT + 1.5f) break;
+                    diagT = 0f;
+                    Debug.Log($"[Lulu] swim: {ts:0.0} s at {lp} ({top - lp.y:0.00} m under), {toBoat.magnitude:0.00} m from the boat, swimming {swimming}, memory {(memoryOn ? (underBoatHit ? "done" : "waiting") : "off")}, prompt {boardHint.show} ({boardShown:0.0} s), move {m}, blocked {LuluInput.Blocked}, lmb {LuluInput.LmbDown}/{LuluInput.LmbHeld}, mode {Lulu.mode}");
                 }
-                else
+                // (§11.26) the player's way for the autopilot too: the prompt, then a click (the autopilot's click: the prompt up 0.4 s)
                 {
-                    bool near = swimming && (underBoatHit || !memoryOn) && toBoat.magnitude < FS("fall.board_prompt_r") && lp.y > top - FS("fall.board_prompt_deep");
+                    bool near = swimming && (underBoatHit ? ts > underT + 1.5f : !memoryOn) && inReach;
                     // near the boat the fireflies have shown the way: they fade out
                     if (near && !orangesFading) StartCoroutine(FadeFallOranges(FS("fall.oranges_fade")));
-                    boardHint.show = near;
+                    boardHint.show = near; boardPromptUp = near;
                     boardShown = near ? boardShown + dt : 0f;
                     // a click on the leaf; or anywhere, while the prompt is up (from under the water the leaf is hard to aim at)
-                    if (near && boardShown > 0.4f && (ClickedBoat() || (LuluInput.Live && LuluInput.LmbDown))) break;
+                    if (near && boardShown > 0.4f && (ClickedBoat() || (LuluInput.Live && LuluInput.LmbDown) || AutoDrives)) break;
                 }
                 yield return null;
             }
@@ -512,7 +550,7 @@ namespace Lulu
             OrangesRoundHim();                   // (I05) round him, into the boat with him
             swimming = false;
             FallActive = false;
-            autoTarget = null;
+            autoTarget = null; boardPromptUp = false; FallWantsLmb = false;
             Debug.Log("[Lulu] river fall: aboard");
         }
     }

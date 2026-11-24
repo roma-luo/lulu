@@ -274,7 +274,10 @@ namespace Lulu
             // he drifts to under it, his hand up to the planks
             Vector3 from = lp, to = mem.position + Vector3.down * FS("memory.reach") - bt.right * 0.12f;
             Quaternion rot0 = Lulu.transform.rotation, rot1 = Quaternion.LookRotation(bt.forward);
-            for (float t = 0f; t < 1.2f; t += Time.deltaTime) { float u = Mathf.SmoothStep(0f, 1f, t / 1.2f); placed(Vector3.Lerp(from, to, u)); Lulu.Place(Vector3.Lerp(from, to, u), Quaternion.Slerp(rot0, rot1, u)); yield return null; }
+            // (§11.26) no faster than memory.drift_speed: it can take him from the boat's side now, not only from under it
+            float driftT = Mathf.Max(1.2f, Vector3.Distance(from, to) / Mathf.Max(FS("memory.drift_speed"), 0.1f));
+            memoryLive = true; memoryClock = 0f;
+            for (float t = 0f; t < driftT; t += Time.deltaTime) { float u = Mathf.SmoothStep(0f, 1f, t / driftT); placed(Vector3.Lerp(from, to, u)); Lulu.Place(Vector3.Lerp(from, to, u), Quaternion.Slerp(rot0, rot1, u)); yield return null; }
             lp = to;
 
             PostFX.I.memory = 1f;
@@ -287,13 +290,23 @@ namespace Lulu
             float t2 = 0f, sinceTap = 0f, waitStart = 0f, secs = FS("memory.seconds");
             int word = 0; bool started = false, laughed = false, shot = false;
             Vector2 pull = Vector2.zero;
+            // (§11.26) a way out for the player: after memory.leave_after s, swimming (WASD, pressed afresh: not the key still held from
+            // swimming in) for memory.leave_hold s lets go of it. And memory.seconds at most, as before
+            string why = "time";
+            bool moveFresh = !(LuluInput.Live && LuluInput.Move.sqrMagnitude > 0.04f);
+            float leaveAfter = FS("memory.leave_after"), leaveHold = FS("memory.leave_hold"), leaving = 0f;
             Vector3 handPos = hand.localPosition;
             while (t2 < secs)
             {
                 float dt = Time.deltaTime; t2 += dt;
                 bool held = LuluInput.LmbHeld && LuluInput.Live;
                 if (!started) { waitStart += dt; if (held || waitStart > 8f) started = true; }
-                if (started && LuluInput.LmbUp && t2 > 6f) break;
+                memoryClock = t2;
+                if (started && LuluInput.LmbUp && t2 > 6f) { why = "let go of LMB"; break; }
+                bool mv = LuluInput.Live && LuluInput.Move.sqrMagnitude > 0.04f;
+                if (!mv) moveFresh = true;
+                leaving = mv && moveFresh && t2 > leaveAfter ? leaving + dt : 0f;
+                if (leaving > leaveHold) { why = "swam off"; break; }
                 Vector3 goal = words[word] + new Vector3(0, 0.04f, -0.06f);
                 if (started)
                 {
@@ -311,11 +324,13 @@ namespace Lulu
                 handPos = Vector3.Lerp(handPos, goal, dt * 4f);
                 hand.localPosition = handPos;
                 Body.reachTarget = started ? hand.position + Vector3.down * 0.03f : mem.TransformPoint(words[0] + new Vector3(0, 0.08f, -0.1f));
+                if (Autopilot.I != null && Mathf.Repeat(t2, 2f) < dt) Debug.Log($"[Lulu] memory: {t2:0.0} s, started {started}, held {held}, move {LuluInput.Move}, blocked {LuluInput.Blocked}, at {Lulu.transform.position}");
                 // he hangs there, a breath of drift
                 Lulu.Place(lp + Vector3.up * Mathf.Sin(t2 * 0.9f) * 0.02f, rot1);
                 yield return null;
             }
-            Debug.Log($"[Lulu] river fall: the memory ended after {t2:F1} s ({(started ? "she led" : "never started")})");
+            Debug.Log($"[Lulu] river fall: the memory ended after {t2:F1} s ({why}; {(started ? "she led" : "never started")})");
+            memoryLive = false;
             PostFX.I.memory = 0f;
             Music.Set("theme", 0.3f, 4f);
             Cam.ClearOverride(1.5f);

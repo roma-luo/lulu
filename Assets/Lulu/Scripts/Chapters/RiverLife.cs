@@ -864,12 +864,26 @@ namespace Lulu
                 float g = Gap(st);
                 if (g >= clear) continue;
                 inSight++;
+                Stem st0 = st; float g0 = g;
                 float sgn = Mathf.Sign(Vector3.Dot(st.foot - mid, side)); if (sgn == 0f) sgn = 1f;
                 for (int k = 0; k < 12 && g < clear; k++)
                 {
                     st.foot += side * (sgn * 0.35f);
                     st.foot.y = RiverCourse.GroundHeight(st.foot.x, st.foot.z) - 0.2f;
                     g = Gap(st);
+                }
+                if (g < clear)
+                {
+                    // (§11.26 diagnostic) why it would not go: the best the foot could do anywhere 0-6 m either side, the top's own gap, the bed
+                    float best = float.MinValue, bestAt = 0f;
+                    for (int k2 = -24; k2 <= 24; k2++)
+                    {
+                        Stem q = st0; q.foot += side * (k2 * 0.25f); q.foot.y = RiverCourse.GroundHeight(q.foot.x, q.foot.z) - 0.2f;
+                        float gq = Gap(q); if (gq > best) { best = gq; bestAt = k2 * 0.25f; }
+                    }
+                    Vector3 tt = st0.top; if (tt.y > RiverCourse.WaterTop) tt.y = RiverCourse.WaterTop;
+                    float topGap = SightGap(eye, tt - Vector3.up * 0.3f, tt, 0f, way);
+                    Debug.Log($"[Lulu] the sight of her: stem {i} would not go: gap {g0:0.00} -> {g:0.00} m after 12 steps of 0.35 m to the {(sgn > 0 ? "right" : "left")} (bed {st0.foot.y + 0.2f:0.00} -> {st.foot.y + 0.2f:0.00}); best anywhere 6 m either side {best:0.00} m at {bestAt:+0.00;-0.00} m; its top part alone {topGap:0.00} m; top {st0.top} foot {st0.foot}, length {st0.top.y - st0.foot.y:0.0} m, bow allowance {bowK * (Mathf.Min(st0.top.y, RiverCourse.WaterTop) - st0.foot.y) * 0.8f:0.00} m");
                 }
                 // its top is held by a pad over the water and that end is what lies over her in the picture (the stem behind her, its
                 // pad on the water beyond her): with under.stem_lulu_pads the pad is moved too, sideways on the water, with the stem

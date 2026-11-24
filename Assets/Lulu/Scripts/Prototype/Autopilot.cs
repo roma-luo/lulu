@@ -585,7 +585,7 @@ namespace Lulu
         {
             var c3 = FindAnyObjectByType<Chapter3River>();
             // (§11.13, -river-fall) the fall into the water drives itself; while swimming the chapter steers (AutoSwim)
-            if (c3 != null && c3.FallActive) { target = null; phase = "fall " + c3.FallBeat; var sw = c3.AutoSwim(); if (sw.HasValue) moveOverride = sw; return; }
+            if (c3 != null && c3.FallActive) { target = null; phase = "fall " + c3.FallBeat; var sw = c3.AutoSwim(); if (sw.HasValue) moveOverride = sw; if (c3.FallWantsLmb) wantLmb = true; return; }
             if (G.lulu.mode != MoveMode.Boat) { target = new Vector3(0, 5.5f, 476f); targetName = "boat"; phase = "to boat"; return; }
             var boat = c3.boat;
             phase = "boat " + boat.state;
