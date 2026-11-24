@@ -87,9 +87,10 @@ HW_KEYS = [(-330, 19.0), (-60, 19.0), (15, 62.0), (140, 60.0), (210, 50.0), (300
 #   valley half width at the wall foot (m): narrow stream outlet, wide pool, narrower DRY, a funnel in SINK, pinch at MOUTH
 DISH_KEYS = [(-330, 3.0), (0, 4.0), (150, 3.6), (230, 1.2), (330, 1.0), (600, 1.0), (2000, 0.0)]
 #   m the floor rises from the line to the wall foot (a shallow bowl): at the pool it brings the shore to the walls
-TOP_KEYS = [(-330, 12.0), (-70, 14.0), (-20, 40.0), (40, 116.0), (150, 118.0), (300, 124.0), (430, 120.0), (470, 92.0), (520, 66.0),
-            (560, 58.0), (590, 70.0), (630, 72.0), (720, 56.0), (1100, 46.0)]
+TOP_KEYS = [(-330, 12.0), (-70, 14.0), (-20, 40.0), (40, 116.0), (150, 118.0), (300, 124.0), (360, 112.0), (430, 90.0),
+            (470, 80.0), (520, 66.0), (560, 58.0), (590, 70.0), (630, 72.0), (720, 56.0), (1100, 46.0)]
 #   absolute height of the wall tops (m). Past S_MOUTH: measured round the shoulder and along the escarpment
+#   (2026-11-24 scenery: lower from s 360 on, so from shallows and dry the far walls step down and the ranks behind show)
 RAMP_H_KEYS = [(-330, 1.8), (-40, 1.8), (10, 0.0), (150, 0.4), (210, 2.6), (300, 5.0), (430, 9.0), (480, 22.0),
                (520, 25.0), (548, 9.0), (585, 3.0), (600, 2.0), (650, 4.0), (720, 16.0), (1100, 14.0)]
 #   m, height of the sand ramp at the wall foot (above the dish): banks at the outlet, none at the pool, then growing
@@ -105,14 +106,14 @@ WAVER = [(9.0, 95.0, 1), (4.0, 33.0, 2)]   # the foot's sideways wander: (m, wav
 ESC_WAVER = 0.7             # share of WAVER along the escarpment
 SHOULDER_R = 55.0           # m, radius of the turn from the gate's wall into the escarpment (the shoulder)
 ESC_LEN = 520.0             # m, how far the escarpment runs sideways past each shoulder
-WALL_STEP = 2.0             # m between cross-sections (mesh resolution along the wall; less = finer clefts, more vertices)
+WALL_STEP = 1.0            # m between cross-sections (mesh resolution along the wall; less = finer clefts, more vertices)
 WALL_BURY = 9.0             # m, the face starts this far below the local floor (the sand buries its foot)
 WALL_LIP = 6.0              # m, the buried lip reaches this far into the valley under the floor
 FACE_LEAN = 0.13            # m back per m up: how far the faces lean back from vertical (0 = vertical)
 FACE_LEAN_VAR = 0.3         # 0..1, how much that lean changes along the wall (in straight segments ~45 m long)
 LEDGES = [(0.33, 7.0, 5.0), (0.68, 6.0, 4.0)]   # (height as share of the visible face, width m, rise m): the shelves
                             #   (rise ~0.7 x width: sloping shelves, read as tilted planes, not stacked boxes)
-LEDGE_COUNT = 1            # how many of LEDGES are used (0 = sheer faces; the facet rows still follow FACET_UP)
+LEDGE_COUNT = 2           # how many of LEDGES are used (0 = sheer faces; the facet rows still follow FACET_UP)
 LEDGE_VAR = (0.18, 0.85)    # how far a ledge's height (share) and width (share) change along the wall (straight segments)
 LEDGE_VAR_LEN = 60.0        # m, length of those segments
 RIM_ROUND = 1.5             # m, radius of the brink between face and top (small: a crisp brink)
@@ -121,7 +122,7 @@ TOP_VAR_LEN = 60.0          # m, length of those segments
 PLATEAU_BACK = 700.0        # m, the upland rises PLATEAU_RISE over this distance back from the brink
 PLATEAU_RISE = 6.0          # m
 CORNER_CUT = 0              # Chaikin passes that round the section's corners (0 = sharp; FACET_SOFT does the softening)
-M_FACE = 90                 # points up a section from foot to brink (more = sharper overhang edges, more vertices)
+M_FACE = 160                # points up a section from foot to brink (more = sharper overhang edges, more vertices)
 # ---- RELIEF (2026-11-23): real shape in the face so the low sun throws shadows across it (class Relief)
 RELIEF = 1.0                # master: 0 = none, 1 = as below
 RELIEF_SEED = 21
@@ -131,7 +132,7 @@ CLEFT_DEPTH = (5.0, 11.0)   # m it is set back into the rock (more = deeper, dar
 CLEFT_SHARP = 1.3           # its profile: 1 = a V, more = a narrow slot with sloping sides
 BUTTRESS_SHARE = 0.7        # share of the stretches between clefts that carry a buttress
 BUTTRESS_W = (8.0, 16.0)    # m, its half width (gaussian)
-BUTTRESS_AMP = (3.0, 7.0)   # m it stands out into the valley
+BUTTRESS_AMP = (1.5, 3.5)  # m it stands out into the valley
 OH_SPACING = 90.0           # m between overhang roofs along the wall
 OH_LEN = (15.0, 40.0)       # m, a roof's length along the wall
 OH_FRAC = (0.25, 0.8)       # where up the face its lower edge is (share of the face height)
@@ -146,15 +147,16 @@ M_TOP = 8                   # points over the plateau
 # FACETS (2026-11-23, replaces the prisms): each wall's face is a set of big FLAT planes. Rows of knots across the face
 #   (at the ledges and every <= FACET_UP of its height), knots FACET_ALONG apart on each row (each row its own spacing),
 #   joined into triangles: every triangle is one plane, neighbouring planes meet along straight, mostly slanting edges.
-FACET_ALONG = (50.0, 120.0)  # m, range of a plane's width along the wall (bigger = fewer, calmer planes)
-FACET_UP = 0.7              # share of the face height: the most a row of planes spans up the face (between ledges)
-FACET_AMP = 9.0             # m, how far a plane's corners stand in or out: the tilt between neighbouring planes is
+FACET_ALONG = (22.0, 60.0)  # m, range of a plane's width along the wall (bigger = fewer, calmer planes)
+FACET_UP = 0.3             # share of the face height: the most a row of planes spans up the face (between ledges)
+FACET_AMP = 12.0            # m, how far a plane's corners stand in or out: the tilt between neighbouring planes is
                             #   about 2 x this / their size (9 m over 50 m ~ 20 deg)
 FACET_ROW_JITTER = 0.6      # 0..1, how much each corner moves up or down off its row (more = more slanting edges)
-FACET_SOFT = 1.0            # m, the bevel: radius over which the edges between planes are rounded (0 = knife edges)
+FACET_SOFT = 0.25           # m, the bevel: radius over which the edges between planes are rounded (0 = knife edges)
 FACET_EDGE_ZONE = 6.0       # m, the band along an edge counted as a crease (moss keeps to it)
 FACET_OUT = 0.25            # a plane stands out into the valley by at most this share of the half width
 FACET_SEED = 12
+WALL_SHARP_ANGLE = 13.0     # deg: mesh edges that turn more than this shade as hard creases (0 = all smooth)
 DIAG_PER_KM = 5.0           # long diagonal folds per km of wall (0 = none)
 DIAG_STRENGTH = 0.18        # m per m: how sharply the face turns across a fold
 DIAG_ANGLE = (30.0, 60.0)   # deg from horizontal (either way)
@@ -253,7 +255,7 @@ DRIFT_PATCH_CUT = (0.40, 0.62)   # noise level where a piece begins / is full (h
 DRIFT_CLEAR = (6.0, 16.0)   # m from the line: no drift nearer than the first, full by the second (the walking line,
                             #   Lulu's and the cameras' places stay level)
 # the ending's wind ripples and its sheen + glitter, brought in along s (weights on its own numbers, 0 by the water)
-RIPPLE_S_KEYS = [(-330, 0.0), (240, 0.0), (330, 0.5), (450, 1.0), (2000, 1.0)]   # (s, 0..1) ripples (more = deeper)
+RIPPLE_S_KEYS = [(-330, 0.0), (300, 0.0), (400, 0.3), (450, 1.0), (2000, 1.0)]   # (s, 0..1) ripples (more = deeper)
 GLITTER_S_KEYS = [(-330, 0.0), (320, 0.0), (480, 0.5), (600, 1.0), (2000, 1.0)]  # (s, 0..1) sheen and glitter
 GLITTER_DAY = 0.25          # 0..1, the glints' strength while the sun is up, as a share of the night's (towards the sun)
 
@@ -281,7 +283,7 @@ WET_DARK = 0.2            # 0..1, how much darker wet sand is
 FLOOR_MOSS_COLOUR = (0.30, 0.38, 0.17)
 FLOOR_MOSS_S = (40.0, 110.0)    # moss on the floor above water: full before the first s, none after the second
 FLOOR_MOSS_CUT = 0.42       # 0..1 noise level: more = fewer moss patches
-ROCK_KEYS = [(-330, (0.58, 0.54, 0.62)), (150, (0.80, 0.69, 0.54)), (260, (0.80, 0.68, 0.52)),
+ROCK_KEYS = [(-330, (0.58, 0.54, 0.62)), (150, (0.84, 0.76, 0.56)), (260, (0.84, 0.75, 0.55)),
              (340, (0.68, 0.57, 0.54)), (470, (0.50, 0.47, 0.60)), (570, (0.44, 0.43, 0.60)), (650, (0.34, 0.35, 0.54)),
              (2000, (0.33, 0.34, 0.53))]
 #   rock colour along s: mossy violet-grey at the pool -> warm pale -> bare, close to the sand at the desert end
@@ -291,10 +293,12 @@ ROCK_PATCH = 70.0           # m, their size
 ROCK_STREAK = 0.35          # 0..1, faint vertical streaks
 ROCK_STREAK_DARK = 0.85
 ROCK_STREAK_SIZE = 18.0     # m
-MOSS_COLOUR = (0.44, 0.54, 0.16)
+MOSS_COLOUR = (0.56, 0.60, 0.14)
+MOSS_DARK = (0.30, 0.46, 0.18)    # the moss's second, darker tone (patches MOSS_TONE_SIZE m across)
+MOSS_TONE_SIZE = 4.0
 MOSS_NZ = (0.12, 0.45)    # normal.z: moss starts on faces tilted up this much, full by the second
 MOSS_H = (45.0, 105.0)      # m above the base floor: full below the first, none above the second
-MOSS_S = (230.0, 430.0)    # along s: full before the first, none after the second
+MOSS_S = (285.0, 338.0)    # along s: full before the first, none after the second
 MOSS_EDGE = 0.6             # 0..1, how much moss keeps to the creases between planes
 MOSS_PATCH = 22.0           # m, breakup noise size
 MOSS_CUT = 0.42         # 0..1, noise level: more = less moss
@@ -338,12 +342,12 @@ SLAB_COLOURS = [(1.16, 0.98, 0.80), (1.10, 0.90, 0.90), (0.84, 0.88, 1.12), (1.0
 SLAB_VALUE = 0.24        # +- value change from slab to slab (more = slabs differ more in lightness)
 # brush scale: broad strokes of 2-3 neighbouring tones, long along each slab's dip (target_gorge_depth_ref_peaks)
 BRUSH = 1.0                 # 0..1, strength (0 = none)
-BRUSH_LEN = 11.0            # m, a stroke's length (along the slab's dip)
-BRUSH_W = 3.5               # m, its width (less = thinner strokes)
+BRUSH_LEN = 16.0           # m, a stroke's length (along the slab's dip)
+BRUSH_W = 2.2              # m, its width (less = thinner strokes)
 BRUSH_DIP = 35.0            # deg, how far a slab's stroke direction turns from along the wall (each slab its own)
 BRUSH_DETAIL = 1.5          # the strokes' noise detail (more = more broken edges)
-BRUSH_EDGE = 0.025          # softness of a stroke's edge (less = crisper patches)
-BRUSH_VALUE = 0.10        # +- lightness of the lighter / darker strokes
+BRUSH_EDGE = 0.008         # softness of a stroke's edge (less = crisper patches)
+BRUSH_VALUE = 0.22       # +- lightness of the lighter / darker strokes
 BRUSH_HUE = 0.6             # 0..1, how far the light strokes go warm and the dark ones cool
 BRUSH_WARM = (1.06, 0.98, 0.90)   # the warm stroke tint (multiplier)
 BRUSH_COOL = (0.92, 0.94, 1.06)   # the cool stroke tint (multiplier)
@@ -354,9 +358,9 @@ MOSS_CLEFT = 0.9            # 0..1, strength (0 = none)
 MOSS_CLEFT_RANGE = (2.5, 6.0)   # m set back: where cleft moss starts / is full
 MOSS_COVER = 0.10         # 0..1 threshold of the coverage field: less = more of the possible places are mossed
 MOSS_EDGE_SOFT = 0.03       # half width of the moss's edge in coverage units (less = crisper; it stays opaque inside)
-MOSS_MASS_SIZE = 28.0       # m, the size of the masses moss comes in (10-40 m shapes; more = fewer, bigger masses)
+MOSS_MASS_SIZE = 15.0      # m, the size of the masses moss comes in (10-40 m shapes; more = fewer, bigger masses)
 MOSS_MASS_STRETCH = 0.45    # <1 = the masses are long up and down the face (down the clefts), 1 = round
-MOSS_RAG = 0.08             # how ragged a mass's edge is (coverage units; 0 = smooth outline)
+MOSS_RAG = 0.2            # how ragged a mass's edge is (coverage units; 0 = smooth outline)
 MOSS_RAG_SIZE = 2.5         # m, the size of the edge's raggedness
 SLAB_BAND = 2.5             # m: a slab's colour blends into its neighbour's over this either side of the crease (just
                             #   over the mesh spacing, so the border is the crease itself, not the mesh's stair-steps)
@@ -471,14 +475,14 @@ T_DRY = 0.45
 T_SINK = 0.76
 T_MOUTH = 1.0
 SUN_KEYS = [(0.0, -128.0, 46.0, 4.5, (1.0, 0.93, 0.76)),
-            (0.25, -150.0, 34.0, 6.5, (1.0, 0.86, 0.60)),
+            (0.25, -176.0, 38.0, 7.5, (1.0, 0.90, 0.66)),
             (0.4, -140.0, 10.0, 3.0, (1.0, 0.66, 0.42)),
-            (0.42, 60.0, 9.0, 9.0, (1.0, 0.58, 0.36)),
-            (0.5, 65.0, 8.0, 9.0, (1.0, 0.54, 0.34)),
+            (0.42, 60.0, 17.0, 10.0, (1.0, 0.62, 0.40)),
+            (0.5, 65.0, 15.0, 10.0, (1.0, 0.54, 0.34)),
             (0.68, 72.0, 4.0, 3.0, (1.0, 0.50, 0.28)),
             (0.8, 75.0, -1.0, 0.0, (1.0, 0.45, 0.25)),
             (1.0, 70.0, -10.0, 0.0, (1.0, 0.45, 0.25))]   # (t, azimuth deg (0 = +y, + = right), elevation, strength, colour)
-SUN_ANGLE = 2.5             # deg, the sun's size (shadow softness)
+SUN_ANGLE = 0.8            # deg, the sun's size (shadow softness)
 SUN_IN_WATER = True         # the sun's highlight shows in the water
 SKY_TOP_KEYS = [(0.0, (0.40, 0.58, 0.84)), (0.25, (0.34, 0.54, 0.86)), (0.5, (0.26, 0.32, 0.64)),
                 (0.75, (0.12, 0.17, 0.45)), (1.0, None)]
@@ -496,13 +500,13 @@ NIGHT_FADE = (0.55, 1.0)    # t over which the night-only parts of the sky come 
 STAR_FADE = (0.35, 0.8)     # t over which the stars come out
 MOON_SHOW = (0.4, 0.75)     # t over which the moon's disc appears
 MOONLIGHT_FADE = (0.45, 0.9) # t over which the moonlight (and fill) comes up to the ending's
-EXPOSURE_KEYS = [(0.0, 0.15), (0.25, 0.1), (0.45, 0.55), (0.56, 1.0), (0.7, 0.8), (0.9, 0.0), (1.0, 0.0)]   # stops (0 at t = 1: the ending's)
+EXPOSURE_KEYS = [(0.0, 0.15), (0.25, 0.1), (0.45, 0.8), (0.56, 1.0), (0.7, 0.8), (0.9, 0.0), (1.0, 0.0)]   # stops (0 at t = 1: the ending's)
 AIR_KEYS = [(0.0, 150.0, 5000.0, 0.9), (0.3, 150.0, 4000.0, 0.9), (0.5, 60.0, 1400.0, 1.05), (0.75, 80.0, 800.0, 1.1), (1.0, 300.0, 1100.0, 1.15)]
 #   (t, m before any air, reach m (63% at start + this), brightness of the air as a multiple of the sky's) -- now only
 #   from HAZE_NIGHT_T on (the night's air, the ending's); before that the HAZE below
 HAZE_KEYS = [(0.0, 60.0, 320.0, 0.8, (0.66, 0.70, 0.88), (1.0, 0.92, 0.80), 0.55, 45.0),
-             (0.3, 50.0, 220.0, 0.85, (0.62, 0.72, 0.95), (1.0, 0.90, 0.76), 0.55, 45.0),
-             (0.55, 90.0, 300.0, 0.75, (0.48, 0.50, 0.80), (0.95, 0.72, 0.66), 0.55, 40.0),
+             (0.3, 95.0, 480.0, 0.85, (0.66, 0.78, 0.98), (1.0, 0.93, 0.80), 0.55, 45.0),
+             (0.55, 90.0, 480.0, 0.75, (0.48, 0.50, 0.80), (0.95, 0.72, 0.66), 0.55, 40.0),
              (0.8, 60.0, 360.0, 0.65, (0.30, 0.34, 0.66), (0.62, 0.56, 0.78), 0.5, 40.0)]
 #   (t, m from the camera before any haze, reach m (63 % of the amount at start + this; less = hazier sooner),
 #    amount 0..1 (the most it takes), its colour looking away from the sun (cool), its colour looking towards the sun
@@ -521,7 +525,7 @@ SHOTS = {
                  "lulu": (62.0, 0.0), "boat": (62.0, 0.0, 15.0, "water"), "in_boat": True},
     "pool": {"cam": (-12.0, -0.5, 3.1), "look": (260.0, 2.0, 8.0), "lens": 26.0,
              "lulu": (-1.0, 0.4), "boat": (-1.0, 0.4, 0.0, "water"), "in_boat": True, "fstop": 4.0},
-    "shallows": {"cam": (184.0, 3.0, 5.0), "look": (340.0, -6.0, 12.0), "lens": 26.0,
+    "shallows": {"cam": (184.0, 3.0, 2.6), "look": (340.0, -6.0, 16.0), "lens": 26.0,
                  "lulu": (214.0, 2.5), "boat": (213.0, -1.2, 30.0, "beach"), "in_boat": False},
     "dry": {"cam": (328.0, -2.0, 2.4), "look": (520.0, 2.0, 12.0), "lens": 26.0, "lulu": (352.0, 3.0)},
     "sink": {"cam": (425.0, 3.0, 3.0), "look": (600.0, 0.0, 18.0), "lens": 22.0, "lulu": (444.0, -3.0)},
@@ -531,7 +535,19 @@ ASPECT = 1376 / 768         # the targets' width / height
 
 # ---- render
 SAMPLES = 128
+# painting filter in the compositor (2026-11-24 scenery pass 3): an anisotropic Kuwahara over the whole frame, so near
+#   grass and stones turn into brush patches; only for shots with t < PAINT_T (sink and mouth stay as they were)
+PAINT_FILTER = 1.0          # 0..1, mix of the filtered frame (0 = off)
+PAINT_SIZE = 4            # px at 960 wide (scaled with --res): the stroke size (more = bigger patches, softer forms)
+PAINT_SHARP = 0.5           # 0..1, the Kuwahara's sharpness (more = crisper patch edges)
+PAINT_ECCENTRICITY = 1.0    # 0..2, how elongated the strokes are along the image's edges
+PAINT_T = 0.8               # only below this t
 # ================================================================
+# the scenery's LOOK (far massifs, clouds, plants, stones, open water: Tools/blender/gorge/scenery_kit.py, its SC_*
+#   numbers), copied in here so --set can tune them too
+sys.path.insert(0, HERE)
+import scenery_kit  # noqa: E402  (next to this file)
+globals().update(scenery_kit.look())
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", required=True, help="a folder: pictures <out>/<prefix><shot>.png (absolute)")
@@ -1512,6 +1528,8 @@ def build_wall(wall, name):
     vi = (R // 2) * M + M_FACE // 2
     if np.dot(pn[fi], Nn[vi]) < 0:
         me.flip_normals()
+    if WALL_SHARP_ANGLE > 0:                                   # creases between planes stay knife edges in the shading
+        me.set_sharp_from_angle(angle=math.radians(WALL_SHARP_ANGLE))
     set_attr(me, "s", sv)
     set_attr(me, "hf", P[:, 2] - BASE(sv))
     set_attr(me, "edge", edge)
@@ -1954,6 +1972,7 @@ def floor_material(tm):
     col = n.mixc(patch, base, n.scale(base, SAND_DARK))
     mb = n.ramp(n.noise(pos, 0.12, 3.0), FLOOR_MOSS_CUT, FLOOR_MOSS_CUT + 0.15)
     col = n.mixc(n.math("MULTIPLY", n.attr("mossy"), mb), col, S(FLOOR_MOSS_COLOUR))
+    col = scenery_kit.floor_grass(n, geo, col, tm)          # (s 150-365: painted grass, drying out; SC_GRASS_*)
     col = n.scale(col, n.math("SUBTRACT", 1.0, n.math("MULTIPLY", n.attr("wet"), WET_DARK)))
     bs = principled(n, col, GROUND_SHEEN * tm["nf"])
     nf = tm["nf"]
@@ -2153,7 +2172,8 @@ def rock_material(tm):
     rag = n.math("MULTIPLY", n.math("SUBTRACT", n.noise(pos, 1.0 / MOSS_RAG_SIZE, 3.0), 0.5), 2.0 * MOSS_RAG)
     cover = n.math("ADD", cover, n.math("MULTIPLY", rag, n.math("MINIMUM", n.math("MULTIPLY", where, 4.0), 1.0)))
     moss = n.ramp(cover, MOSS_COVER - MOSS_EDGE_SOFT, MOSS_COVER + MOSS_EDGE_SOFT)
-    col = n.mixc(moss, col, S(MOSS_COLOUR))
+    mtone = n.ramp(n.noise(pos, 1.0 / MOSS_TONE_SIZE, 2.0, stretch=(1.0, 1.0, 0.5)), 0.47, 0.53)
+    col = n.mixc(moss, col, n.mixc(mtone, S(MOSS_COLOUR), S(MOSS_DARK)))
     # sand settled on ledges and tops towards the desert
     sand = n.math("MULTIPLY", n.ramp(nz, SAND_NZ[0], SAND_NZ[1]), n.ramp(sa, SAND_LEDGE_S[0], SAND_LEDGE_S[1]))
     col = n.mixc(sand, col, n.cattr("sandc"))
@@ -2202,7 +2222,8 @@ def water_shader(n, tm):
     n.t.links.new(body.outputs[0], mix.inputs[1])
     n.t.links.new(gl.outputs[0], mix.inputs[2])
     a, b, c = tm["air"]
-    return haze(n, geo, lp, mix.outputs[0], tm)
+    surf = scenery_kit.open_water(n, geo, lp, tm, mix.outputs[0], CUR_SHOT[0])   # (s > 150 by day: the mirror)
+    return haze(n, geo, lp, surf, tm)
 
 
 def mist_material(ob, tm):
@@ -2472,8 +2493,20 @@ def apply_time(t):
         ob.data.materials.clear()
         ob.data.materials.append(mist_material(ob, tm))
     lotus_kit.apply_materials(tm)
+    scenery_kit.apply_materials(tm)
     sc = bpy.context.scene
     sc.view_settings.exposure = tm["exposure"]
+    cg = sc.compositing_node_group
+    if cg is not None and cg.nodes.get("paint") is not None:
+        on = PAINT_FILTER > 0 and tm["t"] < PAINT_T
+        cg.nodes["paint_mix"].inputs[0].default_value = PAINT_FILTER if on else 0.0
+        kw = cg.nodes["paint"]
+        kw.mute = not on
+        sz = max(1, int(round(PAINT_SIZE * args.res / 960.0)))
+        if "Size" in kw.inputs:
+            kw.inputs["Size"].default_value = sz
+        elif hasattr(kw, "size"):
+            kw.size = sz
     gl = sc.compositing_node_group.nodes.get("glow") if sc.compositing_node_group else None
     if gl is not None:
         try:
@@ -2558,6 +2591,7 @@ def set_shot(name):
     else:
         show(lulu, False)
         cam.data.dof.use_dof = False
+    scenery_kit.set_shot(name, cam)
     print(f"[gorge] shot {name}: cam s {cs} at ({cx:.1f}, {cy:.1f}, {cz:.1f}) looking at s {ls} z {lz:.1f}, t {shot_t(name)}")
 
 
@@ -2611,6 +2645,31 @@ def render_settings():
     rl = g.nodes.new("CompositorNodeRLayers")
     rl.scene = sc
     last = rl.outputs["Image"]
+    # the painting filter (PAINT_*): Kuwahara, anisotropic, mixed over the frame; per shot in apply_time()
+    kw = g.nodes.new("CompositorNodeKuwahara")
+    kw.name = "paint"
+    g.links.new(last, kw.inputs["Image"])
+    for nm, val in (("Type", "Anisotropic"), ("Variation", "Anisotropic"), ("High Precision", True),
+                    ("Sharpness", PAINT_SHARP), ("Eccentricity", PAINT_ECCENTRICITY), ("Uniformity", 4)):
+        if nm in kw.inputs:
+            try:
+                kw.inputs[nm].default_value = val
+            except Exception as e:
+                print(f"[gorge] kuwahara: {nm} not set ({e})")
+    for nm, val in (("variation", "ANISOTROPIC"), ("use_high_precision", True)):
+        if hasattr(kw, nm):
+            try:
+                setattr(kw, nm, val)
+            except Exception as e:
+                print(f"[gorge] kuwahara: {nm} not set ({e})")
+    print("[gorge] kuwahara inputs: " + ", ".join(i.name for i in kw.inputs))
+    pm = g.nodes.new("ShaderNodeMix")
+    pm.name = "paint_mix"
+    pm.data_type = "RGBA"
+    pm.inputs[0].default_value = 0.0
+    g.links.new(last, pm.inputs[6])
+    g.links.new(kw.outputs["Image"], pm.inputs[7])
+    last = pm.outputs[2]
     gl = g.nodes.new("CompositorNodeGlare")
     gl.name = "glow"
     for nm, val in (("Type", "Fog Glow"), ("Quality", "High"), ("Threshold", 0.4), ("Smoothness", 0.5),
@@ -2699,6 +2758,8 @@ lotus_kit.setup(globals())
 lotus_kit.build_all()
 lotus_kit.build_props()
 print("[gorge] lotus assets: " + ", ".join(sorted(set(lotus_kit.REPORT))))
+scenery_kit.setup(globals())
+scenery_kit.build_all()
 _c = bpy.data.cameras.new("cam")
 _c.sensor_width = 36.0
 _c.sensor_fit = "HORIZONTAL"
