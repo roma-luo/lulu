@@ -77,7 +77,7 @@ S_END = 1150.0              # m, how far the floor's fine part runs past the mou
 
 # ---- profiles along s: (s, value) keys, linear between keys then smoothed over PROFILE_BLUR m
 PROFILE_BLUR = 14.0
-BASE_KEYS = [(-330, -1.4), (-40, -1.4), (5, -4.0), (135, -3.6), (170, -0.3), (200, 0.35), (290, 0.5),
+BASE_KEYS = [(-330, -0.6), (-40, -0.6), (35, -0.8), (80, -3.2), (135, -3.6), (170, -0.3), (200, 0.35), (290, 0.5),
              (330, 1.0), (430, 4.0), (480, 8.0), (540, 13.0), (590, 16.0), (640, 13.0), (700, 8.0),
              (2000, 5.0)]
 #   floor height on the line (m; the pool's water is at WATER_Z): deep pool, rising to a few cm under water in the
@@ -87,7 +87,7 @@ HW_KEYS = [(-330, 19.0), (-60, 19.0), (15, 62.0), (140, 60.0), (210, 50.0), (300
 #   valley half width at the wall foot (m): narrow stream outlet, wide pool, narrower DRY, a funnel in SINK, pinch at MOUTH
 DISH_KEYS = [(-330, 3.0), (0, 4.0), (150, 3.6), (230, 1.2), (330, 1.0), (600, 1.0), (2000, 0.0)]
 #   m the floor rises from the line to the wall foot (a shallow bowl): at the pool it brings the shore to the walls
-TOP_KEYS = [(-330, 98.0), (0, 120.0), (150, 118.0), (300, 124.0), (430, 120.0), (470, 92.0), (520, 66.0),
+TOP_KEYS = [(-330, 12.0), (-70, 14.0), (-20, 40.0), (40, 116.0), (150, 118.0), (300, 124.0), (430, 120.0), (470, 92.0), (520, 66.0),
             (560, 58.0), (590, 70.0), (630, 72.0), (720, 56.0), (1100, 46.0)]
 #   absolute height of the wall tops (m). Past S_MOUTH: measured round the shoulder and along the escarpment
 RAMP_H_KEYS = [(-330, 1.8), (-40, 1.8), (10, 0.0), (150, 0.4), (210, 2.6), (300, 5.0), (430, 9.0), (480, 22.0),
@@ -239,40 +239,55 @@ SAND_LEDGE_S = (280.0, 480.0)   # along s: none before the first, full from the 
 ROCK_SHEEN = 0.0            # grazing sheen on rock (0 = fully matte)
 
 # ---- lotus, boat, Lulu (placeholders)
-# ---- THE LOTUS (2026-11-23, Roma: the lotus must be the stream's own world; lotus_kit.py builds it from the real assets)
-#      Standing clusters: (s, u, spread along s m, spread across m, leaves, navel height range m, leaf radius range m,
-#      flowers, buds). Leaves are clumped round each centre (gaussian), sizes spread by LOTUS_SIZE_POW (most small, a few
-#      giant), faces turned to the open water. Dense round the outlet and the near banks, fewer and smaller further out.
-LOTUS_CLUSTERS = [
-    (-70.0, 9.0, 40.0, 8.0, 60, (2.0, 8.0), (1.4, 4.2), 6, 4),       # the outlet's mouth, left bank
-    (-70.0, -9.0, 40.0, 8.0, 60, (2.0, 8.0), (1.4, 4.2), 5, 4),      # ... right bank
-    (-25.0, 20.0, 30.0, 14.0, 70, (2.5, 9.0), (1.5, 4.5), 6, 4),     # where the outlet opens into the pool, left
-    (-25.0, -20.0, 30.0, 14.0, 70, (2.5, 9.0), (1.5, 4.5), 6, 4),    # ... right
-    (5.0, 32.0, 26.0, 14.0, 60, (2.0, 8.5), (1.4, 4.2), 4, 3),       # beside the camera, left bank
-    (5.0, -32.0, 26.0, 14.0, 60, (2.0, 8.5), (1.4, 4.2), 4, 3),      # ... right bank
-    (38.0, 28.0, 30.0, 14.0, 60, (2.5, 8.5), (1.4, 4.4), 5, 4),      # the near left bank ahead (in the left cliff's shade)
-    (38.0, -28.0, 30.0, 14.0, 64, (2.5, 9.0), (1.4, 4.4), 6, 4),     # the near right bank ahead
-    (30.0, 17.0, 14.0, 7.0, 60, (0.8, 6.5), (1.4, 4.5), 4, 3),       # the lane's sides in front of the camera (in frame),
-    (30.0, -17.0, 14.0, 7.0, 64, (0.8, 7.0), (1.4, 4.5), 5, 3),      #   low to tall, overlapping; the lane |u| < ~9 open
-    (56.0, 21.0, 20.0, 8.0, 34, (0.8, 6.0), (1.0, 3.4), 3, 2),
-    (56.0, -21.0, 20.0, 8.0, 36, (0.8, 6.0), (1.0, 3.4), 3, 2),
-    (72.0, -40.0, 30.0, 12.0, 26, (2.0, 6.5), (1.0, 3.2), 3, 2),     # further along the right bank, thinner, smaller
-    (75.0, 40.0, 28.0, 12.0, 22, (2.0, 6.0), (1.0, 3.0), 2, 2),      # ... left bank
-    (108.0, -46.0, 20.0, 8.0, 9, (1.5, 4.0), (0.8, 2.2), 1, 1),      # the last few
-    (112.0, 46.0, 18.0, 8.0, 6, (1.2, 3.5), (0.7, 2.0), 1, 0),
-]
+# ---- THE LOTUS (2026-11-23; Docs/art/STREAM_LOOK_GUIDE.md): the stream's own assets, its layer recipe and its Cycles
+#      materials (lotus_kit.py imports Tools/blender/river/cycles_kit.py; the leaf colours, the light through the leaves,
+#      the flowers', the air's and the water's numbers are READ from scene_underwater.py STREAM and scene_layers.py LOOK,
+#      not set here). The stream goes on along a LANE (the boat's water) out of the outlet into the pool; on both banks of
+#      it, step after step along s, the layers stand as in scene_layers.py (lines 3242-3320).
+LOTUS_S = (-70.0, 110.0)  # s over which the lane's banks are planted
+LOTUS_FADE = (25.0, 95.0)   # s over which the planting thins out to nothing (the open pool beyond)
+LOTUS_STEP = 0.75           # x scene_layers.py's step along the bank, R(0.45, 0.8) m (up = sparser)
+LOTUS_LANE = [(-200.0, 3.0), (-10.0, 3.2), (12.0, 4.5), (28.0, 9.0), (50.0, 18.0), (90.0, 32.0)]
+#   (s, half width m of the lane's open water): the stream's channel widening into the pool
+# per layer: (tries per step per bank (scene_layers' probability; 2 = two tries), (from, to) m out from the lane's edge,
+#   navel height range m, radius range m, tilt rad (x R(0.5, 1.2))) -- scene_layers.py lines 3269-3283
+LOTUS_LAYERS = {"NEAR": (0.24, (-0.8, 1.0), (1.3, 2.9), (1.0, 2.0), 0.5),
+                "LOW": (0.65, (-0.6, 3.0), (0.5, 1.7), (0.7, 1.5), 0.45),
+                "MID": (0.7, (1.0, 6.0), (2.0, 4.4), (1.4, 2.6), 0.75),
+                "TALL": (0.6, (3.5, 10.0), (4.6, 8.2), (2.2, 3.8), 0.95),
+                "FAR": (2.0, (9.0, 22.0), (3.0, 15.0), (3.0, 5.5), 1.25)}
+LOTUS_ROOF = (0.3,(4.4, 7.0), (2.4, 3.6), (0.1, 0.4))   # roof leaves over the lane: (chance per step, navel height m,
+                            #   radius m, tilt rad) -- scene_layers.py line 3310 has 0.13 (plus its LIGHT_ROOF extra roof
+                            #   leaves); here more, so the camera's end of the lane is closed overhead
+LOTUS_FLOWERS = (0.2, (1.3, 4.2), (1.0, 1.9))   # (chance per step per bank, height m, head size m) -- line 3288 (the
+                            #   generated head is 1 unit across; the stream draws it as wide as the hand-built flower x 1.15)
+LOTUS_REEDS = (0.05, (2, 4), (0.8, 1.6))          # cattails: (chance, (count lo, hi), height scale) -- line 3260
+LOTUS_SEP = 0.55            # no leaf cuts another: navels at least this x (r1 + r2) apart across ...
+LOTUS_SEP_DZ = 0.6          # ... when within this many m in height (leaves in different layers overlap freely)
+LOTUS_OPEN = (12.0, 9.0)    # deg (half across, half up/down): the pool camera's opening in the canopy, round its view axis,
+                            #   kept free of leaves, flowers and reeds: the open water, the cliffs and the bright gap show
+LOTUS_OPEN_EDGE = 0.3      # share of a leaf's radius that counts when keeping it out of the opening (0 = leaves may hang
+                            #   into it up to their navels; 1 = not even their rims)
+LOTUS_WATER_S = (55.0, 110.0)   # s over which the water goes from the stream's (cycles_kit.water_surface) to the gorge's
+LOTUS_AIR_SHOT = {"overview": 0.25}   # the stream's air (STREAM AIR 0.45 from 7 m) x this for a shot (1 if not named)
+LOTUS_FISH = [(54.0, 3.0, 25.0, 20), (44.0, -6.5, 160.0, 16), (34.0, 2.5, 80.0, 18), (-30.0, 0.0, 0.0, 22),
+              (-90.0, 1.0, 180.0, 18)]
+#   fish schools (scene_underwater.py FISH3D): (s, u, heading deg from along the line, fish)
+LOTUS_RINGS = (1.0, 2.2)    # rings on the water round the boat (cycles_kit.set_rings): (amount, radius m)
+FIREFLIES = 30              # warm points among the leaves
+FIREFLY_S = (-40.0, 45.0)   # ... along this s
+FIREFLY_CLEAR = 9.0         # m: none nearer the pool camera than this (a near one is a blown-out blob)
 LOTUS_FRAME = [(34.0, 8.5, 4.2, 3.6, 25.0), (36.0, -9.0, 4.8, 4.0, 20.0), (32.0, 11.0, 2.6, 2.6, 30.0),
                (38.0, -12.0, 2.8, 2.8, 30.0), (31.0, 3.5, 6.2, 3.8, 12.0), (33.0, -4.5, 6.6, 3.4, 15.0),
                (33.0, 8.0, 1.6, 2.4, 28.0), (34.0, -8.0, 2.0, 2.6, 25.0),
                (26.5, 5.0, 3.6, 2.8, 20.0), (26.5, -6.5, 4.0, 3.0, 18.0), (28.0, 9.0, 2.2, 2.4, 30.0)]
 #   framing leaves for the pool shot, by hand: (s, u, navel height m, radius m, tilt deg): 11..18 m ahead of the camera,
 #   high, at both sides and over the top, so the cliffs, the gap and the boat stay open in the middle
-LOTUS_FRAME_FLOWERS = [(37.0, -7.0, 2.8, 1.4, False), (35.0, 7.5, 2.2, 1.0, True), (41.0, 10.0, 3.6, 1.6, False)]
-#   (s, u, height m, size m, bud)
-LOTUS_PADS = [(-140.0, 20.0, 260, 0.75, 0.5, 1.6, 1.0),           # (s from, s to, count, share of the half width,
+LOTUS_PADS = [(-140.0, 20.0, 70, 0.75, 0.5, 1.6, 1.0),           # (s from, s to, count, share of the half width,
               (20.0, 130.0, 160, 0.85, 0.5, 1.8, 2.2)]             #   radius lo, hi m, thinning: >1 = fewer towards s to)
-LOTUS_PAD_STEM_S = 60.0     # pads before this s show their stems going down into the clear water
-LOTUS_PAD_STEM_DEPTH = 2.0  # m, how far those stems go down (or to the floor)
+LOTUS_BANK_PADS = 0.22      # chance per step per bank of a pad on the water by the lane's edge (scene_layers has 0.85;
+                            #   fewer here so the pale water shows in big pieces)
+LOTUS_PAD_STEM_DEPTH = 2.0 # m, how far those stems go down (or to the floor)
 LOTUS_SEED = 7
 LOTUS_SUN = 0.0            # strength of a sun that lights ONLY the lotus (leaves, stems, pads, flowers) and whose
                             #   shadows only the lotus casts (Cycles light + shadow linking): so leaves in the cliffs'
@@ -280,55 +295,8 @@ LOTUS_SUN = 0.0            # strength of a sun that lights ONLY the lotus (leave
                             #   SUN_KEYS t=0 (-110, 38) the left cliff shades the whole pool, so without it nothing glows
 LOTUS_SUN_DIR = (-150.0, 60.0)   # (azimuth, elevation) deg of that sun (0 = +y, + = right)
 LOTUS_SUN_COLOUR = (1.0, 0.88, 0.62)
-LOTUS_SIZE_POW = 2.2        # >1 = most leaves small, a few giant (big differences in size)
-LOTUS_TILT = (10.0, 38.0)   # deg, a standing leaf's tilt towards the open water
-LOTUS_LEAN = 0.06           # the stem's lean (share of its height)
 LOTUS_STEM_BOW = 0.08       # the stem's bow (share of its height)
 LOTUS_STEM_W = 0.05         # m, stem radius (x 0.6 + 0.25 x the leaf's radius)
-LOTUS_STEM_COLOUR = (0.45, 0.60, 0.26)
-LOTUS_MAX_BANK = 0.4        # m: no lotus where the ground stands higher than this above the water
-LOTUS_TALL_AT = 5.0         # m: leaves with the navel above this use the TALL tones (yellow-green)
-LOTUS_LOW_AT = 2.8          # m: below this LOW tones (deep teal)
-LOTUS_FLOWER_H = (1.4, 4.5) # m, flower height above the water
-LOTUS_FLOWER_SIZE = (0.8, 1.7)   # m across
-# the leaf's colours (as on screen): (deep low, deep high, light low, light high) per layer, from scene_layers.py LEAF_TONES
-LOTUS_TONES = {"NEAR": [(0.03, 0.22, 0.16), (0.06, 0.30, 0.22), (0.11, 0.38, 0.28), (0.16, 0.46, 0.32)],
-               "LOW": [(0.10, 0.48, 0.42), (0.12, 0.52, 0.44), (0.22, 0.70, 0.52), (0.27, 0.77, 0.56)],
-               "MID": [(0.14, 0.58, 0.48), (0.18, 0.62, 0.46), (0.36, 0.80, 0.46), (0.46, 0.85, 0.44)],
-               "TALL": [(0.22, 0.66, 0.44), (0.28, 0.70, 0.42), (0.48, 0.84, 0.44), (0.58, 0.88, 0.44)],
-               "PAD": [(0.40, 0.60, 0.30), (0.48, 0.66, 0.32), (0.66, 0.80, 0.40), (0.80, 0.90, 0.48)]}
-LEAF_DARK_AT = 0.2          # navel -> rim: where the deep colour gives way, and where the light colour has taken over
-LEAF_LIGHT_AT = 0.95
-LEAF_WASH = 0.45            # how much a lumpy wash moves that line (0 = clean rings)
-LEAF_WASH_SCALE = 1.4       # its size (per leaf radius)
-LEAF_SHIFT = 0.5          # per-leaf shift (some leaves mostly deep, some mostly light)
-LEAF_VEINS = 18             # veins round a leaf (cycles_kit's)
-LEAF_VEIN_WIDTH = 0.07
-LEAF_VEIN_PALE = 0.55       # how pale the veins are on the face
-LEAF_VEIN_DARK = 0.55       # how dark they are in the light through (cycles_kit's)
-LEAF_NAVEL_DARK = 0.5       # the dark dot at the navel
-LEAF_TRANS = 0.6            # share of the light through a leaf (cycles_kit 0.72)
-LEAF_TRANS_TINT = (0.70, 0.90, 0.24) # (cycles_kit's) saturated warm yellow-green
-LEAF_TRANS_MIX = 0.55
-LEAF_TRANS_GAIN = 1.7
-LEAF_SHADOW_PASS = 0.15
-LEAF_SHADOW_TINT = (0.70, 0.95, 0.35)
-STEM_TRANS = 0.45
-PAD_TRANS = 0.15            # pads let little light through (they lie on the water)
-PAD_PATCH = 0.6             # soft darker and yellower patches on the pads
-PAD_PATCH_SCALE = 1.2
-PAD_YELLOW = (0.82, 0.86, 0.40)
-FLOWER_INNER = (1.0, 0.93, 0.82)    # a petal's colour at its root (scene_layers.py FLOWER_INNER, as on screen)
-FLOWER_OUTER = (0.98, 0.60, 0.48)   # ... at its tip: coral (by the asset's "Tip" layer, as scene_layers.py)
-FLOWER_GAIN = 1.5          # x this
-FLOWER_TRANS = 0.8          # (cycles_kit's)
-FLOWER_TRANS_TINT = (1.0, 0.55, 0.45)
-FLOWER_TRANS_MIX = 0.5
-FLOWER_TRANS_GAIN = 1.8
-FLOWER_SHADOW_PASS = 0.55
-FLOWER_SHADOW_TINT = (1.0, 0.55, 0.55)
-FIREFLY_CLUSTERS = 6        # the first N clusters get fireflies
-FIREFLY_PER = 4
 FIREFLY_H = (0.6, 3.5)      # m above the water
 FIREFLY_R = 0.05            # m
 FIREFLY_COLOUR = (1.0, 0.62, 0.22)
@@ -362,7 +330,7 @@ T_SHALLOWS = 0.25
 T_DRY = 0.45
 T_SINK = 0.5
 T_MOUTH = 1.0
-SUN_KEYS = [(0.0, -150.0, 48.0, 5.0, (1.0, 0.84, 0.58)),
+SUN_KEYS = [(0.0, -128.0, 46.0, 4.5, (1.0, 0.93, 0.76)),
             (0.25, -150.0, 26.0, 4.4, (1.0, 0.78, 0.52)),
             (0.4, -140.0, 10.0, 3.0, (1.0, 0.66, 0.42)),
             (0.42, 60.0, 9.0, 6.0, (1.0, 0.58, 0.36)),
@@ -377,8 +345,8 @@ SKY_TOP_KEYS = [(0.0, (0.40, 0.58, 0.84)), (0.25, (0.33, 0.47, 0.80)), (0.5, (0.
 SKY_HORIZON_KEYS = [(0.0, (0.97, 0.91, 0.76)), (0.25, (0.96, 0.84, 0.68)), (0.5, (0.62, 0.64, 0.85)),
                     (0.75, (0.30, 0.34, 0.62)), (1.0, None)]
 SKY_GRAD = 0.7              # sin elevation where the sky has reached its top colour (the ending's 0.7)
-SKY_LIGHT_KEYS = [(0.0, 0.8), (0.25, 0.9), (0.5, 1.8), (0.7, 2.8), (1.0, None)]   # the sky's strength as light
-SKY_LIGHT_COLOUR_KEYS = [(0.0, (0.42, 0.48, 1.0)), (0.3, (0.46, 0.50, 1.0)), (0.5, (0.80, 0.76, 1.0)), (0.7, (0.66, 0.68, 1.0)), (1.0, None)]
+SKY_LIGHT_KEYS = [(0.0, 1.6), (0.25, 0.9), (0.5, 1.8), (0.7, 2.8), (1.0, None)]   # the sky's strength as light
+SKY_LIGHT_COLOUR_KEYS = [(0.0, (0.46, 0.80, 1.0)), (0.3, (0.46, 0.50, 1.0)), (0.5, (0.80, 0.76, 1.0)), (0.7, (0.66, 0.68, 1.0)), (1.0, None)]
 SUN_GLOW_KEYS = [(0.0, (0.35, 0.25, 0.12)), (0.25, (0.45, 0.28, 0.12)), (0.5, (0.55, 0.22, 0.10)),
                  (0.7, (0.0, 0.0, 0.0)), (1.0, (0.0, 0.0, 0.0))]   # warm glow low in the sky at the sun's azimuth
 SUN_GLOW_SHARP = 6.0        # how narrow sideways
@@ -388,7 +356,7 @@ NIGHT_FADE = (0.55, 1.0)    # t over which the night-only parts of the sky come 
 STAR_FADE = (0.35, 0.8)     # t over which the stars come out
 MOON_SHOW = (0.4, 0.75)     # t over which the moon's disc appears
 MOONLIGHT_FADE = (0.5, 1.0) # t over which the moonlight (and fill) comes up to the ending's
-EXPOSURE_KEYS = [(0.0, 0.4), (0.25, 0.4), (0.45, 1.0), (0.56, 1.3), (0.7, 0.8), (0.9, 0.0), (1.0, 0.0)]   # stops (0 at t = 1: the ending's)
+EXPOSURE_KEYS = [(0.0, 0.15), (0.25, 0.4), (0.45, 1.0), (0.56, 1.3), (0.7, 0.8), (0.9, 0.0), (1.0, 0.0)]   # stops (0 at t = 1: the ending's)
 AIR_KEYS = [(0.0, 150.0, 5000.0, 0.9), (0.3, 150.0, 4000.0, 0.9), (0.5, 60.0, 1400.0, 1.05), (0.75, 80.0, 800.0, 1.1), (1.0, 300.0, 1100.0, 1.15)]
 #   (t, m before any air, reach m (63% at start + this), brightness of the air as a multiple of the sky's)
 MOON_AZ = 8.0               # deg, the moon over the gate (overrides the ending's, whose frame looked elsewhere)
@@ -399,8 +367,8 @@ MOON_EL = 16.6              # deg (the ending's)
 SHOTS = {
     "overview": {"cam": (-95.0, -20.0, 100.0), "look": (250.0, 0.0, 0.0), "abs": True, "lens": 22.0,
                  "lulu": (62.0, 0.0), "boat": (62.0, 0.0, 15.0, "water"), "in_boat": True},
-    "pool": {"cam": (20.0, -3.0, 2.8), "look": (260.0, 2.0, 26.0), "lens": 26.0,
-             "lulu": (48.0, -2.0), "boat": (48.0, -2.0, 0.0, "water"), "in_boat": True, "fstop": 4.0},
+    "pool": {"cam": (-12.0, -0.5, 3.1), "look": (260.0, 2.0, 8.0), "lens": 26.0,
+             "lulu": (-1.0, 0.4), "boat": (-1.0, 0.4, 0.0, "water"), "in_boat": True, "fstop": 4.0},
     "shallows": {"cam": (184.0, 3.0, 5.0), "look": (340.0, -6.0, 12.0), "lens": 26.0,
                  "lulu": (214.0, 2.5), "boat": (213.0, -1.2, 30.0, "beach"), "in_boat": False},
     "dry": {"cam": (328.0, -2.0, 2.4), "look": (520.0, 2.0, 12.0), "lens": 26.0, "lulu": (352.0, 3.0)},
@@ -1248,6 +1216,7 @@ def build_water():
     V = np.stack([X, Y, np.full_like(X, WATER_Z)], 1)
     me = grid_mesh("water", V, len(ys), len(xs))
     set_attr(me, "depth", WATER_Z - z)
+    set_attr(me, "s", s)
     ob = link(bpy.data.objects.new("water", me))
     # the thread: a ribbon along it, its surface CH_BELOW under the floor beside it
     t0, t1, t2, t3 = THREAD_S
@@ -1269,6 +1238,7 @@ def build_water():
     TZ = np.repeat(level, len(across))
     me2 = grid_mesh("thread", np.stack([TX, TY, TZ], 1), len(st), len(across))
     set_attr(me2, "depth", TZ - zt)
+    set_attr(me2, "s", np.repeat(st, len(across)))
     ob2 = link(bpy.data.objects.new("thread", me2))
     print(f"[gorge] water built in {time.time() - t:.1f} s")
     return [ob, ob2]
@@ -1599,7 +1569,8 @@ def floor_material(tm):
     if em is not None:
         n.link(em, bs.inputs["Emission Color"])
         bs.inputs["Emission Strength"].default_value = 1.0
-    surf = air(n, geo, lp, bs.outputs[0], *tm["air"])
+    surf = lotus_kit.floor_under(n.t, bs.outputs[0], geo)    # (the stream's water colour on the bed, in the lotus zone)
+    surf = air(n, geo, lp, surf, *tm["air"])
     n.t.links.new(surf, out.inputs["Surface"])
     return m
 
@@ -1632,8 +1603,12 @@ def rock_material(tm):
 
 
 def water_material(tm):
-    m, n = new_material("water")
-    out = n.new("ShaderNodeOutputMaterial")
+    """The stream's water (cycles_kit.water_surface) in the lotus zone, blending by s to the gorge's open water."""
+    return lotus_kit.water_in_zone(lambda n: water_shader(n, tm))
+
+
+def water_shader(n, tm):
+    """The gorge's own open water, built into tree n; returns its shader socket."""
     geo = n.new("ShaderNodeNewGeometry")
     lp = n.new("ShaderNodeLightPath")
     nf = tm["nf"]
@@ -1660,9 +1635,7 @@ def water_material(tm):
     n.t.links.new(body.outputs[0], mix.inputs[1])
     n.t.links.new(gl.outputs[0], mix.inputs[2])
     a, b, c = tm["air"]
-    surf = air(n, geo, lp, mix.outputs[0], a, b, c)
-    n.t.links.new(surf, out.inputs["Surface"])
-    return m
+    return air(n, geo, lp, mix.outputs[0], a, b, c)
 
 
 def mist_material(ob, tm):
@@ -1890,8 +1863,13 @@ def lights(tm):
                 fo.visible_glossy = False
 
 
+CUR_SHOT = [""]
+
+
 def apply_time(t):
     tm = time_of_day(t)
+    # the stream's kit for this camera: its sun's direction, and its air (STREAM's AIR x LOTUS_AIR_SHOT for this shot)
+    lotus_kit.kit_for_shot(tm["sun"][0], tm["sun"][1], LOTUS_AIR_SHOT.get(CUR_SHOT[0], 1.0))
     world(tm)
     lights(tm)
     rm = rock_material(tm)
@@ -1961,6 +1939,8 @@ def set_shot(name):
         boat.location = (bx, by, WATER_Z if where == "water" else bz - BOAT_SINK - 0.05)
         boat.rotation_euler = (0.0, 0.0, math.atan2(-tx, ty) + math.pi + math.radians(byaw))
         show(boat, True)
+        if where == "water":
+            lotus_kit.set_rings(bx, by)                      # (the stream's rings on the water round the boat)
     else:
         show(boat, False)
     show(dog, False)
@@ -2155,6 +2135,7 @@ if args.map:
     write_map(os.path.join(out_dir, f"{args.prefix}map.png"))
 
 if args.blend:
+    CUR_SHOT[0] = shots[0]
     apply_time(shot_t(shots[0]))
     set_shot(shots[0])
     os.makedirs(os.path.dirname(os.path.abspath(args.blend)), exist_ok=True)
@@ -2162,6 +2143,7 @@ if args.blend:
     print(f"[gorge] saved {args.blend}")
 
 for nm in shots:
+    CUR_SHOT[0] = nm
     apply_time(shot_t(nm))
     set_shot(nm)
     path = os.path.join(out_dir, f"{args.prefix}{nm}.png")
