@@ -230,7 +230,18 @@ namespace Lulu
         /// <summary>(Eva 2026-11-23, leaf boat v4) The end of the fall: she has come up out of the water onto the leaf
         /// (Fall(), S05). The second half of Board(): on her seat, hands on the oars (Lulu_RowIdle), fading in from
         /// whatever the climb ended on.</summary>
+        bool seatedFromWater;
         IEnumerator SitFromWater()
+        {
+            // (Eva 2026-11-24) the fall seats her itself, in the frame its camera comes out of the water: nothing to do again here
+            if (seatedFromWater) { seatedFromWater = false; yield break; }
+            SeatFromWater();
+            yield return null;
+        }
+
+        /// <summary>(Eva 2026-11-24) At once: on the seat, the oars in her hands, Lulu_RowIdle from its first frame (no fade: the
+        /// camera has just come up out of the water and sees her).</summary>
+        void SeatFromWater()
         {
             var model = Body.Model;
             var pose = Body.BoatPose;
@@ -239,9 +250,8 @@ namespace Lulu
             Lulu.Attach(boat.seat, MoveMode.Boat);
             Body.sitting = true;
             Body.seatHeight = 0.25f;                  // (greybox only; the robot's height is in the animation)
-            if (animated) { pose.Sit(0.3f); boat.AttachGrips(model.animator, Lulu); }
+            if (animated) { pose.Sit(0f); boat.AttachGrips(model.animator, Lulu); }
             boat.grip = animated ? 1f : 0f;
-            yield return null;
         }
 
         Vector3 Ribbon(int i, float t)

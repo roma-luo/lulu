@@ -380,6 +380,35 @@ namespace Lulu
             ("fall.up_yaw", new[] { -8f }, "degrees from the stream's direction, + = turned to the right (the Blender frame: -8)"),
             ("fall.boat_side", new[] { 0f }, "(11.17) m the waiting boat lies to the right of the stream's middle"),
             ("fall.boat_turn", new[] { 0f }, "degrees it is swung from lying along the stream (the Blender frame: 40)"),
+            // (Eva 2026-11-23) the way down from the clouds, and him in the water before he swims
+            ("fall.clouds_back", new[] { 4f }, "m: from the clouds he comes down at most this far back from over the drop point"),
+            ("fall.sink_more", new[] { 0.09f }, "m/s: after the first sink he goes on down, slowly"),
+            ("fall.sink_more_max", new[] { 1.5f }, "m: at most this much further (RiverLife clears the stems off his way down to here)"),
+            ("fall.sink_floor", new[] { 1.3f }, "m: and never nearer the bed than this"),
+            ("fall.up_clear", new[] { 1.8f }, "m: nor nearer the look-up camera's height than this (he stays in its frame)"),
+            ("fall.lie_deg", new[] { 68f }, "degrees he lies back by as he sinks (about the hips)"),
+            ("fall.lie_time", new[] { 9f }, "s to lie back"),
+            ("fall.draw_pin_back", new[] { 2f }, "m before the drop point: the river is drawn round here for the whole fall (no steps)"),
+            ("fall.swim_hint_after", new[] { 0f }, "s after the look-up camera's turn before WASD · Swim shows (the player can swim from then)"),
+            ("fall.swim_cam_in", new[] { 3.5f }, "s the swim camera takes to come in from the look-up camera's place"),
+            ("fall.under_boat_memory", new[] { 0f }, "1 = the memory on the boat's bottom (E02-E04) takes him when he swims under it (the autopilot always)"),
+            ("fall.oranges_fade", new[] { 2f }, "s the fireflies take to fade out when he is near the boat"),
+            ("fall.clear_from", new[] { 3.2f }, "m under the top where the water starts to clear as he comes up"),
+            ("fall.clear_to", new[] { 1.1f }, "m under the top where it is clearest"),
+            ("under.clear_shallow", new[] { 0.22f, 0.55f, 0.56f }, "sRGB: the water's colour near the top when clearest (under.shallow is 0.02 0.19 0.25)"),
+            ("under.clear_visibility", new[] { 14f }, "m seen through when clearest (under.visibility 6)"),
+            ("under.clear_darken", new[] { 0.35f }, "the darkening with depth when clearest (under.depth_darken 0.8)"),
+            ("fall.board_rise", new[] { 1.1f }, "s the camera takes up out of the water to the boat when he boards (he is seated as it breaks the top)"),
+            ("fall.board_cam_back", new[] { 4.5f }, "m behind the seat it ends"),
+            ("fall.board_cam_up", new[] { 1.6f }, "m over the seat it ends"),
+            ("fall.board_prompt_r", new[] { 3.2f }, "m (across the water) from the boat where \"LMB · Board\" shows and a click boards"),
+            ("fall.board_prompt_deep", new[] { 3.0f }, "m: and no deeper under the top than this"),
+            ("fall.swim_rise", new[] { 1.2f }, "s from lying back to the swimming pose when the player first moves"),
+            ("fall.orbit_deg", new[] { 90f }, "degrees the look-up camera goes round him to his left (from the fireflies' coming out)"),
+            ("fall.orbit_time", new[] { 25f }, "s it takes (slowly, eased)"),
+            ("fall.orbit_delay", new[] { 0f }, "s after the fireflies come out before it starts"),
+            ("fall.orbit_r", new[] { 4f }, "m from the line under him at the end (0 = as it starts)"),
+            ("fall.orbit_focus", new[] { 0.45f }, "where it looks at the end: 0 him .. 1 the boat"),
             ("fall.up_in", new[] { 2.0f }, "s to blend into it"),
             ("fall.up_out", new[] { 2.5f }, "s to blend back to the swim camera when he starts to swim"),
             ("fall.cam_dist", new[] { 6f }, "m: the camera behind him while he drifts down"),
@@ -696,6 +725,8 @@ namespace Lulu
         float under;
         /// <summary>(11.13) 0..1: the camera is under the water (in the river chapter only).</summary>
         public static float Under => Current != null ? Current.under : 0f;
+        /// <summary>(Eva 2026-11-24) 0..1, set by Chapter3River's fall: how far towards the clear water near the top (under.clear_*).</summary>
+        public static float ClearK;
 
         void LateUpdate()
         {
@@ -727,9 +758,11 @@ namespace Lulu
             Shader.SetGlobalFloat(NearOffId, under * F("under.near_off"));      // (§11.24)
             if (under > 0f)
             {
-                Shader.SetGlobalVector(UnderShallowId, V(Lin("under.shallow")));
+                // (Eva 2026-11-24) ClearK (Chapter3River's fall, as he comes up): the water lighter and clearer
+                float ck = Mathf.Clamp01(ClearK);
+                Shader.SetGlobalVector(UnderShallowId, V(Color.Lerp(Lin("under.shallow"), Lin("under.clear_shallow"), ck)));
                 Shader.SetGlobalVector(UnderDeepId, V(Lin("under.deep")));
-                Shader.SetGlobalVector(UnderAId, new Vector4(F("under.visibility"), F("under.fog_depth"), F("under.depth_darken"), topY));
+                Shader.SetGlobalVector(UnderAId, new Vector4(Mathf.Lerp(F("under.visibility"), F("under.clear_visibility"), ck), F("under.fog_depth"), Mathf.Lerp(F("under.depth_darken"), F("under.clear_darken"), ck), topY));
                 Shader.SetGlobalVector(UnderGlowId, V(Lin("under.glow") * F("under.glow_k"), F("under.glow_width")));
                 Vector3 us = Dir(F("under.sun_elev"), F("under.sun_az"));
                 Shader.SetGlobalVector(UnderSunId, new Vector4(us.x, us.y, us.z, 0f));

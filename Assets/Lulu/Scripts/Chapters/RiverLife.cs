@@ -772,7 +772,7 @@ namespace Lulu
         static List<Vector3> LuluWay()
         {
             var pts = new List<Vector3>();
-            Vector3 c = RiverCourse.DropPoint; float top = RiverCourse.WaterTop, sink = RiverLight.Static("fall.sink")[0];
+            Vector3 c = RiverCourse.DropPoint; float top = RiverCourse.WaterTop, sink = RiverLight.Static("fall.sink")[0] + RiverLight.Static("fall.sink_more_max")[0];   // (Eva: he sinks on after the first sink)
             for (int k = 0; k <= 6; k++)
                 for (int h = 0; h <= 2; h++)
                     pts.Add(new Vector3(c.x, top - sink * k / 6f + h * 0.5f, c.z));
@@ -1052,6 +1052,7 @@ namespace Lulu
         {
             float t = Time.time, dt = Time.deltaTime;
             var cam = Camera.main; float cz = cam != null ? cam.transform.position.z : 0f;
+            if (!float.IsNaN(DrawPinZ)) cz = DrawPinZ;         // (Eva 2026-11-24, the river fall: see DrawPinZ)
             float zLo = cz - drawBehind, zHi = cz + drawAhead;
 
             Shader.SetGlobalFloat(LeafSwayId, painted && !perfOld ? 1f : 0f);
@@ -1262,6 +1263,9 @@ namespace Lulu
         // within shadowRange cast shadows. The flowers, buds and seed heads (and their stems) stay on the per-frame path:
         // they bow in the wind (J05) and ripple when the fireflies pass.
         public const float BucketLength = 8f;
+        /// <summary>(Eva 2026-11-24) While set (not NaN), the buckets' near-fade materials, shadows and draw range are chosen round
+        /// this z instead of the camera's: Chapter3River's fall, so nothing switches on in steps as the camera comes down.</summary>
+        public static float DrawPinZ = float.NaN;
         [Header("Fast path (stage 3a)")]
         [Tooltip("Buckets this near the camera (metres along the river, behind / ahead) use the near-fade materials.")]
         public float nearBehind = 7f, nearAhead = 12f;

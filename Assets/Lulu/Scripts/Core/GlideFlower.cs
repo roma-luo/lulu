@@ -85,6 +85,19 @@ namespace Lulu
         /// petals letting light through (through = _Translucency, tint its colour); and its petals are found for Bloom.</summary>
         public void Underwater(float through, Color tint)
         {
+            RiverMaterials(through, tint);
+            FindPetals();
+        }
+
+        /// <summary>(Eva 2026-11-24) Only the materials (Lulu/Toon, as Underwater makes them): called as the river's fall begins, so the
+        /// flower has one look from the clouds to the water. Again later only sets through / tint.</summary>
+        public void RiverMaterials(float through, Color tint)
+        {
+            if (riverMats.Count > 0)
+            {
+                foreach (var n in riverMats) if (n != null) { n.SetFloat("_Translucency", through); n.SetColor("_TransTint", tint); }
+                return;
+            }
             var sh = Shader.Find("Lulu/Toon");
             if (sh != null)
                 foreach (var smr in GetComponentsInChildren<SkinnedMeshRenderer>(true))
@@ -106,6 +119,10 @@ namespace Lulu
                     }
                     smr.sharedMaterials = mats;
                 }
+        }
+
+        void FindPetals()
+        {
             // the petals: the children of the flower bone with the most Flower_ children
             Transform head = null; int best = 0;
             foreach (var b in fRoot.GetComponentsInChildren<Transform>(true))
