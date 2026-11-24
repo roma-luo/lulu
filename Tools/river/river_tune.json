@@ -120,7 +120,7 @@
   "fish.strays": 120, "fish.stray_group": [1, 3], "fish.stray_koi": 0.5, "fish.stray_pause": [0.3, 1.0],
   "fish.loose": 0.1, "fish.loose_dist": [0.8, 1.2],
   // (7th pass) the gap in the roof over the drop stretch (at load), and the dug river's deep water colour
-  "drop.gap": 1, "drop.gap_r": 7.5, "drop.gap_irreg": 0.38, "drop.gap_reach": 0.35, "drop.gap_min_z": 1.0, "drop.gap_pad_r": 1.6, "drop.gap_tall_r": 7,
+  "drop.gap": 1, "drop.gap_r": 9.5, "drop.gap_irreg": 0.38, "drop.gap_reach": 0.35, "drop.gap_min_z": 1.0, "drop.gap_pad_r": 1.6, "drop.gap_tall_r": 10,
   "water.abyss": [0.04, 0.22, 0.24], "water.abyss_k": 0.75, "water.abyss_depth": 2.2,
   // (8th pass) under the water (live): the Blender under-water picture
   "under.on": 1, "under.shallow": [0.02, 0.19, 0.25], "under.deep": [0.003, 0.025, 0.07], "under.visibility": 6, "under.fog_depth": 4,
@@ -157,6 +157,12 @@
   "fall.up_k": 1, "fall.up_down": 4.4, "fall.up_back": 3.2, "fall.up_side": 0, "fall.up_ahead": 3.0, "fall.up_pitch": 52, "fall.up_yaw": -8, "under.pad_through": 0.6, "under.ring_pads": 16, "under.ring_pads_r": [2.2, 6.5], "under.ring_pads_size": [0.22, 0.5],
   "fall.up_fov": 65, "fall.up_in": 2.0, "fall.up_out": 2.5,
   "fall.boat_side": 2.2, "fall.boat_turn": 40,
+  // (Eva 2026-11-23) from the clouds; him sinking on, lying back (Chapter3River.Fall; RiverLife clears stems down to fall.sink + sink_more_max)
+  "fall.clouds_back": 4, "fall.sink_more": 0.09, "fall.sink_more_max": 1.5, "fall.sink_floor": 1.3, "fall.up_clear": 1.8, "fall.lie_deg": 68, "fall.lie_time": 9, "fall.swim_rise": 1.2, "fall.board_prompt_r": 3.2, "fall.board_prompt_deep": 3.0,
+  "fall.draw_pin_back": 2, "fall.swim_hint_after": 0, "fall.swim_cam_in": 3.5, "fall.under_boat_memory": 0, "fall.oranges_fade": 2,
+  "fall.clear_from": 3.2, "fall.clear_to": 1.1, "under.clear_shallow": [0.22, 0.55, 0.56], "under.clear_visibility": 14, "under.clear_darken": 0.35,
+  "fall.board_rise": 1.1, "fall.board_cam_back": 4.5, "fall.board_cam_up": 1.6,
+  "fall.orbit_deg": 90, "fall.orbit_time": 25, "fall.orbit_delay": 0, "fall.orbit_r": 4, "fall.orbit_focus": 0.45,
   // (13th pass) the top seen from below: ripples; many thin shafts round the opening
   "under.rip_scale": 5.5, "under.rip_stretch": 3.4, "under.rip_dir": 0, "under.rip_turn": 24, "under.rip_drift": 0.25,
   "under.rip_thr": 0.57, "under.rip_soft": 0.03, "under.rip_bite": 0.12, "under.rip_warp": 0.0025,

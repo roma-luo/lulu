@@ -58,6 +58,13 @@ namespace Lulu
             FromClouds = d ?? new Chapter1Wasteland.DescentState();
             Vector3 from = Lulu.transform.position;
             Vector3 to = FallStartAt(FS("fall.height_from_clouds"));
+            // (Eva 2026-11-23) not from far off to one side: the long slant (12 m across for 10 down) took him, and the camera
+            // behind him, through the tall leaves round the roof's gap. At most fall.clouds_back (4 m) back from over the drop point
+            {
+                Vector3 off = to - RiverCourse.DropPoint; float y = off.y; off.y = 0f;
+                float maxBack = FS("fall.clouds_back");
+                to = RiverCourse.DropPoint + Vector3.ClampMagnitude(off, maxBack) + Vector3.up * y;
+            }
             Lulu.Attach(null, MoveMode.Locked);
             Lulu.Place(to, Quaternion.LookRotation(Face));
             Vector3 delta = to - from;
@@ -117,6 +124,27 @@ namespace Lulu
             Debug.Log("[Lulu] river fall: the clouds part");
         }
 
+        bool orangesFading;
+        /// <summary>(Eva 2026-11-24) The fall's fireflies near the boat: out, over `secs` (and the light they made under it).</summary>
+        IEnumerator FadeFallOranges(float secs)
+        {
+            orangesFading = true;
+            var b0 = new float[fallOranges.Count];
+            for (int i = 0; i < b0.Length; i++) b0[i] = fallOranges[i].brightness;
+            secs = Mathf.Max(secs, 0.05f);
+            for (float t = 0f; t < secs; t += Time.deltaTime)
+            {
+                float k = 1f - Mathf.SmoothStep(0f, 1f, t / secs);
+                for (int i = 0; i < b0.Length && i < fallOranges.Count; i++) fallOranges[i].brightness = b0[i] * k;
+                SpotAFade(k);
+                yield return null;
+            }
+            for (int i = 0; i < b0.Length && i < fallOranges.Count; i++) fallOranges[i].brightness = 0f;
+            SpotAFade(0f);
+        }
+
+        void SpotAFade(float k) => SpotA(BoatBottom() + Vector3.down * FS("fire.light_down"), k);
+
         Vector3 BoardPoint() => boat.transform.position + boat.transform.right * (0.65f + FS("fall.board_dist") * 0.6f) + Vector3.down * 1.0f;
 
         IEnumerator Fall()
@@ -161,6 +189,13 @@ namespace Lulu
                 p = clouds != null ? Lulu.transform.position : FallStart();
                 Lulu.Place(p, face);
             }
+            // (Eva 2026-11-24) what the river draws is laid out round a fixed point for the whole fall, not round the moving camera:
+            // coming down, the leaves' near-fade copies and their shadows (RiverLife's 8 m buckets) switched on in steps (a flash,
+            // then the far banks darkening). Set while the clouds still cover the screen; given back when he is aboard
+            RiverLife.DrawPinZ = RiverCourse.DropPoint.z - FS("fall.draw_pin_back");
+            // (Eva 2026-11-24) the flower in the river's own light (Lulu/Toon, as it is in the water) from here on, not from when he
+            // touches the water: it was near black coming down, then turned bright red in one frame
+            if (flower != null) { var ft0 = RiverLight.Static("fall.flower_tint"); flower.RiverMaterials(FS("fall.flower_through"), new Color(ft0[0], ft0[1], ft0[2]).linear); }
             if (clouds != null) Cam.ClearOverride(0f);            // (chapter 1's descent camera; the clouds still cover the screen)
             Cam.SetProfile(new CamProfile { distance = FS("fall.cam_dist"), shoulder = 0f, pivotHeight = 1.2f, pitch = FS("fall.cam_pitch"), fov = 50f, minPitch = -60f, maxPitch = 75f }, 0f);
             Cam.SnapBehind();
@@ -199,6 +234,17 @@ namespace Lulu
             // ---- S02: feet in; he lets go; the flower stays on the water
             Beat("enter");
             PlayRiverAnim(AnimHooks.Enter, "Stand");
+            // (Eva 2026-11-23) in the water: a made pose (curled while he sinks, a robot's stroke when he swims) and bubbles,
+            // until the colleague's Water_Hang / Water_Swim are in the Animator (then theirs play and these stay off)
+            var wAnim = Body.Model != null ? Body.Model.animator : null;
+            var wPose = LuluWaterPose.Attach(wAnim);
+            bool madeHang = wPose != null && !(wAnim.HasState(0, Animator.StringToHash(AnimHooks.Hang)));
+            bool madeSwim = wPose != null && !(wAnim.HasState(0, Animator.StringToHash(AnimHooks.Swim)));
+            var bubbles = Lulu.GetComponent<LuluBubbles>() ?? Lulu.gameObject.AddComponent<LuluBubbles>();
+            bubbles.head = wAnim != null && wAnim.isHuman ? wAnim.GetBoneTransform(HumanBodyBones.Head) : Lulu.transform;
+            bubbles.waterTop = top;
+            bubbles.on = true;
+            if (madeHang) { wPose.mode = LuluWaterPose.Mode.Curl; wPose.curl = 0f; }
             Transform loose = flower != null ? flower.Release() : null;
             Vector3 flowerAt = loose != null ? loose.position : p + Vector3.up * 1.5f;
             Quaternion flowerRot = loose != null ? loose.rotation : Quaternion.identity;
@@ -214,34 +260,68 @@ namespace Lulu
             // (§11.17, Roma 2026-11-22: 到水中的时候摄像头自动进入参考图那样的视角) from down by the bed, up at the bright opening,
             // the boat's bottom and the stems against it; he sinks into the frame. Held until he starts to swim.
             bool upCam = FS("fall.up_k") > 0.5f;
+            float upCamY = float.NegativeInfinity;   // (Eva) he sinks on, but not down into the look-up camera
+            Vector3 lp = p0;                           // (declared here: the look-up camera follows it)
+            float orbitAt = -1f;                       // (Eva 2026-11-24) Time.time the look-up camera starts its slow turn round to his left
             if (upCam)
             {
                 Vector3 fw = face * Vector3.forward, rt = face * Vector3.right;
                 Vector3 hang = p0 + Vector3.down * sink;
                 Vector3 camAt = hang + Vector3.down * FS("fall.up_down") - fw * FS("fall.up_back") + rt * FS("fall.up_side");
                 camAt.y = Mathf.Max(camAt.y, RiverCourse.GroundHeight(camAt.x, camAt.z) + 0.45f);
+                upCamY = camAt.y;
                 // fall.up_pitch > 0: aimed by angles like the Blender frame's camera (scene_underwater.py UNDER_PITCH / UNDER_YAW);
                 // 0: looking at the point fall.up_ahead in front of where he went in, on the water's top
                 Vector3 lookAt = p0 + fw * FS("fall.up_ahead");
                 float upPitch = FS("fall.up_pitch");
                 if (upPitch > 0f) lookAt = camAt + face * Quaternion.Euler(-upPitch, FS("fall.up_yaw"), 0f) * Vector3.forward * 10f;
                 float upFov = FS("fall.up_fov");
-                Cam.SetOverride(() => CamPose.LookAt(camAt, lookAt, upFov), FS("fall.up_in"));
+                // (Eva 2026-11-24) from when the fireflies come out of the flower's heart the camera goes slowly round him to his left
+                // side (fall.orbit_deg over fall.orbit_time), still from below, turning from Roma's framing to one on him and the boat
+                Vector3 off0 = camAt - hang; off0.y = 0f;
+                Vector3 dir0 = (lookAt - camAt).normalized;
+                Cam.SetOverride(() =>
+                {
+                    float s = orbitAt < 0f ? 0f : Mathf.SmoothStep(0f, 1f, (Time.time - orbitAt) / Mathf.Max(FS("fall.orbit_time"), 0.1f));
+                    if (s <= 0f) return CamPose.LookAt(camAt, lookAt, upFov);
+                    Quaternion turn = Quaternion.AngleAxis(FS("fall.orbit_deg") * s, Vector3.up);
+                    float r = Mathf.Lerp(off0.magnitude, FS("fall.orbit_r") > 0f ? FS("fall.orbit_r") : off0.magnitude, s);
+                    Vector3 c = hang + (turn * off0).normalized * r; c.y = camAt.y;
+                    c.y = Mathf.Max(c.y, RiverCourse.GroundHeight(c.x, c.z) + 0.45f);
+                    Vector3 focus = Vector3.Lerp(lp + Vector3.up * 0.5f, boat.transform.position, FS("fall.orbit_focus"));
+                    Vector3 d = Vector3.Slerp(turn * dir0, (focus - c).normalized, s);
+                    return CamPose.LookAt(c, c + d * 10f, upFov);
+                }, FS("fall.up_in"));
             }
             PlayRiverAnim(AnimHooks.Hang, "Stand");
             float floatT = FS("fall.flower_float"), fSink = FS("fall.flower_sink");
             float flowerBed = RiverCourse.GroundHeight(flowerAt.x, flowerAt.z) + 0.3f;
             bool sank = false, below = false, swimStarted = false;
+            // (Eva 2026-11-23/24) what to do: by him, like the meadow's "Hold RMB · Listen". Shown from when he may swim; he stays
+            // lying back in the water until the player moves (no timeout), then until he has been swum a little
+            var swimHint = ClickPrompt.Create(Lulu.transform, Vector3.up * 1.3f);
+            swimHint.label = "WASD · Swim";
+            swimHint.maxAlpha = 0.8f;
+            swimHint.show = false;
             float t3 = 0f;
-            Vector3 lp = p0;
             while (!swimStarted)
             {
                 float dt = Time.deltaTime; t3 += dt;
                 if (Camera.main != null && Camera.main.transform.position.y < top - 0.1f) { uwFrames++; uwTime += Time.unscaledDeltaTime; }
                 float u = Mathf.Clamp01(t3 / sinkT);
                 lp = p0 + Vector3.down * (sink * (1f - (1f - u) * (1f - u)));
+                // (Eva 2026-11-23) and on down, slowly, after it (not hanging still), to a little over the bed
+                // (fused with Roma's §11.23/24: at most fall.sink_more_max, the depth RiverLife clears stems to; and kept over his look-up camera)
+                float more = Mathf.Min(Mathf.Max(0f, t3 - sinkT) * FS("fall.sink_more"), FS("fall.sink_more_max"));
+                float floor = Mathf.Max(RiverCourse.GroundHeight(lp.x, lp.z) + FS("fall.sink_floor"), upCamY + FS("fall.up_clear"));
+                lp.y = Mathf.Max(lp.y - more, Mathf.Min(floor, lp.y));
                 lp.y += Mathf.Sin(t3 * 1.3f) * 0.04f * u;
-                Lulu.Place(lp, face * Quaternion.Euler(Mathf.Sin(t3 * 0.7f) * 4f * u, 0f, 0f));
+                // lying back as he goes down (about the hips, so his feet swing up rather than his head swinging down) and curling up
+                float lie = Mathf.SmoothStep(0f, 1f, (t3 - 0.6f) / Mathf.Max(FS("fall.lie_time"), 0.1f));
+                Quaternion lieRot = face * Quaternion.Euler(-FS("fall.lie_deg") * lie + Mathf.Sin(t3 * 0.7f) * 4f * u, Mathf.Sin(t3 * 0.31f) * 6f * lie, Mathf.Sin(t3 * 0.43f) * 5f * lie);
+                Vector3 hipUp = Vector3.up * 0.5f;
+                Lulu.Place(lp + hipUp - lieRot * hipUp, lieRot);
+                if (madeHang) wPose.curl = Mathf.SmoothStep(0f, 1f, (t3 - 0.8f) / 6f);
                 if (!sank && u >= 1f) { sank = true; Beat("sink"); if (Autopilot.I != null && RiverLife.Current != null) RiverLife.Current.LogHanging(Camera.main); }   // (§11.24, test runs: anything left hanging in view)
                 // the flower: on the water a while, then sinking, a little drift and tilt, past his face
                 if (loose != null)
@@ -261,16 +341,46 @@ namespace Lulu
                 else if (!below && t3 > sinkT + 2f) { below = true; Beat("flower"); FlowerBelow?.Invoke(lp); StartCoroutine(FireflyBirth(lp + Vector3.down * 0.6f)); }
                 // he can swim from when he has stopped (and the flower has passed, or a while after)
                 bool input = LuluInput.Live && LuluInput.Move.sqrMagnitude > 0.04f;
+                if (below && orbitAt < 0f) orbitAt = Time.time + FS("fall.orbit_delay");
+                // (Eva 2026-11-24) the player's: not before the look-up camera has gone round to his side (the shot plays out first)
+                bool orbitDone = !upCam || (orbitAt > 0f && Time.time > orbitAt + FS("fall.orbit_time") + FS("fall.swim_hint_after"));
+                bool canSwim = sank && (below || t3 > sinkT + 6f) && (Autopilot.I != null || orbitDone);
+                swimHint.show = canSwim && Autopilot.I == null;
                 // (§11.23: the autopilot waits for the fireflies to leave for the boat, so the look-up camera sees them come out)
-                if (sank && ((below && (input || (Autopilot.I != null && gatherAt > 0f))) || (input && t3 > sinkT + 6f) || t3 > sinkT + 40f)) swimStarted = true;
+                // (Eva 2026-11-24: the player's Lulu is not stood up by a timeout: she waits, lying back, for the first key)
+                if (canSwim && (input || (Autopilot.I != null && ((below && gatherAt > 0f) || t3 > sinkT + 40f)))) swimStarted = true;
                 yield return null;
             }
 
             // ---- S05 (first half): swimming to the boat
-            if (upCam) Cam.ClearOverride(FS("fall.up_out"));
+            if (upCam)
+            {
+                // (Eva 2026-11-24) the swim camera takes over from where the look-up camera is (at his left, from below), coming in
+                // slowly; it used to swing round to his right
+                var cmT = Camera.main != null ? Camera.main.transform : Cam.transform;
+                Vector3 toHim = Lulu.transform.position + Vector3.up * 0.3f - cmT.position;
+                Vector3 toHimFlat = toHim; toHimFlat.y = 0f;
+                if (toHimFlat.sqrMagnitude > 0.01f) Cam.yaw = Quaternion.LookRotation(toHimFlat).eulerAngles.y;
+                Cam.pitch = Mathf.Clamp(-Mathf.Atan2(toHim.y, Mathf.Max(toHimFlat.magnitude, 0.01f)) * Mathf.Rad2Deg, -70f, 60f);
+                Cam.ClearOverride(FS("fall.swim_cam_in"));
+            }
             Beat("swim");
             swimming = true;
             PlayRiverAnim(AnimHooks.Swim, "Stand");
+            if (wPose != null) wPose.mode = madeSwim ? LuluWaterPose.Mode.Swim : LuluWaterPose.Mode.Off;
+            float swumFor = 0f;
+            // (Eva 2026-11-24) out of lying back into the stroke over fall.swim_rise (about the hips, as he lay back), not at once
+            Quaternion lieRot0 = Lulu.transform.rotation;
+            float riseT = Mathf.Max(FS("fall.swim_rise"), 0.05f);
+            Vector3 hipUpS = Vector3.up * 0.5f;
+            // (Eva 2026-11-24) near the boat: "LMB · Board" on the leaf, and a click puts him in (the player's; under the leaf he
+            // could not find the spot where he was taken in by himself). The autopilot still boards by reaching its side
+            var boardHint = ClickPrompt.Create(boat.transform, Vector3.up * 0.6f);
+            boardHint.label = "LMB · Board";
+            boardHint.maxAlpha = 0.9f;
+            boardHint.show = false;
+            float boardShown = 0f;
+            orangesFading = false;
             swimVel = Vector3.zero;
             bool underBoat = false; underBoatHit = false; float underT = 0f;
             float speed = FS("fall.swim_speed"), accel = FS("fall.swim_accel"), buoy = FS("fall.buoyancy"), boardD = FS("fall.board_dist");
@@ -314,9 +424,19 @@ namespace Lulu
                 Vector3 flat = swimVel; flat.y = 0f;
                 if (flat.sqrMagnitude > 0.01f) bodyRot = Quaternion.Slerp(bodyRot, Quaternion.LookRotation(flat), 1f - Mathf.Exp(-3f * dt));
                 float lean = Mathf.Clamp(swimVel.magnitude / Mathf.Max(speed, 0.01f), 0f, 1f) * FS("fall.swim_lean");
-                Lulu.Place(lp + Vector3.up * Mathf.Sin(ts * 1.1f) * 0.04f, bodyRot * Quaternion.Euler(lean, 0f, 0f));
+                if (wPose != null) wPose.effort = Mathf.Clamp01(swimVel.magnitude / Mathf.Max(speed, 0.01f));
+                if (m.sqrMagnitude > 0.04f) swumFor += dt;
+                swimHint.show = swumFor < 1.5f && swimming && Autopilot.I == null;
+                float rise = Mathf.SmoothStep(0f, 1f, ts / riseT);
+                Quaternion swimRot = Quaternion.Slerp(lieRot0, bodyRot * Quaternion.Euler(lean, 0f, 0f), rise);
+                Lulu.Place(lp + (hipUpS - swimRot * hipUpS) * (1f - rise) + Vector3.up * Mathf.Sin(ts * 1.1f) * 0.04f * rise, swimRot);
                 Vector2 toBoat = new Vector2(boat.transform.position.x - lp.x, boat.transform.position.z - lp.z);
-                if (!underBoat && toBoat.magnitude < 1.5f && lp.y < top - 0.5f)
+                // (Eva 2026-11-24) the water clearer as he comes up (RiverLight.ClearK: the under-water fog lighter, seeing further)
+                RiverLight.ClearK = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(top - FS("fall.clear_from"), top - FS("fall.clear_to"), lp.y));
+                // (Roma's E02–E04, the memory on the boat's bottom: it took him and held him under the leaf. Eva 2026-11-24: the
+                // player swims freely to the boat; fall.under_boat_memory 1 brings it back. The autopilot still plays it)
+                bool memoryOn = Autopilot.I != null || FS("fall.under_boat_memory") > 0.5f;
+                if (memoryOn && !underBoat && toBoat.magnitude < 1.5f && lp.y < top - 0.5f)
                 {
                     underBoat = true; underBoatHit = true; Beat("under_boat"); UnderBoat?.Invoke(lp);
                     // (§11.14) E02–E04: the memory on the boat's bottom, then on to its side
@@ -325,7 +445,20 @@ namespace Lulu
                     swimVel = Vector3.zero; swimming = true; FallBeat = "under_boat"; underT = ts;
                     Debug.Log("[Lulu] river fall: hook E02-E04 (the memory under the boat) at " + lp);
                 }
-                if (toBoat.magnitude < 0.65f + boardD && lp.y > top - 2.0f && (Autopilot.I == null || (underBoatHit && ts > underT + 1.5f))) break;
+                if (Autopilot.I != null)
+                {
+                    if (toBoat.magnitude < 0.65f + boardD && lp.y > top - 2.0f && underBoatHit && ts > underT + 1.5f) break;
+                }
+                else
+                {
+                    bool near = swimming && (underBoatHit || !memoryOn) && toBoat.magnitude < FS("fall.board_prompt_r") && lp.y > top - FS("fall.board_prompt_deep");
+                    // near the boat the fireflies have shown the way: they fade out
+                    if (near && !orangesFading) StartCoroutine(FadeFallOranges(FS("fall.oranges_fade")));
+                    boardHint.show = near;
+                    boardShown = near ? boardShown + dt : 0f;
+                    // a click on the leaf; or anywhere, while the prompt is up (from under the water the leaf is hard to aim at)
+                    if (near && boardShown > 0.4f && (ClickedBoat() || (LuluInput.Live && LuluInput.LmbDown))) break;
+                }
                 yield return null;
             }
 
@@ -333,16 +466,46 @@ namespace Lulu
             Debug.Log($"[Lulu] river fall: under-water fps {(uwTime > 0f ? uwFrames / uwTime : 0f):F0} ({uwFrames} frames, {uwTime:F1} s real time)");
             Beat("board");
             PlayRiverAnim(AnimHooks.Board, "Sit");
-            Vector3 from = lp; Quaternion fromR = Lulu.transform.rotation;
-            float bt = Mathf.Max(FS("fall.board_time"), 0.1f);
-            for (float t = 0f; t < bt; t += Time.deltaTime)
+            swimHint.show = false; Destroy(swimHint.gameObject, 1f);
+            boardHint.show = false; Destroy(boardHint.gameObject, 1f);
+            bubbles.on = false;
+            if (wPose != null) wPose.mode = LuluWaterPose.Mode.Off;   // (the made swim pose lets go: the boat's pose sits her)
+            // (Eva 2026-11-24) no tween through the leaf: he stays where he is, the camera goes quickly up out of the water to the
+            // boat, and by the time it is out he is sitting in it (put there in the frame the camera breaks the surface)
             {
-                float u = Mathf.SmoothStep(0f, 1f, t / bt);
-                Vector3 to = boat.seat.position;
-                Vector3 q = Vector3.Lerp(from, to, u) + Vector3.up * Mathf.Sin(u * Mathf.PI) * 0.5f;
-                Lulu.Place(q, Quaternion.Slerp(fromR, boat.transform.rotation, u));
-                yield return null;
+                var cmT = Camera.main != null ? Camera.main.transform : Cam.transform;
+                Vector3 c0 = cmT.position; Quaternion r0 = cmT.rotation;
+                float fov0 = Camera.main != null ? Camera.main.fieldOfView : 48f;
+                Vector3 bf = boat.transform.forward; bf.y = 0f; bf = bf.sqrMagnitude > 1e-4f ? bf.normalized : Vector3.forward;
+                Vector3 seatAt = boat.seat.position;
+                Vector3 c1 = seatAt - bf * FS("fall.board_cam_back") + Vector3.up * FS("fall.board_cam_up");
+                Quaternion r1 = Quaternion.LookRotation(seatAt + Vector3.up * 0.4f - c1);
+                Vector3 ctrl = new Vector3(c0.x, c1.y, c0.z);          // straight up first, then across to behind the boat
+                float bt = Mathf.Max(FS("fall.board_rise"), 0.1f), bt0 = Time.time;
+                bool seated = false;
+                Cam.SetOverride(() =>
+                {
+                    float u = Mathf.SmoothStep(0f, 1f, (Time.time - bt0) / bt);
+                    Vector3 a = Vector3.Lerp(c0, ctrl, u), b = Vector3.Lerp(ctrl, c1, u);
+                    return new CamPose(Vector3.Lerp(a, b, u), Quaternion.Slerp(r0, r1, u), Mathf.Lerp(fov0, 44f, u));
+                }, 0f);
+                for (float t = 0f; t < bt; t += Time.deltaTime)
+                {
+                    if (!seated && Camera.main != null && Camera.main.transform.position.y > top + 0.02f)
+                    {
+                        seated = true;
+                        if (wPose != null) wPose.Kill();
+                        SeatFromWater(); seatedFromWater = true;      // sitting, oars in hand (Run's SitFromWater then does nothing)
+                    }
+                    yield return null;
+                }
+                if (!seated) { if (wPose != null) wPose.Kill(); SeatFromWater(); seatedFromWater = true; }
+                // the follow camera behind the boat, then the override let go into it (Run sets the rowing camera next)
+                Cam.yaw = Quaternion.LookRotation(bf).eulerAngles.y; Cam.pitch = 5f;
+                Cam.ClearOverride(1.5f);
             }
+            RiverLight.ClearK = 0f;
+            RiverLife.DrawPinZ = float.NaN;
             if (waterCol != null) waterCol.enabled = true;
             FromClouds = null;
             FallLightsOff();
