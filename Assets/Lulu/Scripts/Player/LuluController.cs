@@ -60,6 +60,9 @@ namespace Lulu
             transform.SetPositionAndRotation(pos, Quaternion.Euler(0, yaw, 0));
             cc.enabled = true;
             vy = 0;
+            // (Eva 2026-11-23) a teleport is a new place: the safety net starts over here (it put him back at the Boot's spawn,
+            // 49 m higher, the moment the cliff-tip test put him there)
+            lastGround = pos; groundTimer = 0f; hasGround = true;
         }
 
         /// <summary>Walk on his own to a point (opening, scripted beats). Mode becomes Scripted until arrival.</summary>

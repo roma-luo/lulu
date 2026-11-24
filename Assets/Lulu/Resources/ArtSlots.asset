@@ -17,6 +17,11 @@ MonoBehaviour:
   robot: {fileID: 0}
   xiaohe: {fileID: 0}
   luluAnimator: {fileID: 9100000, guid: 29d58ca24b1423541b74d8c8fa5f7a0d, type: 2}
+  luluBoard: {fileID: -957527081098503090, guid: 37a6dc166b21bef49ad342e76240b304, type: 3}
+  luluRowIdle: {fileID: 4209400477730113091, guid: 37a6dc166b21bef49ad342e76240b304, type: 3}
+  luluRow: {fileID: -2651656484847210605, guid: 37a6dc166b21bef49ad342e76240b304, type: 3}
+  luluIdleGeneric: {fileID: 33169721853667843, guid: fd81f897793d3ae498b1fff35dd2c26a, type: 3}
+  luluWalkGeneric: {fileID: 1302270708499725417, guid: fd81f897793d3ae498b1fff35dd2c26a, type: 3}
   luluGlide: {fileID: 919132149155446097, guid: 550f8c1551163404e94038b3ed99647a, type: 3}
   luluRigid: 1
   luluWalkSpeed: 1.6
