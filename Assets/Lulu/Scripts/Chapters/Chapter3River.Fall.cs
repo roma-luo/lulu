@@ -203,6 +203,7 @@ namespace Lulu
             Vector3 flowerAt = loose != null ? loose.position : p + Vector3.up * 1.5f;
             Quaternion flowerRot = loose != null ? loose.rotation : Quaternion.identity;
             heartAt = loose;
+            if (loose != null) StartCoroutine(HeartGlow());       // (§11.23) the heart, until he is aboard
             if (loose != null) { var ft = RiverLight.Static("fall.flower_tint"); flower.Underwater(FS("fall.flower_through"), new Color(ft[0], ft[1], ft[2]).linear); if (flower.Heart != null) heartAt = flower.Heart; }
             float bloomDeg = FS("fall.flower_bloom"), bloomT = Mathf.Max(FS("fall.flower_bloom_time"), 0.1f);
             Cam.SetProfile(new CamProfile { distance = FS("fall.swim_cam_dist"), shoulder = 0.2f, pivotHeight = 0.3f, pitch = FS("fall.swim_cam_pitch"), fov = 48f, minPitch = -70f, maxPitch = 60f }, 1.5f);
@@ -241,7 +242,7 @@ namespace Lulu
                 lp = p0 + Vector3.down * (sink * (1f - (1f - u) * (1f - u)));
                 lp.y += Mathf.Sin(t3 * 1.3f) * 0.04f * u;
                 Lulu.Place(lp, face * Quaternion.Euler(Mathf.Sin(t3 * 0.7f) * 4f * u, 0f, 0f));
-                if (!sank && u >= 1f) { sank = true; Beat("sink"); }
+                if (!sank && u >= 1f) { sank = true; Beat("sink"); if (Autopilot.I != null && RiverLife.Current != null) RiverLife.Current.LogHanging(Camera.main); }   // (§11.24, test runs: anything left hanging in view)
                 // the flower: on the water a while, then sinking, a little drift and tilt, past his face
                 if (loose != null)
                 {
@@ -260,7 +261,8 @@ namespace Lulu
                 else if (!below && t3 > sinkT + 2f) { below = true; Beat("flower"); FlowerBelow?.Invoke(lp); StartCoroutine(FireflyBirth(lp + Vector3.down * 0.6f)); }
                 // he can swim from when he has stopped (and the flower has passed, or a while after)
                 bool input = LuluInput.Live && LuluInput.Move.sqrMagnitude > 0.04f;
-                if (sank && ((below && (input || Autopilot.I != null)) || (input && t3 > sinkT + 6f) || t3 > sinkT + 16f)) swimStarted = true;
+                // (§11.23: the autopilot waits for the fireflies to leave for the boat, so the look-up camera sees them come out)
+                if (sank && ((below && (input || (Autopilot.I != null && gatherAt > 0f))) || (input && t3 > sinkT + 6f) || t3 > sinkT + 40f)) swimStarted = true;
                 yield return null;
             }
 
@@ -278,6 +280,8 @@ namespace Lulu
             {
                 float dt = Time.deltaTime; ts += dt;
                 if (Camera.main != null && Camera.main.transform.position.y < top - 0.1f) { uwFrames++; uwTime += Time.unscaledDeltaTime; }
+                // (§11.23) the flower sinks on to the bed while he swims
+                if (loose != null && flowerAt.y > flowerBed) { flowerAt.y = Mathf.Max(flowerBed, flowerAt.y - fSink * dt); loose.position = flowerAt; flower.PetalLight(FS("fall.flower_petal_len")); }
                 Vector3 want = Vector3.zero;
                 Vector2 m = LuluInput.Live ? LuluInput.Move : Vector2.zero;
                 var ct = Camera.main != null ? Camera.main.transform : Cam.transform;

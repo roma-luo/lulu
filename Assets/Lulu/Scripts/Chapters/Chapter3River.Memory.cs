@@ -36,8 +36,9 @@ namespace Lulu
         }
         void SpotB(Vector3 at, float k)
         {
-            Color c = FC("fire.glow_colour").linear * (FS("fire.heart_k") * k);
-            Shader.SetGlobalVector(SpotBId, new Vector4(at.x, at.y, at.z, k > 0f ? FS("fire.heart_glow_r") : 0f));
+            Color c = FC("fall.heart_col").linear * (FS("fire.heart_k") * k);
+            float hr = FS("fall.heart_r") > 0f ? FS("fall.heart_r") : FS("fire.heart_glow_r");
+            Shader.SetGlobalVector(SpotBId, new Vector4(at.x, at.y, at.z, k > 0f ? hr : 0f));
             Shader.SetGlobalVector(SpotBCId, new Vector4(c.r, c.g, c.b, 0f));
         }
         Transform heartAt;
@@ -68,69 +69,118 @@ namespace Lulu
         }
 
         /// <summary>S04: out of the flower, once round him, up under the boat.</summary>
+        float heartBoost;
+        OrangeFly heartFly;
+
+        /// <summary>(§11.23) The flower's heart from the moment he lets go until he is aboard: a warm light, brighter the deeper it is
+        /// (fall.heart_top .. fall.heart_deep by fall.heart_depth), flaring while the fireflies come out (heartBoost), lighting the petals
+        /// round it (SpotB, Lulu/Toon) and itself a small soft light (one of the swarm's orange lights, fall.heart_dot*).</summary>
+        IEnumerator HeartGlow()
+        {
+            float top = RiverCourse.WaterTop;
+            if (FS("fall.heart_dot") > 0f)
+            {
+                heartFly = Swarm.AddOrange(heartAt != null ? heartAt.position : Lulu.transform.position, OrangeMode.Perch);
+                heartFly.color = FC("fall.heart_col"); heartFly.steady = true;
+            }
+            while (FallActive && heartAt != null)
+            {
+                float depth = top - heartAt.position.y;
+                float k = Mathf.Lerp(FS("fall.heart_top"), FS("fall.heart_deep"), Mathf.Clamp01(depth / Mathf.Max(FS("fall.heart_depth"), 0.1f)));
+                k *= 1f + heartBoost * FS("fire.heart_boost");
+                SpotB(heartAt.position, k);
+                if (heartFly != null)
+                {
+                    heartFly.target = heartAt.position; heartFly.pos = heartAt.position;
+                    heartFly.brightness = k * FS("fall.heart_dot");
+                    heartFly.size = FS("fall.heart_dot_size"); heartFly.halo = FS("fall.heart_dot_halo"); heartFly.haloK = FS("fall.heart_dot_halo_k");
+                }
+                yield return null;
+            }
+            if (heartFly != null) { heartFly.alive = false; heartFly = null; }
+        }
+
+        /// <summary>S04 (§11.23): one after another out of the heart, round the flower and him, rising; then a string up to the boat.</summary>
         IEnumerator FireflyBirth(Vector3 at)
         {
             int n = Mathf.Clamp(Mathf.RoundToInt(FS("fire.count")), 1, 30);
             while (fallOranges.Count < n) { var o = Swarm.AddOrange(at, OrangeMode.FlyTo); o.brightness = 0f; fallOranges.Add(o); }
-            // the heart lights up
             Vector3 Heart() => heartAt != null ? heartAt.position : at;
-            float heartT = Mathf.Max(FS("fire.heart_time"), 0.1f);
-            for (float t = 0f; t < heartT; t += Time.deltaTime) { SpotB(Heart(), Mathf.SmoothStep(0f, 1f, t / heartT)); yield return null; }
-            // out from between the petals, one after another
             var rnd = new System.Random(19);
             float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
-            for (int i = 0; i < fallOranges.Count; i++)
+            // the heart flares
+            float heartT = Mathf.Max(FS("fire.heart_time"), 0.1f);
+            for (float t = 0f; t < heartT; t += Time.deltaTime) { heartBoost = Mathf.SmoothStep(0f, 1f, t / heartT); yield return null; }
+            int m = fallOranges.Count;
+            float gap = FS("fire.emerge_gap"), outT = Mathf.Max(FS("fire.emerge_out"), 0.1f), outR = FS("fire.emerge_r");
+            float orbR = FS("fire.orbit_r"), turns = FS("fire.orbit_turns"), rise = FS("fire.rise");
+            float orbitT = Mathf.Max(FS("fire.orbit_time"), 0.1f);
+            float sz = FS("fire.size_under"), halo = FS("fire.halo_under"), bright = FS("fire.brightness");
+            var ang0 = new float[m]; var rad = new float[m]; var hgt = new float[m];
+            for (int i = 0; i < m; i++)
             {
                 var o = fallOranges[i];
-                o.color = FC("fire.colour");
-                o.size = FS("fire.size"); o.halo = FS("fire.halo"); o.haloK = FS("fire.halo_k"); o.steady = true;
-                o.pos = at + new Vector3(R(-0.06f, 0.06f), R(0f, 0.06f), R(-0.06f, 0.06f));
-                float a = i / (float)fallOranges.Count * Mathf.PI * 2f + R(-0.3f, 0.3f);
-                o.mode = OrangeMode.FlyTo; o.speed = FS("fire.emerge_speed");
-                o.target = at + new Vector3(Mathf.Cos(a), R(0.1f, 0.5f), Mathf.Sin(a)) * R(0.35f, 0.6f);
-                o.brightness = 0f;
+                o.color = FC("fire.colour"); o.size = sz; o.halo = halo; o.haloK = FS("fire.halo_k"); o.steady = true;
+                o.pos = Heart(); o.mode = OrangeMode.FlyTo; o.speed = 2f; o.target = o.pos; o.brightness = 0f;
+                ang0[i] = i / (float)m * Mathf.PI * 2f * 0.37f + R(-0.2f, 0.2f);      // (they come out on one side, then fan round)
+                rad[i] = orbR * R(0.8f, 1.2f); hgt[i] = R(-0.3f, 0.5f);
             }
-            float emerge = Mathf.Max(FS("fire.emerge_time"), 0.1f);
-            for (float t = 0f; t < emerge; t += Time.deltaTime)
+            float total = (m - 1) * gap + outT + orbitT;
+            bool shotOut = false, shotRound = false;
+            for (float t = 0f; t < total; t += Time.deltaTime)
             {
-                SpotB(Heart(), 1f);
-                for (int i = 0; i < fallOranges.Count; i++)
-                    fallOranges[i].brightness = Mathf.SmoothStep(0f, FS("fire.brightness"), (t - i * emerge * 0.5f / fallOranges.Count) / (emerge * 0.5f));
+                Vector3 h = Heart();
+                Vector3 centre = (h + Lulu.transform.position + Vector3.up * 0.6f) * 0.5f;
+                for (int i = 0; i < m; i++)
+                {
+                    var o = fallOranges[i];
+                    float tl = t - i * gap;
+                    if (tl < 0f) { o.pos = h; o.brightness = 0f; continue; }
+                    if (tl < outT)
+                    {
+                        // out of the heart, lighting up
+                        float u = tl / outT;
+                        Vector3 dir = new Vector3(Mathf.Cos(ang0[i]), 0.6f, Mathf.Sin(ang0[i])).normalized;
+                        o.mode = OrangeMode.FlyTo; o.speed = outR / outT * 1.5f;
+                        o.target = h + dir * outR;
+                        o.brightness = bright * Mathf.SmoothStep(0f, 1f, u);
+                        continue;
+                    }
+                    // round the flower and him, rising
+                    float v = Mathf.Clamp01((tl - outT) / orbitT);
+                    float a = ang0[i] + v * turns * Mathf.PI * 2f;
+                    o.mode = OrangeMode.Guide; o.speed = 3f; o.brightness = bright;
+                    o.target = centre + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * Mathf.Lerp(outR + 0.3f, rad[i], Mathf.SmoothStep(0f, 1f, v * 3f))
+                               + Vector3.up * (hgt[i] + rise * Mathf.SmoothStep(0f, 1f, v));
+                }
+                heartBoost = 1f - Mathf.SmoothStep(0f, 1f, (t - (m - 1) * gap) / Mathf.Max(orbitT, 0.1f));
+                if (!shotOut && t > m * 0.5f * gap + outT) { shotOut = true; BeatShotOnly("fireflies_out"); }
+                if (!shotRound && t > total * 0.85f) { shotRound = true; BeatShotOnly("fireflies_round"); }
                 yield return null;
             }
-            foreach (var o in fallOranges) o.brightness = FS("fire.brightness");
-            // once round him, all the same way
-            float orbitT = Mathf.Max(FS("fire.orbit_time"), 0.1f);
-            foreach (var o in fallOranges)
-            {
-                o.mode = OrangeMode.Orbit; o.speed = 3f;
-                o.orbitRadius = R(0.7f, 1.3f); o.orbitHeight = R(0.3f, 1.4f);
-                o.orbitSpeed = 360f / orbitT * R(0.85f, 1.15f);
-            }
-            for (float t = 0f; t < orbitT; t += Time.deltaTime)
-            {
-                SpotB(Heart(), 1f - Mathf.SmoothStep(0f, 1f, t / orbitT));
-                yield return null;
-            }
-            SpotB(Vector3.zero, 0f);
-            // up under the boat: it lights warm (the planks show in the light)
+            heartBoost = 0f;
+            // up to the boat, one after another: a string
             Vector3 bottom = BoatBottom();
-            float gr = FS("fire.gather_r");
-            foreach (var o in fallOranges)
-            {
-                float a = R(0f, Mathf.PI * 2f), d = Mathf.Sqrt(R(0f, 1f)) * gr;
-                o.mode = OrangeMode.Guide; o.speed = FS("fire.gather_speed");
-                o.target = bottom + new Vector3(Mathf.Cos(a) * d, -R(0.12f, 0.4f), Mathf.Sin(a) * d * 1.6f);
-            }
+            float gr = FS("fire.gather_r"), chain = FS("fire.chain_gap");
             gatherAt = Time.time;
             Vector3 spot = bottom + Vector3.down * FS("fire.light_down");
-            float gT = Mathf.Max(FS("fire.gather_time"), 0.1f);
+            float gT = Mathf.Max(FS("fire.gather_time"), 0.1f) + (m - 1) * chain;
             bool shot = false;
+            var left = new bool[m];
             for (float t = 0f; t < gT; t += Time.deltaTime)
             {
-                // the light grows as they come: it is theirs (its middle where they are)
+                for (int i = 0; i < m; i++)
+                {
+                    if (left[i] || t < i * chain) continue;
+                    left[i] = true;
+                    var o = fallOranges[i];
+                    float a = R(0f, Mathf.PI * 2f), d = Mathf.Sqrt(R(0f, 1f)) * gr;
+                    o.mode = OrangeMode.Guide; o.speed = FS("fire.gather_speed");
+                    o.target = bottom + new Vector3(Mathf.Cos(a) * d, -R(0.12f, 0.4f), Mathf.Sin(a) * d * 1.6f);
+                }
                 Vector3 mid = Vector3.zero; foreach (var o in fallOranges) mid += o.pos; mid /= Mathf.Max(fallOranges.Count, 1);
-                SpotA(Vector3.Lerp(mid, spot, Mathf.SmoothStep(0f, 1f, t / gT)), Mathf.SmoothStep(0f, 1f, t / gT));
+                float k = Mathf.SmoothStep(0f, 1f, t / gT);
+                SpotA(Vector3.Lerp(mid, spot, k), k);
                 if (!shot && t > gT * 0.75f) { shot = true; BeatShotOnly("fireflies"); }
                 yield return null;
             }

@@ -184,16 +184,19 @@ float LRNearMask(float3 positionWS)
     return 1.0 - smoothstep(1.0 - _LuluNearShape.z, 1.0, length(e));
 }
 // the scale (1 = whole) for something whose nearest part is dNear metres from the eye, its middle at `at`
+// (§11.24) under the water the near thinning and the near dissolve are off (RiverLight: _RiverUnder x under.near_off): a stem passing
+// close to the look-up camera thinned to nothing where it was nearest and was left as two pieces, its lower end hanging in the water
+float _RiverNearOff;
 float LRNearScale(float dNear, float3 at)
 {
-    if (_RiverNear.x <= 1e-3) return 1.0;
+    if (_RiverNear.x <= 1e-3 || _RiverNearOff > 0.5) return 1.0;
     float m = LRNearMask(at);
     float a = lerp(_RiverNearB.x, _RiverNear.y, m), b = lerp(_RiverNearB.y, _RiverNear.z, m);
     float k = saturate((dNear - a) / max(b - a, 1e-3));
     k = 1.0 - pow(max(1.0 - k * k * (3.0 - 2.0 * k), 0.0), max(_RiverNearB.w, 0.1));
     return lerp(1.0, lerp(_RiverNear.w, 1.0, k), saturate(_RiverNear.x));
 }
-bool LRNearDissolve() { return _RiverNear.x < 0.5; }
+bool LRNearDissolve() { return _RiverNear.x < 0.5 && _RiverNearOff <= 0.5; }
 
 // (§11.7, U2) the banks' humps: RiverCourse.BankRollAt, the same numbers (RiverLight hands over RiverCourse.Roll*):
 // _RiverRollA x height (m, 0 = flat), y size (m), z metres past the shore line where they begin; _RiverRollZ: Wild's z ramps
@@ -409,7 +412,16 @@ float3 LRUnderColour(float3 dir, float z)
 }
 
 // objK: how much of a thing's own colour is kept under the water (it is lit by the water, not by the sun); fogK: x the fog's rate
-float3 LRUnderCore(float3 col, float3 positionWS, float objK, float fogK)
+// (§11.23) the glide flower under the water (Lulu/Toon with _PetalHead): its own colour, light through its thin edges, how much
+// water it lets over it and how bright it may stay. Col: rgb petal colour (linear), a how much of it instead of the texture's;
+// Thru: rgb light through (linear), a strength; E: x fog (x the water's), y the brightness cap under water (luminance), z the heart's
+// light on the petals' inner side (x), w how bright the water's light makes them (x its luminance)
+float4 _RiverPetalCol, _RiverPetalThru, _RiverPetalE;
+
+float3 LRUnderCoreCap(float3 col, float3 positionWS, float objK, float fogK, float cap);
+float3 LRUnderCore(float3 col, float3 positionWS, float objK, float fogK) { return LRUnderCoreCap(col, positionWS, objK, fogK, _RiverUnderG.y); }
+
+float3 LRUnderCoreCap(float3 col, float3 positionWS, float objK, float fogK, float cap)
 {
     float3 cam = _WorldSpaceCameraPos;
     float3 v = positionWS - cam;
@@ -423,7 +435,7 @@ float3 LRUnderCore(float3 col, float3 positionWS, float objK, float fogK)
     // (§11.15) under the water nothing is lit by the sun above as brightly as over it: a thing's light is capped (under.obj_cap),
     // softly (the foot of a sunlit reed just under the top read as a white needle)
     float cl = dot(c, float3(0.3, 0.59, 0.11));
-    c *= lerp(1.0, min(1.0, _RiverUnderG.y / max(cl, 1e-4)), under);
+    c *= lerp(1.0, min(1.0, cap / max(cl, 1e-4)), under);
     c *= lerp(1.0, 1.0 - _RiverUnderA.z, saturate((top - min(positionWS.y, top)) / max(_RiverUnderA.y, 0.1)));
     // things over the water (the leaves, the sky through the top) keep more of their own colour (§11.14: their light through)
     float f = 1.0 - exp(-distW * fogK * lerp(1.0, _RiverUnderF.y, 1.0 - under) / max(_RiverUnderA.x, 0.1));
@@ -459,10 +471,25 @@ float3 LRUnder(float3 col, float3 positionWS)
     return lerp(col, LRUnderCore(col, positionWS, _RiverUnderD.x, 1.0), _RiverUnder);
 }
 // the bed and the banks: thicker water (they melt into it a few metres off)
+// (§11.25) the bed and the pool's sides seen from under the water: they took the water's colour for the eye's direction alone, so a
+// near side wall was one flat dark block. H: x the least of the water's colour on them, y lift near the top (x the up colour), z how far
+// under the top the lift reaches (m), w extra dark with depth; I: x unevenness (a slow mottle on the lift and the dark), y its size (per m)
+float4 _RiverUnderH, _RiverUnderI;
 float3 LRUnderBed(float3 col, float3 positionWS)
 {
     if (_RiverUnder <= 0.001) return col;
-    return lerp(col, LRUnderCore(col, positionWS, _RiverUnderD.x, max(_RiverUnderE.x, 0.1)), _RiverUnder);
+    float3 c = LRUnderCore(col, positionWS, _RiverUnderD.x, max(_RiverUnderE.x, 0.1));
+    if (_RiverUnderH.x + _RiverUnderH.y + _RiverUnderH.w > 0.0001)
+    {
+        float3 dir = normalize(positionWS - _WorldSpaceCameraPos);
+        float top = _RiverUnderA.w, depth = max(top - positionWS.y, 0.0);
+        float mott = _RiverUnderI.x > 0.0 ? (LRnoise(float3(positionWS.xz * _RiverUnderI.y, positionWS.y * _RiverUnderI.y * 0.7), 1.0) - 0.5) * 2.0 * _RiverUnderI.x : 0.0;
+        c = lerp(c, LRUnderColour(dir, -depth), _RiverUnderH.x);                                       // at least this much water
+        float lift = saturate(1.0 - depth / max(_RiverUnderH.z, 0.1) + mott);                          // brighter near the top (ragged)
+        c += _RiverUnderUp.rgb * _RiverUnderH.y * lift * lift;
+        c *= 1.0 - _RiverUnderH.w * saturate(depth / max(_RiverUnderA.y, 0.1) - mott * 0.5);           // down into the dark
+    }
+    return lerp(col, c, _RiverUnder);
 }
 
 
