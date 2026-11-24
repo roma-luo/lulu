@@ -255,6 +255,34 @@ SC_VEG_TREE_ASSET = 0.05   # share of the shelf and foot plants that are trees, 
 SC_TALLGRASS = 70           # tries (s 165 .. 300, on the higher, grassy ground)
 SC_FLOWERS = 0            # tries for little flower clumps
 SC_FLOWER_COLOURS = [(0.98, 0.95, 0.86), (0.98, 0.90, 0.58)]   # sRGB: warm white, pale yellow
+# ---- (pass 6) the night station: its own layers (build_night()); the day's clouds and massifs stay faded out
+SC_NIGHT_SHOTS = ("sink",)  # shots that get them (mouth, t 1, stays as it was)
+SC_NIGHT_T = (0.66, 0.74)   # t over which they come in
+SC_NIGHT_RIDGES = [(60.0, 1900.0, 260.0, 1700.0, 41, 4.0, 0.22), (-350.0, 3100.0, 460.0, 2600.0, 42, -8.0, 0.42),
+                   (400.0, 5200.0, 820.0, 3600.0, 43, 6.0, 0.65)]
+#   sand ridges beyond the gap: (x, y world m, height m, radius m, seed, crest azimuth deg, how far it is melted into
+#   the sky's horizon colour 0..1): each paler and bluer; the last nearly the sky
+SC_NRIDGE_SOFT = 0.12       # share of the height: their crests' rounding (sand, not rock)
+SC_NRIDGE_SLOPE = 1.0       # x the massifs' flank slopes (less = gentler -- but below 1 a ridge's flanks reach out
+                            #   far past its grid and rise over the whole sky: 0.45 hid the moon and the stars)
+SC_NRIDGE_COLOUR = (0.34, 0.38, 0.70)   # sRGB, their sand under the moon (the night desert's)
+SC_NIGHT_MIST = [(592.0, 0.0, 4.0, 110.0, 16.0, 51, 0.75), (690.0, 0.0, 2.0, 320.0, 22.0, 52, 0.6)]
+#   moonlit mist lying on the gap's saddle and just beyond: (s, u, m above the line's floor, width, height, seed, opacity)
+SC_NMIST_COLOUR = (0.48, 0.58, 1.0)     # sRGB
+SC_NMIST_K = 0.14          # its brightness (emission x)
+SC_NIGHT_CLOUDS = [(5.0, 6.0, 5000.0, 30.0, 5.0, 61, 0.85, 0.0, 1.0)]   # (the flat upper one, (-15, 21, 3600, 26, 10, 62, 0.9, 0.8, -1), read as a paper patch: off)
+#   (azimuth deg, elevation of its base deg (from the night shot's camera), distance m, width deg, height deg, seed,
+#    opacity, then the direction of the moon on the card (x, y): that edge is lit). The moon is at MOON_AZ 8, MOON_EL
+#    16.6: the first sits to its lower right, the second above it to the left -- neither covers it
+SC_NCLOUD_BODY = (0.12, 0.15, 0.38)     # sRGB, a night cloud's body (deep blue, as the ending's CLOUD_GLOW side)
+SC_NCLOUD_RIM = (0.48, 0.58, 0.92)      # sRGB, its moonlit edge
+SC_NCLOUD_K = 0.9
+SC_MOON_GLOW = (0.6, 7.0, 0.9, (0.62, 0.72, 1.0))   # (opacity, radius deg, brightness, sRGB colour) of the glow round
+                            #   the moon (added light); 0 opacity = none
+SC_NIGHT_KEY = (-75.0, 24.0, 1.5, (0.72, 0.8, 1.0))  # a weak sun that only the walls receive: (azimuth, elevation,
+                            #   strength at full night-in, colour): their lit and shaded planes, a cold rim on edges
+SC_NIGHT_STONE = (400.0, 425.0, 0.55, (0.82, 0.86, 1.18), 0.4, 0.4)
+#   the stones past s: (from, full by, value x the sand, tint (blue-violet), share of them kept, share of height sunk)
 # ---- F: the open water (s > SC_WATER_S[0]): a mirror of the sky and the lit walls, sand showing through in the shallows
 SC_WATER_S = (150.0, 175.0) # s over which the gorge's old water turns into this
 SC_WATER_REFL = (0.30, 1.0) # mirror share looking straight down / at grazing angles
@@ -388,7 +416,7 @@ def ridge_graph(rnd, H, R, kind, az):
     return segs
 
 
-def build_massif(i, spec):
+def build_massif(i, spec, lst="far"):
     x0, y0, H, R, kind, seed = spec[:6]
     az = spec[6] if len(spec) > 6 else None
     shots = tuple(spec[7]) if len(spec) > 7 else ()
@@ -397,8 +425,10 @@ def build_massif(i, spec):
     ext = R * 1.3
     xs = np.linspace(-ext, ext, ng)
     X, Y = np.meshgrid(xs, xs)
-    tau = max(SC_FAR_SOFT * H, 0.5)
+    tau = max((SC_NRIDGE_SOFT if kind == "dune" else SC_FAR_SOFT) * H, 0.5)
     segs = ridge_graph(rnd, H, R, kind, az)
+    if kind == "dune":                                     # (sand ridges: gentle flanks, rounded crests)
+        segs = [(a, b, h0, h1, sl * SC_NRIDGE_SLOPE, sr * SC_NRIDGE_SLOPE) for (a, b, h0, h1, sl, sr) in segs]
     z = _softmax(np.array([_tent(X, Y, *sg) for sg in segs]), tau)
     if SC_FAR_NOISE > 0:
         nz = g("fbm2")((X + x0) / (R * 0.18), (Y + y0) / (R * 0.18), 50 + seed)
@@ -416,7 +446,7 @@ def build_massif(i, spec):
     ob["shots"] = ",".join(shots)
     j = int(np.argmax(V[:, 2]))
     ob["top"] = (float(V[j, 0]), float(V[j, 1]), float(V[j, 2]))
-    OBJ["far"].append(ob)
+    OBJ.setdefault(lst, []).append(ob)
     return ob
 
 
@@ -523,7 +553,7 @@ def _card_mesh():
     return me
 
 
-def add_card(name, kind, x, y, z0, w, h, seed, opa):
+def add_card(name, kind, x, y, z0, w, h, seed, opa, lst="cloud"):
     ob = link(bpy.data.objects.new(name, _card_mesh()))
     ob.location = (x, y, z0)
     ob.scale = (w * 0.5, 1.0, h)
@@ -535,8 +565,58 @@ def add_card(name, kind, x, y, z0, w, h, seed, opa):
     ob.visible_diffuse = False
     ob.visible_transmission = False
     ob.visible_volume_scatter = False
-    OBJ["cloud"].append(ob)
+    OBJ.setdefault(lst, []).append(ob)
     return ob
+
+
+def build_night():
+    """(pass 6) The night station's own layers (SC_NIGHT_*; seen only in SC_NIGHT_SHOTS, faded in over SC_NIGHT_T):
+    paler and paler dune ridges beyond the gap, a moonlit mist on the gap's saddle, one or two night clouds near the moon
+    lit along their moon side, a faint glow round the moon, and a weak cool light that only the walls see (their lit
+    and shaded planes, a cold rim on the edges)."""
+    for i, spec in enumerate(SC_NIGHT_RIDGES):
+        x, y, H, R, seed, az, fade = spec
+        ob = build_massif(100 + i, (x, y, H, R, "dune", seed, az, ()), lst="nfar")
+        ob["fade"] = float(fade)
+        ob.visible_shadow = False                          # (they must never shade the gorge from the moon)
+    for i, (s, u, dz, w, h, seed, opa) in enumerate(SC_NIGHT_MIST):
+        x, y, _, _ = world_su(s, u)
+        add_card(f"sc_nmist_{i}", "nbank", x, y, float(g("BASE")(s)) + dz, w, h, seed, opa, lst="night")
+    sh = g("SHOTS")[SC_NIGHT_SHOTS[0]] if SC_NIGHT_SHOTS else None
+    if sh is not None:
+        cx, cy, _, _ = world_su(sh["cam"][0], sh["cam"][1])
+        cz = g("shot_cam_z")(SC_NIGHT_SHOTS[0])
+        for i, (az, el, dist, wd, hd, seed, opa, rx, ry) in enumerate(SC_NIGHT_CLOUDS):
+            a, e = math.radians(az), math.radians(el)
+            x, y = cx + dist * math.sin(a) * math.cos(e), cy + dist * math.cos(a) * math.cos(e)
+            w = 2.0 * dist * math.tan(math.radians(wd) * 0.5)
+            h = dist * math.tan(math.radians(hd))
+            ob = add_card(f"sc_ncloud_{i}", "night", x, y, cz + dist * math.tan(e), w, h, seed, opa, lst="night")
+            ob["rim"] = (float(rx), float(ry))
+        op, rad, _, _ = SC_MOON_GLOW
+        if op > 0:
+            d = 6000.0
+            md = g("sky_dir")(g("MOON_AZ"), g("MOON_EL"))
+            w = 2.0 * d * math.tan(math.radians(rad))
+            add_card("sc_nhalo", "halo", cx + md.x * d, cy + md.y * d, cz + md.z * d - w * 0.5, w, w, 1, op, lst="night")
+    # the walls' own weak moon key (light linking: nothing else receives it)
+    li = bpy.data.lights.new("sc_night_key", "SUN")
+    li.energy = 0.0
+    li.angle = math.radians(3.0)
+    ob = link(bpy.data.objects.new("sc_night_key", li))
+    az, el, _, colour = SC_NIGHT_KEY
+    li.color = colour
+    ob.rotation_euler = g("sky_dir")(az, el).to_track_quat("Z", "Y").to_euler()
+    try:
+        coll = bpy.data.collections.new("sc_night_key_receivers")
+        for w_ in g("WALL_OBS"):
+            coll.objects.link(w_)
+        ob.light_linking.receiver_collection = coll
+        if hasattr(ob, "visible_glossy"):
+            ob.visible_glossy = False
+    except Exception as ex:
+        print("[scenery] night key: light linking not set --", ex)
+    OBJ["nkey"] = [ob]
 
 
 def build_clouds():
@@ -583,7 +663,13 @@ def cloud_material(ob, tm, k_night):
         dens = n.math("MULTIPLY", dens, n.ramp(au, 1.0, 0.6))
         lit = n.ramp(v, c, n.math("ADD", c, 0.4))
         lit = n.math("ADD", 0.45, n.math("MULTIPLY", lit, 0.55))
-    elif kind == "sky":
+    elif kind == "halo":
+        # (pass 6) a faint glow round the moon: radial, added on top (see the end of this function)
+        rr = n.math("SQRT", n.math("ADD", n.math("MULTIPLY", u, u), n.math("MULTIPLY", n.math("SUBTRACT", n.math("MULTIPLY", v, 2.0), 1.0),
+                                                                             n.math("SUBTRACT", n.math("MULTIPLY", v, 2.0), 1.0))))
+        dens = n.math("EXPONENT", n.math("MULTIPLY", n.math("MULTIPLY", rr, rr), -4.0))
+        lit = 0.0
+    elif kind in ("sky", "night"):
         # a painted cloud (third pass, 2026-11-24; replaces the billow discs, which read as cotton balls): ONE irregular
         #   mass -- a few bumps of very different sizes, warped by layered noise, tatters trailing off its lower sides --
         #   with an edge that is hard in places and melts into the sky in others; inside, three tone blocks (lit top, mid,
@@ -630,9 +716,16 @@ def cloud_material(ob, tm, k_night):
         ew = n.math("ADD", 0.015, n.math("MULTIPLY", n.ramp(nz(1.8, 1.8, 53.0), 0.35, 0.65), SC_SKYC_EDGE))
         dens = n.ramp(f, 0.0, ew)
         # tones: higher = lighter, the sun's side lighter, deeper in the mass lighter, a brush wobble
-        side = 1.0 if math.sin(math.radians(tm["sun"][0])) < 0 else -1.0       # (sun from the left: lit on the left)
-        L = n.math("MULTIPLY", n.ramp(v, vb, vb + 0.7), 0.55)
-        L = n.math("ADD", L, n.math("MULTIPLY", n.math("DIVIDE", ua, hw), -0.28 * side))
+        if kind == "night":
+            # (pass 6) a night cloud: lit only along the edge that faces the moon (ob["rim"]: that direction on the card)
+            rx, ry = ob["rim"][0], ob["rim"][1]
+            L = n.math("MULTIPLY", n.ramp(v, vb, vb + 0.7), 0.15)
+            L = n.math("ADD", L, n.math("MULTIPLY", n.math("ADD", n.math("MULTIPLY", n.math("DIVIDE", ua, hw), rx),
+                                                                n.math("MULTIPLY", n.math("SUBTRACT", v, 0.45), 2.0 * ry)), 0.42))
+        else:
+            side = 1.0 if math.sin(math.radians(tm["sun"][0])) < 0 else -1.0   # (sun from the left: lit on the left)
+            L = n.math("MULTIPLY", n.ramp(v, vb, vb + 0.7), 0.55)
+            L = n.math("ADD", L, n.math("MULTIPLY", n.math("DIVIDE", ua, hw), -0.28 * side))
         L = n.math("ADD", L, n.math("MULTIPLY", n.math("MINIMUM", f, 0.6), 0.35))
         L = n.math("ADD", L, n.math("MULTIPLY", n.math("SUBTRACT", nz(4.0, 6.0, 59.0, 3.0), 0.5), SC_SKYC_BRUSH))
         e_ = 0.02
@@ -640,7 +733,7 @@ def cloud_material(ob, tm, k_night):
         sky_mid = n.ramp(L, t1 - e_, t1 + e_)
         sky_lit = n.ramp(L, t2 - e_, t2 + e_)
         lit = sky_lit
-    elif kind == "gbank":
+    elif kind in ("gbank", "nbank"):
         # (third pass) the gorge's low mist: thin, feathered far out, uneven, its top ragged -- no flat base, no edge
         top = n.math("ADD", SC_GMIST_TOP, n.math("MULTIPLY", n.math("SUBTRACT", n.noise(
             comb(n.math("MULTIPLY", ua, 0.9), seed + 3.0, 0.0), 1.0, 2.0), 0.5), 0.5))
@@ -685,7 +778,17 @@ def cloud_material(ob, tm, k_night):
     shade = tm["haze"][4] if tm["t"] < g("HAZE_NIGHT_T") else sky_h
     shade = tuple(a + (b - a) * SC_CLOUD_SHADE_WARM for a, b in zip(shade, sky_h))   # (a warm grey, not the sky's blue)
     shc = tuple(c * SC_CLOUD_SHADE * (SC_CUMULUS_SHADE if kind == "sky" else 1.0) for c in lin(shade))
-    if kind == "sky":
+    if kind == "night":
+        bd = tuple(c * SC_NCLOUD_K for c in lin(SC_NCLOUD_BODY))
+        rm = tuple(c * SC_NCLOUD_K for c in lin(SC_NCLOUD_RIM))
+        md = tuple(a + (b - a) * 0.35 for a, b in zip(bd, rm))
+        col = n.mixc(sky_mid, bd + (1.0,), md + (1.0,))
+        col = n.mixc(sky_lit, col, rm + (1.0,))
+    elif kind == "nbank":
+        col = tuple(c * SC_NMIST_K for c in lin(SC_NMIST_COLOUR)) + (1.0,)
+    elif kind == "halo":
+        col = tuple(c * SC_MOON_GLOW[2] for c in lin(SC_MOON_GLOW[3])) + (1.0,)
+    elif kind == "sky":
         # three blocks; at dusk its own colours (violet base, warm pink-orange lit rim), not beige and grey
         dk = g("sstep")(SC_SKYC_DUSK_T[0], SC_SKYC_DUSK_T[1], tm["t"])
         ds = tuple(c * SC_SKYC_DUSK_K for c in lin(SC_SKYC_DUSK_SHADE))
@@ -706,6 +809,13 @@ def cloud_material(ob, tm, k_night):
     dens = n.math("MULTIPLY", dens, float(ob["opa"]) * k_night * (SC_GMIST_OPA if ing else 1.0))
     lp = n.new("ShaderNodeLightPath")
     dens = n.math("MULTIPLY", dens, n.math("MAXIMUM", lp.outputs["Is Camera Ray"], lp.outputs["Is Glossy Ray"]))
+    if kind == "halo":                                     # (added light: the moon stays as bright behind it)
+        tr = n.new("ShaderNodeBsdfTransparent")
+        ad = n.new("ShaderNodeAddShader")
+        n.t.links.new(tr.outputs[0], ad.inputs[0])
+        n.t.links.new(n.emit(n.scale(col, dens), 1.0), ad.inputs[1])
+        n.t.links.new(ad.outputs[0], out.inputs["Surface"])
+        return m
     tr = n.new("ShaderNodeBsdfTransparent")
     mx = n.new("ShaderNodeMixShader")
     n.link(n.math("MINIMUM", dens, 1.0), mx.inputs[0])
@@ -1023,6 +1133,10 @@ def stone_colour(s, rnd):
     f = min(1.0, max(0.0, (s - a0) / max(a1 - a0, 1.0)))
     sc_ = g("SAND_COL")(np.array([s]))[0]
     col = [col[c] + (float(sc_[c]) * val * warm[c] - col[c]) * f for c in range(3)]
+    # (pass 6) in the night's sand: darker than the sand and blue-violet
+    n0, n1, nv, nt, _, _ = SC_NIGHT_STONE
+    fn = min(1.0, max(0.0, (s - n0) / max(n1 - n0, 1.0)))
+    col = [col[c] + (float(sc_[c]) * nv * nt[c] - col[c]) * fn for c in range(3)]
     return (col[0], col[1], col[2], moss)
 
 
@@ -1157,7 +1271,7 @@ def place_stone(name, s, x, y, size, rnd, fg=None):
         kk = kind if SC_ASSETS.get(kind) and a["id"] in [i for i, _ in SC_ASSETS[kind]] else "stone"
         h = asset_height(kk, a, size)
         fz = floor_z(x, y)
-        z = fz - h * SC_ASSET_KINDS[kk]["sink"]
+        z = fz - h * (SC_NIGHT_STONE[5] if s >= SC_NIGHT_STONE[0] else SC_ASSET_KINDS[kk]["sink"])
         wz = g("WATER_Z")
         if s < g("WATER_END"):
             if fg is not None and fz < wz:
@@ -1406,6 +1520,8 @@ def build_near():
     for i in range(tries):
         s = rnd.uniform(s0, s1)
         big = size_of(SC_STONE_SIZE, SC_STONE_POW * 0.6)
+        if s >= SC_NIGHT_STONE[0] and rnd.random() > SC_NIGHT_STONE[4]:
+            continue                                       # (few stones in the night's sand)
         if rnd.random() < 0.8:
             side = rnd.choice((-1, 1))
             hit = cast_wall(bv[0 if side > 0 else 1], s, side, float(BASE(s)) + 3.0)
@@ -1478,6 +1594,7 @@ def build_all():
         build_massif(i, spec)
     build_clouds()
     build_near()
+    build_night()
     print(f"[scenery] {len(OBJ['far'])} massifs, {len(OBJ['cloud'])} cloud cards, {len(OBJ['near'])} plants and stones")
 
 
@@ -1669,6 +1786,24 @@ def asset_material(tm, kind, a):
     return m
 
 
+def night_ridge_material(tm):
+    """The night's far sand ridges: moonlit sand (real light: the lit flank bright, the other deep blue), each melted
+    into the sky's horizon colour by its own share (object property "fade")."""
+    m, n = g("new_material")("sc_nridge")
+    MATS.append(m)
+    out = n.new("ShaderNodeOutputMaterial")
+    bs = g("principled")(n, S(SC_NRIDGE_COLOUR), 0.0)
+    fade = n.new("ShaderNodeAttribute", attribute_type="OBJECT", attribute_name="fade").outputs["Fac"]
+    lp = n.new("ShaderNodeLightPath")
+    f = n.math("MULTIPLY", fade, n.math("MAXIMUM", lp.outputs["Is Camera Ray"], lp.outputs["Is Glossy Ray"]))
+    mx = n.new("ShaderNodeMixShader")
+    n.link(f, mx.inputs[0])
+    n.t.links.new(bs.outputs[0], mx.inputs[1])
+    n.t.links.new(n.emit(S(g("SKY_HORIZON")), 1.0), mx.inputs[2])
+    n.t.links.new(mx.outputs[0], out.inputs["Surface"])
+    return m
+
+
 def flower_material(tm):
     """Green stems, the heads in the object's colour (SC_FLOWER_COLOURS, set per clump)."""
     m, n = g("new_material")("sc_flower")
@@ -1713,6 +1848,21 @@ def apply_materials(tm):
                 ob.data.materials.append(None)
             ob.material_slots[0].link = "OBJECT"
             ob.material_slots[0].material = cloud_material(ob, tm, k)
+    # (pass 6) the night station's own layers
+    kn = g("sstep")(SC_NIGHT_T[0], SC_NIGHT_T[1], tm["t"]) if g("CUR_SHOT")[0] in SC_NIGHT_SHOTS else 0.0
+    STATE["k_nightadd"] = kn
+    if kn > 0.001:
+        rm_ = night_ridge_material(tm)
+        for ob in OBJ.get("nfar", []):
+            ob.data.materials.clear()
+            ob.data.materials.append(rm_)
+        for ob in OBJ.get("night", []):
+            if len(ob.data.materials) == 0:
+                ob.data.materials.append(None)
+            ob.material_slots[0].link = "OBJECT"
+            ob.material_slots[0].material = cloud_material(ob, tm, kn)
+    for ob in OBJ.get("nkey", []):
+        ob.data.energy = SC_NIGHT_KEY[2] * kn
     stm = stone_material(tm)
     fol = foliage_material(tm)
     dgr = foliage_material(tm, "sc_drygrass", dry_grass=True)
@@ -1755,8 +1905,11 @@ def set_shot(name, cam):
     for shot, obs in OBJ["fg"].items():
         for ob in obs:
             ob.hide_render = shot != name
+    night_on = name in SC_NIGHT_SHOTS and STATE.get("k_nightadd", 0.0) > 0.001
+    for ob in OBJ.get("nfar", []) + OBJ.get("night", []):
+        ob.hide_render = not night_on
     c = cam.location
-    for ob in OBJ["cloud"]:
+    for ob in OBJ["cloud"] + OBJ.get("night", []):
         dx, dy = c.x - ob.location.x, c.y - ob.location.y
         ob.rotation_euler = (0.0, 0.0, math.atan2(dx, -dy))
     if far_on:

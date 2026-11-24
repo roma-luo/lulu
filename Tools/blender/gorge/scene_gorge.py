@@ -239,12 +239,12 @@ SWELL_AMP = 3.5             # m, soft swells over the open desert
 SWELL_LEN = 140.0
 # drifts in the gorge (2026-11-23): small dunes with a crest line on the floor and the banked ramps, growing along s so the
 #   gorge grows into the night desert. Real height (in the floor field); kept off the walking line.
-DRIFT_KEYS = [(-330, 0.0), (240, 0.0), (330, 1.6), (430, 3.5), (520, 5.5), (600, 5.0), (720, 4.0), (820, 0.0)]
+DRIFT_KEYS = [(-330, 0.0), (240, 0.0), (330, 1.6), (430, 6.0), (520, 8.0), (600, 5.0), (720, 4.0), (820, 0.0)]
 #   (s, m): the drifts' height along s (0 at the water; past the mouth the big dunes take over)
 DRIFT_LEN = 38.0           # m, crest to crest (more = fewer, longer drifts)
 DRIFT_DIR = 115.0          # deg: the way the wind blows, from along +s; 180 = from the desert towards the pool, so the
                             #   steep slip faces look back towards the cameras (0 = they face away)
-DRIFT_SLIP = 0.16          # share of a drift's length taken by the steep slip face (less = steeper, sharper crest)
+DRIFT_SLIP = 0.12         # share of a drift's length taken by the steep slip face (less = steeper, sharper crest)
 DRIFT_BACK_POW = 1.3        # the windward back's shape (more = flatter at the foot, steeper near the crest)
 DRIFT_ROUND = 0.06         # 0..1, rounding of the crest and the foot (0 = a knife crest)
 DRIFT_WARP = 0.35           # how far the crest lines wander (in crest spacings; more = more curved, crescent-like)
@@ -500,7 +500,7 @@ NIGHT_FADE = (0.55, 1.0)    # t over which the night-only parts of the sky come 
 STAR_FADE = (0.35, 0.8)     # t over which the stars come out
 MOON_SHOW = (0.4, 0.75)     # t over which the moon's disc appears
 MOONLIGHT_FADE = (0.45, 0.9) # t over which the moonlight (and fill) comes up to the ending's
-EXPOSURE_KEYS = [(0.0, 0.15), (0.25, 0.1), (0.45, 0.8), (0.56, 1.0), (0.7, 0.8), (0.9, 0.0), (1.0, 0.0)]   # stops (0 at t = 1: the ending's)
+EXPOSURE_KEYS = [(0.0, 0.15), (0.25, 0.1), (0.45, 0.8), (0.56, 1.0), (0.7, 0.5), (0.9, 0.0), (1.0, 0.0)]   # stops (0 at t = 1: the ending's)
 AIR_KEYS = [(0.0, 150.0, 5000.0, 0.9), (0.3, 150.0, 4000.0, 0.9), (0.5, 60.0, 1400.0, 1.05), (0.75, 80.0, 800.0, 1.1), (1.0, 300.0, 1100.0, 1.15)]
 #   (t, m before any air, reach m (63% at start + this), brightness of the air as a multiple of the sky's) -- now only
 #   from HAZE_NIGHT_T on (the night's air, the ending's); before that the HAZE below
