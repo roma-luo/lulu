@@ -583,10 +583,13 @@ namespace Lulu
             prompt.label = "LMB · Pick the Flower";
             prompt.maxAlpha = 0.8f;
             float shown = 0f;
+            float autoS = Route != null ? Route.Length - tune.endBefore - 6f : float.MaxValue;
             while (true)
             {
                 Vector3 d = parasol.position - Lulu.transform.position; d.y = 0f;
                 bool near = d.magnitude < tune.clickReach && !Cal.Busy && LuluInput.Live;
+                // (2026-11-24) the autopilot cannot click (as at the boat): in the end zone, or by the flower, is enough for it
+                if (Autopilot.I != null && !Cal.Busy && (near || LuluS(out _) >= autoS)) break;
                 prompt.show = near;
                 shown = near ? shown + Time.deltaTime : 0f;
                 if (shown < 0.4f) { yield return null; continue; }      // (a click only once the dot has been seen: not the one that started Play)

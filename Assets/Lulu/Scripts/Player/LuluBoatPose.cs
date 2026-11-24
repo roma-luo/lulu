@@ -80,6 +80,9 @@ namespace Lulu
             var list = new System.Collections.Generic.List<Transform>();
             var plist = new System.Collections.Generic.List<Transform>();
             proxyRoot = new GameObject(name + " (boat pose)") { hideFlags = HideFlags.HideAndDontSave };
+            // (2026-11-24) In a built player SampleAnimation refuses a GameObject with no Animator ("Non-Legacy animations
+            // cannot be sampled outside the Editor without an Animator"): a bare one, no avatar and no controller.
+            proxyRoot.AddComponent<Animator>();
             void Copy(Transform src, Transform dstParent)
             {
                 foreach (Transform c in src)

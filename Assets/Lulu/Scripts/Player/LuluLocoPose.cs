@@ -47,6 +47,7 @@ namespace Lulu
             var list = new System.Collections.Generic.List<Transform>();
             var plist = new System.Collections.Generic.List<Transform>();
             proxyRoot = new GameObject(name + " (loco pose)") { hideFlags = HideFlags.HideAndDontSave };
+            proxyRoot.AddComponent<Animator>();        // (2026-11-24) a built player will not sample a clip without one, see LuluBoatPose
             void Copy(Transform src, Transform dstParent)
             {
                 foreach (Transform c in src)
