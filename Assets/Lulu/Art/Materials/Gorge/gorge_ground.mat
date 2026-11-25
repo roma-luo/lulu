@@ -23,6 +23,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _CanyonRamp:
+        m_Texture: {fileID: 2800000, guid: d46224906de509346941da94a9cafa29, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _SandRamp:
         m_Texture: {fileID: 2800000, guid: de7a314a7fa5fe546ad20cc00dbce665, type: 2}
         m_Scale: {x: 1, y: 1}
@@ -31,12 +35,13 @@ Material:
     m_Floats:
     - _AO: 1
     - _Bright: 1
+    - _Canyon: 1
     - _ClipOn: 1
     - _Debug: 0
     - _FloorMoss: 1
     - _FloorMossCut: 0.42
     - _Grass: 1
-    - _GrassCut: 0.54
+    - _GrassCut: 0.6
     - _GrassGone: 322
     - _GrassPatch: 26
     - _GrassSlope: 0.15

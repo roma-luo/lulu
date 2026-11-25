@@ -39,7 +39,7 @@ Material:
     - _ReflWallEl: 0.35
     - _ReflWallOn: 0
     - _ReflWallSoft: 0.12
-    - _Ripple: 0.012
+    - _Ripple: 0.005
     - _RippleScale: 0.6
     - _SSR: 1
     - _SSREdge: 0.08

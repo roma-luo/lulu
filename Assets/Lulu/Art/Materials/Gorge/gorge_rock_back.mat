@@ -23,6 +23,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _CanyonRamp:
+        m_Texture: {fileID: 2800000, guid: d46224906de509346941da94a9cafa29, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _RockRamp:
         m_Texture: {fileID: 2800000, guid: 9c17cc49d2470684fa7bb2cc0eed2d12, type: 2}
         m_Scale: {x: 1, y: 1}
@@ -38,13 +42,14 @@ Material:
     - _Bounce: 1
     - _Bright: 1
     - _Brush: 1
-    - _BrushEdge: 0.008
+    - _BrushEdge: 0.03
     - _BrushHi: 0.56
     - _BrushHue: 0.6
     - _BrushLen: 16
     - _BrushLo: 0.44
-    - _BrushValue: 0.22
+    - _BrushValue: 0.14
     - _BrushW: 2.2
+    - _Canyon: 1
     - _ClipOn: 0
     - _Cull: 2
     - _Debug: 0
@@ -58,7 +63,7 @@ Material:
     - _Kind: 1
     - _Moss: 0
     - _MossCleft: 0.9
-    - _MossCover: 0.1
+    - _MossCover: 0.34
     - _MossEdge: 0.6
     - _MossEdgeSoft: 0.03
     - _MossTone: 4
@@ -79,6 +84,7 @@ Material:
     - _BrushCool: {r: 0.92, g: 0.94, b: 1.06, a: 1}
     - _BrushFade: {r: 60, g: 260, b: 0, a: 0}
     - _BrushWarm: {r: 1.06, g: 0.98, b: 0.9, a: 1}
+    - _Crease: {r: 0.42, g: 0.03, b: 1, a: 0}
     - _Joint0: {r: 58, g: 46, b: 1, a: 0}
     - _Joint1: {r: -70, g: 70, b: 0.6, a: 0}
     - _Joint2: {r: 8, g: 60, b: 0.3, a: 0}

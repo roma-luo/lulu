@@ -47,7 +47,9 @@ Shader "Lulu/GorgeGround"
         _Bright ("x all", Range(0, 3)) = 1
         _Haze ("the air on it (x)", Range(0, 2)) = 1
         _ClipOn ("discard where s < the clip s", Float) = 1
-        _Debug ("debug: 0 off, 1 wet/mossy/ripk, 2 occlusion, 3 s, 4 depth, 5 grass mask", Float) = 0
+        [NoScaleOffset] _CanyonRamp ("profiles along s: R top, G base, B half width (m)", 2D) = "black" {}
+        _Canyon ("the canyon's walls hide part of the sky (0 = open sky)", Range(0, 1)) = 1
+        _Debug ("debug: 0 off, 1 wet/mossy/ripk, 2 occlusion, 3 s, 4 depth, 5 grass mask, 6 light only (white), 7 sun's shadow, 8 normal, 9 canyon sky share", Float) = 0
     }
     SubShader
     {
@@ -62,7 +64,7 @@ Shader "Lulu/GorgeGround"
             float _Grass, _GrassGone, _GrassPatch, _GrassSlope, _GrassCut, _GrassToneSize, _WaterY;
             float4 _GrassS, _GrassAbove, _GrassRag, _GrassDark, _GrassMid, _GrassLight, _GrassDry;
             float4 _BrushGrass, _BrushSand, _BrushFade, _BrushWarm, _BrushCool;
-            float _Wrap, _AO, _ShadowK, _Bright, _Haze, _ClipOn, _Debug;
+            float _Wrap, _AO, _ShadowK, _Bright, _Haze, _ClipOn, _Debug, _Canyon;
         CBUFFER_END
         #define GORGE_LAYERS_DECLARED
         float4 _GorgeLayers;
@@ -81,6 +83,7 @@ Shader "Lulu/GorgeGround"
             #pragma multi_compile_instancing
             #include "Gorge.hlsl"
             TEXTURE2D(_SandRamp); SAMPLER(sampler_SandRamp);
+            TEXTURE2D(_CanyonRamp); SAMPLER(sampler_CanyonRamp);
 
             struct Attributes
             {
@@ -125,7 +128,7 @@ Shader "Lulu/GorgeGround"
                 float3 col = lerp(base, base * _SandDark, patch);
                 // moss on the pool's banks (mossy = where moss could be, x a noise)
                 float mb = GZramp(GZfbm(lp * 0.12 + 3.3, 2.0), _FloorMossCut, _FloorMossCut + 0.15);
-                col = lerp(col, _FloorMossColour.rgb, saturate(i.color.g * mb * _FloorMoss));
+                col = lerp(col, _FloorMossColour.rgb, saturate(i.color.g * mb * _FloorMoss));     // (a soft ramp already)
                 float bk = GZramp(dist, _BrushFade.y, _BrushFade.x);
                 // the sand's own gentle strokes (s 150..420)
                 float sg = GZramp(s, 150.0, 165.0) * GZramp(s, 420.0, 400.0);
@@ -145,9 +148,12 @@ Shader "Lulu/GorgeGround"
                     float cov = GZfbm(lp / max(_GrassPatch, 1.0), 2.0) + GZramp(hf, 0.8, 3.5) * _GrassSlope;
                     cov += (GZfbm(lp / max(_GrassRag.y, 0.1) + 7.1, 2.0) - 0.5) * _GrassRag.x;
                     cov += (GZnoise(lp / max(_GrassRag.y * 0.3, 0.05) + 2.9) - 0.5) * _GrassRag.x;
-                    gm = GZramp(cov, _GrassCut, _GrassCut + 0.03) * above * inn * _Grass;
-                    float t1 = GZramp(GZfbm(lp * float3(1.0, 3.3, 1.0) / max(_GrassToneSize, 0.5), 2.0), 0.44, 0.47);
-                    float t2 = GZramp(GZfbm(lp * 1.7 / max(_GrassToneSize, 0.5) + 4.0, 2.0), 0.56, 0.59);
+                    float aa = max(0.015, fwidth(cov) * 0.75);         // (round 2: never narrower than a pixel, no stair-stepped edges)
+                    gm = GZramp(cov, _GrassCut - aa, _GrassCut + aa) * above * inn * _Grass;
+                    float n1 = GZfbm(lp * float3(1.0, 3.3, 1.0) / max(_GrassToneSize, 0.5), 2.0), n2 = GZfbm(lp * 1.7 / max(_GrassToneSize, 0.5) + 4.0, 2.0);
+                    float a1 = max(0.015, fwidth(n1) * 0.75), a2 = max(0.015, fwidth(n2) * 0.75);
+                    float t1 = GZramp(n1, 0.455 - a1, 0.455 + a1);
+                    float t2 = GZramp(n2, 0.575 - a2, 0.575 + a2);
                     float3 gc = lerp(_GrassDark.rgb, _GrassMid.rgb, t1);
                     gc = lerp(gc, _GrassLight.rgb, t2);
                     gc = lerp(gc, _GrassDry.rgb, dry);
@@ -162,7 +168,9 @@ Shader "Lulu/GorgeGround"
                 col *= _Bright;
 
                 float ao = lerp(1.0, saturate(i.color.a), _AO);
-                float3 light = GZDirect(n, p, _Wrap, _ShadowK) + GZSkyLight(n) * ao;
+                float4 cpro = SAMPLE_TEXTURE2D_LOD(_CanyonRamp, sampler_CanyonRamp, float2(saturate(u), 0.5), 0);
+                float canyon = lerp(1.0, GZCanyon(n, hf, cpro.r - cpro.g, cpro.b, i.a.y), _Canyon);
+                float3 light = GZDirect(n, p, _Wrap, _ShadowK) + GZSkyLightK(n, canyon) * ao;
                 float3 c = col * light;
                 c = GZHaze(c, p, _Haze);
                 if (_Debug > 0.5)
@@ -173,7 +181,12 @@ Shader "Lulu/GorgeGround"
                     else if (dbg == 3) c = float3(frac(s / 100.0), saturate(s / 650.0), 0);
                     else if (dbg == 4) c = float3(0, 0, saturate(depth / 3.0));
                     else if (dbg == 5) c = float3(0, gm, 0);
+                    else if (dbg == 6) c = light * 0.5;
+                    else if (dbg == 7) c = GZShadow(p, n).xxx;
+                    else if (dbg == 8) c = n * 0.5 + 0.5;
+                    else if (dbg == 9) c = canyon.xxx;
                 }
+                if (_GorgeDebugId.x > 0.5) c = float3(0, 1, 0);
                 return half4(c, 1);
             }
             ENDHLSL

@@ -84,10 +84,10 @@ namespace Lulu
             ("gorge.fill_k", new[] { 1f }, "x the fill light (FILL_*)"),
             ("gorge.night_key_k", new[] { 1f }, "x the cold key on the walls (SC_NIGHT_KEY)"),
             ("gorge.sky_k", new[] { 1f }, "x the sky's light on everything"),
-            ("gorge.sky_up_mix", new[] { 0.65f }, "the sky light on a face looking up: horizon (0) .. zenith (1)"),
-            ("gorge.sky_side_mix", new[] { 0.2f }, "the same for a face looking sideways (half of it; the other half is the ground's)"),
+            ("gorge.sky_up_mix", new[] { 0.84f }, "the sky light on a face looking up: horizon (0) .. zenith (1); 0.84 = the cosine-weighted mean of the export's gradient (SKY_GRAD 0.7)"),
+            ("gorge.sky_side_mix", new[] { 0.35f }, "the same for a vertical face (it sees the upper half of its hemisphere's sky, mostly low)"),
             ("gorge.ground_colour", new[] { 0.62f, 0.55f, 0.44f }, "sRGB: the floor seen from below (the light from beneath)"),
-            ("gorge.ground_k", new[] { 0.35f }, "how much the lit floor lights faces turned down (x the sun on it + the sky)"),
+            ("gorge.ground_k", new[] { 0.2f }, "the share of the floor seen from the walls that is sunlit sand (the rest is water, shade, the other wall): x the sun on it + the sky"),
             ("gorge.bounce_colour", new[] { 1.0f, 0.80f, 0.58f }, "sRGB: the warm light bounced up off the sand and the lit walls"),
             ("gorge.bounce_k", new[] { 0.18f }, "x the sun on the floor: the bounce's strength"),
             ("gorge.bounce_h", new[] { 25f }, "metres over the floor the bounce fades over (63 %)"),
@@ -113,7 +113,7 @@ namespace Lulu
             ("gorge.moon_radius", new[] { 1f }, "MOON_RADIUS (deg)"),
             ("gorge.moon_cut", new[] { 0.45f, 0.95f }, "MOON_CUT_OFFSET, MOON_CUT_SIZE: the crescent's bite"),
             ("gorge.cards_on", new[] { 1f }, "the cloud / mist cards (0 = hidden)"),
-            ("gorge.cards_alpha", new[] { 1f }, "x their opacity"),
+            ("gorge.cards_alpha", new[] { 0.6f }, "x their opacity"),
             ("gorge.lotus_river_lit", new[] { 1f }, "keep the river's real light on the lotus (_LuluRiverLit) in the gorge"),
             ("gorge.lotus_drive_sun", new[] { 1f }, "give the river's shaders the gorge's key light (_RiverSunDir / _RiverSunCol)"),
             ("gorge.lotus_sun_k", new[] { 1f }, "x that light on them"),
@@ -529,15 +529,22 @@ namespace Lulu
             // the sky as light (Blender's world: the sky's colour x SKY_LIGHT_COLOUR / its max x SKY_LIGHT)
             float mx = Mathf.Max(r.skyLightCol.x, Mathf.Max(r.skyLightCol.y, r.skyLightCol.z), 1e-3f);
             Vector3 lc = r.skyLightCol / mx * r.skyLight;
+            // (round 2, checked against Blender's world: a face's diffuse light from a sky of radiance L(d) is the cosine-weighted
+            // mean of L over its hemisphere. The sky is horizon -> zenith linearly up to SKY_GRAD 0.7 of the height: for a face
+            // looking up the mean mix is 0.84 (integral of min(z / 0.7, 1) x 2z dz); a vertical face sees sky only in the upper
+            // half of its hemisphere (x 0.5), mostly low sky (mix ~0.35). The canyon's walls then hide part of that sky per point
+            // (Gorge.hlsl GZCanyon: that is what made the shade grey-violet instead of deep; sky_k stays 1). The lower half of a
+            // vertical face sees the floor: its radiance = albedo x (sun on it x the share of it that is sunlit sand, ground_k, +
+            // the sky), Cycles' 2 diffuse bounces.)
             Vector3 topL = top, horL = hor;
             Vector3 up = Vector3.Scale(Vector3.Lerp(horL, topL, F("gorge.sky_up_mix")), lc);
-            Vector3 sideSky = Vector3.Scale(Vector3.Lerp(horL, topL, F("gorge.sky_side_mix")), lc);
+            Vector3 sideSky = Vector3.Scale(Vector3.Lerp(horL, topL, F("gorge.sky_side_mix")), lc) * 0.5f;
             float sunOnFloor = sunS / Mathf.PI * Mathf.Max(Mathf.Sin(r.sunEl * Mathf.Deg2Rad), 0f) + moonS / Mathf.PI * 0.25f;
             Vector3 groundAlb = Lin(Srgb("gorge.ground_colour"));
             Vector3 groundL = groundAlb * F("gorge.ground_k") * sunOnFloor + Vector3.Scale(groundAlb, up) * F("gorge.ground_k");
-            Vector3 side = sideSky * 0.5f + groundL * 0.5f;
+            Vector3 side = sideSky + groundL * 0.5f;
             float skyK = F("gorge.sky_k");
-            Shader.SetGlobalVector("_GorgeSkyUp", up); Shader.SetGlobalVector("_GorgeSkySide", side); Shader.SetGlobalVector("_GorgeSkyDown", groundL);
+            Shader.SetGlobalVector("_GorgeSkyUp", up); Shader.SetGlobalVector("_GorgeSkySide", sideSky); Shader.SetGlobalVector("_GorgeSkyDown", groundL);
             Shader.SetGlobalVector("_GorgeAmbientK", new Vector4(skyK, 1f, 1f, 1f));
             Vector3 bc = (Vector3)Lin(Srgb("gorge.bounce_colour")) * (F("gorge.bounce_k") * sunOnFloor);
             Shader.SetGlobalVector("_GorgeBounce", new Vector4(bc.x, bc.y, bc.z, F("gorge.bounce_h")));

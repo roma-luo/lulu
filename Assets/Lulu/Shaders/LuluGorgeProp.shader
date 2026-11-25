@@ -17,6 +17,7 @@ Shader "Lulu/GorgeProp"
         _MossUp ("stones: moss where n.y over x, full at y", Vector) = (0.3, 0.7, 0, 0)
         _Wrap ("light wrap", Range(0, 1)) = 0.25
         _AO ("darker low down (x height share)", Range(0, 1)) = 0.35
+        _SkyShare ("the share of the open sky they see in the canyon (the walls' and floor's is worked out per point; props are small)", Range(0, 1)) = 0.6
         _ShadowK ("cast shadows received", Range(0, 1)) = 1
         _Bright ("x all", Range(0, 3)) = 1
         _Haze ("the air on it (x)", Range(0, 2)) = 1
@@ -29,7 +30,7 @@ Shader "Lulu/GorgeProp"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
             float4 _Tint, _TransTint, _DryColour, _MossColour, _MossUp;
-            float _Plant, _Trans, _DryK, _StoneMix, _Wrap, _AO, _ShadowK, _Bright, _Haze, _Cull;
+            float _Plant, _Trans, _DryK, _StoneMix, _Wrap, _AO, _ShadowK, _Bright, _Haze, _Cull, _SkyShare;
         CBUFFER_END
         ENDHLSL
         Pass
@@ -79,7 +80,7 @@ Shader "Lulu/GorgeProp"
                 col *= _Bright;
                 float low = lerp(1.0 - _AO, 1.0, saturate(i.hy / max(_InstK.y, 0.3)));
                 float3 L = _GorgeSunDir.xyz;
-                float3 light = GZDirect(n, p, _Wrap, _ShadowK) + GZSkyLight(n) * low;
+                float3 light = GZDirect(n, p, _Wrap, _ShadowK) + GZSkyLightK(n, _SkyShare) * low;
                 if (_Plant > 0.5 && _Trans > 0.0)
                 {
                     float thr = saturate(-dot(n, L));
@@ -88,6 +89,7 @@ Shader "Lulu/GorgeProp"
                 }
                 float3 c = col * light;
                 c = GZHaze(c, p, _Haze);
+                if (_GorgeDebugId.x > 0.5) c = _Plant > 0.5 ? float3(0, 0, 1) : float3(0, 1, 1);
                 return half4(c, 1);
             }
             ENDHLSL

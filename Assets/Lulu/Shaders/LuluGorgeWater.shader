@@ -182,6 +182,7 @@ Shader "Lulu/GorgeWater"
                 c += _GorgeSunCol.rgb * pow(saturate(dot(n, H)), _GlintPow) * _Glint * sh * step(0.0, _GorgeSunDir.y);
                 c = GZHaze(c, p, _Haze);
                 float a = saturate(max(depth, 0.0) / max(_EdgeFade, 0.001));
+                if (_GorgeDebugId.x > 0.5) c = float3(1, 1, 1);
                 return half4(c, a);
             }
             ENDHLSL

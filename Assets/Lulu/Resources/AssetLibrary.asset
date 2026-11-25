@@ -17,6 +17,10 @@ MonoBehaviour:
     prefab: {fileID: 283126031149404857, guid: 861dd61551454314ab0d4f7aa605bc2a, type: 3}
   - id: char_xiaohe
     prefab: {fileID: 3514135994340743041, guid: 8c8d7800a4bec2a4bbbaac703072ffbc, type: 3}
+  - id: env_alpine_boulder_b
+    prefab: {fileID: 7919676884300596885, guid: e9ea669cd5962f54ab48809f66019e38, type: 3}
+  - id: env_alpine_stones
+    prefab: {fileID: 5308135432242256366, guid: cde1b8c4dcb48fb439ef0d60de4f97f1, type: 3}
   - id: env_bookshelf
     prefab: {fileID: 2362342786436308252, guid: 537f3e60912c8b34f8937fb961fc7459, type: 3}
   - id: env_bookshelf_b
@@ -55,6 +59,12 @@ MonoBehaviour:
     prefab: {fileID: 4024047600888625370, guid: 2aa96910b7abe64409385dbf05a3cffd, type: 3}
   - id: fx_light_shaft
     prefab: {fileID: 2821979549656698229, guid: bf1e4c21e4fc0ec43a35e157d2d3bfc0, type: 3}
+  - id: plant_alpine_broadleaf
+    prefab: {fileID: 4109813647514204121, guid: 81af00a9473a5e14eb4ed9af1e4417f0, type: 3}
+  - id: plant_alpine_grass_tuft
+    prefab: {fileID: 6054077967328522052, guid: 6e53d03c8d9778549ad1e9ddb4bf1de3, type: 3}
+  - id: plant_alpine_shrub
+    prefab: {fileID: 2118585778493954495, guid: a28688733c0bf9a42b03742c5e168bf1, type: 3}
   - id: plant_bed_moss
     prefab: {fileID: 349497097127499109, guid: 0da2e566ef969b942a89bf1b75a56156, type: 3}
   - id: plant_bed_moss_b

@@ -14,6 +14,9 @@ Shader "Lulu/GorgeCard"
         _Lump ("lumps on the edge", Range(0, 1)) = 0.45
         _Air ("x the scene's air on it", Range(0, 1)) = 0.6
         _Alpha ("x the opacity", Range(0, 2)) = 1
+        _Core ("(round 2) how the opacity falls from the middle to the edge: 0 = flat inside, 1 = a soft gradient all the way", Range(0, 1)) = 0.8
+        _CoreHeight ("how much of that is upward (the base stays denser) vs out from the middle", Range(0, 1)) = 0.5
+        _SoftDepth ("metres over which a card fades where it meets what is behind it (the ground, the walls)", Float) = 18
     }
     SubShader
     {
@@ -28,19 +31,21 @@ Shader "Lulu/GorgeCard"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             #include "Gorge.hlsl"
             CBUFFER_START(UnityPerMaterial)
-                float4 _Lit, _Shade; float _Soft, _Lump, _Air, _Alpha;
+                float4 _Lit, _Shade; float _Soft, _Lump, _Air, _Alpha, _Core, _CoreHeight, _SoftDepth;
             CBUFFER_END
             float4 _CardA;
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float2 uv : TEXCOORD1; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float2 uv : TEXCOORD1; float4 screen : TEXCOORD2; };
             Varyings vert(Attributes v)
             {
                 Varyings o;
                 o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.uv = v.uv;
+                o.screen = ComputeScreenPos(o.positionCS);
                 return o;
             }
             half4 frag(Varyings i) : SV_Target
@@ -56,6 +61,13 @@ Shader "Lulu/GorgeCard"
                 float edgeX = 1.0 - q.x * q.x;
                 float shape = (top * edgeX) - q.y;
                 float a = GZramp(shape, 0.0, _Soft) * GZramp(q.y, 0.0, 0.06 + (kind > 2.5 ? 0.25 : 0.0));
+                // (round 2) not a solid white heap: thinner towards its edges and its top
+                float inside = saturate(shape / max(top * edgeX, 0.05));
+                float rad = 1.0 - saturate(length(float2(q.x, (q.y / max(top, 0.05)) * _CoreHeight)));
+                a *= lerp(1.0, saturate(inside * 0.6 + rad * 0.6), _Core);
+                // soft where it meets the ground or a wall behind it
+                float sceneZ = LinearEyeDepth(SampleSceneDepth(i.screen.xy / i.screen.w), _ZBufferParams);
+                a *= saturate((sceneZ - i.screen.w) / max(_SoftDepth, 0.01));
                 a *= saturate(_CardA.x) * _Alpha;
                 if (a <= 0.003) discard;
                 float3 lit = _Lit.rgb * (_GorgeSunCol.rgb + GZSkyLight(float3(0, 1, 0)));

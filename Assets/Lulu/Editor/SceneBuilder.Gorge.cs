@@ -156,16 +156,37 @@ namespace Lulu.EditorTools
             return tex;
         }
 
+        /// <summary>(round 2) The canyon's shape along s for the shaders' sky share (Gorge.hlsl GZCanyon): R = profiles.top,
+        /// G = profiles.base, B = profiles.hw (metres), 1 x N like the colour ramps.</summary>
+        static Texture2D GorgeCanyonRamp(AlpineParams p)
+        {
+            int n = Mathf.Max((int)p.F("profiles.n", 1f), 1);
+            var top = p.Arr("profiles.top", new float[] { 100f }); var bas = p.Arr("profiles.base", new float[] { 0f }); var hw = p.Arr("profiles.hw", new float[] { 50f });
+            var tex = new Texture2D(n, 1, TextureFormat.RGBAHalf, false, true) { name = "gorge_canyon_ramp", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color[n];
+            for (int i = 0; i < n; i++)
+                px[i] = new Color(top[Mathf.Min(i, top.Length - 1)], bas[Mathf.Min(i, bas.Length - 1)], hw[Mathf.Min(i, hw.Length - 1)], 1f);
+            tex.SetPixels(px);
+            tex.Apply(false, false);
+            string path = GorgeArt + "/gorge_canyon_ramp.asset";
+            if (AssetDatabase.LoadAssetAtPath<Texture2D>(path) != null) AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(tex, path);
+            return tex;
+        }
+
         static Dictionary<string, Material> GorgeMaterials(AlpineParams p)
         {
             var d = new Dictionary<string, Material>();
             var rockRamp = GorgeRamp(p, "rock_colour_linear", "gorge_rock_ramp");
             var sandRamp = GorgeRamp(p, "sand_colour_linear", "gorge_sand_ramp");
+            var canyonRamp = GorgeCanyonRamp(p);
             var rampS = new Vector4(p.F("profiles.s0", -330f), p.F("profiles.ds", 2f), p.F("profiles.n", 1166f), 0f);
             string R = "materials.rock.";
             void Rock(Material m, float kind)
             {
                 m.SetTexture("_RockRamp", rockRamp); m.SetTexture("_SandRamp", sandRamp); m.SetVector("_RampS", rampS);
+                m.SetTexture("_CanyonRamp", canyonRamp); m.SetFloat("_Canyon", 1f);
+                m.SetVector("_Crease", new Vector4(0.42f, 0.03f, 1f, 0f));
                 m.SetFloat("_Kind", kind);
                 m.SetFloat("_PatchSize", p.F(R + "ROCK_PATCH", 70f)); m.SetFloat("_PatchVar", p.F(R + "ROCK_VAR", 0.7f)); m.SetFloat("_PatchDark", p.F(R + "ROCK_DARK", 0.78f));
                 m.SetFloat("_Streak", p.F(R + "ROCK_STREAK", 0.35f)); m.SetFloat("_StreakSize", p.F(R + "ROCK_STREAK_SIZE", 18f)); m.SetFloat("_StreakDark", p.F(R + "ROCK_STREAK_DARK", 0.85f));
@@ -192,6 +213,9 @@ namespace Lulu.EditorTools
                 m.SetVector("_SandNZ", Vec(p, R + "SAND_NZ", new Vector4(0.55f, 0.85f, 0, 0))); m.SetVector("_SandS", Vec(p, R + "SAND_LEDGE_S", new Vector4(280, 480, 0, 0)));
                 m.SetFloat("_ClipOn", kind < 0.5f ? 1f : 0f);
                 if (kind > 0.5f) { m.SetFloat("_Moss", 0f); m.SetFloat("_Joint", 0f); }
+                // (round 2: the lead's tuning on shallows, 2026-11-25, over the JSON's values: less moss, quieter strokes with
+                // softer edges; Tools/gorge/gorge_tune.json)
+                m.SetFloat("_MossCover", 0.34f); m.SetFloat("_BrushValue", 0.14f); m.SetFloat("_BrushEdge", 0.03f);
                 if (kind > 1.5f) m.SetVector("_Tint", Vec(p, R + "PEAK_TINT", new Vector4(0.92f, 0.92f, 1f, 1f)));
                 EditorUtility.SetDirty(m);
             }
@@ -203,6 +227,7 @@ namespace Lulu.EditorTools
             string G = "materials.ground.", L = "look.";
             var g = d["ground"] = GorgeMaterial("gorge_ground", "Lulu/GorgeGround");
             g.SetTexture("_SandRamp", sandRamp); g.SetVector("_RampS", rampS);
+            g.SetTexture("_CanyonRamp", canyonRamp); g.SetFloat("_Canyon", 1f);
             g.SetFloat("_Patch", p.F(G + "GROUND_VARIATION", 0.6f)); g.SetFloat("_PatchScale", p.F(G + "SAND_PATCH_SCALE", 0.09f)); g.SetFloat("_SandDark", p.F(G + "SAND_DARK", 0.74f));
             g.SetFloat("_WetDark", p.F(G + "WET_DARK", 0.2f));
             g.SetColor("_FloorMossColour", Srgb3(p, G + "FLOOR_MOSS_COLOUR", new Color(0.3f, 0.38f, 0.17f))); g.SetFloat("_FloorMossCut", p.F(G + "FLOOR_MOSS_CUT", 0.42f));
@@ -212,6 +237,7 @@ namespace Lulu.EditorTools
             g.SetFloat("_GrassPatch", p.F(L + "SC_GRASS_PATCH", 26f)); g.SetFloat("_GrassSlope", p.F(L + "SC_GRASS_SLOPE", 0.15f));
             g.SetVector("_GrassRag", Vec(p, L + "SC_GRASS_RAG", new Vector4(0.3f, 1.6f, 0, 0))); g.SetFloat("_GrassCut", p.F(L + "SC_GRASS_CUT", 0.54f));
             g.SetFloat("_GrassToneSize", p.F(L + "SC_GRASS_TONE_SIZE", 9f));
+            g.SetFloat("_GrassCut", 0.6f);          // (round 2: the lead's tuning, over SC_GRASS_CUT 0.54)
             g.SetColor("_GrassDark", Srgb3(p, L + "SC_GRASS_TONES.0", new Color(0.16f, 0.3f, 0.2f))); g.SetColor("_GrassMid", Srgb3(p, L + "SC_GRASS_TONES.1", new Color(0.4f, 0.54f, 0.18f)));
             g.SetColor("_GrassLight", Srgb3(p, L + "SC_GRASS_TONES.2", new Color(0.7f, 0.72f, 0.28f))); g.SetColor("_GrassDry", Srgb3(p, L + "SC_GRASS_DRY", new Color(0.72f, 0.62f, 0.4f)));
             var bg = p.Arr("materials.far_and_clouds.SC_BRUSH_GRASS", new[] { 4.5f, 1.2f, 0.18f, 0.5f, 0.01f });
@@ -230,7 +256,7 @@ namespace Lulu.EditorTools
             w.SetVector("_OpenRefl", Vec(p, W + "SC_WATER_REFL", new Vector4(0.3f, 1f, 0, 0))); w.SetFloat("_Fresnel", p.F(W + "SC_WATER_FRESNEL", 0.55f));
             w.SetVector("_LotusS", Vec(p, W + "LOTUS_WATER_S", new Vector4(55, 110, 0, 0))); w.SetVector("_OpenS", Vec(p, W + "SC_WATER_S", new Vector4(150, 175, 0, 0)));
             w.SetColor("_NightDeep", Srgb3(p, W + "WATER_NIGHT_DEEP", new Color(0.016f, 0.018f, 0.09f))); w.SetFloat("_NightRefl", p.F(W + "night_reflect", 0.38f));
-            w.SetFloat("_Ripple", 0.012f);          // (0.04 bent the mirrored walls into waves: the Blender water is calm)
+            w.SetFloat("_Ripple", 0.005f);          // (0.04 bent the mirrored walls into waves: the Blender water is calm; 0.005 the lead's)
             w.renderQueue = -1;
             EditorUtility.SetDirty(w);
 
@@ -392,6 +418,8 @@ namespace Lulu.EditorTools
                 string k = "scenery_instances." + i + ".";
                 string path = p.S(k + "prefab", "");
                 string asset = p.S(k + "asset", "?");
+                // (round 2) the alpine assets the export had no Unity prefab for (prefab null): made since, under their own id
+                if (string.IsNullOrEmpty(path) && File.Exists(AssetTool.PrefabPath(asset))) path = AssetTool.PrefabPath(asset);
                 if (string.IsNullOrEmpty(path)) { skipped[asset] = skipped.TryGetValue(asset, out int c) ? c + 1 : 1; continue; }
                 if (!cache.TryGetValue(path, out var prefab)) cache[path] = prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 if (prefab == null) { skipped[asset + " (prefab missing)"] = skipped.TryGetValue(asset + " (prefab missing)", out int c) ? c + 1 : 1; continue; }
@@ -605,7 +633,81 @@ namespace Lulu.EditorTools
     /// Auto (the lotus meshes need 32 bit), read/write only for the floor collider, no materials.</summary>
     public class GorgeImport : AssetPostprocessor
     {
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
+
+        /// <summary>The radius (m) of the smoothed normal written into UV4 (see OnPostprocessModel).</summary>
+        public const float CreaseRadius = 1.5f;
+
+        /// <summary>
+        /// (2026-11-25, round 2) The rock's creases are hard edges of a mesh sampled every ~1 m: where a crease runs slant to
+        /// the grid, the hard edge can only follow the triangles, so the light steps along it in 1 m stairs (5–8 px at 150 m).
+        /// For gorge_rock.fbx and the peak ranks in gorge_far.fbx, every vertex gets a normal smoothed over CreaseRadius m
+        /// (area-weighted face normals of all triangles whose centre is within it), in UV4 (xyz). Lulu/GorgeRock lights with it
+        /// only in a narrow band round the true crease (where the export's own `edge` field, interpolated, is near 0.5), so
+        /// the turn from one plane to the next is a narrow soft bevel along a straight line instead of the triangles' stairs.
+        /// </summary>
+        void OnPostprocessModel(GameObject g)
+        {
+            if (!assetPath.StartsWith(SceneBuilder.GorgeArt)) return;
+            string n = Path.GetFileNameWithoutExtension(assetPath).ToLowerInvariant();
+            if (n != "gorge_rock" && n != "gorge_far") return;
+            int done = 0;
+            foreach (var mf in g.GetComponentsInChildren<MeshFilter>(true))
+            {
+                var mesh = mf.sharedMesh;
+                if (mesh == null) continue;
+                if (n == "gorge_far" && !mf.gameObject.name.StartsWith("peaks")) continue;
+                SmoothNormalsIntoUV4(mesh, CreaseRadius);
+                done++;
+            }
+            Debug.Log($"[Gorge] {n}: smoothed normals ({CreaseRadius} m) into UV4 on {done} meshes");
+        }
+
+        static void SmoothNormalsIntoUV4(Mesh mesh, float radius)
+        {
+            var v = mesh.vertices;
+            var tris = mesh.triangles;
+            int nt = tris.Length / 3;
+            var cen = new Vector3[nt];
+            var fn = new Vector3[nt];
+            var grid = new Dictionary<long, List<int>>();
+            long Key(int x, int y, int z) => ((long)(x + 100000) * 200003L + (y + 100000)) * 200003L + (z + 100000);
+            for (int t = 0; t < nt; t++)
+            {
+                Vector3 a = v[tris[3 * t]], b = v[tris[3 * t + 1]], c = v[tris[3 * t + 2]];
+                cen[t] = (a + b + c) / 3f;
+                fn[t] = Vector3.Cross(b - a, c - a);          // (area-weighted; Unity's winding: the sign is checked below)
+                long k = Key(Mathf.FloorToInt(cen[t].x / radius), Mathf.FloorToInt(cen[t].y / radius), Mathf.FloorToInt(cen[t].z / radius));
+                if (!grid.TryGetValue(k, out var l)) grid[k] = l = new List<int>();
+                l.Add(t);
+            }
+            var nrm = mesh.normals;
+            var outN = new List<Vector3>(v.Length);
+            float r2 = radius * radius;
+            for (int i = 0; i < v.Length; i++)
+            {
+                Vector3 p = v[i], sum = Vector3.zero;
+                int cx = Mathf.FloorToInt(p.x / radius), cy = Mathf.FloorToInt(p.y / radius), cz = Mathf.FloorToInt(p.z / radius);
+                for (int dx = -1; dx <= 1; dx++)
+                    for (int dy = -1; dy <= 1; dy++)
+                        for (int dz = -1; dz <= 1; dz++)
+                        {
+                            if (!grid.TryGetValue(Key(cx + dx, cy + dy, cz + dz), out var l)) continue;
+                            foreach (int t in l)
+                            {
+                                float d2 = (cen[t] - p).sqrMagnitude;
+                                if (d2 > r2) continue;
+                                sum += fn[t] * (1f - Mathf.Sqrt(d2) / radius);
+                            }
+                        }
+                Vector3 own = i < nrm.Length ? nrm[i] : Vector3.up;
+                if (sum.sqrMagnitude < 1e-12f) sum = own;
+                sum.Normalize();
+                if (Vector3.Dot(sum, own) < 0f) sum = -sum;      // (whatever the winding: on the side the vertex's own normal is)
+                outN.Add(sum);
+            }
+            mesh.SetUVs(4, outN);
+        }
 
         void OnPreprocessModel()
         {

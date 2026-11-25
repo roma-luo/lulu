@@ -1,0 +1,10 @@
+{
+  // The director's working overrides (2026-11-25). Pass with -gorge-tune. Once a value is settled it moves into
+  // SceneBuilder.Gorge's defaults and leaves this file.
+  // moss: the right-hand wall at the shallows is one flat yellow-green sheet; less of it, deeper, less yellow
+  "mat.*._MossCover": 0.46,
+  "mat.*._MossColour": [0.36, 0.46, 0.14, 1],
+  "mat.*._MossDark": [0.16, 0.3, 0.14, 1],
+  // the mirror was brighter than the things it mirrors
+  "mat.gorge_water._ReflK": 0.8
+}

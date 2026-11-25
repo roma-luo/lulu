@@ -32,6 +32,7 @@ Material:
     - _Haze: 1
     - _Plant: 1
     - _ShadowK: 1
+    - _SkyShare: 0.6
     - _StoneMix: 0.6
     - _Trans: 0.22
     - _Wrap: 0.25

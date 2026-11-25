@@ -57,6 +57,31 @@ namespace Lulu.EditorTools
             Debug.Log($"[Lulu] assets synced: {newest.Count} ({string.Join(", ", newest.Keys.OrderBy(k => k))})");
         }
 
+        /// <summary>
+        /// (2026-11-25) As Sync, but only for the assets that have no Prefab yet: the existing Prefabs and the shared toon
+        /// materials are not touched (Sync rewrites every Prefab, and that broke prop_fluffball.prefab). The library and the
+        /// automatic table in Docs/art/ASSETS.md are rewritten as Sync does.
+        /// Batch: -executeMethod Lulu.EditorTools.AssetTool.SyncNew
+        /// </summary>
+        [MenuItem("Lulu/Art/Sync New Generated Assets Only")]
+        public static void SyncNew()
+        {
+            var newest = Newest();
+            var made = new List<string>();
+            foreach (var kv in newest)
+            {
+                if (File.Exists(PrefabPath(kv.Key))) continue;
+                MakePrefab(kv.Key, kv.Value.path, false);
+                made.Add(kv.Key);
+            }
+            var lib = Library();
+            lib.entries = newest.Keys.OrderBy(k => k).Select(id => new AssetLibrary.Entry { id = id, prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath(id)) }).ToList();
+            EditorUtility.SetDirty(lib);
+            AssetDatabase.SaveAssets();
+            WriteTable(newest);
+            Debug.Log($"[Lulu] new assets synced: {made.Count} new prefabs ({string.Join(", ", made)}); {newest.Count - made.Count} existing left as they were");
+        }
+
         /// <summary>id → the highest-version FBX under Assets/Art/Generated.</summary>
         static Dictionary<string, (string path, int version)> Newest()
         {
@@ -112,7 +137,10 @@ namespace Lulu.EditorTools
         }
 
         /// <summary>The prefab: an empty root named after the asset, with the FBX under it as "Model". Replacing = swapping that child.</summary>
-        static void MakePrefab(string id, string fbxPath)
+        static void MakePrefab(string id, string fbxPath) => MakePrefab(id, fbxPath, true);
+
+        /// <summary>touchMaterial false: the toon material is only loaded as it is (SyncNew), not rewritten.</summary>
+        static void MakePrefab(string id, string fbxPath, bool touchMaterial)
         {
             GB.Dir($"{Prefabs}/{Category(id)}");
             var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
@@ -126,7 +154,9 @@ namespace Lulu.EditorTools
             var model = (GameObject)PrefabUtility.InstantiatePrefab(fbx, root.transform);
             model.name = "Model";
             model.transform.localPosition = Vector3.zero;
-            var mat = ModelMaterial(Category(id) == "plant");
+            bool two = Category(id) == "plant";
+            var mat = touchMaterial ? ModelMaterial(two) : AssetDatabase.LoadAssetAtPath<Material>($"{MatDir}/{(two ? "toon_model_twosided" : "toon_model")}.mat");
+            if (mat == null) mat = ModelMaterial(two);
             foreach (var r in model.GetComponentsInChildren<Renderer>())
             {
                 var mats = r.sharedMaterials;

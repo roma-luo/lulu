@@ -85,7 +85,11 @@ Shader "Lulu/GorgeRock"
         _Haze ("the air on it (x)", Range(0, 2)) = 1
         _Kind ("0 wall, 1 back wall / upland (no moss or joints, broad strokes), 2 peak rank", Float) = 0
         _ClipOn ("discard where s < the clip s (_GorgeLayers.w)", Float) = 1
-        _Debug ("debug: 0 off, 1 slab RGB, 2 occlusion, 3 s, 4 hf, 5 recess, 6 strokes, 7 joints, 8 moss", Float) = 0
+        [Header(Creases and the canyon)]
+        _Crease ("x: the export's edge field (0 mid-plane .. 0.5 on the crease) over which the light turns with the smoothed normal (UV4) instead of the triangles' own; y: softness; z: amount (0 = the plain hard edges, 1 = the smoothed band)", Vector) = (0.42, 0.03, 1, 0)
+        [NoScaleOffset] _CanyonRamp ("profiles along s: R top, G base, B half width (m)", 2D) = "black" {}
+        _Canyon ("the canyon's own walls hide part of the sky: 0 = open sky everywhere, 1 = the slot's share (see Gorge.hlsl GZCanyon)", Range(0, 1)) = 1
+        _Debug ("debug: 0 off, 1 slab RGB, 2 occlusion, 3 s, 4 hf, 5 recess, 6 strokes, 7 joints, 8 moss, 9 normal (as used), 10 light only (white), 11 sun's shadow, 12 the crease band, 13 the triangles' own normal, 14 canyon sky share", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
     }
     SubShader
@@ -106,6 +110,7 @@ Shader "Lulu/GorgeRock"
             float4 _MossNZ, _MossH, _MossS, _MossCleftRange, _MossMass, _MossRag, _MossColour, _MossDark;
             float _Sand; float4 _SandNZ, _SandS;
             float _Wrap, _AO, _AOPow, _Bounce, _NightKey, _ShadowK, _Bright, _Haze, _Kind, _ClipOn, _Debug, _Cull;
+            float4 _Crease; float _Canyon;
         CBUFFER_END
         #define GORGE_LAYERS_DECLARED
         float4 _GorgeLayers;
@@ -126,17 +131,18 @@ Shader "Lulu/GorgeRock"
 
             TEXTURE2D(_RockRamp); SAMPLER(sampler_RockRamp);
             TEXTURE2D(_SandRamp); SAMPLER(sampler_SandRamp);
+            TEXTURE2D(_CanyonRamp); SAMPLER(sampler_CanyonRamp);
 
             struct Attributes
             {
                 float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 color : COLOR;
-                float2 uv0 : TEXCOORD0; float2 uv1 : TEXCOORD1; float2 uv2 : TEXCOORD2; float2 uv3 : TEXCOORD3;
+                float2 uv0 : TEXCOORD0; float2 uv1 : TEXCOORD1; float2 uv2 : TEXCOORD2; float2 uv3 : TEXCOORD3; float3 uv4 : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
             struct Varyings
             {
                 float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 normalWS : TEXCOORD1;
-                float4 color : COLOR; float4 a : TEXCOORD2; float4 b : TEXCOORD3; float2 c : TEXCOORD4;
+                float4 color : COLOR; float4 a : TEXCOORD2; float4 b : TEXCOORD3; float3 ns : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -151,7 +157,7 @@ Shader "Lulu/GorgeRock"
                 o.color = v.color;
                 o.a = float4(v.uv0, v.uv1);         // w, y, w, hf
                 o.b = float4(v.uv2, v.uv3);         // s, edge, recess, dip
-                o.c = v.uv0;
+                o.ns = TransformObjectToWorldNormal(v.uv4);
                 return o;
             }
 
@@ -166,8 +172,19 @@ Shader "Lulu/GorgeRock"
                 UNITY_SETUP_INSTANCE_ID(i);
                 float w = i.a.x, y = i.a.y, hf = i.a.w, s = i.b.x, edge = i.b.y, recess = i.b.z, dip = i.b.w;
                 if (_ClipOn > 0.5 && s < _GorgeLayers.w) discard;
-                float3 n = normalize(i.normalWS);
-                if (!front) n = -n;
+                float3 n0 = normalize(i.normalWS);
+                if (!front) n0 = -n0;
+                // the crease: near the true crease (edge -> 0.5) the light turns with the smoothed normal, so the turn from
+                // one plane to the next follows the edge field's straight iso-line, not the triangles' 1 m stairs
+                float3 nsm = i.ns;
+                float creaseK = 0.0;
+                if (dot(nsm, nsm) > 0.25 && _Crease.z > 0.0)
+                {
+                    nsm = normalize(nsm);
+                    if (dot(nsm, n0) < 0.0) nsm = -nsm;
+                    creaseK = GZsmooth(_Crease.x - _Crease.y, _Crease.x + _Crease.y, edge) * _Crease.z;
+                }
+                float3 n = normalize(lerp(n0, nsm, creaseK));
                 float3 p = i.positionWS;
                 float dist = length(p - _WorldSpaceCameraPos);
                 bool wall = _Kind < 0.5;
@@ -232,7 +249,8 @@ Shader "Lulu/GorgeRock"
                     where *= GZramp(hf, _MossH.y, _MossH.x) * GZramp(s, _MossS.y, _MossS.x);
                     float mass = GZramp(GZfbm(p * float3(1.0, 1.0 / max(_MossMass.y, 0.05), 1.0) / max(_MossMass.x, 0.5), 1.0), _MossMass.z, _MossMass.z + 0.25);
                     float cover = where * mass + (GZfbm(p / max(_MossRag.y, 0.1) + 5.1, 2.0) - 0.5) * 2.0 * _MossRag.x * min(where * 4.0, 1.0);
-                    moss = GZramp(cover, _MossCover - _MossEdgeSoft, _MossCover + _MossEdgeSoft) * _Moss;
+                    float aa = max(_MossEdgeSoft, fwidth(cover) * 0.75);       // (never narrower than a pixel: no stair-stepped edges)
+                    moss = GZramp(cover, _MossCover - aa, _MossCover + aa) * _Moss;
                     float mt = GZramp(GZnoise(p * float3(1.0, 2.0, 1.0) / max(_MossTone, 0.1)), 0.47, 0.53);
                     col = lerp(col, lerp(_MossColour.rgb, _MossDark.rgb, mt), moss);
                 }
@@ -244,8 +262,10 @@ Shader "Lulu/GorgeRock"
                 // the light: the sun (its shadow), the fill, the sky x the cavity occlusion, the warm bounce from below,
                 // the night's cold key on the walls
                 float ao = lerp(1.0, pow(saturate(i.color.a), _AOPow), _AO);
+                float4 cpro = SAMPLE_TEXTURE2D_LOD(_CanyonRamp, sampler_CanyonRamp, float2(saturate(((s - _RampS.x) / max(_RampS.y, 1e-3) + 0.5) / max(_RampS.z, 1.0)), 0.5), 0);
+                float canyon = lerp(1.0, GZCanyonWall(n, hf, cpro.r - cpro.g, cpro.b), _Canyon * (wall ? 1.0 : 0.5));
                 float3 light = GZDirect(n, p, _Wrap, _ShadowK);
-                light += GZSkyLight(n) * ao;
+                light += GZSkyLightK(n, canyon) * ao;
                 light += _GorgeBounce.rgb * _GorgeAmbientK.z * _Bounce * exp(-max(hf, 0.0) / max(_GorgeBounce.w, 0.5)) * saturate(0.6 - 0.4 * n.y) * ao;
                 light += _GorgeNightKeyCol.rgb * _NightKey * saturate(dot(n, _GorgeNightKeyDir.xyz));
                 float3 c = col * light;
@@ -262,7 +282,14 @@ Shader "Lulu/GorgeRock"
                     else if (dbg == 6) c = (tone * 0.5 + 0.5).xxx;
                     else if (dbg == 7) c = joint.xxx;
                     else if (dbg == 8) c = float3(0, moss, 0);
+                    else if (dbg == 9) c = n * 0.5 + 0.5;
+                    else if (dbg == 10) c = light * 0.5;
+                    else if (dbg == 11) c = GZShadow(p, n).xxx;
+                    else if (dbg == 12) c = float3(creaseK, edge * 2.0, 0);
+                    else if (dbg == 13) c = n0 * 0.5 + 0.5;
+                    else if (dbg == 14) c = canyon.xxx;
                 }
+                if (_GorgeDebugId.x > 0.5) c = _Kind < 0.5 ? float3(1, 0, 0) : (_Kind < 1.5 ? float3(1, 0, 1) : float3(1, 0.5, 0));
                 return half4(c, 1);
             }
             ENDHLSL

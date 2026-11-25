@@ -94,11 +94,38 @@ float3 GZSky(float3 d)
     return max(c, 0.0);
 }
 
-// the sky's light on a face with normal n (the hemisphere it sees, coarsely: up / side / down)
-float3 GZSkyLight(float3 n)
+// (round 2) The light that does not come straight from the sun, on a face with normal n, in two parts:
+//   the sky: _GorgeSkyUp on a face looking up (the cosine-weighted mean of the sky over the upper hemisphere),
+//            _GorgeSkySide on a vertical face (it sees only the upper half of its hemisphere's sky), none looking down;
+//            x skyK: how much of that sky the canyon's own walls leave open (GZCanyonWall / GZCanyonFloor);
+//   the ground: _GorgeSkyDown = the lit floor's radiance seen from below (Cycles' bounce), on the lower half.
+float4 _GorgeDebugId;          // (debug) x > 0.5: every gorge material shows a flat colour per kind
+float3 GZSkyLightK(float3 n, float skyK)
 {
-    float3 c = n.y >= 0.0 ? lerp(_GorgeSkySide.rgb, _GorgeSkyUp.rgb, n.y) : lerp(_GorgeSkySide.rgb, _GorgeSkyDown.rgb, -n.y);
-    return c * _GorgeAmbientK.x;
+    float3 sky = n.y >= 0.0 ? lerp(_GorgeSkySide.rgb, _GorgeSkyUp.rgb, n.y) : _GorgeSkySide.rgb * (1.0 + n.y);
+    float3 ground = _GorgeSkyDown.rgb * (0.5 - 0.5 * n.y);
+    return sky * skyK * _GorgeAmbientK.x + ground;
+}
+float3 GZSkyLight(float3 n) { return GZSkyLightK(n, 1.0); }
+
+// How much of the open sky a point in the slot between the walls still sees (2D: the canyon is long), relative to open
+// ground. h: metres over the floor's base line, H: the walls' height over it, W: the half width (profiles top / base / hw).
+// A face looking up sees the sky between the two rims: (cos aL + cos aR) / 2 of its cosine-weighted sky; a vertical face
+// looking across sees it only above the far rim: 1 - sin a. a: the rim's elevation from the point.
+float GZCanyon(float3 n, float h, float H, float W, float u)
+{
+    float up = max(H - h, 0.0);
+    float aL = atan(up / max(W - u, 3.0)), aR = atan(up / max(W + u, 3.0));
+    float ku = 0.5 * (cos(aL) + cos(aR));
+    float kv = 1.0 - sin(max(aL, aR) * 0.5 + min(aL, aR) * 0.5);
+    return n.y >= 0.0 ? lerp(kv, ku, n.y) : kv;
+}
+// a point on a wall: it looks across the whole width at the other wall
+float GZCanyonWall(float3 n, float h, float H, float W)
+{
+    float a = atan(max(H - h, 0.0) / max(2.0 * W, 6.0));
+    float kv = 1.0 - sin(a), ku = cos(a);
+    return n.y >= 0.0 ? lerp(kv, ku, n.y) : kv;
 }
 
 // ---------------------------------------------------------------- the air (haze(); after HAZE_NIGHT_T, air())

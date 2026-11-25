@@ -25,6 +25,8 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | char_robot | char | `Assets/Lulu/Prefabs/char/char_robot.prefab` | `Assets/Art/Generated/char/char_robot_v1.fbx` | v1 | `Tools/blender/hall/robot.py` | 508 |
 | char_xiaohe | char | `Assets/Lulu/Prefabs/char/char_xiaohe.prefab` | `Assets/Art/Generated/char/char_xiaohe_v1.fbx` | v1 | `Tools/blender/tower/xiaohe.py` | 896 |
+| env_alpine_boulder_b | env | `Assets/Lulu/Prefabs/env/env_alpine_boulder_b.prefab` | `Assets/Art/Generated/env/env_alpine_boulder_b_v1.fbx` | v1 | — | 3000 |
+| env_alpine_stones | env | `Assets/Lulu/Prefabs/env/env_alpine_stones.prefab` | `Assets/Art/Generated/env/env_alpine_stones_v1.fbx` | v1 | — | 1999 |
 | env_bookshelf | env | `Assets/Lulu/Prefabs/env/env_bookshelf.prefab` | `Assets/Art/Generated/env/env_bookshelf_v1.fbx` | v1 | `Tools/blender/library/bookshelf.py` | 3396 |
 | env_bookshelf_b | env | `Assets/Lulu/Prefabs/env/env_bookshelf_b.prefab` | `Assets/Art/Generated/env/env_bookshelf_b_v1.fbx` | v1 | `Tools/blender/library/bookshelf.py` | 3408 |
 | env_dune | env | `Assets/Lulu/Prefabs/env/env_dune.prefab` | `Assets/Art/Generated/env/env_dune_v1.fbx` | v1 | `Tools/blender/wasteland/dune.py` | 1344 |
@@ -44,6 +46,9 @@
 | env_tower | env | `Assets/Lulu/Prefabs/env/env_tower.prefab` | `Assets/Art/Generated/env/env_tower_v1.fbx` | v1 | `Tools/blender/tower/tower.py` | 7774 |
 | fx_light_pool | fx | `Assets/Lulu/Prefabs/fx/fx_light_pool.prefab` | `Assets/Art/Generated/fx/fx_light_pool_v1.fbx` | v1 | `Tools/blender/common/light_pool.py` | 140 |
 | fx_light_shaft | fx | `Assets/Lulu/Prefabs/fx/fx_light_shaft.prefab` | `Assets/Art/Generated/fx/fx_light_shaft_v1.fbx` | v1 | `Tools/blender/common/light_shaft.py` | 60 |
+| plant_alpine_broadleaf | plant | `Assets/Lulu/Prefabs/plant/plant_alpine_broadleaf.prefab` | `Assets/Art/Generated/plant/plant_alpine_broadleaf_v1.fbx` | v1 | — | 1999 |
+| plant_alpine_grass_tuft | plant | `Assets/Lulu/Prefabs/plant/plant_alpine_grass_tuft.prefab` | `Assets/Art/Generated/plant/plant_alpine_grass_tuft_v1.fbx` | v1 | — | 1499 |
+| plant_alpine_shrub | plant | `Assets/Lulu/Prefabs/plant/plant_alpine_shrub.prefab` | `Assets/Art/Generated/plant/plant_alpine_shrub_v1.fbx` | v1 | — | 2999 |
 | plant_bed_moss | plant | `Assets/Lulu/Prefabs/plant/plant_bed_moss.prefab` | `Assets/Art/Generated/plant/plant_bed_moss_v1.fbx` | v1 | `Tools/blender/river/water_weed.py` | 66 |
 | plant_bed_moss_b | plant | `Assets/Lulu/Prefabs/plant/plant_bed_moss_b.prefab` | `Assets/Art/Generated/plant/plant_bed_moss_b_v1.fbx` | v1 | `Tools/blender/river/water_weed.py` | 66 |
 | plant_cattail | plant | `Assets/Lulu/Prefabs/plant/plant_cattail.prefab` | `Assets/Art/Generated/plant/plant_cattail_v1.fbx` | v1 | `Tools/blender/river/cattail.py` | 227 |

@@ -26,14 +26,14 @@
   "gorge.night_key_k": 1,
   // x the sky's light on everything
   "gorge.sky_k": 1,
-  // the sky light on a face looking up: horizon (0) .. zenith (1)
-  "gorge.sky_up_mix": 0.65,
-  // the same for a face looking sideways (half of it; the other half is the ground's)
-  "gorge.sky_side_mix": 0.2,
+  // the sky light on a face looking up: horizon (0) .. zenith (1); 0.84 = the cosine-weighted mean of the export's gradient (SKY_GRAD 0.7)
+  "gorge.sky_up_mix": 0.84,
+  // the same for a vertical face (it sees the upper half of its hemisphere's sky, mostly low)
+  "gorge.sky_side_mix": 0.35,
   // sRGB: the floor seen from below (the light from beneath)
   "gorge.ground_colour": [0.62, 0.55, 0.44],
-  // how much the lit floor lights faces turned down (x the sun on it + the sky)
-  "gorge.ground_k": 0.35,
+  // the share of the floor seen from the walls that is sunlit sand (the rest is water, shade, the other wall): x the sun on it + the sky
+  "gorge.ground_k": 0.2,
   // sRGB: the warm light bounced up off the sand and the lit walls
   "gorge.bounce_colour": [1, 0.8, 0.58],
   // x the sun on the floor: the bounce's strength
@@ -85,7 +85,7 @@
   // the cloud / mist cards (0 = hidden)
   "gorge.cards_on": 1,
   // x their opacity
-  "gorge.cards_alpha": 1,
+  "gorge.cards_alpha": 0.6,
   // keep the river's real light on the lotus (_LuluRiverLit) in the gorge
   "gorge.lotus_river_lit": 1,
   // give the river's shaders the gorge's key light (_RiverSunDir / _RiverSunCol)
@@ -136,9 +136,9 @@
   // noise over this: the light tone
   "mat.gorge_rock._BrushHi": 0.56,
   // BRUSH_EDGE (how soft the tones' edges)
-  "mat.gorge_rock._BrushEdge": 0.008,
+  "mat.gorge_rock._BrushEdge": 0.03,
   // BRUSH_VALUE (each tone, +- of the colour)
-  "mat.gorge_rock._BrushValue": 0.22,
+  "mat.gorge_rock._BrushValue": 0.14,
   // BRUSH_HUE (light warmer, dark cooler)
   "mat.gorge_rock._BrushHue": 0.6,
   // BRUSH_WARM (x)
@@ -186,7 +186,7 @@
   // moss (0 = off)
   "mat.gorge_rock._Moss": 1,
   // MOSS_COVER (down = more moss)
-  "mat.gorge_rock._MossCover": 0.1,
+  "mat.gorge_rock._MossCover": 0.34,
   // MOSS_EDGE_SOFT
   "mat.gorge_rock._MossEdgeSoft": 0.03,
   // MOSS_EDGE: ledges kept to slab edges
@@ -237,7 +237,11 @@
   "mat.gorge_rock._Kind": 0,
   // discard where s < the clip s (_GorgeLayers.w)
   "mat.gorge_rock._ClipOn": 1,
-  // debug: 0 off, 1 slab RGB, 2 occlusion, 3 s, 4 hf, 5 recess, 6 strokes, 7 joints, 8 moss
+  // x: the export's edge field (0 mid-plane .. 0.5 on the crease) over which the light turns with the smoothed normal (UV4) instead of the triangles' own; y: softness; z: amount (0 = the plain hard edges, 1 = the smoothed band)
+  "mat.gorge_rock._Crease": [0.42, 0.03, 1, 0],
+  // the canyon's own walls hide part of the sky: 0 = open sky everywhere, 1 = the slot's share (see Gorge.hlsl GZCanyon)
+  "mat.gorge_rock._Canyon": 1,
+  // debug: 0 off, 1 slab RGB, 2 occlusion, 3 s, 4 hf, 5 recess, 6 strokes, 7 joints, 8 moss, 9 normal (as used), 10 light only (white), 11 sun's shadow, 12 the crease band, 13 the triangles' own normal, 14 canyon sky share
   "mat.gorge_rock._Debug": 0,
   // Cull
   "mat.gorge_rock._Cull": 2,
@@ -271,9 +275,9 @@
   // noise over this: the light tone
   "mat.gorge_rock_back._BrushHi": 0.56,
   // BRUSH_EDGE (how soft the tones' edges)
-  "mat.gorge_rock_back._BrushEdge": 0.008,
+  "mat.gorge_rock_back._BrushEdge": 0.03,
   // BRUSH_VALUE (each tone, +- of the colour)
-  "mat.gorge_rock_back._BrushValue": 0.22,
+  "mat.gorge_rock_back._BrushValue": 0.14,
   // BRUSH_HUE (light warmer, dark cooler)
   "mat.gorge_rock_back._BrushHue": 0.6,
   // BRUSH_WARM (x)
@@ -321,7 +325,7 @@
   // moss (0 = off)
   "mat.gorge_rock_back._Moss": 0,
   // MOSS_COVER (down = more moss)
-  "mat.gorge_rock_back._MossCover": 0.1,
+  "mat.gorge_rock_back._MossCover": 0.34,
   // MOSS_EDGE_SOFT
   "mat.gorge_rock_back._MossEdgeSoft": 0.03,
   // MOSS_EDGE: ledges kept to slab edges
@@ -372,7 +376,11 @@
   "mat.gorge_rock_back._Kind": 1,
   // discard where s < the clip s (_GorgeLayers.w)
   "mat.gorge_rock_back._ClipOn": 0,
-  // debug: 0 off, 1 slab RGB, 2 occlusion, 3 s, 4 hf, 5 recess, 6 strokes, 7 joints, 8 moss
+  // x: the export's edge field (0 mid-plane .. 0.5 on the crease) over which the light turns with the smoothed normal (UV4) instead of the triangles' own; y: softness; z: amount (0 = the plain hard edges, 1 = the smoothed band)
+  "mat.gorge_rock_back._Crease": [0.42, 0.03, 1, 0],
+  // the canyon's own walls hide part of the sky: 0 = open sky everywhere, 1 = the slot's share (see Gorge.hlsl GZCanyon)
+  "mat.gorge_rock_back._Canyon": 1,
+  // debug: 0 off, 1 slab RGB, 2 occlusion, 3 s, 4 hf, 5 recess, 6 strokes, 7 joints, 8 moss, 9 normal (as used), 10 light only (white), 11 sun's shadow, 12 the crease band, 13 the triangles' own normal, 14 canyon sky share
   "mat.gorge_rock_back._Debug": 0,
   // Cull
   "mat.gorge_rock_back._Cull": 2,
@@ -406,9 +414,9 @@
   // noise over this: the light tone
   "mat.gorge_rock_peak._BrushHi": 0.56,
   // BRUSH_EDGE (how soft the tones' edges)
-  "mat.gorge_rock_peak._BrushEdge": 0.008,
+  "mat.gorge_rock_peak._BrushEdge": 0.03,
   // BRUSH_VALUE (each tone, +- of the colour)
-  "mat.gorge_rock_peak._BrushValue": 0.22,
+  "mat.gorge_rock_peak._BrushValue": 0.14,
   // BRUSH_HUE (light warmer, dark cooler)
   "mat.gorge_rock_peak._BrushHue": 0.6,
   // BRUSH_WARM (x)
@@ -456,7 +464,7 @@
   // moss (0 = off)
   "mat.gorge_rock_peak._Moss": 0,
   // MOSS_COVER (down = more moss)
-  "mat.gorge_rock_peak._MossCover": 0.1,
+  "mat.gorge_rock_peak._MossCover": 0.34,
   // MOSS_EDGE_SOFT
   "mat.gorge_rock_peak._MossEdgeSoft": 0.03,
   // MOSS_EDGE: ledges kept to slab edges
@@ -507,7 +515,11 @@
   "mat.gorge_rock_peak._Kind": 2,
   // discard where s < the clip s (_GorgeLayers.w)
   "mat.gorge_rock_peak._ClipOn": 0,
-  // debug: 0 off, 1 slab RGB, 2 occlusion, 3 s, 4 hf, 5 recess, 6 strokes, 7 joints, 8 moss
+  // x: the export's edge field (0 mid-plane .. 0.5 on the crease) over which the light turns with the smoothed normal (UV4) instead of the triangles' own; y: softness; z: amount (0 = the plain hard edges, 1 = the smoothed band)
+  "mat.gorge_rock_peak._Crease": [0.42, 0.03, 1, 0],
+  // the canyon's own walls hide part of the sky: 0 = open sky everywhere, 1 = the slot's share (see Gorge.hlsl GZCanyon)
+  "mat.gorge_rock_peak._Canyon": 1,
+  // debug: 0 off, 1 slab RGB, 2 occlusion, 3 s, 4 hf, 5 recess, 6 strokes, 7 joints, 8 moss, 9 normal (as used), 10 light only (white), 11 sun's shadow, 12 the crease band, 13 the triangles' own normal, 14 canyon sky share
   "mat.gorge_rock_peak._Debug": 0,
   // Cull
   "mat.gorge_rock_peak._Cull": 2,
@@ -545,7 +557,7 @@
   // SC_GRASS_RAG: x amount, y size (m)
   "mat.gorge_ground._GrassRag": [0.3, 1.6, 0, 0],
   // SC_GRASS_CUT
-  "mat.gorge_ground._GrassCut": 0.54,
+  "mat.gorge_ground._GrassCut": 0.6,
   // SC_GRASS_TONE_SIZE (m)
   "mat.gorge_ground._GrassToneSize": 9,
   // SC_GRASS_TONES[0]
@@ -580,7 +592,9 @@
   "mat.gorge_ground._Haze": 1,
   // discard where s < the clip s
   "mat.gorge_ground._ClipOn": 1,
-  // debug: 0 off, 1 wet/mossy/ripk, 2 occlusion, 3 s, 4 depth, 5 grass mask
+  // the canyon's walls hide part of the sky (0 = open sky)
+  "mat.gorge_ground._Canyon": 1,
+  // debug: 0 off, 1 wet/mossy/ripk, 2 occlusion, 3 s, 4 depth, 5 grass mask, 6 light only (white), 7 sun's shadow, 8 normal, 9 canyon sky share
   "mat.gorge_ground._Debug": 0,
   // ======== material gorge_water (Lulu/GorgeWater)
   // WATER_TINT: what is seen through it
@@ -644,7 +658,7 @@
   // glint sharpness
   "mat.gorge_water._GlintPow": 400,
   // small ripples on the normal
-  "mat.gorge_water._Ripple": 0.012,
+  "mat.gorge_water._Ripple": 0.005,
   // ripples per m
   "mat.gorge_water._RippleScale": 0.6,
   // in a cast shadow: x
@@ -1107,6 +1121,8 @@
   "mat.gorge_prop_plant._Wrap": 0.25,
   // darker low down (x height share)
   "mat.gorge_prop_plant._AO": 0.35,
+  // the share of the open sky they see in the canyon (the walls' and floor's is worked out per point; props are small)
+  "mat.gorge_prop_plant._SkyShare": 0.6,
   // cast shadows received
   "mat.gorge_prop_plant._ShadowK": 1,
   // x all
@@ -1138,6 +1154,8 @@
   "mat.gorge_prop_stone._Wrap": 0.25,
   // darker low down (x height share)
   "mat.gorge_prop_stone._AO": 0.35,
+  // the share of the open sky they see in the canyon (the walls' and floor's is worked out per point; props are small)
+  "mat.gorge_prop_stone._SkyShare": 0.6,
   // cast shadows received
   "mat.gorge_prop_stone._ShadowK": 1,
   // x all
@@ -1165,5 +1183,11 @@
   // x the scene's air on it
   "mat.gorge_card._Air": 0.6,
   // x the opacity
-  "mat.gorge_card._Alpha": 1
+  "mat.gorge_card._Alpha": 1,
+  // (round 2) how the opacity falls from the middle to the edge: 0 = flat inside, 1 = a soft gradient all the way
+  "mat.gorge_card._Core": 0.8,
+  // how much of that is upward (the base stays denser) vs out from the middle
+  "mat.gorge_card._CoreHeight": 0.5,
+  // metres over which a card fades where it meets what is behind it (the ground, the walls)
+  "mat.gorge_card._SoftDepth": 18
 }

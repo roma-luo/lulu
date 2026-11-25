@@ -95,6 +95,7 @@ Shader "Lulu/GorgeFar"
                 float3 air = hc * _HazeValue;
                 if (_Night > 0.5 && _Night < 1.5) air = lerp(air, GZSky(float3(0, 0.02, 1)), _Melt);
                 c = lerp(c, air, saturate(f));
+                if (_GorgeDebugId.x > 0.5) c = float3(1, 1, 0);
                 return half4(c, 1);
             }
             ENDHLSL
