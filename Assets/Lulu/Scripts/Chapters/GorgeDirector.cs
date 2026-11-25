@@ -156,6 +156,9 @@ namespace Lulu
             ("gorge.grass_build_ms", new[] { 4f }, "ms a frame spent filling the cells round the camera (0 = all at once)"),
             ("gorge.grass_fade", new[] { 60f, 90f }, "the tufts sink into the ground between these distances (m), so the stand has no far edge"),
             ("gorge.grass_wind", new[] { 0.02f, 1.3f }, "x: sway (m at 1 m high), y: speed"),
+            ("gorge.grass_tip_mode", new[] { 1f }, "the tips' fade: 0 dithered on the screen (as chapter 1; crawls over the blades when the camera moves), 1 each blade cut at its own height (stable)"),
+            ("gorge.grass_far_flat", new[] { 12f, 40f, 0.8f }, "against the far shimmer: from x to y m the blades go over to the stand's seen-as-a-whole colour, by z (0 = off)"),
+            ("gorge.grass_freeze", new[] { 0f }, "(a check) 1 = a filled cell is never refilled when the camera's distance band changes (no density / size pops; the far bands stay as dense as they were filled)"),
             ("gorge.grass_trans_share", new[] { 0.7f }, "the translucent share of a blade's light (TASTE grass 6)"),
             ("gorge.grass_ground_len", new[] { 0.55f }, "the blade's lower share that IS the ground's colour (TASTE grass 1)"),
             ("gorge.grass_ground_flat", new[] { 0.25f }, "how much of the shadow's dark the ground part ignores (0 = the walls' and Lulu's shadows in full; chapter 1 0.75, but there the blades cast shadows, here they cast none)"),
@@ -315,6 +318,7 @@ namespace Lulu
             grass.grow = F("gorge.grass_grow");
             var e = V4("gorge.grass_edge"); grass.edgeSoft = e.x; grass.edgeShort = e.y;
             grass.minUp = F("gorge.grass_min_up");
+            grass.freeze = F("gorge.grass_freeze") > 0.5f;
             grass.buildMs = forcedT >= 0f ? 0f : F("gorge.grass_build_ms");
             grass.Setup(P, Route);
             // where it dries: the floor's _GrassS z..w (s) as the gorge's own z
@@ -337,6 +341,8 @@ namespace Lulu
             Shader.SetGlobalVector("_GorgeGrassFade", new Vector4(fd.x, fd.y, wd.x, wd.y));
             Shader.SetGlobalVector("_GorgeGrassDryZ", new Vector4(grassDryZ.x, grassDryZ.y, grassDryZ.z, on ? 1f : 0f));
             Shader.SetGlobalVector("_GorgeGrassAvg", V4("gorge.grass_avg"));
+            var ff = V4("gorge.grass_far_flat");
+            Shader.SetGlobalVector("_GorgeGrassF", new Vector4(F("gorge.grass_tip_mode"), ff.x, ff.y, ff.z));
             void C(string g, string key) { Shader.SetGlobalVector(g, Lin(Srgb(key))); }
             C("_GorgeGrassTrans", "gorge.grass_col_trans"); C("_GorgeGrassTrans2", "gorge.grass_col_trans2"); C("_GorgeGrassBase", "gorge.grass_col_base");
             C("_GorgeGrassFoot", "gorge.grass_col_foot"); C("_GorgeGrassBaseFoot", "gorge.grass_col_base_foot"); C("_GorgeGrassPatchCol", "gorge.grass_col_patch");
@@ -378,7 +384,9 @@ namespace Lulu
                 string mname = key.Substring(4, dot - 4), prop = key.Substring(dot + 1);
                 foreach (var m in mats)
                 {
-                    if (mname != "*" && m.name != mname) continue;
+                    // (2026-11-25: the lotus sheet's copy of the water, gorge_water_lotus, takes gorge_water's keys too)
+                    if (mname != "*" && m.name != mname && !(mname == "gorge_water" && m.name == "gorge_water_lotus")) continue;
+                    if (mname == "gorge_water" && m.name == "gorge_water_lotus" && prop == "_FadeInS") continue;
                     if (!m.HasProperty(prop)) continue;
                     int pi = m.shader.FindPropertyIndex(prop);
                     var pt = pi >= 0 ? m.shader.GetPropertyType(pi) : ShaderPropertyType.Float;
@@ -834,6 +842,26 @@ namespace Lulu
 
         // ---------------------------------------------------------------- -gorgeshot: the five Blender cameras
         public static readonly string[] Stations = { "pool", "shallows", "dry", "sink", "mouth" };
+        /// <summary>(2026-11-25) Cameras of our own over the river's end (s 30, z 1000, where the river's water stops and the
+        /// gorge's goes on): seam looks down from over the boat, seam_fwd from the follow camera's height behind it. The
+        /// boat on the lane at SeamBoatS (x for seam, y for seam_fwd; s, m), the time of pool (t 0).</summary>
+        public static readonly string[] SeamStations = { "seam", "seam_fwd" };
+        static readonly Vector2 SeamBoatS = new Vector2(20f, 20f);
+        const float SeqStep = 0.03f;
+
+        /// <summary>The boat's place and heading on the lane at s (the lane's centre is every 2 m of s from s 0).</summary>
+        void SeamPose(float s, out Vector3 pos, out Vector3 fwd)
+        {
+            var c = chapter != null && chapter.laneData != null ? chapter.laneData.centre : null;
+            if (c == null || c.Length < 2)
+            {
+                pos = ToWorld(Route != null ? Route.At(s) : Vector3.zero); fwd = DirToWorld(Vector3.forward);
+                return;
+            }
+            int i = Mathf.Clamp(Mathf.RoundToInt(s / 2f), 0, c.Length - 2);
+            pos = c[i];
+            fwd = c[i + 1] - c[i]; fwd.y = 0f; fwd.Normalize();
+        }
 
         /// <summary>Lulu.exe -gorgeshot "abs dir" [-gorgeshot-only pool,shallows] [-gorgeshot-size 1376x768] [-gorge-tune "abs.json"]:
         /// for each of the JSON's station cameras, t set to its t, Lulu (and the boat) where that shot has them, the one
@@ -852,17 +880,45 @@ namespace Lulu
             if (Persist.Dog != null) Persist.Dog.gameObject.SetActive(false);
             CamPose pose = default;
             g.cam.SetOverride(() => pose, 0f);
-            foreach (var name in Stations)
+            // (2026-11-25) -gorgeshot-seq <station>:<frames>: after that station's still, the camera moves on along the line
+            // SeqStep m a frame (walking pace) for that many frames (12 by default, at most 24), a picture each: what flickers
+            string seqArg = Arg("-gorgeshot-seq");
+            string seqName = null; int seqN = 12; float seqStep = SeqStep;
+            if (!string.IsNullOrEmpty(seqArg))
+            {
+                var parts = seqArg.Split(':');
+                seqName = parts[0];
+                if (parts.Length > 1 && int.TryParse(parts[1], out int sn)) seqN = sn;
+                seqN = Mathf.Clamp(seqN, 1, 24);
+                // (a third part: metres a frame, for a longer stretch: what pops as the camera passes the grass's bands)
+                if (parts.Length > 2 && float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float st)) seqStep = Mathf.Clamp(st, 0.001f, 5f);
+            }
+            var names = new List<string>(Stations);
+            names.AddRange(SeamStations);
+            foreach (var name in names)
             {
                 if (onlySet != null && !onlySet.Contains(name)) continue;
-                string k = "shots." + name + ".";
+                bool seam = System.Array.IndexOf(SeamStations, name) >= 0;
+                string k = "shots." + (seam ? "pool" : name) + ".";
                 if (!P.Has(k + "pos")) { log.Append(name).Append(": no camera in the JSON\n"); continue; }
                 Reload();
                 forcedT = P.F(k + "t", 0f);
                 T = forcedT;
                 // Lulu and the boat where the shot has them
                 bool inBoat = P.F(k + "spec.in_boat", 0f) > 0.5f;
-                if (boat != null && P.Has(k + "props.boat.root.pos"))
+                Vector3 seamBoat = Vector3.zero, seamFwd = Vector3.forward;
+                if (seam)
+                {
+                    // the river's end (s 30 = z 1000): the boat on the lane a little before it
+                    SeamPose(name == "seam" ? SeamBoatS.x : SeamBoatS.y, out seamBoat, out seamFwd);
+                    inBoat = true;
+                    if (boat != null)
+                    {
+                        boat.enabled = false;
+                        boat.transform.SetPositionAndRotation(seamBoat - Vector3.up * boat.sink, Quaternion.LookRotation(seamFwd, Vector3.up));
+                    }
+                }
+                else if (boat != null && P.Has(k + "props.boat.root.pos"))
                 {
                     boat.enabled = false;
                     Vector3 bp = ToWorld(P.V3(k + "props.boat.root.pos", Vector3.zero)); bp.y -= boat.sink;
@@ -881,6 +937,16 @@ namespace Lulu
                 var cq = P.V4(k + "rot", new Vector4(0, 0, 0, 1));
                 pose = new CamPose(ToWorld(P.V3(k + "pos", Vector3.zero)), RotToWorld(new Quaternion(cq.x, cq.y, cq.z, cq.w)), P.F(k + "vfov_deg", 42.25f));
                 MaxS = P.F(k + "s", 0f);
+                if (seam)
+                {
+                    // seam: over the boat, looking down at the river's end ahead; seam_fwd: the follow camera's height
+                    // behind the boat, looking on
+                    Vector3 eye, look;
+                    if (name == "seam") { eye = seamBoat - seamFwd * 3f + Vector3.up * 8f; look = seamBoat + seamFwd * 14f; }
+                    else { eye = seamBoat - seamFwd * 7f + Vector3.up * 2.2f; look = seamBoat + seamFwd * 30f + Vector3.up * 0.3f; }
+                    pose = new CamPose(eye, Quaternion.LookRotation(look - eye, Vector3.up), 49.4f);
+                    MaxS = -12f;
+                }
                 for (int f = 0; f < 25; f++) yield return null;
                 // the grass round the new camera, all of it (at most ~10 s)
                 if (grass != null && grass.on)
@@ -901,6 +967,27 @@ namespace Lulu
                 log.Append(name).Append(": t ").Append(T.ToString("0.00", CultureInfo.InvariantCulture)).Append(", ").Append(ms.ToString("0.0", CultureInfo.InvariantCulture))
                    .Append(" ms/frame, camera ").Append(pose.pos).Append(" fov ").Append(pose.fov.ToString("0.0", CultureInfo.InvariantCulture)).Append('\n');
                 Debug.Log($"[Gorge] shot {file} t {T:0.00} {ms:0.0} ms");
+                if (seqName == name)
+                {
+                    // on along the line (the walking stations) or the boat's way (seam*), SeqStep m a frame
+                    Vector3 d;
+                    if (seam) d = seamFwd;
+                    else
+                    {
+                        float s0 = P.F(k + "s", 0f);
+                        d = Route != null ? DirToWorld(Route.At(s0 + 2f) - Route.At(s0)) : pose.rot * Vector3.forward;
+                    }
+                    d.y = 0f; d = d.sqrMagnitude > 1e-6f ? d.normalized : Vector3.forward;
+                    for (int f = 0; f < seqN; f++)
+                    {
+                        pose = new CamPose(pose.pos + d * seqStep, pose.rot, pose.fov);
+                        yield return null;
+                        yield return new WaitForEndOfFrame();
+                        ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + "_seq_" + f.ToString("00") + ".png"));
+                    }
+                    yield return null; yield return null; yield return null;
+                    log.Append(name).Append(": sequence of ").Append(seqN).Append(" frames, ").Append(seqStep).Append(" m a frame along ").Append(d).Append('\n');
+                }
             }
             log.Append("average ").Append((Avg(all) * 1000f).ToString("0.0", CultureInfo.InvariantCulture)).Append(" ms/frame at ").Append(Screen.width).Append('x').Append(Screen.height).Append('\n');
             log.Append("tuning: ").Append(string.IsNullOrEmpty(tunePath) ? "(none)" : tunePath).Append('\n');

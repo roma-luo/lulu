@@ -76,7 +76,9 @@ Shader "Lulu/GorgeBlade"
             half4 frag(Varyings i, bool front : SV_IsFrontFace) : SV_Target
             {
                 float u = saturate(i.uv.x);
-                if (_GorgeGrassA.w > 0.0) clip(1.0 - GZsmooth(_GorgeGrassB.x, 1.0, u) * _GorgeGrassA.w - GZdither(i.positionCS.xy) - 1e-4);
+                // the tip's fade: 0 = dithered in screen space (Lulu/AlpineBlade's; it crawls over the blades as the camera
+                // moves, and the painting filter turns that into flicker), 1 = each blade cut at its own height (stable)
+                if (_GorgeGrassA.w > 0.0) clip(1.0 - GZsmooth(_GorgeGrassB.x, 1.0, u) * _GorgeGrassA.w - (_GorgeGrassF.x > 0.5 ? i.rnd * 0.999 : GZdither(i.positionCS.xy)) - 1e-4);
                 float3 n = normalize(i.normalWS) * (front ? 1.0 : -1.0);
                 float3 lp = i.originL;
                 float pfr = GZGrassPatch(lp), dry = GZGrassDry(lp);
@@ -96,6 +98,14 @@ Shader "Lulu/GorgeBlade"
                 float3 gc = GZGrassGround(lp) * GZGrassGroundLight(i.positionWS);
                 col = lerp(col, gc, 1.0 - GZsmooth(0.0, max(_GorgeGrassA.y, 0.01), u));
                 col *= _GorgeGrassD.w;
+                // farther off a blade is a pixel or less wide: its own light and dark against the ground between the tufts
+                // then sparkles from frame to frame as the camera moves (and the painting filter makes patches of it), so
+                // the blades go over to the stand's seen-as-a-whole colour (the floor beyond reads the same) with distance
+                if (_GorgeGrassF.w > 0.0)
+                {
+                    float dk = GZramp(distance(i.positionWS, _WorldSpaceCameraPos), _GorgeGrassF.y, max(_GorgeGrassF.z, _GorgeGrassF.y + 1.0)) * _GorgeGrassF.w;
+                    if (dk > 0.0) col = lerp(col, GZGrassAverage(i.positionWS, lp), dk);
+                }
                 col = GZHaze(col, i.positionWS, 1.0);
                 return half4(col, 1);
             }
@@ -113,9 +123,10 @@ Shader "Lulu/GorgeBlade"
             #pragma fragment frag
             #pragma multi_compile_instancing
             #include "Gorge.hlsl"
-            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 positionCS : SV_POSITION; float u : TEXCOORD0; };
+            struct Attributes { float4 positionOS : POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float u : TEXCOORD0; float rnd : TEXCOORD1; };
             float GZdither(float2 px) { return frac(52.9829189 * frac(dot(px, float2(0.06711056, 0.00583715)))); }
+            float GZhash13(float3 p) { p = frac(p * 0.1031); p += dot(p, p.zyx + 31.32); return frac((p.x + p.y) * p.z); }
             Varyings vert(Attributes v)
             {
                 Varyings o;
@@ -127,11 +138,12 @@ Shader "Lulu/GorgeBlade"
                 off.y *= 1.0 - GZsmooth(_GorgeGrassFade.x, max(_GorgeGrassFade.y, _GorgeGrassFade.x + 1.0), d);
                 o.positionCS = TransformWorldToHClip(origin + off);
                 o.u = v.uv.x;
+                o.rnd = frac(v.color.b + GZhash13(origin * 1.7));
                 return o;
             }
             half4 frag(Varyings i) : SV_Target
             {
-                if (_GorgeGrassA.w > 0.0) clip(1.0 - GZsmooth(_GorgeGrassB.x, 1.0, saturate(i.u)) * _GorgeGrassA.w - GZdither(i.positionCS.xy) - 1e-4);
+                if (_GorgeGrassA.w > 0.0) clip(1.0 - GZsmooth(_GorgeGrassB.x, 1.0, saturate(i.u)) * _GorgeGrassA.w - (_GorgeGrassF.x > 0.5 ? i.rnd * 0.999 : GZdither(i.positionCS.xy)) - 1e-4);
                 return 0;
             }
             ENDHLSL

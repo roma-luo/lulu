@@ -52,7 +52,9 @@ Material:
     - _StreamClear: 3
     - _StreamGloss: 0.3
     - _StreamOpaque: 0.8
+    - _VeilK: 0
     m_Colors:
+    - _FadeInS: {r: -1000, g: -999, b: 0, a: 0}
     - _LotusS: {r: 55, g: 110, b: 0, a: 0}
     - _NightDeep: {r: 0.016, g: 0.018, b: 0.09, a: 1}
     - _OpenDeep: {r: 0.34, g: 0.62, b: 0.62, a: 1}
@@ -64,5 +66,6 @@ Material:
     - _ReflWall: {r: 0.45, g: 0.37999994, b: 0.35999998, a: 1}
     - _StreamDeep: {r: 0.2, g: 0.64, b: 0.52, a: 1}
     - _StreamTint: {r: 0.8, g: 0.95, b: 0.9, a: 1}
+    - _VeilS: {r: -1000, g: -999, b: -998, a: -997}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -431,6 +431,8 @@ float4 _GorgeGrassD;        // x tip amount, y the sky share the grass sees (the
 float4 _GorgeGrassE;        // x light patches lifted, y deep patches dropped (on the diffuse side), z tip colour on the diffuse side
 float4 _GorgeGrassFade;     // x, y: the tufts sink into the ground between these distances (m); z wind (m at 1 m), w wind speed
 float4 _GorgeGrassDryZ;     // x, y: the gorge's own z over which the grass dries (SC_GRASS_S straw), z most dryness, w 1 = blades on
+float4 _GorgeGrassF;        // x: the tip fade 0 dithered on the screen (crawls when the camera moves) / 1 each blade cut at its own height;
+                            // y..z: from y to z m the blades go over to the stand's seen-as-a-whole colour, by w (against the far shimmer)
 float4 _GorgeGrassAvg;      // x: the floor's grass toward the blades' seen-as-a-whole colour by this, from y to z m (beyond: all of it)
 float4 _GorgeGrassTrans, _GorgeGrassTrans2, _GorgeGrassBase, _GorgeGrassFoot, _GorgeGrassBaseFoot, _GorgeGrassPatchCol, _GorgeGrassTip;
 float4 _GorgeGrassGround, _GorgeGrassGround2, _GorgeGrassDryTrans, _GorgeGrassDryGround;

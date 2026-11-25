@@ -163,6 +163,11 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
     3. Unity：`SceneBuilder.Gorge.cs`、`Lulu/GorgeRock`、`GorgeDirector`、`Chapter4Gorge`（搁浅、下船、步行）；先把 pool 和 shallows 两站在游戏里和 Blender 并排。
     4. 夜沙漠同样的三步。
   - 花费：这一步没有花钱。
+- **2026-11-25 · 会话 E · Roma 试玩后：水的接缝修了，草的闪减了三分之一（原话在 TASTE §1；子 agent 做，我看了图）**
+  - 接缝：硬边是河水网格的尽头（z 1000，河水后画、不透明，盖住峡谷水）。只改了峡谷这边：荷叶区水面用自己的材质 `gorge_water_lotus`（队列 2995，在河水之后画），从 s 0 起、s 12 到 28 淡入（`_FadeInS`），再用峡谷水自己的颜色盖住 s 8 到 64 的水底（`_VeilS`、`_VeilK`）。常量在 `SceneBuilder.Gorge` 顶上（`GorgeSeam*`）。新机位 `-gorgeshot-only seam,seam_fwd`。说明在 `Docs/GORGE_UNITY.md` §8d。
+  - **没修：河谷地面在 z 1000 的切口。** `Logs/gorgeshot_83/seam.png` 里左边水中一块带深色斑和褐色条的绿地、右边一块边缘笔直的黄绿地，都是河的岸在峡谷的水里露出来的端头。要在 `SceneBuilder.Gorge` 里加一条过渡地面（z 990 到 1040，高度从 `RiverCourse.GroundHeight` 渐变到峡谷地面），或者让河的岸在 970 之后沉下去。
+  - 闪：`-gorgeshot-seq <站>:<帧数>` 连拍量的。原因是远处不到一个像素宽的草叶和灌丛轮廓，被 Kuwahara 的扇区翻转放大成一块块地跳。修了：12 到 40 米草叶过渡到平均草色（`gorge.grass_far_flat`）、叶尖改成按高度切（`gorge.grass_tip_mode`）。量到的闪 1.63% → 1.05%。还能降的：`gorge.kuwahara_sharp` 8 → 4（0.87%，但硬边会软，没动）；灌丛轮廓占剩下的四成。**Roma 走动加转镜头时看到的闪是不是这个，没法确认。**
+  - 静水站中景的水略亮略青了（`Logs/gorgeshot_83/pool.png`），我看可以接受。测试 35/35，出包 0 错。没重跑自动通关。
 - **2026-11-25 · 会话 E · 沙洲铺了真草叶，地上的东西成组加密（Roma：「铺草加密」；子 agent 做，我看图、调）**
   - 草：`GorgeGrass.cs` 加 `LuluGorgeBlade.shader`（没复用 `AlpineFlora`，只引用第一章的四个草丛网格），长在 `GorgeGround` 草遮罩的同一个函数上，草下地面用草脚的颜色，60 到 90 米沉进地面的平均草色。37 个 `gorge.grass_*` 键，说明在 `Docs/GORGE_UNITY.md` §8c。帧时间 shallows 多 1.25 ms。
   - 加密：`SceneBuilder.Gorge` 的 `GorgeSceneryMore`（种子 4517，常量在文件顶上）：薄的三种两株交叉；灌丛和石头旁补 1 到 3 个成组；shallows 前景补两组。实例 1174 → 1758。只覆盖 s 140 到 700，pool 一带没补。

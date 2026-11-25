@@ -58,6 +58,10 @@ Shader "Lulu/GorgeWater"
         _EdgeFade ("depth (m) over which the water fades in at its edge", Float) = 0.08
         _Haze ("the air on it (x)", Range(0, 2)) = 1
         _ClipOn ("discard where s < the clip s", Float) = 1
+        [Header(The hand over from the river s 0 to 30)]
+        _VeilS ("the water's own body hides the bed over the hand over (the river's bed and the gorge's floor meet there at different heights and colours): none before s x, full y .. z, none after w", Vector) = (-1000, -999, -998, -997)
+        _VeilK ("how much of the bed it hides there (the body's share at least this)", Range(0, 1)) = 0
+        _FadeInS ("the lotus sheet over the river's own water (it is drawn after it): see-through (alpha 0) at s x, whole at s y; the river's water ends at s 30 (z 1000) under it. Off: x = y = -1000", Vector) = (-1000, -999, 0, 0)
     }
     SubShader
     {
@@ -82,7 +86,7 @@ Shader "Lulu/GorgeWater"
                 float4 _StreamTint, _StreamDeep, _OpenTint, _OpenDeep, _OpenRefl, _LotusS, _OpenS, _NightDeep, _ReflWall, _ReflTint;
                 float _StreamClear, _StreamOpaque, _StreamGloss, _OpenClear, _OpenOpaque, _Fresnel, _NightRefl;
                 float _SSR, _SSRSteps, _SSRStart, _SSRGrow, _SSRThick, _SSREdge, _ReflWallOn;
-                float4 _ReflTexS; float _ReflTexBend;
+                float4 _ReflTexS; float _ReflTexBend; float4 _FadeInS, _VeilS; float _VeilK;
                 float _ReflWallEl, _ReflWallSoft, _ReflK, _ReflTexOn, _Glint, _GlintPow, _Ripple, _RippleScale, _ShadowDark, _EdgeFade, _Haze, _ClipOn;
             CBUFFER_END
 
@@ -157,6 +161,11 @@ Shader "Lulu/GorgeWater"
                 tint = lerp(tint, _NightDeep.rgb, nf); deep = lerp(deep, _NightDeep.rgb, nf);
                 float clear = lerp(_StreamClear, _OpenClear, kOpen), opaque = lerp(_StreamOpaque, _OpenOpaque, kOpen);
                 float dk = (1.0 - exp(-max(depth, 0.0) / max(clear, 0.05))) * opaque;
+                if (_VeilK > 0.0)
+                {
+                    float veil = GZsmooth(_VeilS.x, max(_VeilS.y, _VeilS.x + 0.01), s) * (1.0 - GZsmooth(_VeilS.z, max(_VeilS.w, _VeilS.z + 0.01), s));
+                    dk = max(dk, veil * _VeilK);
+                }
                 // what is under it
                 float2 uv = i.screen.xy / i.screen.w + n.xz * 0.01;
                 float3 under = SampleSceneColor(uv);
@@ -196,6 +205,7 @@ Shader "Lulu/GorgeWater"
                 c += _GorgeSunCol.rgb * pow(saturate(dot(n, H)), _GlintPow) * _Glint * sh * step(0.0, _GorgeSunDir.y);
                 c = GZHaze(c, p, _Haze);
                 float a = saturate(max(depth, 0.0) / max(_EdgeFade, 0.001));
+                a *= GZsmooth(_FadeInS.x, max(_FadeInS.y, _FadeInS.x + 0.01), s);
                 if (_GorgeDebugId.x > 0.5) c = float3(1, 1, 1);
                 return half4(c, a);
             }

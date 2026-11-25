@@ -154,6 +154,12 @@
   "gorge.grass_fade": [60, 90],
   // x: sway (m at 1 m high), y: speed
   "gorge.grass_wind": [0.02, 1.3],
+  // the tips' fade: 0 dithered on the screen (as chapter 1; crawls over the blades when the camera moves), 1 each blade cut at its own height (stable)
+  "gorge.grass_tip_mode": 1,
+  // against the far shimmer: from x to y m the blades go over to the stand's seen-as-a-whole colour, by z (0 = off)
+  "gorge.grass_far_flat": [12, 40, 0.8],
+  // (a check) 1 = a filled cell is never refilled when the camera's distance band changes (no density / size pops; the far bands stay as dense as they were filled)
+  "gorge.grass_freeze": 0,
   // the translucent share of a blade's light (TASTE grass 6)
   "gorge.grass_trans_share": 0.7,
   // the blade's lower share that IS the ground's colour (TASTE grass 1)
@@ -931,6 +937,95 @@
   "mat.gorge_water._Haze": 1,
   // discard where s < the clip s
   "mat.gorge_water._ClipOn": 1,
+  // the water's own body hides the bed over the hand over (the river's bed and the gorge's floor meet there at different heights and colours): none before s x, full y .. z, none after w
+  "mat.gorge_water._VeilS": [-1000, -999, -998, -997],
+  // how much of the bed it hides there (the body's share at least this)
+  "mat.gorge_water._VeilK": 0,
+  // the lotus sheet over the river's own water (it is drawn after it): see-through (alpha 0) at s x, whole at s y; the river's water ends at s 30 (z 1000) under it. Off: x = y = -1000
+  "mat.gorge_water._FadeInS": [-1000, -999, 0, 0],
+  // ======== material gorge_water_lotus (Lulu/GorgeWater)
+  // WATER_TINT: what is seen through it
+  "mat.gorge_water_lotus._StreamTint": [0.8, 0.95, 0.9, 1],
+  // WATER_DEEP
+  "mat.gorge_water_lotus._StreamDeep": [0.2, 0.64, 0.52, 1],
+  // WATER_CLEAR_DEPTH (m to 63 %)
+  "mat.gorge_water_lotus._StreamClear": 3,
+  // WATER_OPAQUE
+  "mat.gorge_water_lotus._StreamOpaque": 0.8,
+  // WATER_GLOSS (reflection, the old water)
+  "mat.gorge_water_lotus._StreamGloss": 0.3,
+  // SC_WATER_TINT
+  "mat.gorge_water_lotus._OpenTint": [0.95, 0.97, 0.9, 1],
+  // SC_WATER_DEEP
+  "mat.gorge_water_lotus._OpenDeep": [0.34, 0.62, 0.62, 1],
+  // SC_WATER_CLEAR (m)
+  "mat.gorge_water_lotus._OpenClear": 1.4,
+  // SC_WATER_OPAQUE
+  "mat.gorge_water_lotus._OpenOpaque": 0.6,
+  // SC_WATER_REFL: x straight down, y grazing
+  "mat.gorge_water_lotus._OpenRefl": [0.3, 1, 0, 0],
+  // SC_WATER_FRESNEL: the Layer Weight blend
+  "mat.gorge_water_lotus._Fresnel": 0.55,
+  // LOTUS_WATER_S: old water to the gorge's from x to y
+  "mat.gorge_water_lotus._LotusS": [55, 110, 0, 0],
+  // SC_WATER_S: to the mirror from x to y
+  "mat.gorge_water_lotus._OpenS": [150, 175, 0, 0],
+  // WATER_NIGHT_DEEP
+  "mat.gorge_water_lotus._NightDeep": [0.016, 0.018, 0.09, 1],
+  // night reflection (NIGHT WATER_REFLECT)
+  "mat.gorge_water_lotus._NightRefl": 0.38,
+  // screen-space reflection of what is on screen (walls, banks, Lulu): 0 = sky only
+  "mat.gorge_water_lotus._SSR": 1,
+  // its march: steps
+  "mat.gorge_water_lotus._SSRSteps": 28,
+  // first step (m)
+  "mat.gorge_water_lotus._SSRStart": 1.5,
+  // each step x this
+  "mat.gorge_water_lotus._SSRGrow": 1.28,
+  // a hit counts if the ray is behind the surface by under this share of the step's distance
+  "mat.gorge_water_lotus._SSRThick": 0.6,
+  // fade to the sky this close to the screen's edges (share)
+  "mat.gorge_water_lotus._SSREdge": 0.08,
+  // x what the reflection shows (the water's own colour on it)
+  "mat.gorge_water_lotus._ReflTint": [0.92, 0.96, 0.98, 1],
+  // off by default: the old stand-in, walls below an elevation (sRGB x the light)
+  "mat.gorge_water_lotus._ReflWall": [0.45, 0.38, 0.36, 1],
+  // the old stand-in on where the march finds nothing (0 = sky)
+  "mat.gorge_water_lotus._ReflWallOn": 0,
+  // the walls fill the reflection below this elevation (sin)
+  "mat.gorge_water_lotus._ReflWallEl": 0.35,
+  // how soft their top edge
+  "mat.gorge_water_lotus._ReflWallSoft": 0.12,
+  // x the reflection
+  "mat.gorge_water_lotus._ReflK": 1,
+  // the planar mirror (GorgeReflection's _GorgeReflTex) instead of the sky / march: 0 off .. 1
+  "mat.gorge_water_lotus._ReflTexOn": 1,
+  // where: full while s < x, gone by s y (the thread of the dry bed lies above the mirror's plane)
+  "mat.gorge_water_lotus._ReflTexS": [270, 290, 0, 0],
+  // how far the ripples bend the mirror (screen share per unit of the tipped normal)
+  "mat.gorge_water_lotus._ReflTexBend": 0.01,
+  // sun glint
+  "mat.gorge_water_lotus._Glint": 1,
+  // glint sharpness
+  "mat.gorge_water_lotus._GlintPow": 400,
+  // small ripples on the normal
+  "mat.gorge_water_lotus._Ripple": 0.005,
+  // ripples per m
+  "mat.gorge_water_lotus._RippleScale": 0.6,
+  // in a cast shadow: x
+  "mat.gorge_water_lotus._ShadowDark": 0.55,
+  // depth (m) over which the water fades in at its edge
+  "mat.gorge_water_lotus._EdgeFade": 0.08,
+  // the air on it (x)
+  "mat.gorge_water_lotus._Haze": 1,
+  // discard where s < the clip s
+  "mat.gorge_water_lotus._ClipOn": 1,
+  // the water's own body hides the bed over the hand over (the river's bed and the gorge's floor meet there at different heights and colours): none before s x, full y .. z, none after w
+  "mat.gorge_water_lotus._VeilS": [8, 22, 36, 64],
+  // how much of the bed it hides there (the body's share at least this)
+  "mat.gorge_water_lotus._VeilK": 1,
+  // the lotus sheet over the river's own water (it is drawn after it): see-through (alpha 0) at s x, whole at s y; the river's water ends at s 30 (z 1000) under it. Off: x = y = -1000
+  "mat.gorge_water_lotus._FadeInS": [12, 28, 0, 0],
   // ======== material gorge_far_massif_0 (Lulu/GorgeFar)
   // SC_FAR_COLOUR (sRGB here, linear in the shader)
   "mat.gorge_far_massif_0._Colour": [0.66, 0.6, 0.6, 1],

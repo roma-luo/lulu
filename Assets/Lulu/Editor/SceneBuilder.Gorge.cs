@@ -36,7 +36,16 @@ namespace Lulu.EditorTools
         const float GorgeLotusFromS = -15f;
         /// <summary>The lotus water sheet (no mesh in the export, FORMAT §5.11) from here (s 30 = the river's water's end,
         /// RiverCourse.EndZ) to where open_water starts (s 100).</summary>
-        const float GorgeLotusWaterFrom = 28f, GorgeLotusWaterTo = 101f;
+        const float GorgeLotusWaterFrom = 0f, GorgeLotusWaterTo = 101f;     // (2026-11-25: from s 0, was 28: the seam)
+        /// <summary>(2026-11-25) The hand-over from the river's water to the gorge's: the lotus sheet is drawn after the
+        /// river's water (queue GorgeSeamQueue, the river's is 2990) and fades in over s x .. y (the river's water ends at
+        /// s 30 = z 1000, RiverCourse.EndZ), so the river's water's straight end is under a whole sheet of the gorge's.</summary>
+        static readonly Vector2 GorgeSeamFadeS = new Vector2(12f, 28f);
+        const int GorgeSeamQueue = 2995;
+        /// <summary>The veil: the lotus sheet's own water colour hides the bed (none before s x, all y .. z, none after w;
+        /// by GorgeSeamVeilK): the river's bed ends at s 30 where the gorge's floor lies lower and darker.</summary>
+        static readonly Vector4 GorgeSeamVeilS = new Vector4(8f, 22f, 36f, 64f);
+        const float GorgeSeamVeilK = 1f;
 
         // ---- (2026-11-25, "铺草加密") the props filled in on top of the export's instances (GorgeSceneryMore; GORGE_UNITY §8c).
         // A fixed seed: every rebuild places the same things. Groups, not a scatter (CLAUDE.md 美学: 色团, not 颗粒).
@@ -97,7 +106,7 @@ namespace Lulu.EditorTools
             Debug.Log($"[Gorge] anchor: position {root.position.ToString("F4")}, yaw {root.eulerAngles.y:F4} deg (river yaw at {GorgeAnchor.RiverZ} {RiverCourse.Yaw(GorgeAnchor.RiverZ):F4})");
             var mats = GorgeMaterials(p);
             GorgeModels(root, mats);
-            GorgeLotusWater(p, root, mats["water"]);
+            GorgeLotusWater(p, root, mats["water_lotus"]);
             GorgeScenery(p, root, mats);
             GorgeLotus(p, root);
             var cards = GorgeCards(p, root, mats["card"]);
@@ -333,9 +342,22 @@ namespace Lulu.EditorTools
             w.SetColor("_NightDeep", Srgb3(p, W + "WATER_NIGHT_DEEP", new Color(0.016f, 0.018f, 0.09f))); w.SetFloat("_NightRefl", p.F(W + "night_reflect", 0.38f));
             w.SetFloat("_Ripple", 0.005f);          // (0.04 bent the mirrored walls into waves: the Blender water is calm; 0.005 the lead's)
             w.SetFloat("_ReflTexOn", 1f);           // (2026-11-25: the planar mirror, GorgeReflection)
+            w.SetVector("_FadeInS", new Vector4(-1000f, -999f, 0f, 0f));
             w.SetVector("_ReflTexS", new Vector4(270f, 290f, 0f, 0f));
             w.renderQueue = -1;
             EditorUtility.SetDirty(w);
+            // (2026-11-25, the seam at the river's end) the lotus zone's sheet: the same water, but drawn AFTER the river's
+            // own water (Lulu/Water, Transparent-10, which writes over whatever is under it) and from s 0, fading in over
+            // the river's last metres (GorgeSeamFadeS), so the river's water ends under it unseen. Tuned with the open
+            // water's keys (mat.gorge_water.* reaches it too, GorgeDirector) or its own (mat.gorge_water_lotus.*).
+            var wl = d["water_lotus"] = GorgeMaterial("gorge_water_lotus", "Lulu/GorgeWater");
+            wl.CopyPropertiesFromMaterial(w);
+            wl.SetVector("_FadeInS", new Vector4(GorgeSeamFadeS.x, GorgeSeamFadeS.y, 0f, 0f));
+            // the river's bed and the gorge's floor meet under it at different heights and colours: the water's own body
+            // hides the bed over the hand-over, and lets it show again by s 64
+            wl.SetVector("_VeilS", GorgeSeamVeilS); wl.SetFloat("_VeilK", GorgeSeamVeilK);
+            wl.renderQueue = GorgeSeamQueue;
+            EditorUtility.SetDirty(wl);
 
             string FC = "materials.far_and_clouds.";
             var bf = p.Arr(FC + "SC_BRUSH_FAR", new[] { 170f, 45f, 0.16f, 0.6f, 0.01f });

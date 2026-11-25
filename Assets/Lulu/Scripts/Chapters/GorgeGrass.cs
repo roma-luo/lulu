@@ -43,6 +43,7 @@ namespace Lulu
         public int slice = 600;
         public int maxInstances = 400000;
         public bool on = true;
+        public bool freeze;                 // a filled cell is kept whatever band the camera's distance puts it in now
 
         static readonly float[] TierR = { 0f, 12f, 16f, 22f, 32f, 45f, 64f, 90f, 128f };
 
@@ -198,7 +199,7 @@ namespace Lulu
                     long key = Key(ix, iz);
                     seen.Add(key);
                     int tier = TierOf(d);
-                    if (cells.TryGetValue(key, out var have) && have.tier == tier) continue;
+                    if (cells.TryGetValue(key, out var have) && (have.tier == tier || freeze)) continue;
                     want.Add((d, ix, iz, tier));
                 }
             if (cells.Count > seen.Count)

@@ -57,7 +57,8 @@ namespace Lulu
             int n = 0;
             if (root == null || water == null) return 0;
             foreach (var r in root.GetComponentsInChildren<Renderer>(true))
-                if (r.sharedMaterial == water) { r.gameObject.layer = WaterLayer; n++; }
+                if (r.sharedMaterial == water || (r.sharedMaterial != null && r.sharedMaterial.shader == water.shader))     // (2026-11-25: and the lotus sheet's own copy)
+                { r.gameObject.layer = WaterLayer; n++; }
             return n;
         }
 
