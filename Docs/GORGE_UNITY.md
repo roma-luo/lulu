@@ -351,7 +351,8 @@ t ≥ HAZE_NIGHT_T:  f = 1 − exp(−max(d − start, 0)/dist);  colour = 视�
 - 远处一个像素宽的草叶和草间地面的明暗来回跳：12–40 米草叶过渡到整片草的平均色（`gorge.grass_far_flat` [12, 40, 0.8]）。
 - 查过不是的：风和水的涟漪、格子换档重填（`gorge.grass_freeze` 1 对比）、平面镜（`gorge.refl` 0）、阴影（`gorge.shadow_strength` 0，差一点点）。
 - 数（12 帧，二阶差 > 12 的像素占比）：修前 1.63%（`Logs/gorgeshot_70`）；关 Kuwahara 11.2%（滤镜把原始的锯齿闪压下去了 85%，剩下的是它的扇区在细碎处来回换）；叶尖切法 1.67%（无差）；远处草变平均色 1.04%；`gorge.kuwahara_sharp` 4 是 0.87%（没改，是画面的硬边取舍）；藏掉全部灌丛石头 0.62%；修后 1.05%（`Logs/gorgeshot_83`）。
-- 还在的：岸。河谷地面到 z 1000 为止，峡谷地面在那里更低，右岸有一条直的边（`Logs/gorgeshot_83/seam.png` 右上，修前也有，被荷叶挡住大半）。峡谷这边能做的是在 SceneBuilder 里加一条过渡地面（z 990–1040，高度从 `RiverCourse.GroundHeight` 渐变到峡谷地面），没做。
+- 岸的切口（2026-11-25 修，「修切口」）：`seam` 里水上的两块地（左边带深斑和褐带的、右边直边的）都是**河的河谷网格** `30_River/River/river_valley`（`Lulu/RiverGround`；`-gorge-hide river_valley` 一藏两块都没了，`Logs/gorgeshot_91`）：河的岸一直高出水面到 z 1000 戛然而止。修法在河那边、只动 z 970 以后：`RiverCourse.EndSinkZ` (972, 996)、`EndSinkDepth` 1.2：这段的河谷（岸和河床）渐渐沉到水面下 1.2 米（只降不升），岸上的起伏（`BankRoll`，着色器里也抬地面）在同一段淡掉（`RollZ` 改成 (500, 530, 972, 996)，以前是 1580–1620，早已过了河尾）。z ≤ 970 一个数不变（`River_RowingStretch_IsUnchanged` 过；`riverrow` 机位修前修后逐像素平均差 0.48/255）。沉下去的端头在峡谷水的「veil」下面看不见。
+- 新的检查手段（`-gorgeshot`）：`-gorge-probe` 列出 z 975–1045 水面附近每个渲染物体（场景、路径、材质、包围盒）写进 `done.txt`；`-gorge-hide a,b,c` 按名字关掉物体；机位 `riverrow`（划船段 z 925→962）。
 
 ## 9. 重新导出
 

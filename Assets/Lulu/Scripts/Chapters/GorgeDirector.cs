@@ -845,9 +845,52 @@ namespace Lulu
         /// <summary>(2026-11-25) Cameras of our own over the river's end (s 30, z 1000, where the river's water stops and the
         /// gorge's goes on): seam looks down from over the boat, seam_fwd from the follow camera's height behind it. The
         /// boat on the lane at SeamBoatS (x for seam, y for seam_fwd; s, m), the time of pool (t 0).</summary>
-        public static readonly string[] SeamStations = { "seam", "seam_fwd" };
+        public static readonly string[] SeamStations = { "seam", "seam_fwd", "riverrow" };     // (riverrow: the rowing stretch at z 925 .. 965, a check that it did not change)
         static readonly Vector2 SeamBoatS = new Vector2(20f, 20f);
         const float SeqStep = 0.03f;
+
+        static readonly Vector3 SeamProbe = new Vector3(975f, 1045f, 6f);
+
+        static string PathOf(Transform t) { var sb = new StringBuilder(t.name); while (t.parent != null) { t = t.parent; sb.Insert(0, t.name + "/"); } return sb.ToString(); }
+
+        string ProbeSeam()
+        {
+            var sb = new StringBuilder("probe (renderers reaching world z " + SeamProbe.x + ".." + SeamProbe.y + ", y water +- " + SeamProbe.z + "):\n");
+            float wy = ToWorld(new Vector3(0f, P.F("anchor.water_y", 0f), 0f)).y;
+            for (int si = 0; si < UnityEngine.SceneManagement.SceneManager.sceneCount; si++)
+            {
+                var sc = UnityEngine.SceneManagement.SceneManager.GetSceneAt(si);
+                if (!sc.isLoaded) continue;
+                foreach (var go in sc.GetRootGameObjects())
+                    foreach (var r in go.GetComponentsInChildren<Renderer>(false))
+                    {
+                        var b = r.bounds;
+                        if (b.max.z < SeamProbe.x || b.min.z > SeamProbe.y || b.max.y < wy - SeamProbe.z || b.min.y > wy + SeamProbe.z) continue;
+                        if (b.size.magnitude < 0.5f) continue;
+                        var m = r.sharedMaterial;
+                        sb.Append("  ").Append(sc.name).Append(" | ").Append(PathOf(r.transform)).Append(" | ").Append(m != null ? m.name + " (" + m.shader.name + ")" : "-")
+                          .Append(" | bounds ").Append(b.min.ToString("F1")).Append(" .. ").Append(b.max.ToString("F1")).Append('\n');
+                    }
+            }
+            return sb.ToString();
+        }
+
+        static string HideByName(string[] tokens)
+        {
+            var sb = new StringBuilder("hidden:");
+            int n = 0;
+            for (int si = 0; si < UnityEngine.SceneManagement.SceneManager.sceneCount; si++)
+            {
+                var sc = UnityEngine.SceneManagement.SceneManager.GetSceneAt(si);
+                if (!sc.isLoaded) continue;
+                foreach (var go in sc.GetRootGameObjects())
+                    foreach (var t in go.GetComponentsInChildren<Transform>(true))
+                        foreach (var tok in tokens)
+                            if (tok.Length > 0 && t.name.Contains(tok)) { t.gameObject.SetActive(false); n++; if (n <= 40) sb.Append(' ').Append(sc.name).Append(':').Append(t.name); break; }
+            }
+            sb.Append(" (").Append(n).Append(" objects)\n");
+            return sb.ToString();
+        }
 
         /// <summary>The boat's place and heading on the lane at s (the lane's centre is every 2 m of s from s 0).</summary>
         void SeamPose(float s, out Vector3 pos, out Vector3 fwd)
@@ -895,6 +938,12 @@ namespace Lulu
             }
             var names = new List<string>(Stations);
             names.AddRange(SeamStations);
+            // (2026-11-25, a check) -gorge-probe: list every renderer of every loaded scene whose bounds reach the river's end
+            // (world z SeamProbe.x .. y, within SeamProbe.z m of the water's height); -gorge-hide a,b,c: switch off every
+            // object whose name contains one of those (all loaded scenes), to see who is who in the pictures
+            if (Arg("-gorge-probe") != null) log.Append(ProbeSeam());
+            string hide = Arg("-gorge-hide");
+            if (!string.IsNullOrEmpty(hide)) log.Append(HideByName(hide.Split(',')));
             foreach (var name in names)
             {
                 if (onlySet != null && !onlySet.Contains(name)) continue;
@@ -942,7 +991,8 @@ namespace Lulu
                     // seam: over the boat, looking down at the river's end ahead; seam_fwd: the follow camera's height
                     // behind the boat, looking on
                     Vector3 eye, look;
-                    if (name == "seam") { eye = seamBoat - seamFwd * 3f + Vector3.up * 8f; look = seamBoat + seamFwd * 14f; }
+                    if (name == "riverrow") { eye = RiverCourse.Center(925f) + Vector3.up * 3f; look = RiverCourse.Center(962f) + Vector3.up * 0.5f; }
+                    else if (name == "seam") { eye = seamBoat - seamFwd * 3f + Vector3.up * 8f; look = seamBoat + seamFwd * 14f; }
                     else { eye = seamBoat - seamFwd * 7f + Vector3.up * 2.2f; look = seamBoat + seamFwd * 30f + Vector3.up * 0.3f; }
                     pose = new CamPose(eye, Quaternion.LookRotation(look - eye, Vector3.up), 49.4f);
                     MaxS = -12f;

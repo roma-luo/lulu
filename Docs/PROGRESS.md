@@ -165,7 +165,8 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
   - 花费：这一步没有花钱。
 - **2026-11-25 · 会话 E · Roma 试玩后：水的接缝修了，草的闪减了三分之一（原话在 TASTE §1；子 agent 做，我看了图）**
   - 接缝：硬边是河水网格的尽头（z 1000，河水后画、不透明，盖住峡谷水）。只改了峡谷这边：荷叶区水面用自己的材质 `gorge_water_lotus`（队列 2995，在河水之后画），从 s 0 起、s 12 到 28 淡入（`_FadeInS`），再用峡谷水自己的颜色盖住 s 8 到 64 的水底（`_VeilS`、`_VeilK`）。常量在 `SceneBuilder.Gorge` 顶上（`GorgeSeam*`）。新机位 `-gorgeshot-only seam,seam_fwd`。说明在 `Docs/GORGE_UNITY.md` §8d。
-  - **没修：河谷地面在 z 1000 的切口。** `Logs/gorgeshot_83/seam.png` 里左边水中一块带深色斑和褐色条的绿地、右边一块边缘笔直的黄绿地，都是河的岸在峡谷的水里露出来的端头。要在 `SceneBuilder.Gorge` 里加一条过渡地面（z 990 到 1040，高度从 `RiverCourse.GroundHeight` 渐变到峡谷地面），或者让河的岸在 970 之后沉下去。
+  - **切口后来修了（同一天，Roma：「修切口」）**：两块都是河谷网格 `river_valley`（左边是高出水面的左岸，右边的直边是网格在 z 1000 的尽头）。`RiverCourse.cs` 加了 `EndSinkZ` (972, 996)、`EndSinkDepth` 1.2：河谷在这一段沉到水下 1.2 米，岸上的起伏同段淡掉（`RollZ` 改成 (500, 530, 972, 996)），峡谷自己的岸接过来。z ≤ 972 不变（测试过，`riverrow` 机位修前修后平均差 0.48/255）。重建了 30_River。第四章自动通关 `Logs/run_20261125_gorge1` 有 route complete。图：`Docs/shots/gorge/current_game_seam.png`、`current_game_pool.png`。附带：原来立在那段岸上的几片荷叶跟着低了，站在水里。新的排查参数 `-gorge-probe`、`-gorge-hide <名字>`。下面是修之前写的：
+  - **（已修）河谷地面在 z 1000 的切口。** `Logs/gorgeshot_83/seam.png` 里左边水中一块带深色斑和褐色条的绿地、右边一块边缘笔直的黄绿地，都是河的岸在峡谷的水里露出来的端头。要在 `SceneBuilder.Gorge` 里加一条过渡地面（z 990 到 1040，高度从 `RiverCourse.GroundHeight` 渐变到峡谷地面），或者让河的岸在 970 之后沉下去。
   - 闪：`-gorgeshot-seq <站>:<帧数>` 连拍量的。原因是远处不到一个像素宽的草叶和灌丛轮廓，被 Kuwahara 的扇区翻转放大成一块块地跳。修了：12 到 40 米草叶过渡到平均草色（`gorge.grass_far_flat`）、叶尖改成按高度切（`gorge.grass_tip_mode`）。量到的闪 1.63% → 1.05%。还能降的：`gorge.kuwahara_sharp` 8 → 4（0.87%，但硬边会软，没动）；灌丛轮廓占剩下的四成。**Roma 走动加转镜头时看到的闪是不是这个，没法确认。**
   - 静水站中景的水略亮略青了（`Logs/gorgeshot_83/pool.png`），我看可以接受。测试 35/35，出包 0 错。没重跑自动通关。
 - **2026-11-25 · 会话 E · 沙洲铺了真草叶，地上的东西成组加密（Roma：「铺草加密」；子 agent 做，我看图、调）**
