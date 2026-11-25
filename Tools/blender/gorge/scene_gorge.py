@@ -2799,3 +2799,4 @@ for nm in shots:
     T1 = time.time()
     bpy.ops.render.render(write_still=True)
     print(f"[gorge] rendered {nm}: {path} in {time.time() - T1:.1f} s (total {time.time() - T0:.1f} s)")
+    scenery_kit.report_memory()

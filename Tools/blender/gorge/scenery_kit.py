@@ -17,6 +17,7 @@ Nothing here is seen from the pool shot (approved): SC_NEAR_HIDE / SC_FAR_SHOTS.
 import math
 import os
 import random
+import time
 
 import bmesh
 import bpy
@@ -283,6 +284,42 @@ SC_NIGHT_KEY = (-75.0, 24.0, 1.5, (0.72, 0.8, 1.0))  # a weak sun that only the 
                             #   strength at full night-in, colour): their lit and shaded planes, a cold rim on edges
 SC_NIGHT_STONE = (400.0, 425.0, 0.55, (0.82, 0.86, 1.18), 0.4, 0.4)
 #   the stones past s: (from, full by, value x the sand, tint (blue-violet), share of them kept, share of height sunk)
+# ---- (pass 7) the night's VOLUME clouds: heaped as the night desert's HEAP band (scene_night_lake.py CLOUD_* / HEAP_*,
+#      defaults copied from there); built only when a SC_NIGHT_SHOTS shot is rendered in the run, seen only there
+SC_VCLOUD_AMOUNT = 1.0      # 0..1 master: 0 = not built at all; scales every heap's density
+SC_VCLOUD_HEAPS = [(-12.0, 6500.0, 1300.0, 5000.0, 1800.0, 1800.0, 1, 0.022),
+                   (-24.0, 6000.0, 2300.0, 2400.0, 1300.0, 900.0, 2, 0.022),
+                   (16.0, 6400.0, 900.0, 2600.0, 1200.0, 1300.0, 3, 0.022)]
+#   one heap each: (azimuth deg from the night shot's camera (0 = +y), distance m, base z m (world), width m (across the
+#   view), depth m, height m, seed, density per m). The first sits under the moon (MOON_AZ 8, MOON_EL 16.6): its top
+#   reaches about the moon's height so the moon rests half on its edge; the second lies lower in the gap; the third
+#   peeks past the right wall. Their bases sit behind the far sand ridges (SC_NIGHT_RIDGES)
+SC_VCLOUD_KEY = (-70.0, 40.0, 4.5, (0.75, 0.83, 1.0))   # a sun only the volume clouds receive (azimuth, elevation,
+#   strength, colour): seen against the moon they are backlit and read flat; this gives them a lit top-left and a
+#   shaded right and underside, as the walls' SC_NIGHT_KEY does. Strength 0 = off
+SC_VCLOUD_CLEAR = 1500.0   # m: no heap nearer the camera than this (nothing between the walls or over Lulu's sand)
+SC_VCLOUD_NO_CARDS = True   # with volume clouds on, the card clouds (SC_NIGHT_CLOUDS) are not built
+SC_VCLOUD_LIT = (0.55, 0.65, 1.0)       # scatter colour (sRGB): the moonlit side (ending CLOUD_LIT)
+SC_VCLOUD_GLOW = (0.035, 0.050, 0.14)  # own glow colour per unit density: the shaded sides stay deep blue (CLOUD_GLOW)
+SC_VCLOUD_GLOW_K = 0.4     # its strength (CLOUD_GLOW_K)
+SC_VCLOUD_DARK = 0.6      # 0..1 absorption besides scattering: darker undersides and cores (CLOUD_DARK)
+SC_VCLOUD_ANISO = 0.35      # forward scattering 0..0.9: the edges towards the moon get a silver rim (CLOUD_ANISO)
+SC_VCLOUD_INNER = 0.35      # 0..1 lumpy density inside (CLOUD_INNER)
+SC_VCLOUD_INNER_SIZE = 45.0 # m, their size (CLOUD_INNER_SIZE)
+SC_VCLOUD_WARP = 0.5        # how far the dome cells are bent off their grid, in cells (CLOUD_WARP)
+SC_VCLOUD_WARP_SIZE = 0.3   # share of a heap's width: the size of that bending (ending: 600 m over ~2 km heaps)
+SC_VCLOUD_PUFF = 0.9       # 0..1: the sides bulge in round lumps (0 = straight columns under the domes; CLOUD_PUFF)
+SC_VCLOUD_SIZE = 0.2      # share of a heap's width: its big domes' size (the small ones are 0.38 x; ending HEAP_SIZE)
+SC_VCLOUD_ROUND = 0.6       # a dome's height as a share of its radius (1 = half balls; HEAP_ROUND)
+SC_VCLOUD_SMALL = 0.5      # weight of the small domes against the big ones (more = more scalloped; HEAP_SMALL)
+SC_VCLOUD_MOUND = 0.6      # share of the height in the broad mound under the domes (the rest is the domes; more =
+                            #   a broad heap, less = separate towers)
+SC_VCLOUD_FOOT = 0.0        # footprint: the mound falls from full at this ellipse measure (0 = the middle) to nothing
+                            #   at its rim (1): 0 = a dome-shaped heap, 0.35+ = steep-sided towers
+SC_VCLOUD_SOFT = 30.0       # m, the softness of the surface (HEAP_SOFT)
+SC_VCLOUD_BASE_SOFT = 60.0  # m over which the flat base fades in from nothing
+SC_VCLOUD_STEP_RATE = 4.0   # Cycles volume step rate of these materials (bigger = faster, less memory, coarser)
+SC_VCLOUD_SHADOW = False    # do they cast shadows (on each other, on the far ridges)? off = cheaper
 # ---- F: the open water (s > SC_WATER_S[0]): a mirror of the sky and the lit walls, sand showing through in the shallows
 SC_WATER_S = (150.0, 175.0) # s over which the gorge's old water turns into this
 SC_WATER_REFL = (0.30, 1.0) # mirror share looking straight down / at grazing angles
@@ -569,6 +606,167 @@ def add_card(name, kind, x, y, z0, w, h, seed, opa, lst="cloud"):
     return ob
 
 
+# ================================================================ (pass 7) the night's volume clouds (SC_VCLOUD_*)
+def report_memory():
+    """Print this Blender process's peak memory (Windows; Cycles prints no Peak line in background renders)."""
+    try:
+        import ctypes
+        import ctypes.wintypes as wt
+
+        class PMC(ctypes.Structure):
+            _fields_ = [("cb", wt.DWORD), ("PageFaultCount", wt.DWORD), ("PeakWorkingSetSize", ctypes.c_size_t),
+                        ("WorkingSetSize", ctypes.c_size_t), ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaPagedPoolUsage", ctypes.c_size_t), ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaNonPagedPoolUsage", ctypes.c_size_t), ("PagefileUsage", ctypes.c_size_t),
+                        ("PeakPagefileUsage", ctypes.c_size_t)]
+        c = PMC()
+        c.cb = ctypes.sizeof(PMC)
+        k32 = ctypes.windll.kernel32
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        k32.K32GetProcessMemoryInfo.argtypes = [ctypes.c_void_p, ctypes.POINTER(PMC), wt.DWORD]
+        ok = k32.K32GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(c), c.cb)
+        if not ok:
+            raise OSError("K32GetProcessMemoryInfo failed")
+        print(f"[scenery] memory: peak working set {c.PeakWorkingSetSize / 2**30:.2f} GB, "
+              f"now {c.WorkingSetSize / 2**30:.2f} GB, peak committed {c.PeakPagefileUsage / 2**30:.2f} GB")
+    except Exception as ex:
+        print("[scenery] memory: not read --", ex)
+
+
+def vclouds_wanted():
+    """Only when a night shot is rendered in this run (they cost memory and time; the other shots never see them)."""
+    if SC_VCLOUD_AMOUNT <= 0 or not SC_VCLOUD_HEAPS:
+        return False
+    try:
+        shots = [s.strip() for s in g("args").shots.split(",") if s.strip()]
+    except Exception:
+        shots = list(SC_NIGHT_SHOTS)
+    return any(s in SC_NIGHT_SHOTS for s in shots)
+
+
+def build_vclouds(cx, cy, cz):
+    """Heaped volume clouds beyond the gap, as the night desert's HEAP band (Tools/blender/ending/scene_night_lake.py
+    cloud_material, read only): per heap a box just round it, in metres from its own base centre; inside, a height field
+    -- a broad mound with round domes on Voronoi cells of two sizes, bent by noise (WARP) -- full below it, its surface
+    pushed in and out in 3D (PUFF: the sides bulge in round lumps), lumpy inside (INNER), a flat base. Lit by the scene's
+    own moon (the moonlit side bright, the rest deep blue by its glow)."""
+    t0 = time.time()
+    md = g("sky_dir")(g("MOON_AZ"), g("MOON_EL"))
+    for i, (az, dist, zb, W, D, H, seed, dens) in enumerate(SC_VCLOUD_HEAPS):
+        if dist < SC_VCLOUD_CLEAR:
+            print(f"[scenery] volume cloud {i}: {dist:.0f} m is nearer than SC_VCLOUD_CLEAR -- skipped")
+            continue
+        a = math.radians(az)
+        x, y = cx + dist * math.sin(a), cy + dist * math.cos(a)
+        pad = SC_VCLOUD_PUFF * SC_VCLOUD_SIZE * W * 0.12 + 10.0
+        me = bpy.data.meshes.new(f"sc_vcloud_{i}")
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        for v in bm.verts:                               # (a box W x D x H(+pad) in metres, base at z 0, centred)
+            v.co.x = v.co.x * (W + 2 * pad)
+            v.co.y = v.co.y * (D + 2 * pad)
+            v.co.z = (v.co.z + 0.5) * (H * 1.1 + pad)
+        bm.to_mesh(me)
+        bm.free()
+        ob = link(bpy.data.objects.new(f"sc_vcloud_{i}", me))
+        ob.location = (x, y, zb)
+        ob.rotation_euler = (0.0, 0.0, -a)               # (its width across the line of sight)
+        ob["W"], ob["D"], ob["H"], ob["seed"], ob["dens"] = float(W), float(D), float(H), float(seed), float(dens)
+        ob.visible_shadow = SC_VCLOUD_SHADOW
+        OBJ.setdefault("vcloud", []).append(ob)
+        elt = math.degrees(math.atan2(zb + H - cz, dist))
+        print(f"[scenery] volume cloud {i}: az {az:.0f}, {dist:.0f} m, base z {zb:.0f}, top at {elt:.1f} deg "
+              f"(moon at {g('MOON_AZ'):.1f}, {g('MOON_EL'):.1f})")
+    print(f"[scenery] volume clouds: {len(OBJ.get('vcloud', []))} heaps in {time.time() - t0:.1f} s")
+
+
+def vcloud_material(ob, k):
+    """The heap's volume (see build_vclouds). k: the night fade-in."""
+    m, n = g("new_material")("sc_mat_" + ob.name)
+    MATS.append(m)
+    for nm_, val in (("volume_step_rate", SC_VCLOUD_STEP_RATE), ("volume_sampling", "DISTANCE")):
+        try:
+            setattr(m.cycles, nm_, val)
+        except Exception as ex:
+            print(f"[scenery] volume cloud material: {nm_} not set ({ex})")
+    out = n.new("ShaderNodeOutputMaterial")
+    tc = n.new("ShaderNodeTexCoord")
+    pos = tc.outputs["Object"]                           # (metres: the box is built in metres, unscaled)
+    p = n.sep(pos)
+    px, py, pz = p["X"], p["Y"], p["Z"]
+    W, D, H, seed, dens0 = ob["W"], ob["D"], ob["H"], ob["seed"], ob["dens"]
+    S_ = SC_VCLOUD_SIZE * W                               # the big domes' size
+    xy = n.new("ShaderNodeCombineXYZ")
+    n.link(px, xy.inputs[0])
+    n.link(py, xy.inputs[1])
+    xy = xy.outputs[0]
+    wn = n.new("ShaderNodeTexNoise")
+    wn.inputs["Scale"].default_value = 1.0 / max(SC_VCLOUD_WARP_SIZE * W, 1.0)
+    wn.inputs["Detail"].default_value = 1.0
+    n.link(xy, wn.inputs["Vector"])
+    wv = n.new("ShaderNodeVectorMath", operation="SUBTRACT")
+    n.link(wn.outputs["Color"], wv.inputs[0])
+    wv.inputs[1].default_value = (0.5, 0.5, 0.5)
+
+    def domes(size, sd):
+        off = n.new("ShaderNodeVectorMath", operation="MULTIPLY_ADD")
+        n.link(wv.outputs[0], off.inputs[0])
+        off.inputs[1].default_value = (SC_VCLOUD_WARP * size,) * 3
+        n.link(xy, off.inputs[2])
+        sh = n.new("ShaderNodeVectorMath", operation="ADD")
+        n.link(off.outputs[0], sh.inputs[0])
+        sh.inputs[1].default_value = (sd * 137.0, sd * 71.0, 0.0)
+        vo = n.new("ShaderNodeTexVoronoi", feature="F1", voronoi_dimensions="2D")
+        vo.inputs["Scale"].default_value = 1.0 / size
+        vo.inputs["Randomness"].default_value = 0.85
+        n.link(sh.outputs[0], vo.inputs["Vector"])
+        d = n.math("DIVIDE", vo.outputs["Distance"], 0.62)
+        return n.math("SQRT", n.math("MAXIMUM", n.math("SUBTRACT", 1.0, n.math("MULTIPLY", d, d)), 0.0))
+    # the footprint: an ellipse W x D, its edge ragged by a slow noise (no box corners, no wall of cloud)
+    ex_ = n.math("DIVIDE", px, W * 0.5)
+    ey_ = n.math("DIVIDE", py, D * 0.5)
+    rr = n.math("ADD", n.math("MULTIPLY", ex_, ex_), n.math("MULTIPLY", ey_, ey_))
+    rr = n.math("ADD", rr, n.math("MULTIPLY", n.math("SUBTRACT", n.noise(xy, 1.0 / max(W * 0.3, 1.0), 1.0), 0.5), 0.6))
+    env = n.ramp(rr, 1.0, SC_VCLOUD_FOOT)
+    # a mound (SC_VCLOUD_MOUND x H, high in the middle) with round domes on it, all within H
+    r1 = 0.62 * S_ * SC_VCLOUD_ROUND * (1.0 - SC_VCLOUD_SMALL)
+    r2 = 0.62 * S_ * 0.38 * SC_VCLOUD_ROUND * (1.0 + SC_VCLOUD_SMALL)
+    kb = (1.0 - SC_VCLOUD_MOUND) * H / max(r1 + r2, 1.0)
+    bumps = n.math("ADD", n.math("MULTIPLY", domes(S_, seed), r1 * kb),
+                   n.math("MULTIPLY", domes(S_ * 0.38, seed + 1.0), r2 * kb))
+    top = n.math("MULTIPLY", n.math("ADD", n.math("MULTIPLY", env, SC_VCLOUD_MOUND * H), bumps), env)
+    d = n.math("SUBTRACT", top, pz)
+    if SC_VCLOUD_PUFF > 0:                               # (the sides bulge in round lumps)
+        pn = n.noise(pos, 1.0 / max(S_ * 0.2, 1.0), 2.0)
+        d = n.math("ADD", d, n.math("MULTIPLY", n.math("SUBTRACT", pn, 0.5), 2.0 * SC_VCLOUD_PUFF * S_ * 0.12))
+    cv = n.ramp(d, 0.0, max(SC_VCLOUD_SOFT, 0.01))
+    cv = n.math("MULTIPLY", cv, n.ramp(pz, 0.0, SC_VCLOUD_BASE_SOFT))   # the flat base
+    inner = n.ramp(n.noise(pos, 1.0 / SC_VCLOUD_INNER_SIZE, 2.0), 0.3, 0.7, 1.0 - SC_VCLOUD_INNER, 1.0 + SC_VCLOUD_INNER)
+    dens = n.math("MULTIPLY", n.math("MULTIPLY", cv, inner), dens0 * SC_VCLOUD_AMOUNT * k)
+    vs = n.new("ShaderNodeVolumePrincipled")
+    vs.inputs["Color"].default_value = S(SC_VCLOUD_LIT)
+    vs.inputs["Absorption Color"].default_value = (0.0, 0.0, 0.0, 1.0)
+    vs.inputs["Anisotropy"].default_value = SC_VCLOUD_ANISO
+    vs.inputs["Emission Strength"].default_value = 0.0
+    n.link(dens, vs.inputs["Density"])
+    sh = vs.outputs[0]
+    if SC_VCLOUD_DARK > 0:
+        ab = n.new("ShaderNodeVolumeAbsorption")
+        ab.inputs["Color"].default_value = (0.0, 0.0, 0.0, 1.0)
+        n.link(n.math("MULTIPLY", dens, SC_VCLOUD_DARK), ab.inputs["Density"])
+        a1 = n.new("ShaderNodeAddShader")
+        n.t.links.new(sh, a1.inputs[0])
+        n.t.links.new(ab.outputs[0], a1.inputs[1])
+        sh = a1.outputs[0]
+    if SC_VCLOUD_GLOW_K > 0:
+        a2 = n.new("ShaderNodeAddShader")
+        n.t.links.new(sh, a2.inputs[0])
+        n.t.links.new(n.emit(S(SC_VCLOUD_GLOW), n.math("MULTIPLY", dens, SC_VCLOUD_GLOW_K)), a2.inputs[1])
+        sh = a2.outputs[0]
+    n.t.links.new(sh, out.inputs["Volume"])
+    return m
+
+
 def build_night():
     """(pass 6) The night station's own layers (SC_NIGHT_*; seen only in SC_NIGHT_SHOTS, faded in over SC_NIGHT_T):
     paler and paler dune ridges beyond the gap, a moonlit mist on the gap's saddle, one or two night clouds near the moon
@@ -586,7 +784,10 @@ def build_night():
     if sh is not None:
         cx, cy, _, _ = world_su(sh["cam"][0], sh["cam"][1])
         cz = g("shot_cam_z")(SC_NIGHT_SHOTS[0])
+        vol = vclouds_wanted()
         for i, (az, el, dist, wd, hd, seed, opa, rx, ry) in enumerate(SC_NIGHT_CLOUDS):
+            if vol and SC_VCLOUD_NO_CARDS:
+                break                                      # (pass 7: the volume clouds replace the card clouds)
             a, e = math.radians(az), math.radians(el)
             x, y = cx + dist * math.sin(a) * math.cos(e), cy + dist * math.cos(a) * math.cos(e)
             w = 2.0 * dist * math.tan(math.radians(wd) * 0.5)
@@ -599,6 +800,8 @@ def build_night():
             md = g("sky_dir")(g("MOON_AZ"), g("MOON_EL"))
             w = 2.0 * d * math.tan(math.radians(rad))
             add_card("sc_nhalo", "halo", cx + md.x * d, cy + md.y * d, cz + md.z * d - w * 0.5, w, w, 1, op, lst="night")
+        if vol:
+            build_vclouds(cx, cy, cz)
     # the walls' own weak moon key (light linking: nothing else receives it)
     li = bpy.data.lights.new("sc_night_key", "SUN")
     li.energy = 0.0
@@ -617,6 +820,22 @@ def build_night():
     except Exception as ex:
         print("[scenery] night key: light linking not set --", ex)
     OBJ["nkey"] = [ob]
+    # the volume clouds' own key (light linking: only they receive it)
+    if OBJ.get("vcloud") and SC_VCLOUD_KEY[2] > 0:
+        li = bpy.data.lights.new("sc_vcloud_key", "SUN")
+        li.energy = 0.0
+        li.angle = math.radians(3.0)
+        li.color = SC_VCLOUD_KEY[3]
+        ob = link(bpy.data.objects.new("sc_vcloud_key", li))
+        ob.rotation_euler = g("sky_dir")(SC_VCLOUD_KEY[0], SC_VCLOUD_KEY[1]).to_track_quat("Z", "Y").to_euler()
+        try:
+            coll = bpy.data.collections.new("sc_vcloud_key_receivers")
+            for c_ in OBJ["vcloud"]:
+                coll.objects.link(c_)
+            ob.light_linking.receiver_collection = coll
+        except Exception as ex:
+            print("[scenery] cloud key: light linking not set --", ex)
+        OBJ["vkey"] = [ob]
 
 
 def build_clouds():
@@ -1861,8 +2080,13 @@ def apply_materials(tm):
                 ob.data.materials.append(None)
             ob.material_slots[0].link = "OBJECT"
             ob.material_slots[0].material = cloud_material(ob, tm, kn)
+        for ob in OBJ.get("vcloud", []):
+            ob.data.materials.clear()
+            ob.data.materials.append(vcloud_material(ob, kn))
     for ob in OBJ.get("nkey", []):
         ob.data.energy = SC_NIGHT_KEY[2] * kn
+    for ob in OBJ.get("vkey", []):
+        ob.data.energy = SC_VCLOUD_KEY[2] * kn
     stm = stone_material(tm)
     fol = foliage_material(tm)
     dgr = foliage_material(tm, "sc_drygrass", dry_grass=True)
@@ -1906,7 +2130,7 @@ def set_shot(name, cam):
         for ob in obs:
             ob.hide_render = shot != name
     night_on = name in SC_NIGHT_SHOTS and STATE.get("k_nightadd", 0.0) > 0.001
-    for ob in OBJ.get("nfar", []) + OBJ.get("night", []):
+    for ob in OBJ.get("nfar", []) + OBJ.get("night", []) + OBJ.get("vcloud", []):
         ob.hide_render = not night_on
     c = cam.location
     for ob in OBJ["cloud"] + OBJ.get("night", []):
