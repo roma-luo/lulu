@@ -122,7 +122,9 @@ namespace Lulu.Tests
         [Test]
         public void River_KeepsItsZRange_WindsThenOpens()
         {
-            Assert.AreEqual(468f, RiverCourse.StartZ); Assert.AreEqual(1672f, RiverCourse.EndZ);          // TECH_PLAN §3: unchanged
+            // TECH_PLAN §3, changed 2026-11-25 (J11): the river is the rowing stretch and 30 m more, under the gorge's first leaves
+            Assert.AreEqual(468f, RiverCourse.StartZ); Assert.AreEqual(1000f, RiverCourse.EndZ); Assert.AreEqual(970f, RiverCourse.RowEndZ);
+            Assert.AreEqual(30f, RiverCourse.EndZ - RiverCourse.RowEndZ, 0.01f, "the overlap with the gorge");
             float widest = 0f, steepest = 0f, swing = 0f;
             for (float z = RiverCourse.StartZ; z <= RiverCourse.EndZ; z += 1f)
             {
@@ -137,20 +139,118 @@ namespace Lulu.Tests
             }
             Assert.Greater(swing, 8f, "the rowing stretch winds (the bends are what hide the tower)");
             Assert.LessOrEqual(steepest, 36f, "never turned further off the tower than the boat can follow");
-            Assert.AreEqual(12.5f, widest, 0.01f, "the pool at the tower's foot is the narrative's 25 m of water");
-            Assert.AreEqual(12.5f, RiverCourse.HalfWidth(1670f), 0.01f, "and it is widest where it meets the white disc");
-            // Roma, 2026-11-11 (DECISIONS_LOG 43): the last stretch winds like the way into a back garden; it was a
-            // straight canal from z 1150
-            float gardenSwing = 0f;
-            for (float z = RiverCourse.OpenEndZ; z < RiverCourse.PoolZ - 80f; z += 1f) gardenSwing = Mathf.Max(gardenSwing, Mathf.Abs(RiverCourse.CenterX(z)));
-            Assert.Greater(gardenSwing, 8f, "the garden stretch winds too");
-            Assert.AreEqual(0f, RiverCourse.CenterX(1670f), 0.01f, "straight into the white disc");
+            // (the pool at the tower's foot, 25 m wide and centred on the white disc, is gone with the river's back half; what
+            // is asserted now is the end the gorge starts from: still the rowing stretch's water, off to one side of the valley)
+            Assert.Less(widest, 8f, "no pool: at most the drop stretch's pool and the rowing stretch's coves");
+            float endHalf = RiverCourse.HalfWidth(RiverCourse.EndZ);
+            Assert.AreEqual(3.20688581f, endHalf, 1e-4f, "the river's end is as wide as the course made it there (the gorge's lane starts this wide)");
+            Assert.GreaterOrEqual(endHalf, RiverCourse.RowMinHalf, "and the boat still fits");
+            Assert.AreEqual(8.69184f, RiverCourse.CenterX(RiverCourse.EndZ), 1e-4f, "the end is not centred on x = 0 (it was, into the disc): the gorge's lane picks it up where it is");
             // the two banks are not mirror images of each other
             float uneven = 0f;
-            for (float z = 540f; z < 1500f; z += 1f) uneven = Mathf.Max(uneven, Mathf.Abs(RiverCourse.SideWidth(z, -1) - RiverCourse.SideWidth(z, 1)));
-            Assert.Greater(uneven, 3f, "each bank has its own line");
+            for (float z = 540f; z < RiverCourse.EndZ; z += 1f) uneven = Mathf.Max(uneven, Mathf.Abs(RiverCourse.SideWidth(z, -1) - RiverCourse.SideWidth(z, 1)));
+            Assert.Greater(uneven, 1.5f, "each bank has its own line");
             Assert.AreEqual(1f, RiverCourse.Canopy(600f), 0.01f, "the lotus roof covers the rowing stretch");
-            Assert.AreEqual(0f, RiverCourse.Canopy(1300f), 0.01f, "open sky for the ride: the tower is in view again");
+        }
+
+        /// <summary>(2026-11-25, J11) Ending the river at 1000 must not move the rowing stretch by a hair: the fall, the drop
+        /// stretch and the under-water pictures (session D) are built on it. The values were recorded from the course before the
+        /// change (RiverCourse with EndZ 1672): z, CenterX, SideWidth left, right, HalfWidth, then GroundHeight at CenterX + each of Xs.</summary>
+        static readonly float[] Xs = { -8f, -3f, -1f, 0f, 1.7f, 2.6f, 6f };
+        static readonly float[][] RowingStretchBefore =
+        {
+            new[] { 468f, 0f, 5.75f, 5.75f, 5.75f, 6f, 3.24595666f, 2.28596115f, 1.6296804f, 2.57148123f, 2.99357677f, 4.18875265f },
+            new[] { 470f, 0f, 5.75f, 5.75f, 5.75f, 6f, 3.11557484f, 2.1965487f, 1.56094766f, 2.5706892f, 2.92429233f, 4.15886545f },
+            new[] { 478f, 0f, 5.223778f, 5.223778f, 5.223778f, 6f, 0.4918809f, -2.24558878f, -3.44493f, -1.24167013f, -0.0256209373f, 5.10944843f },
+            new[] { 487.5f, 0.247063041f, 6.75f, 6.75f, 6.75f, 5.73636675f, -2.194768f, -3.52858257f, -3.534977f, -3.526617f, -2.84588051f, 3.866344f },
+            new[] { 496f, 2.51119328f, 6.75f, 6.75f, 6.75f, 4.764927f, -2.53862238f, -3.513177f, -3.43357563f, -3.36540413f, -2.92970276f, 3.38516378f },
+            new[] { 505f, 6.67531252f, 6.77827454f, 6.718268f, 6.718268f, 4.213344f, -2.562974f, -3.43371582f, -3.416381f, -3.43153477f, -3.02274036f, 3.4053216f },
+            new[] { 516f, 9.327183f, 4.86088657f, 4.56473446f, 4.56473446f, 5.51713848f, 0.618046761f, -2.77353287f, -3.37318134f, -1.80070686f, 0.154950619f, 4.7798f },
+            new[] { 530f, 5.177859f, 3.15396428f, 2.90737247f, 2.90737247f, 5.548256f, 3.82525134f, 2.54531145f, 1.57316661f, 3.0813098f, 3.44772243f, 5.1366725f },
+            new[] { 561f, -8.458414f, 2.72622275f, 2.75332665f, 2.72622275f, 5.42120457f, 4.6633997f, 2.5400362f, 1.3438375f, 3.01433325f, 3.76138043f, 5.22556639f },
+            new[] { 600f, -1.07483053f, 2.934241f, 2.86725426f, 2.86725426f, 5.27690554f, 3.80870485f, 2.5755837f, 1.58015442f, 2.9590044f, 3.37459087f, 5.22309828f },
+            new[] { 655f, 1.768595f, 2.56079483f, 2.7569313f, 2.56079483f, 5.309799f, 4.35993433f, 2.77193141f, 1.69718051f, 3.15255618f, 3.65812445f, 5.26674938f },
+            new[] { 700f, -7.876934f, 3.0963757f, 2.68658257f, 2.68658257f, 5.40494f, 3.85538f, 2.60900474f, 1.59326339f, 3.17308974f, 3.892326f, 5.252606f },
+            new[] { 777f, 1.19989765f, 2.830574f, 2.55494976f, 2.55494976f, 5.393442f, 3.822112f, 2.5925746f, 1.39939547f, 3.10512853f, 3.859472f, 5.17185354f },
+            new[] { 820f, -9.30326f, 3.2552824f, 5.15024328f, 3.2552824f, 5.43300867f, 3.380866f, 2.32889152f, 1.27691936f, 2.31236959f, 2.6065588f, 4.976611f },
+            new[] { 850f, 8.661334f, 4.03606f, 2.54986739f, 2.54986739f, 5.395994f, 3.53160024f, 2.20190787f, 1.41649532f, 3.34826541f, 4.19530439f, 5.16804361f },
+            new[] { 900f, -3.38499761f, 2.49713469f, 2.861027f, 2.49713469f, 5.3238945f, 4.8464427f, 2.825223f, 1.57979608f, 3.09800124f, 3.49184823f, 5.20742226f },
+            new[] { 930f, -9.534456f, 2.69493937f, 4.405506f, 2.69493937f, 5.56646f, 4.93336058f, 2.7130518f, 1.57631421f, 2.614794f, 2.96531677f, 5.10737848f },
+            new[] { 945f, -5.38484526f, 2.869544f, 4.03594f, 2.869544f, 5.27885675f, 4.16042376f, 2.48164487f, 1.42990232f, 2.72140217f, 3.05712175f, 5.116377f },
+            new[] { 955f, -0.371026963f, 3.50436926f, 2.93885231f, 2.93885231f, 5.23123264f, 3.4526546f, 2.41069579f, 1.46748281f, 2.98893857f, 3.464885f, 5.105253f },
+            new[] { 962f, 3.56084824f, 3.93977833f, 2.69861317f, 2.69861317f, 5.30904341f, 2.96734738f, 2.272683f, 1.67700124f, 2.93813419f, 3.60497546f, 5.11048937f },
+            new[] { 966f, 5.72439575f, 4.225382f, 2.68614054f, 2.68614054f, 5.259981f, 2.71797156f, 2.24794054f, 1.390408f, 2.98172283f, 3.689831f, 5.13746262f },
+            new[] { 970f, 7.690054f, 4.38204432f, 2.90681314f, 2.90681314f, 5.20801163f, 2.808838f, 2.20225763f, 1.466157f, 3.01820326f, 3.473616f, 5.1458354f },
+        };
+
+        [Test]
+        public void River_RowingStretch_IsUnchanged()
+        {
+            foreach (var row in RowingStretchBefore)
+            {
+                float z = row[0], cx = RiverCourse.CenterX(z);
+                Assert.AreEqual(row[1], cx, $"CenterX at z {z}");
+                Assert.AreEqual(row[2], RiverCourse.SideWidth(z, -1), $"left bank at z {z}");
+                Assert.AreEqual(row[3], RiverCourse.SideWidth(z, 1), $"right bank at z {z}");
+                Assert.AreEqual(row[4], RiverCourse.HalfWidth(z), $"half width at z {z}");
+                for (int k = 0; k < Xs.Length; k++)
+                    Assert.AreEqual(row[5 + k], RiverCourse.GroundHeight(cx + Xs[k], z), $"GroundHeight at z {z}, {Xs[k]} m across (the bed, the drop stretch's pool, the banks)");
+            }
+        }
+
+        [Test]
+        public void Chapter_KeepsItsNumbers()
+        {
+            // TECH_PLAN §3 (2026-11-25): 4 and 5 are renamed, not renumbered, so -chapter 4 / -chapter 5 jump to the new scenes
+            Assert.AreEqual(4, (int)Chapter.Gorge);
+            Assert.AreEqual(5, (int)Chapter.NightDesert);
+            Assert.AreEqual(3, (int)Chapter.River);
+            Assert.AreEqual(6, (int)Chapter.Epilogue);
+            Assert.AreEqual(Chapter.Gorge, (Chapter)4);
+            Assert.AreEqual("Gorge", ((Chapter)4).ToString(), "no other name shares the value (the logs print it)");
+            Assert.AreEqual("NightDesert", ((Chapter)5).ToString());
+        }
+
+        [Test]
+        public void TempGorgeLane_PicksUpTheRiverWhereItEnds()
+        {
+            var d = TempGorgeLane.Make();
+            Assert.IsTrue(d.IsValid);
+            var lane = new PolylineLane(d);
+            Vector3 c0 = lane.Center(0f);
+            Assert.AreEqual(RiverCourse.CenterX(RiverCourse.RowEndZ), c0.x, 1e-4f, "s 0 is on the river's line at the end of the rowing stretch");
+            Assert.AreEqual(RiverCourse.RowEndZ, c0.z, 1e-4f);
+            Assert.AreEqual(RiverCourse.WaterTop, c0.y, 1e-4f, "the boat floats where it did on the river");
+            // on the river part the lane is the river
+            for (float z = RiverCourse.RowEndZ; z <= RiverCourse.EndZ; z += 5f)
+            {
+                var p = new Vector3(RiverCourse.CenterX(z) + 0.7f, RiverCourse.WaterTop, z);
+                Assert.AreEqual(RiverCourse.Across(p), lane.Across(p), 0.1f, $"across at z {z}");
+            }
+            Assert.AreEqual(TempGorgeLane.StraightMetres, lane.Length - lane.Along(new Vector3(RiverCourse.CenterX(RiverCourse.EndZ), 5f, RiverCourse.EndZ)), 0.5f, "then straight on for the placeholder's length");
+            Assert.Less(d.groundAtS, lane.Length, "it runs aground before the lane ends");
+            Assert.AreEqual(d.groundAtS, lane.BoatEnd, 1e-4f, "and the boat can go no further than the sandbar");
+            Assert.AreEqual(RiverCourse.SideWidth(RiverCourse.EndZ, 1), lane.SideWidth(lane.Length, 1), 1e-4f, "as wide as the river's end");
+            // a point past the sandbar is held back to it, keeping its distance across
+            Vector3 past = lane.Center(d.groundAtS + 10f) + lane.Right(d.groundAtS + 10f) * 0.5f;
+            Vector3 kept = lane.KeepBefore(past, lane.BoatEnd);
+            Assert.AreEqual(lane.BoatEnd, lane.Along(kept), 0.05f);
+            Assert.AreEqual(0.5f, lane.Across(kept), 0.05f);
+        }
+
+        [Test]
+        public void RiverLane_IsTheRiverCourse()
+        {
+            var L = RiverLane.I;
+            foreach (float z in new[] { 480f, 600f, 777f, 966f })
+            {
+                var p = new Vector3(RiverCourse.CenterX(z) - 1.1f, 5f, z);
+                Assert.AreEqual(z, L.Along(p));
+                Assert.AreEqual(RiverCourse.Across(p), L.Across(p));
+                Assert.AreEqual(RiverCourse.Yaw(z), L.Yaw(z));
+                Assert.AreEqual(RiverCourse.SideWidth(z, -1), L.SideWidth(z, -1));
+                Assert.AreEqual(RiverCourse.Tangent(z), L.Tangent(z));
+            }
         }
 
         [Test]

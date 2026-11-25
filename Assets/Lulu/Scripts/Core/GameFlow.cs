@@ -30,10 +30,15 @@ namespace Lulu
                 {
                     case SpaceStreamer.Library: start = Chapter.Library; break;
                     case SpaceStreamer.River: start = Chapter.River; break;
-                    case SpaceStreamer.HallTower: start = Chapter.ConcertHall; break;
+                    case SpaceStreamer.Gorge: start = Chapter.Gorge; break;
                 }
             }
 #endif
+            // (2026-11-25) chapter 5 is not built yet: -chapter 5 starts chapter 4. The old hall, tower and epilogue are out of
+            // the flow and out of the build: they start the game from the title.
+            if (start == Chapter.NightDesert) { Debug.LogWarning("[Lulu] chapter 5 (NightDesert) is not built yet: starting chapter 4"); start = Chapter.Gorge; }
+            if ((start == Chapter.OldHall || start == Chapter.OldTower || start == Chapter.Epilogue) && !SpaceStreamer.InBuild(SpaceStreamer.HallTower))
+            { Debug.LogWarning($"[Lulu] chapter {start} is out of the flow (40_HallTower is not in the build): starting from the title"); start = Chapter.Title; }
             if (start == Chapter.Title && Chapter1Wasteland.EndTestMode) start = Chapter.Wasteland;     // (test: straight to the cliff tip, no title)
             if (start == Chapter.Explore) { gameObject.AddComponent<ExploreDirector>(); yield break; }
 
@@ -52,14 +57,17 @@ namespace Lulu
             }
 
             // jump-in (testing): load the chapter's space, set the state, place Lulu, begin
-            string scene = start == Chapter.Library ? SpaceStreamer.Library : start == Chapter.River ? SpaceStreamer.River : SpaceStreamer.HallTower;
+            string scene = start == Chapter.Library ? SpaceStreamer.Library : start == Chapter.River || start == Chapter.Gorge ? SpaceStreamer.River : SpaceStreamer.HallTower;
             yield return G.streamer.WaitLoaded(scene);
             if (start == Chapter.River) yield return G.streamer.WaitLoaded(SpaceStreamer.Library);
+            // chapter 4 starts in the boat at the river's end (the boat is in 30_River); its own scene if it is built
+            if (start == Chapter.Gorge) yield return G.streamer.WaitLoaded(SpaceStreamer.Gorge);
             ChapterScript ch = start switch
             {
                 Chapter.Library => FindAnyObjectByType<Chapter2Library>(),
                 Chapter.River => FindAnyObjectByType<Chapter3River>(),
-                Chapter.ConcertHall => FindAnyObjectByType<Chapter4Hall>(),
+                Chapter.Gorge => Chapter4Gorge.FindOrMake(),
+                Chapter.OldHall => FindAnyObjectByType<Chapter4Hall>(),
                 _ => FindAnyObjectByType<Chapter5Tower>(),
             };
             ch.PrepareJumpIn();

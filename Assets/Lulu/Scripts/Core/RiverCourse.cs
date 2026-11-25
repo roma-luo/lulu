@@ -17,13 +17,19 @@ namespace Lulu
     /// land behind it rolls.
     /// The scene builder (banks, water), the boat (staying in the channel), the river's life (leaves, flowers, fish)
     /// and the automated run-through all read the course from here, so they cannot disagree.
+    ///
+    /// (2026-11-25, 〔J11〕, TECH_PLAN §3 "Changed 2026-11-25") The river now ends at EndZ 1000: the rowing stretch (to RowEndZ
+    /// 970, where the gorge, chapter 4, takes the boat over) and 30 m more, which lie under the gorge's first leaves. The garden
+    /// and the pool are out of the flow: nothing past EndZ is built. The curves themselves are unchanged, number for number,
+    /// over z 468–970 (LuluTests.River_RowingStretch_IsUnchanged): that is why OpenEndZ and PoolZ keep their old values though
+    /// both now lie past the end. The functions still answer there, and RiverLife (session D's) still reads PoolZ.
     /// </summary>
     public static class RiverCourse
     {
-        public const float StartZ = 468f, EndZ = 1672f;
-        public const float RowEndZ = 970f;          // the end of the rowing stretch (Chapter3River.slowEndZ)
-        public const float OpenEndZ = 1150f;        // by here the roof has mostly gone
-        public const float PoolZ = 1620f;           // from here it straightens and widens into the pool
+        public const float StartZ = 468f, EndZ = 1000f;        // (EndZ was 1672, into the white disc)
+        public const float RowEndZ = 970f;          // the end of the rowing stretch (Chapter3River.slowEndZ); chapter 4 starts here (J11)
+        public const float OpenEndZ = 1150f;        // by here the roof has mostly gone (past EndZ since 2026-11-25; the curves before it use it)
+        public const float PoolZ = 1620f;           // from here it straightened and widened into the pool (gone since 2026-11-25; kept, see above)
         public const float WaterY = 4.95f, BankY = 6f, BedY = 3.6f;
 
         // Rowing stretch: about 5.5 m of water where both banks keep to their line (Roma, 2026-11-14: "可以", the Blender

@@ -141,11 +141,24 @@ namespace Lulu
         public float rowBonusPerSound = 0.3f;
         public float rideSpeed = 5.5f;
         public float rushSpeed = 9f;
-        [Tooltip("Sounds joined before the ribbon forms (or the 500 m mark, whichever first).")] public int soundsForRibbon = 6;
+        [Tooltip("(Out of the flow since 2026-11-25, J11: there is no ride; joined sounds only add rowing speed.) Sounds joined before the ribbon formed.")] public int soundsForRibbon = 6;
         [Tooltip("Looking down at the water this long starts the reflection memory (J04).")] public float lookDownSeconds = 1.5f;
         [Tooltip("He reaches for the reflection by himself after this long.")] public float reflectionReachAfter = 8f;
 
-        [Header("Chapter 4")]
+        [Header("Chapter 4 · the gorge (Q01–Q05, 2026-11-25; Chapter4Gorge)")]
+        [Tooltip("J11/Q01: how fast the still water carries the boat on when nobody rows (m/s). 0 = it only moves while W is held.")] public float gorgeDrift = 0.6f;
+        [Tooltip("Q01: seconds the boat takes to slow from its speed to a stop as its bottom drags on the sand.")] public float gorgeGroundSlowSeconds = 3.5f;
+        [Tooltip("Q01: the lean it is left with, degrees: x = roll (to one side), y = pitch (negative = the bow rides up on the sand).")] public Vector2 gorgeGroundTilt = new Vector2(4f, -2.5f);
+        [Tooltip("Q01: seconds the lean takes.")] public float gorgeGroundTiltSeconds = 1.4f;
+        [Tooltip("Q01→Q02: seconds the grounded boat sits still before she gets out.")] public float gorgeSettleSeconds = 1.2f;
+        [Tooltip("Q02: her walking speed getting out (m/s); with the distance below it is the 2–3 s the narrative gives.")] public float gorgeStepOffSpeed = 0.8f;
+        [Tooltip("Q02: where she steps to, from the boat: x = metres to the boat's right, y = metres ahead.")] public Vector2 gorgeStepOffTo = new Vector2(1.5f, 0.6f);
+        [Tooltip("Q02: if she has not arrived after this long (s), the walk is given back anyway.")] public float gorgeStepOffTimeout = 4f;
+        [Tooltip("Q05: within this many metres of the end of the walk she is at the gorge mouth.")] public float gorgeMouthRadius = 3f;
+        [Tooltip("TEMP (no gorge scene yet): how far under the water's top the invisible walking floor lies (ankle deep).")] public float gorgeTempFloorDepth = 0.12f;
+        [Tooltip("-chapter 4: the boat is put on the river at this z (just past the end of the rowing stretch, 970).")] public float gorgeJumpInZ = 972f;
+
+        [Header("Chapter 4 (old: the concert hall, out of the flow)")]
         [Tooltip("Seconds over which every white column is taken (K03).")] public float absorbSeconds = 120f;
         [Tooltip("A caught firefly struggles this long (min, max).")] public Vector2 catchSeconds = new Vector2(2f, 3f);
 

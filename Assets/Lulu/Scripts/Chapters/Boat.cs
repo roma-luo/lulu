@@ -6,6 +6,8 @@ namespace Lulu
     /// Chapter 3's small wooden boat (J01). Rowing: W paddles forward, A/D turn; speed = base paddling plus a
     /// bonus per collected sound; it slows near a sound so it can be held. Riding: it moves by itself, the
     /// player only leans left/right. It stays inside the river and never lets Lulu off.
+    /// (2026-11-25) It stays inside its lane (BoatLane): the river by default, the gorge's once Chapter4Gorge has it (J11),
+    /// where it drifts on the still water, runs aground (Q01: speedLimit, Aground, tilt) and she gets out (Q02).
     ///
     /// The leaf boat (2026-11-23, prop_boat_v2: Tripo's lotus leaf; one thin lotus stem a side grows from the rim and
     /// curls round the oar, so it cannot fall in the water; prop_oar_v2: plain wood). While Lulu holds the oars, each is aimed from its stem's curl through
@@ -31,9 +33,21 @@ namespace Lulu
         public int collected;
         public float rideSpeed = 5.5f;
         public float heldSpeed = 1.2f;   // the wind: slowed, cannot leave the stretch
-        public float endZ = 1672f;
+        [Tooltip("On the river (lane null): the boat goes no further than this z (RiverCourse.EndZ; SceneBuilder sets it).")]
+        public float endZ = RiverCourse.EndZ;
         public float slowNear;           // 0..1, set by the chapter when a sound is within reach
         public bool steerable = true;    // false in the last rush at the tower: only the camera is the player's (3-17)
+
+        /// <summary>(2026-11-25) The water it stays in. Null = the river (RiverLane: RiverCourse, as before); Chapter4Gorge sets
+        /// the gorge's lane when it takes the boat over (J11).</summary>
+        [System.NonSerialized] public BoatLane lane;
+        public BoatLane Lane => lane ?? RiverLane.I;
+        /// <summary>(Q01, the gorge) Rowing: with no one pulling backwards it still moves this fast (m/s; the still water carries it). 0 = only W.</summary>
+        [System.NonSerialized] public float drift;
+        /// <summary>(Q01) Its speed may not go over this (m/s): the sand dragging on its bottom. Below 0 = no limit.</summary>
+        [System.NonSerialized] public float speedLimit = -1f;
+        /// <summary>(Q01) The lean it is left with when aground, degrees: x = roll, y = pitch.</summary>
+        [System.NonSerialized] public Vector2 tilt;
 
         public float Speed { get; private set; }
         public float targetRide;
@@ -192,6 +206,7 @@ namespace Lulu
                     if (m.y > 0.1f) want = (rowSpeed + collected * bonusPerSound) * m.y;
                     else if (m.y < -0.1f) want = rowSpeed * 0.5f * m.y;
                     want *= 1f - slowNear * 0.6f;
+                    if (drift > 0f && m.y >= -0.1f && want < drift) want = drift;
                     yawVel = Mathf.Lerp(yawVel, m.x * 28f, dt * 3f);
                     break;
                 case State.Riding:
@@ -203,25 +218,30 @@ namespace Lulu
                     want = heldSpeed;
                     break;
             }
+            if (speedLimit >= 0f) want = Mathf.Min(want, speedLimit);
             Speed = Mathf.MoveTowards(Speed, want, dt * (state == State.Riding ? 2f : 1.5f));
+            if (speedLimit >= 0f) Speed = Mathf.Min(Speed, speedLimit);
             if (state == State.Aground || state == State.Docked) { Speed = 0f; yawVel = 0f; }
 
-            // heading: within ±35° of the way the stream runs here (it winds: RiverCourse)
-            float z = transform.position.z;
-            float stream = RiverCourse.Yaw(z);
+            // heading: within ±35° of the way the stream runs here (it winds: RiverCourse, or the lane it is on)
+            var L = Lane;
+            float stream = L.Yaw(L.Along(transform.position));
             float yaw = transform.eulerAngles.y; if (yaw > 180f) yaw -= 360f;
+            // (unwrapped about the stream, so a lane heading near ±180° does not clamp across the wrap)
+            if (lane != null) yaw = stream + Mathf.DeltaAngle(stream, yaw);
             yaw = Mathf.Clamp(yaw + yawVel * dt, stream - 35f, stream + 35f);
             // the current turns the bow with the bends: gently while rowing, firmly when it carries the boat
-            // (docked it does not turn at all: Lulu jumps in from the jetty, which does not turn with it)
-            float follow = state == State.Docked ? 0f : state == State.Riding || state == State.Held ? 1.5f : (m.sqrMagnitude > 0.01f ? 0.5f : 0f);
+            // (docked it does not turn at all: Lulu jumps in from the jetty, which does not turn with it; aground it is stuck)
+            float follow = state == State.Docked || state == State.Aground ? 0f : state == State.Riding || state == State.Held ? 1.5f : (m.sqrMagnitude > 0.01f ? 0.5f : 0f);
             yaw = Mathf.Lerp(yaw, stream, dt * follow);
-            transform.rotation = Quaternion.Euler(0, yaw, -lean * 6f);
+            transform.rotation = Quaternion.Euler(tilt.y, yaw, -lean * 6f + tilt.x);
             Vector3 p = transform.position + transform.forward * Speed * dt;
-            Vector3 tangent = RiverCourse.Tangent(p.z), right = new Vector3(tangent.z, 0f, -tangent.x);
+            float s = L.Along(p);
+            Vector3 tangent = L.Tangent(s), right = new Vector3(tangent.z, 0f, -tangent.x);
             if (state == State.Riding) p += right * lean * 4f * dt;
             // stay in the channel: slide along the bank, losing a little way
-            float across = RiverCourse.Across(p);
-            float room = RiverCourse.SideWidth(p.z, across < 0f ? -1 : 1) - 0.9f;      // each bank has its own line: he can row into a cove
+            float across = L.Across(p);
+            float room = L.SideWidth(s, across < 0f ? -1 : 1) - 0.9f;      // each bank has its own line: he can row into a cove
             if (Mathf.Abs(across) > room)
             {
                 p -= right * (across - Mathf.Sign(across) * room);
@@ -229,11 +249,51 @@ namespace Lulu
             }
             rowingInput = state == State.Rowing && m.sqrMagnitude > 0.01f;      // any of W/A/S/D
             rowPhase += dt * (1f + Mathf.Abs(Speed));
-            // no bobbing at the jetty (Lulu jumps in from it); it comes in gently once under way
-            bob = Mathf.MoveTowards(bob, state == State.Docked ? 0f : 1f, dt * 0.7f);
-            p.y = waterY - sink + Mathf.Sin(rowPhase * 1.3f) * bobHeight * bob;
-            p.z = Mathf.Min(p.z, endZ);
+            // no bobbing at the jetty (Lulu jumps in from it) or on the sand; it comes in gently once under way
+            bob = Mathf.MoveTowards(bob, state == State.Docked || state == State.Aground ? 0f : 1f, dt * 0.7f);
+            p.y = (lane == null ? waterY : L.WaterY(s)) - sink + Mathf.Sin(rowPhase * 1.3f) * bobHeight * bob;
+            p = L.KeepBefore(p, lane == null ? endZ : L.BoatEnd);
             transform.position = p;
+        }
+
+        /// <summary>How far along its lane the boat is (z on the river, metres on a polyline lane).</summary>
+        public float Along => Lane.Along(transform.position);
+
+        // ---- Lulu in the boat (shared by the chapters that carry her: Chapter3River, Chapter4Gorge)
+
+        /// <summary>On the seat at once, the oars in her hands, Lulu_RowIdle from its first frame (no fade).</summary>
+        public void SeatAboard(LuluController lulu)
+        {
+            var body = lulu.body;
+            var model = body.Model;
+            var pose = body.BoatPose;
+            bool animated = model != null && model.animator != null && pose != null;
+            lulu.Place(seat.position, seat.rotation);
+            lulu.Attach(seat, MoveMode.Boat);
+            body.sitting = true;
+            body.seatHeight = 0.25f;                  // (greybox only; the robot's height is in the animation)
+            if (animated) { pose.Sit(0f); AttachGrips(model.animator, lulu); }
+            grip = animated ? 1f : 0f;
+        }
+
+        /// <summary>Every frame while she is aboard: any of W/A/S/D rows (Lulu_Row, over and over while held), otherwise she
+        /// sits holding the oars (Lulu_RowIdle); her hands leave the oars whenever the story needs them (LuluBoatPose opens her
+        /// fists, the oars slide out to their pegs and stay there, then her arms go; and back).</summary>
+        public void SyncRower(LuluController lulu)
+        {
+            var body = lulu.body;
+            if (!body.sitting || lulu.attachedTo != seat) return;
+            body.rowing = RowingInput && body.pose == HandPose.Down;
+            var pose = body.BoatPose;
+            if (pose != null && pose.IsSeated) { grip = pose.OarGrip; slide = pose.OarSlide; }
+        }
+
+        /// <summary>She has let go of the oars and is getting out (Q02): they swing back to rest and stay there.</summary>
+        public void LetGo()
+        {
+            grip = 0f;
+            handL = handR = null;
+            gripLulu = null;
         }
 
         // after the Animator has posed Lulu's hands

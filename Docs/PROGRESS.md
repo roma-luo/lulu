@@ -147,6 +147,13 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
     3. Unity：`SceneBuilder.Gorge.cs`、`Lulu/GorgeRock`、`GorgeDirector`、`Chapter4Gorge`（搁浅、下船、步行）；先把 pool 和 shallows 两站在游戏里和 Blender 并排。
     4. 夜沙漠同样的三步。
   - 花费：这一步没有花钱。
+- **2026-11-25 · 会话 E · 第 1 步「河收尾和第四章骨架」做完（子 agent 写，我读了关键 diff、看了截图）**
+  - `RiverCourse.EndZ` 1672 → 1000，别的常量不动；z 468–970 逐数不变（测试 `River_RowingStretch_IsUnchanged`）。`Chapter` 枚举 `Gorge = 4`、`NightDesert = 5`，旧的三个类留着，用 `OldHall = 40`、`OldTower = 50`。场景清单统一成 `BuildTools.GameScenes`（不存在的场景自动跳过），`40_HallTower` 退出；新入口 `SceneBuilder.BuildRiverOnly`。
+  - 第三章划到 970 做〔J11〕，把船交给新的 `Chapter4Gorge`（`DriftIn` → `RunAground` → `StepOff` → `WalkUp` → `ReachMouth`）；旧的飞驰到 J06 搬进没人调用的 `OldRideAndRush()`。`Boat` 改成读可替换的航道 `BoatLane`（河上是 `RiverLane`，逐项等价）；下船抽成 `ChapterScript.StepOffBoat`。参数在 `Tuning` 的「Chapter 4 · the gorge」。
+  - **现在峡谷用的是临时直线航道 `TempGorgeLane`（没有地面没有水，只有一层看不见的地板）**：真数据用 `BoatLaneData`（`centre`、`halfLeft/Right`、`groundAtS`、`walk`）喂给 `Chapter4Gorge.laneData` 就自动换掉。Q04 天色、卸载 30_River 前把船移到常驻场景，是 TODO。
+  - 检查：编译干净；测试 22/22；出包 0 errors；`Logs/run_20261125_gorge1`（`-chapter 3`，河 3.53 分钟、第四章 0.89 分钟）和 `gorge2`（`-chapter 4`）都 `route complete`，没有 STUCK/ERROR。河前段的截图和以前一样。
+  - **卡在会话 D 名单上、没改的**：① `RiverLife.cs:255`（荷叶铺到 `PoolZ+20` = 1640）、`:25`（`z1 = 1670`）、`:1577`：1000 以后荷叶和茎浮在空中，交接处往前看得见。改了会让划船段上后面铺的光柱、光球、鱼换位置（同一条随机序列），所以由 D 定。为了不动这条序列，飞驰段和风的 7 个声源还建着（`RetiredRideSounds`，不可用）。② `water_river.mat` 的 `_PaintFadeZ` 还是 (1625, 1670)。③ 重建让 `Resources/Materials/River/*.mat` 16 个材质各多一行 `_ClipUnder: 0`（D 的着色器新属性），没提交。
+  - 没查的：`-chapter 4` 直接跳进来时河的光比划过来时亮、平（猜是河的光靠第三章流程初始化）；`AuditionDirector` 的「Summit at night」还读 HallTower；小狗还在船上。
 - 复刻像了以后要问 Roma 的：冰山、浮冰、窄路的攀登怎么和这张画面合在一起（这张图里是沙或雪的缓坡和石板路，没有冰）；湖心那点光是什么、Lulu 到了以后做什么。
 - 我对空间的设想（白模就按这个搭，还没给他确认）：山脚起步 → 贴着冰壁的窄路盘上去（一边是壁一边是云海，路上能看到山顶的光）→ 最后一段是两面冰壁之间的窄缝 → 走出窄缝平视整片湖 → 踩着浮冰沿一道水路往湖心走，两侧冰山越来越高 → 湖心一片开阔的水，光悬在上面。
 - 他回了以后：按最高分出第 2 轮；定了目标图出 2K 存 `target_ending_final.png`；然后 Blender 白模（山的整体、窄路的路线、山口、湖），进 Unity 前要和别的会话排队。

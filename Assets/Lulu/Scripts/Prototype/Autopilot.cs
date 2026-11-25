@@ -174,7 +174,7 @@ namespace Lulu
             // the only screens the game has, once each: pause and settings early on, the sound book once the hall has emptied a page
             if (!menusShot && !human && G.chapter == Chapter.Wasteland && G.swarm.Find(SoundKind.Hum) != null && !G.calibration.Busy && !LuluInput.Blocked)
             { menusShot = true; StartCoroutine(ShootScreens(false)); }
-            if (!bookShot && G.chapter == Chapter.ConcertHall && GameUI.I.FirstEmptyPage() >= 0 && !Game.Paused)
+            if (!bookShot && G.chapter == Chapter.OldHall && GameUI.I.FirstEmptyPage() >= 0 && !Game.Paused)
             { bookShot = true; StartCoroutine(ShootScreens(true)); }
 
             KeyframeShots();
@@ -200,7 +200,7 @@ namespace Lulu
             // sets him down above the clouds (flow notes, chapter 5). Taken four seconds in, when the wide shot has
             // finished blending in; by then he is already holding the summit's sound, so this one is taken whether
             // or not the camera is "free".
-            bool onSummit = G.chapter == Chapter.Tower && G.lulu.mode == MoveMode.Walk && l.y > World.TowerHeight - 2f;
+            bool onSummit = G.chapter == Chapter.OldTower && G.lulu.mode == MoveMode.Walk && l.y > World.TowerHeight - 2f;
             if (onSummit && summitSince < 0f) summitSince = Time.time;
             if (!summitShot && onSummit && Time.time - summitSince > 4f && !Game.Paused)
             {
@@ -227,10 +227,15 @@ namespace Lulu
             if (!keyDone[1] && G.chapter == Chapter.Library && l.z > 411f && l.z < 425f && Mathf.Abs(l.x) < 4f) Take(1, "library_hall");
             // 3 · rowing under the lotus roof
             if (!keyDone[2] && G.chapter == Chapter.River && G.lulu.mode == MoveMode.Boat && l.z > 585f) Take(2, "river_rowing");
+            // (2026-11-25) the end of the rowing stretch, as the boat comes up to it
+            if (!riverEndShot && G.chapter == Chapter.River && G.lulu.mode == MoveMode.Boat && l.z > 900f) { riverEndShot = true; StartCoroutine(Shot("river_z900")); Log("shot: river_z900"); }
+            // and the seam: the boat coming up to the river's end (the valley and the water stop at RiverCourse.EndZ)
+            if (!seamShot && G.chapter == Chapter.Gorge && G.lulu.mode == MoveMode.Boat && l.z > RiverCourse.EndZ - 6f) { seamShot = true; StartCoroutine(Shot("gorge_river_end")); Log("shot: gorge_river_end"); }
             // 4 · arriving at the white disc: shallow water, the colonnade, the sunken hall
-            if (!keyDone[3] && G.chapter == Chapter.ConcertHall && G.lulu.mode == MoveMode.Walk && l.z > 1684f) Take(3, "tower_base");      // ten metres out, still in the wide arrival shot
+            // (4 and 5 are out of the flow since 2026-11-25; the gorge's frames are beats Chapter4Gorge asks for, BeatShot)
+            if (!keyDone[3] && G.chapter == Chapter.OldHall && G.lulu.mode == MoveMode.Walk && l.z > 1684f) Take(3, "tower_base");      // ten metres out, still in the wide arrival shot
             // 5 · the climb at night, the silencing ripples coming down
-            if (!keyDone[4] && G.chapter == Chapter.Tower && G.lulu.mode == MoveMode.Climb && l.y > World.DiscY + 9f) Take(4, "climb");
+            if (!keyDone[4] && G.chapter == Chapter.OldTower && G.lulu.mode == MoveMode.Climb && l.y > World.DiscY + 9f) Take(4, "climb");
             // (§10, test only) -autopilot-compare nearfade: also whenever a leaf is in the way between the eye and Lulu, 1.2 to
             // 4.5 m out (up to six times, 6 s apart), so the settings can be compared on the frames they are for
             if (compareMode == "nearfade" && nearBlockShots < 6 && Time.time > nextNearBlock && G.chapter == Chapter.River
@@ -245,7 +250,7 @@ namespace Lulu
 
         int nearBlockShots;
         float nextNearBlock;
-        bool summitShot, seedShot, seedApproachShot;
+        bool summitShot, seedShot, seedApproachShot, riverEndShot, seamShot;
         float summitSince = -1f, seedSince = -1f;
 
         bool menusShot, bookShot;
@@ -415,8 +420,9 @@ namespace Lulu
                 case Chapter.Wasteland: Wasteland(l); break;
                 case Chapter.Library: Library(l); break;
                 case Chapter.River: River(l); break;
-                case Chapter.ConcertHall: Hall(l); break;
-                case Chapter.Tower: Tower(l); break;
+                case Chapter.Gorge: Gorge(l); break;
+                case Chapter.OldHall: Hall(l); break;
+                case Chapter.OldTower: Tower(l); break;
                 case Chapter.Epilogue: wantW = Time.frameCount % 90 == 0; break;
                 case Chapter.Explore: ExploreWalk(l); break;
             }
@@ -447,6 +453,8 @@ namespace Lulu
             Chapter.Wasteland => SpaceStreamer.Wasteland,
             Chapter.Library => SpaceStreamer.Library,
             Chapter.River => SpaceStreamer.River,
+            Chapter.Gorge => SpaceStreamer.Gorge,
+            Chapter.NightDesert => SpaceStreamer.NightDesert,
             _ => SpaceStreamer.HallTower
         };
 
@@ -612,26 +620,62 @@ namespace Lulu
 
         Vector2? moveOverride;
 
+        // (2026-11-25) chapter 4, the gorge: in the boat, down the middle of the lane (Boat.Lane) with W held until it runs
+        // aground; on foot, along the chapter's way on foot to the gorge mouth; the beats in between drive themselves
+        void Gorge(Vector3 l)
+        {
+            var c4 = FindAnyObjectByType<Chapter4Gorge>();
+            if (c4 == null) { phase = "gorge (no script)"; return; }
+            if (G.lulu.mode == MoveMode.Boat && c4.boat != null)
+            {
+                var boat = c4.boat;
+                var lane = boat.Lane;
+                phase = "gorge boat " + boat.state + " (" + c4.Beat + ")";
+                Vector3 bp = boat.transform.position;
+                Vector3 to = Flat(lane.Center(lane.Along(bp) + 7f) - bp);
+                float steer = to.sqrMagnitude > 0.04f ? Mathf.Clamp(Vector3.SignedAngle(boat.transform.forward, to, Vector3.up) / 18f, -1f, 1f) : 0f;
+                moveOverride = new Vector2(steer, boat.state == Boat.State.Rowing ? 1f : 0f);
+                return;
+            }
+            if (G.lulu.mode == MoveMode.Walk && c4.Walking)
+            {
+                target = c4.WalkAhead(l, 6f); targetName = $"gorge walk {c4.WalkProgress(l):0}/{c4.WalkLength:0} m";
+                phase = "gorge walk";
+                return;
+            }
+            phase = "gorge " + c4.Beat;
+        }
+
+        /// <summary>A chapter has reached the end of what is built (2026-11-25: the gorge mouth, chapter 5 not built yet):
+        /// log the run as complete and quit, as the return to the title does.</summary>
+        public void RouteComplete(string where)
+        {
+            if (quitting) return;
+            Log($"minutes {ChapterTimer.Current} so far: {ChapterTimer.CurrentMinutes:F2}");
+            Log($"route complete ({where})");
+            StartCoroutine(QuitSoon());
+        }
+
         // explore: end to end on foot, to prove the world is one continuous walk
+        // (2026-11-25: to the river's end; the hall, the tower and their stair are out of the flow)
         static readonly Vector3[] walkRoute =
         {
             new Vector3(0, 0, 200), new Vector3(0, 8, 403), new Vector3(0, 8, 433), new Vector3(0, 8, 462), new Vector3(0, 6, 472),
-            new Vector3(30, 6, 480), new Vector3(30, 6, 1000), new Vector3(30, 6, 1668), new Vector3(0, 5, 1700), new Vector3(0, -10, 1830),
-            new Vector3(0, 5, 1900), new Vector3(60, 5, 1990), new Vector3(0, 5, 2120), new Vector3(-150, 5, 2000), new Vector3(-70, 5, 1900), new Vector3(-3, 5, 1880)
+            new Vector3(30, 6, 480), new Vector3(30, 6, RiverCourse.EndZ - 8f)
         };
         int walkIndex;
 
         void ExploreWalk(Vector3 l)
         {
-            // after the ground route, up the spiral stair on foot
+            // after the ground route, up the spiral stair on foot (if there is one: not since 2026-11-25)
             int stairStep = (walkIndex - walkRoute.Length) * 2;
-            if (stairStep > 100)
+            var stair = FindAnyObjectByType<StairClimb>();
+            if (stairStep > 100 || (stairStep >= 0 && stair == null))
             {
                 Log($"explore walk complete at {l}");
                 Application.Quit();
                 return;
             }
-            var stair = FindAnyObjectByType<StairClimb>();
             Vector3 w = walkIndex < walkRoute.Length ? walkRoute[walkIndex] : stair.StepPos(stairStep);
             target = w; targetName = "route " + walkIndex;
             phase = "explore leg " + walkIndex;

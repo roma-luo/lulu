@@ -66,6 +66,23 @@ namespace Lulu
             f(1f);
         }
 
+        /// <summary>
+        /// Lulu gets out of the boat by herself (〔Q02〕; it was the start of the old chapter 4, Chapter4Hall): off the seat,
+        /// her hands off the oars, and she walks from the seat to `to` at `speed`, facing `yaw`. Starts the walk and returns;
+        /// the chapter waits on Lulu.ScriptedArrived (with a timeout) and then gives the walk back (MoveMode.Walk).
+        /// No boat: she starts from `fallbackFrom`.
+        /// </summary>
+        protected void StepOffBoat(Boat boat, Vector3 fallbackFrom, float yaw, Vector3 to, float speed)
+        {
+            Lulu.Detach(MoveMode.Scripted);
+            Body.sitting = false;             // LuluBody stops the seated pose (LuluBoatPose)
+            Body.seatHeight = 0f;
+            Body.rowing = false;
+            if (boat != null) boat.LetGo();
+            Lulu.Teleport(boat != null ? boat.seat.position : fallbackFrom, yaw);
+            Lulu.WalkTo(to, speed);
+        }
+
         /// <summary>The next sound the dog should point its ears at, if any.</summary>
         protected SoundSource NearestUncollected(Vector3 p, float within)
         {

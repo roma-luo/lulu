@@ -18,9 +18,6 @@ EditorBuildSettings:
     path: Assets/Lulu/Scenes/30_River.unity
     guid: 948abf5e490d5e34da06717c34200218
   - enabled: 1
-    path: Assets/Lulu/Scenes/40_HallTower.unity
-    guid: 67708c992afb6e544a678ff6b990d307
-  - enabled: 1
     path: Assets/Lulu/Scenes/90_CalibrationLab.unity
     guid: 0cd35780ad46f8341b03a04a11ee0397
   m_configObjects: {}

@@ -12,7 +12,7 @@ namespace Lulu
     /// </summary>
     public class Chapter4Hall : ChapterScript
     {
-        public override Chapter Id => Chapter.ConcertHall;
+        public override Chapter Id => Chapter.OldHall;      // (2026-11-25: out of the flow; Chapter.Gorge is the new chapter 4)
 
         public Boat boat;
         public Vector3 landing = new Vector3(0, 5, 1684);
@@ -53,11 +53,7 @@ namespace Lulu
             Music.Set("ch4_box", 0.3f, 1f);
 
             // he steps off the boat (≈2 s), then it is yours again
-            Lulu.Detach(MoveMode.Scripted);
-            Body.sitting = false;
-            Body.seatHeight = 0f;
-            Lulu.Teleport(boat != null ? boat.seat.position : landing, 0f);
-            Lulu.WalkTo(landing + Vector3.forward * 2.5f, 1.4f);
+            StepOffBoat(boat, landing, 0f, landing + Vector3.forward * 2.5f, 1.4f);
             Cam.SetProfile(CamProfile.Default, 1.5f);
             // The first sight of the disc (LULU-tower.jpg, §10 "small figure, big world"): the camera falls back
             // over the pond and looks up, so the lotus is in front, he and the dog are small on the white stone,

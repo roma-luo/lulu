@@ -1,0 +1,253 @@
+using System.Collections;
+using UnityEngine;
+
+namespace Lulu
+{
+    /// <summary>
+    /// 四 · 峡谷 (2026-11-25; Docs/source/Lulu_Final_Narrative.md 「四 · 峡谷」, TECH_PLAN §3 "Changed 2026-11-25"). The boat comes
+    /// out from under the leaves into still water between rock walls (〔J11〕, handed over by Chapter3River at the end of the
+    /// rowing stretch), drifts and is rowed on, runs aground on a sandbar (〔Q01〕), Lulu gets out by herself (〔Q02〕) and walks
+    /// up the narrowing gorge (〔Q03〕) to its mouth, where the night desert opens (〔Q05〕, chapter 5). No sounds, no
+    /// calibration, no memory: only rowing, walking and the camera. The music does not stop.
+    ///
+    /// Where the boat and Lulu go comes from `laneData` (BoatLaneData: the water's middle line and widths, where it runs aground,
+    /// the way on foot), which the gorge's export will fill (SceneBuilder, from the Blender scene's JSON; not written yet).
+    /// Until then it is TempGorgeLane: a straight placeholder past the river's end with an invisible floor (TempFloor).
+    /// This component belongs in 40_Gorge; while that scene does not exist, FindOrMake makes one in the persistent scene.
+    /// Every number is in Tuning ("Chapter 4 · the gorge").
+    /// </summary>
+    public class Chapter4Gorge : ChapterScript
+    {
+        public override Chapter Id => Chapter.Gorge;
+
+        public Boat boat;
+        [Tooltip("The gorge's lane and walk, from the export. Empty = the temporary straight lane (TempGorgeLane).")]
+        public BoatLaneData laneData;
+
+        PolylineLane lane;
+        Polyline walk;
+        bool jumpedIn;
+        float startTime;
+        GameObject tempFloor;
+
+        /// <summary>For the autopilot and the logs: which beat is running.</summary>
+        public string Beat { get; private set; } = "";
+        public bool Walking => Beat == "walk";
+        public PolylineLane Lane => lane;
+
+        // ---------------------------------------------------------------- finding it, jumping in
+
+        /// <summary>The chapter 4 script: the one in 40_Gorge, or (while that scene is not built) a new one in the persistent scene.</summary>
+        public static Chapter4Gorge FindOrMake()
+        {
+            var c = FindAnyObjectByType<Chapter4Gorge>();
+            if (c != null) return c;
+            Debug.Log("[Lulu] gorge: no Chapter4Gorge loaded (40_Gorge is not built yet): making one, on the temporary lane");
+            var go = new GameObject("Chapter4Gorge (no 40_Gorge yet)");
+            c = go.AddComponent<Chapter4Gorge>();
+            Persist.Keep(go);
+            return c;
+        }
+
+        Vector3 JumpInAt => new Vector3(RiverCourse.CenterX(Tuning.I.gorgeJumpInZ), RiverCourse.WaterTop, Tuning.I.gorgeJumpInZ);
+        public override Vector3 JumpInPosition => boat != null ? boat.seat.position : JumpInAt;
+        public override float JumpInYaw => RiverCourse.Yaw(Tuning.I.gorgeJumpInZ);
+
+        /// <summary>-chapter 4: the boat on the river just past the end of the rowing stretch, Lulu in it (seated in Run).</summary>
+        public override void PrepareJumpIn()
+        {
+            if (boat == null) { var c3 = FindAnyObjectByType<Chapter3River>(); if (c3 != null) boat = c3.boat; }
+            Vector3 at = JumpInAt;
+            Persist.AfterLibrary(Swarm, at);
+            var dog = Persist.EnsureDog(at + Vector3.right);
+            dog.mode = DogMode.Ride;
+            G.timeOfDay.SetGoal(0.45f, true);
+            if (boat != null)
+            {
+                boat.transform.SetPositionAndRotation(new Vector3(at.x, boat.transform.position.y, at.z), Quaternion.Euler(0f, JumpInYaw, 0f));
+                boat.rowSpeed = Tuning.I.rowSpeed; boat.bonusPerSound = Tuning.I.rowBonusPerSound;
+            }
+            else Debug.LogWarning("[Lulu] gorge: jump-in found no boat (30_River not loaded?)");
+            jumpedIn = true;
+        }
+
+        // ---------------------------------------------------------------- the chapter
+
+        protected override IEnumerator Run()
+        {
+            startTime = Time.time;
+            if (boat == null) { var c3 = FindAnyObjectByType<Chapter3River>(); if (c3 != null) boat = c3.boat; }
+            UseLane(laneData != null && laneData.IsValid ? laneData : TempGorgeLane.Make());
+            if (jumpedIn && boat != null)
+            {
+                boat.SeatAboard(Lulu);
+                boat.state = Boat.State.Rowing;
+                Cam.SetProfile(Chapter3River.RowingCam(5f), 0f);
+                Cam.SnapBehind();
+                Swarm.cloudTarget = (i, t) => boat.transform.position + Quaternion.Euler(0, t * 30f + i * 13f, 0) * new Vector3(0, 1f + (i % 9) * 0.25f, 1.5f + (i % 7) * 0.6f);
+            }
+            if (Dog != null) Dog.mode = DogMode.Ride;
+            Mark($"begin, lane: {lane.Name}, {lane.Length:0} m, aground at s {lane.data.groundAtS:0}, walk {walk.Length:0} m");
+            if (Autopilot.I != null) Autopilot.I.BeatShot("gorge_begin");
+
+            yield return DriftIn();
+            yield return RunAground();
+            yield return StepOff();
+            yield return WalkUp();
+            ReachMouth();
+        }
+
+        void UseLane(BoatLaneData d)
+        {
+            laneData = d;
+            lane = new PolylineLane(d);
+            walk = new Polyline(d.walk);
+            if (boat != null) boat.lane = lane;
+            if (d.source == TempGorgeLane.Source) TempFloor();
+        }
+
+        void Mark(string what) => Debug.Log($"[Lulu] gorge: {what} (t {Time.time - startTime:0.0} s into chapter 4, boat s {(boat != null ? boat.Along : 0f):0.0})");
+
+        /// <summary>〔J11〕 The still water: the boat drifts on (Tuning.gorgeDrift) and W and A/D still row and steer, until the
+        /// sand comes up under it.</summary>
+        IEnumerator DriftIn()
+        {
+            Beat = "drift";
+            if (boat == null) yield break;
+            boat.state = Boat.State.Rowing;
+            boat.slowNear = 0f;
+            boat.drift = Tuning.I.gorgeDrift;
+            // the sand starts to drag when, at this speed, slowing over gorgeGroundSlowSeconds stops the boat at groundAtS
+            while (lane.data.groundAtS - boat.Along > boat.Speed * Tuning.I.gorgeGroundSlowSeconds * 0.5f + 0.3f) yield return null;
+            Mark("the sand drags");
+        }
+
+        /// <summary>〔Q01〕 Its bottom drags on the sand: it slows by itself and stops, and leans a little. No knock; the music goes on.</summary>
+        IEnumerator RunAground()
+        {
+            Beat = "aground";
+            if (boat == null) yield break;
+            var tune = Tuning.I;
+            float v0 = Mathf.Max(boat.Speed, 0.3f);
+            for (float t = 0f; t < tune.gorgeGroundSlowSeconds; t += Time.deltaTime)
+            {
+                float u = t / tune.gorgeGroundSlowSeconds;
+                boat.speedLimit = v0 * (1f - u * u * (3f - 2f * u));
+                yield return null;
+            }
+            boat.speedLimit = 0f;
+            boat.state = Boat.State.Aground;
+            boat.drift = 0f;
+            Mark("aground");
+            yield return Tween(tune.gorgeGroundTiltSeconds, u => { float e = u * u * (3f - 2f * u); boat.tilt = tune.gorgeGroundTilt * e; });
+            if (Autopilot.I != null) Autopilot.I.BeatShot("gorge_aground");
+            yield return Wait(tune.gorgeSettleSeconds);
+        }
+
+        /// <summary>〔Q02〕 She gets out by herself, into water over her feet (about 2–3 s), and the walk is hers. No cut.</summary>
+        IEnumerator StepOff()
+        {
+            Beat = "step off";
+            var tune = Tuning.I;
+            if (boat != null)
+            {
+                Vector3 to = boat.transform.position + boat.transform.right * tune.gorgeStepOffTo.x + boat.transform.forward * tune.gorgeStepOffTo.y;
+                Vector3 d = to - boat.seat.position; d.y = 0f;
+                float yaw = d.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(d).eulerAngles.y : boat.transform.eulerAngles.y;
+                StepOffBoat(boat, boat.seat.position, yaw, to, tune.gorgeStepOffSpeed);
+                if (Dog != null) { Dog.transform.position = to + boat.transform.forward * 0.8f; Dog.mode = DogMode.Follow; }
+                yield return WaitUntilOr(() => Lulu.ScriptedArrived, tune.gorgeStepOffTimeout);
+            }
+            Lulu.mode = MoveMode.Walk;
+            Cam.SetProfile(CamProfile.Default, 1.5f);
+            Swarm.cloudTarget = (i, t) => Lulu.transform.position + Quaternion.Euler(0, t * 25f + i * 11f, 0) * new Vector3(0, 0.8f + (i % 9) * 0.2f, 1.2f + (i % 7) * 0.5f);
+            Mark($"stepped off, at {Lulu.transform.position}");
+            if (Autopilot.I != null) Autopilot.I.BeatShot("gorge_stepped_off");
+        }
+
+        /// <summary>〔Q03〕 On foot up the narrowing water line to the gorge mouth. (The ripples in the shallows and the footprints on
+        /// the sand belong to the gorge's scene, not built yet.)
+        /// TODO 〔Q04〕 the sky from the still water's evening to the night at the mouth, by distance walked (WalkProgress), not
+        /// by time: GorgeDirector (PAINTERLY_RECIPE §10), TimeOfDay.external.
+        /// TODO unload 30_River once it is out of sight behind him; before that, move the boat into the persistent or the
+        /// gorge scene (Persist.Keep), as it stays on the sandbar.</summary>
+        IEnumerator WalkUp()
+        {
+            Beat = "walk";
+            bool half = false;
+            float end = walk.Length - Tuning.I.gorgeMouthRadius;
+            while (WalkProgress(Lulu.transform.position) < end)
+            {
+                if (!half && WalkProgress(Lulu.transform.position) > walk.Length * 0.5f)
+                {
+                    half = true;
+                    Mark("half way up the walk");
+                    if (Autopilot.I != null) Autopilot.I.BeatShot("gorge_walk_half");
+                }
+                yield return null;
+            }
+        }
+
+        /// <summary>〔Q05〕 Out through the gate of rock: the night desert opens. That is chapter 5, not built yet.</summary>
+        void ReachMouth()
+        {
+            Beat = "mouth";
+            Mark("at the gorge mouth");
+            if (Autopilot.I != null) Autopilot.I.BeatShot("gorge_mouth");
+            Done = true;
+            // TODO 〔R01〕 chapter 5 (NightDesert, 50_NightDesert): stream it in before the mouth, then
+            //   FindAnyObjectByType<Chapter5NightDesert>().Begin(). Until it exists the route ends here.
+            Debug.Log("[Lulu] gorge: chapter 5 (NightDesert) is not built yet: the route ends at the gorge mouth");
+            if (Autopilot.I != null) Autopilot.I.RouteComplete("gorge mouth, chapter 5 not built yet");
+        }
+
+        // ---------------------------------------------------------------- the way on foot
+
+        /// <summary>Metres along the way on foot (0 = beside the grounded boat, walk length = the gorge mouth).</summary>
+        public float WalkProgress(Vector3 p) => walk != null ? walk.Project(p) : 0f;
+        public float WalkLength => walk != null ? walk.Length : 0f;
+        /// <summary>A point on the way on foot `ahead` metres past where p is (for the autopilot).</summary>
+        public Vector3 WalkAhead(Vector3 p, float ahead) => walk.At(Mathf.Min(WalkProgress(p) + ahead, walk.Length + 2f));
+
+        /// <summary>
+        /// TEMPORARY (no 40_Gorge yet): an invisible floor ankle-deep under the water's top round the grounding place and
+        /// along the walk, so she has something to stand on past the river's end. Goes with the temporary lane.
+        /// </summary>
+        void TempFloor()
+        {
+            if (tempFloor != null) return;
+            tempFloor = new GameObject("TEMP_GorgeFloor (until 40_Gorge exists)");
+            Persist.Keep(tempFloor);
+            float top = RiverCourse.WaterTop - Tuning.I.gorgeTempFloorDepth, thick = 0.4f;
+            Vector3 g = lane.Center(lane.data.groundAtS);
+            Box("pad", new Vector3(g.x, top - thick * 0.5f, g.z), Quaternion.LookRotation(lane.Tangent(lane.data.groundAtS)), new Vector3(18f, thick, 18f));
+            var w = laneData.walk;
+            for (int i = 0; i < w.Length - 1; i++)
+            {
+                Vector3 a = w[i], b = w[i + 1], d = b - a; d.y = 0f;
+                if (d.sqrMagnitude < 1e-4f) continue;
+                Vector3 m = (a + b) * 0.5f; m.y = top - thick * 0.5f;
+                Box("walk" + i, m, Quaternion.LookRotation(d), new Vector3(10f, thick, d.magnitude + 2f));
+            }
+            Debug.Log($"[Lulu] gorge: TEMP floor laid at y {top:0.00} ({w.Length} walk points)");
+        }
+
+        void Box(string name, Vector3 at, Quaternion rot, Vector3 size)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(tempFloor.transform, false);
+            go.transform.SetPositionAndRotation(at, rot);
+            go.AddComponent<BoxCollider>().size = size;
+        }
+
+        void Update()
+        {
+            if (!Running || Done || boat == null) return;
+            boat.SyncRower(Lulu);
+            // the dog rides on the bow until she gets out
+            if (Dog != null && Dog.mode == DogMode.Ride) Dog.transform.SetPositionAndRotation(boat.bow.position, boat.transform.rotation);
+        }
+
+        void OnDestroy() { if (tempFloor != null) Destroy(tempFloor); }
+    }
+}
