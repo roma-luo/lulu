@@ -558,7 +558,12 @@ ap.add_argument("--res", type=int, default=960, help="width in pixels")
 ap.add_argument("--samples", type=int, default=0)
 ap.add_argument("--set", action="append", default=[], metavar="NAME=VALUE")
 ap.add_argument("--map", action="store_true", help="also write <out>/<prefix>map.png: the layout from above")
+ap.add_argument("--export", default="", help="export mode: write the Unity package (export_gorge_unity.py) into this "
+                "folder (absolute) and render nothing")
+ap.add_argument("--export-opts", default="", help="export_gorge_unity options, e.g. ao=12,aodist=18,chunk=120,trial=1")
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+if args.export:
+    args.shots = "pool"     # (export mode: no night shot in the run, so scenery_kit builds no volume clouds)
 for _kv in args.set:
     _k, _v = _kv.split("=", 1)
     _k = _k.strip()
@@ -2780,7 +2785,13 @@ os.makedirs(out_dir, exist_ok=True)
 if args.map:
     write_map(os.path.join(out_dir, f"{args.prefix}map.png"))
 
-if args.blend:
+if args.export:
+    import export_gorge_unity  # noqa: E402  (next to this file)
+    export_gorge_unity.run(globals(), os.path.abspath(args.export), args.export_opts)
+    scenery_kit.report_memory()
+    shots = []
+
+if args.blend and not args.export:
     CUR_SHOT[0] = shots[0]
     CUR_CAM_Z[0] = shot_cam_z(shots[0])
     apply_time(shot_t(shots[0]))
