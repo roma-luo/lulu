@@ -21,6 +21,13 @@ Shader "Lulu/GorgeProp"
         _ShadowK ("cast shadows received", Range(0, 1)) = 1
         _Bright ("x all", Range(0, 3)) = 1
         _Haze ("the air on it (x)", Range(0, 2)) = 1
+        [Header(Against the lumpy low poly read 2026 11 25 GORGE_UNITY 8b)]
+        _NormalSphere ("the light turns with a round normal out from the object's middle instead of the decimated, crumpled surface's own (0 = its own, 1 = one round mass; foliage's usual trick, PAINTERLY_RECIPE 2.4)", Range(0, 1)) = 0.5
+        _SphereCentre ("x: the middle's height (share of the object's height), y: how flat the round normal is (1 round, under 1 flatter: tops wider)", Vector) = (0.42, 0.8, 0, 0)
+        _OwnFlat ("the vertex colour's own light and dark (Tripo baked the concept's top light into it) pulled toward one value, so the real light models it (0 = as baked)", Range(0, 1)) = 0.4
+        _OwnRef ("that value (linear luminance)", Range(0.01, 0.6)) = 0.12
+        _Rag ("plants: a leafy fringe cut into the silhouette where the surface turns away (0 = the closed smooth outline)", Range(0, 1)) = 0
+        _RagSize ("its leaf size (m)", Float) = 0.12
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 0
     }
     SubShader
@@ -31,7 +38,23 @@ Shader "Lulu/GorgeProp"
         CBUFFER_START(UnityPerMaterial)
             float4 _Tint, _TransTint, _DryColour, _MossColour, _MossUp;
             float _Plant, _Trans, _DryK, _StoneMix, _Wrap, _AO, _ShadowK, _Bright, _Haze, _Cull, _SkyShare;
+            float _NormalSphere, _OwnFlat, _OwnRef, _Rag, _RagSize; float4 _SphereCentre;
         CBUFFER_END
+        float4 _InstK;          // (property block) x: 1 = set, y: object height (object units)
+        // the leafy fringe: 1 keep / clip under 0; posOS object space, n world normal, v world view dir
+        float GZPropRag(float3 posOS, float3 posWS, float3 nWS)
+        {
+            if (_Plant < 0.5 || _Rag <= 0.0) return 1.0;
+            float3 v = normalize(_WorldSpaceCameraPos - posWS);
+            float edge = 1.0 - abs(dot(nWS, v));
+            float3 q = TransformObjectToWorld(posOS) / max(_RagSize, 0.01);
+            float3 i = floor(q), f = frac(q); f = f * f * (3.0 - 2.0 * f);
+            #define RH(o) frac(sin(dot(i + o, float3(12.9898, 78.233, 37.719))) * 43758.5453)
+            float nz = lerp(lerp(lerp(RH(float3(0,0,0)), RH(float3(1,0,0)), f.x), lerp(RH(float3(0,1,0)), RH(float3(1,1,0)), f.x), f.y),
+                            lerp(lerp(RH(float3(0,0,1)), RH(float3(1,0,1)), f.x), lerp(RH(float3(0,1,1)), RH(float3(1,1,1)), f.x), f.y), f.z);
+            #undef RH
+            return nz - _Rag * edge * edge;
+        }
         ENDHLSL
         Pass
         {
@@ -45,9 +68,8 @@ Shader "Lulu/GorgeProp"
             #pragma multi_compile_instancing
             #include "Gorge.hlsl"
             float4 _InstColour;     // (property block) plants: x dryness; stones: rgb linear colour, a moss share
-            float4 _InstK;          // (property block) x: 1 = set, y: object height (m) for the low darkening
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 normalWS : TEXCOORD1; float4 color : COLOR; float hy : TEXCOORD2; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 normalWS : TEXCOORD1; float4 color : COLOR; float hy : TEXCOORD2; float3 pOS : TEXCOORD3; UNITY_VERTEX_INPUT_INSTANCE_ID };
             Varyings vert(Attributes v)
             {
                 Varyings o;
@@ -58,15 +80,33 @@ Shader "Lulu/GorgeProp"
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.color = v.color;
                 o.hy = v.positionOS.y;
+                o.pOS = v.positionOS.xyz;
                 return o;
             }
             half4 frag(Varyings i, bool front : SV_IsFrontFace) : SV_Target
             {
+                UNITY_SETUP_INSTANCE_ID(i);
                 float3 n = normalize(i.normalWS);
                 if (!front) n = -n;
                 float3 p = i.positionWS;
-                float3 col = SRGBToLinear(i.color.rgb) * _Tint.rgb;
                 bool set = _InstK.x > 0.5;
+                // the round normal: out from the object's middle (its height from the property block), a little flattened
+                if (_NormalSphere > 0.0)
+                {
+                    float h = set ? _InstK.y : 1.0;
+                    float3 d = i.pOS - float3(0.0, h * _SphereCentre.x, 0.0);
+                    d.y /= max(_SphereCentre.y, 0.05);
+                    float3 ns = TransformObjectToWorldNormal(normalize(d + float3(0, 1e-4, 0)));
+                    n = normalize(lerp(n, ns, _NormalSphere));
+                }
+                clip(GZPropRag(i.pOS, p, n));
+                float3 col = SRGBToLinear(i.color.rgb) * _Tint.rgb;
+                // the baked light and dark pulled toward one value (the hue stays)
+                if (_OwnFlat > 0.0)
+                {
+                    float lu = max(GZlum(col), 1e-4);
+                    col *= exp(lerp(log(lu), log(_OwnRef), _OwnFlat)) / lu;
+                }
                 if (_Plant > 0.5)
                 {
                     if (set) col = lerp(col, _DryColour.rgb * (0.6 + 0.4 * GZlum(col) / max(GZlum(_DryColour.rgb), 0.05)), saturate(_InstColour.x * _DryK));
@@ -137,10 +177,32 @@ Shader "Lulu/GorgeProp"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_instancing
-            struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 positionCS : SV_POSITION; };
-            Varyings vert(Attributes v) { Varyings o; UNITY_SETUP_INSTANCE_ID(v); o.positionCS = TransformObjectToHClip(v.positionOS.xyz); return o; }
-            half4 frag(Varyings i) : SV_Target { return 0; }
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 pOS : TEXCOORD0; float3 nWS : TEXCOORD1; float3 pWS : TEXCOORD2; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            Varyings vert(Attributes v)
+            {
+                Varyings o; UNITY_SETUP_INSTANCE_ID(v); UNITY_TRANSFER_INSTANCE_ID(v, o);
+                o.pWS = TransformObjectToWorld(v.positionOS.xyz);
+                o.positionCS = TransformWorldToHClip(o.pWS);
+                o.pOS = v.positionOS.xyz; o.nWS = TransformObjectToWorldNormal(v.normalOS);
+                return o;
+            }
+            half4 frag(Varyings i, bool front : SV_IsFrontFace) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                if (_Rag > 0.0 && _Plant > 0.5)
+                {
+                    float3 n = normalize(i.nWS); if (!front) n = -n;
+                    if (_NormalSphere > 0.0)
+                    {
+                        float h = _InstK.x > 0.5 ? _InstK.y : 1.0;
+                        float3 d = i.pOS - float3(0.0, h * _SphereCentre.x, 0.0); d.y /= max(_SphereCentre.y, 0.05);
+                        n = normalize(lerp(n, TransformObjectToWorldNormal(normalize(d + float3(0, 1e-4, 0))), _NormalSphere));
+                    }
+                    clip(GZPropRag(i.pOS, i.pWS, n));
+                }
+                return 0;
+            }
             ENDHLSL
         }
     }

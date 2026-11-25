@@ -147,6 +147,10 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
     3. Unity：`SceneBuilder.Gorge.cs`、`Lulu/GorgeRock`、`GorgeDirector`、`Chapter4Gorge`（搁浅、下船、步行）；先把 pool 和 shallows 两站在游戏里和 Blender 并排。
     4. 夜沙漠同样的三步。
   - 花费：这一步没有花钱。
+- **2026-11-25 · 会话 E · 峡谷的山改成第一幕那种地层山（Roma：「山脉的感觉应该跟第一幕匹配」「地上的元素还是很低面」，TASTE §1；子 agent 写，我看了图）**
+  - 山：第一幕的山壁来自 `Tools/blender/desert/wall_rock.py` 的 `material()`（真位移加烘焙），不是 `AlpineRock`。同一个函数搬进了像素着色器（`Gorge.hlsl` 的 `GZStrataEval`/`GZStrataTint`，`_Strata*` 参数，`GorgeRock` 和 `GorgeFar` 都有）：大小两档地层、软硬层、唇、冲沟、扶壁、色带，法线由高度差分得到，朝太阳走 6 步做层间投影。**顶点没动**，所以剪影、墙顶、两块大面的交界还是直的；要一级级的剪影得回 Blender 给墙加真位移再导出（会动到已通过的静水站，没做，要先问 Roma）。说明在 `Docs/GORGE_UNITY.md` §8b。`SceneBuilder.Gorge` 每次重建把 `_Strata*` 重置成着色器默认值，改默认值改着色器的 Properties。
+  - 地上的东西：带棱是因为 FBX 带的是减面后的硬边法线，`Assets/Lulu/Editor/GorgePropImport.cs` 让六个 `*_gorge_*` 按角度重算法线（`AssetTool` 会把法线设回「导入」，所以单独写了导入处理）；`GorgeProp` 加了 `_NormalSphere`、`_OwnFlat`、`_Rag`。**成团是模型本身的造型**（设定图就是几个圆球拼成一团），着色器救不了，要重出设定图重新生成，没做。沙洲换真草叶（抄一份 `GorgeBlade`、复用 `AlpineFlora`）只有方案，约一天，没做。
+  - 现在的图：`Docs/shots/gorge/current_game_{pool,shallows,dry}.png`。我看：山是同一种山了；地上的灌丛和石头仍是圆团。没验证：sink、mouth 和夜里的地层；走动时远处层理线闪不闪；帧时间 dry 8.8 ms、pool 16 ms 各只跑一次；自动通关没重跑。
 - **2026-11-25 · 会话 E · 峡谷「很糊」修了一轮（Roma 的原话在 TASTE §1；子 agent 写，我看了图）**
   - 原因：Blender 的清晰来自合成器的各向异性 Kuwahara（不开滤镜的原始帧 `Logs/previews/gorge/sk_nopaint_shallows.png` 同样有台阶和软斑）。Unity 里补上了：`Hidden/Lulu/GorgePaint`（`LuluGorgePaint.shader`、`GorgePaint.cs`，只挂主相机，只写了 render graph 路径）。旧的方块滤镜 `gorge.paint` 默认 0。
   - 一起做的：笔触改用仿 Blender 的 Perlin（`_BrushNoise`、`_BrushDetail`）；水面平面镜面反射 `GorgeReflection.cs`（`gorge.refl*`，s 270 到 290 以后退回屏幕反射）；云按 `scenery_kit.cloud_material()` 移植成成团的硬边云；只给某一站用的远峰和云片按 t 淡入淡出（`gorge.far_shots_only`、`gorge.cards_shots_only`）；阴影贴图 4096。全部键在 `gorge_tune.example.json`，说明在 `Docs/GORGE_UNITY.md` §8a。

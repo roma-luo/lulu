@@ -28,6 +28,32 @@ Shader "Lulu/GorgeFar"
         _Night ("0 a day layer (fades with _GorgeLayers.x), 1 a night ridge (comes with .y), 2 always", Float) = 0
         _Melt ("night ridges: melted into the horizon's colour (fade_into_horizon)", Range(0, 1)) = 0
         _Bright ("x all", Range(0, 3)) = 1
+        [Header(Strata as Lulu GorgeRock at the far scale Gorge.hlsl GZStrataEval)]
+        _Strata ("strata (0 = off)", Range(0, 1)) = 1
+        _StrataTilt ("the bedding plane's normal (object space, y up; normalised)", Vector) = (0.07, 1, 0.03, 0)
+        _StrataWarp ("x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)", Vector) = (12, 350, 0.3, 0)
+        _StrataStep ("x: major layer thickness, y: minor (m)", Vector) = (60, 16, 0, 0)
+        _StrataAmp ("x: major, y: minor: how far a hard layer stands out (m)", Vector) = (10, 2.6, 0, 0)
+        _StrataShape ("x: hard share, y: soft sink, z: rise share, w: lip share", Vector) = (0.45, 0.35, 0.12, 0.04)
+        _StrataLipMin ("no rise or lip narrower than this (m)", Float) = 2
+        _StrataGully ("gullies: x spacing, y length (m), z sharpness, w depth (m)", Vector) = (110, 900, 0.86, 7)
+        _StrataButtress ("broad ribs: x spacing, y length, z height (m)", Vector) = (300, 1100, 10, 0)
+        _StrataSteep ("x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps", Vector) = (0.55, 0.85, 0.25, 0)
+        _StrataBump ("the light turns with the carved form (0 = paint only)", Range(0, 3)) = 1
+        _StrataShadow ("x amount, y steps, z softness (m): the ledges' own shadow", Vector) = (1, 4, 1.2, 0)
+        _StrataCav ("the sunk layers and gullies: their sky light x _StrataCavTint by this", Range(0, 1)) = 0.5
+        _StrataCavTint ("(x)", Vector) = (0.55, 0.58, 0.9, 1)
+        _StrataColour ("the layers' colour bands (0 = off)", Range(0, 1.5)) = 1
+        _StrataTintA ("major layer tint 1 (x)", Vector) = (1.08, 1.0, 0.88, 1)
+        _StrataTintB ("major layer tint 2", Vector) = (0.92, 0.78, 0.74, 1)
+        _StrataTintC ("major layer tint 3", Vector) = (0.97, 0.98, 1.08, 1)
+        _StrataLight ("the hard layers' pale band (x)", Vector) = (1.25, 1.15, 1.0, 1)
+        _StrataHard ("x: hard layers toward the pale band, y: +- per minor layer", Vector) = (0.4, 0.1, 0, 0)
+        _StrataGullyTint ("the gullies (x)", Vector) = (0.72, 0.72, 0.86, 1)
+        _StrataGullyDark ("how far the gullies go to it", Range(0, 1)) = 0.3
+        _StrataLine ("x amount, y width (m), z major x wider", Vector) = (0.35, 0.6, 2, 0)
+        _StrataLineTint ("(x)", Vector) = (0.6, 0.6, 0.8, 1)
+        _StrataLead ("how far the broad strokes give way (0 = not, 1 = x 0.4)", Range(0, 1)) = 0.6
     }
     SubShader
     {
@@ -37,6 +63,9 @@ Shader "Lulu/GorgeFar"
         CBUFFER_START(UnityPerMaterial)
             float4 _Colour, _FormTint, _Brush, _BrushWarm, _BrushCool, _HazeFar, _HazeFoot;
             float _Var, _Form, _FormPull, _BrushOn, _SunK, _SkyK, _HazeNear, _HazeValue, _LayerHaze, _Night, _Melt, _Bright;
+            float _Strata, _StrataLipMin, _StrataBump, _StrataCav, _StrataColour, _StrataGullyDark, _StrataLead;
+            float4 _StrataTilt, _StrataWarp, _StrataStep, _StrataAmp, _StrataShape, _StrataGully, _StrataButtress, _StrataSteep, _StrataShadow;
+            float4 _StrataCavTint, _StrataTintA, _StrataTintB, _StrataTintC, _StrataLight, _StrataHard, _StrataGullyTint, _StrataLine, _StrataLineTint;
         CBUFFER_END
         ENDHLSL
 
@@ -65,22 +94,43 @@ Shader "Lulu/GorgeFar"
             }
             half4 frag(Varyings i) : SV_Target
             {
-                float3 n = normalize(i.normalWS);
+                float3 n0 = normalize(i.normalWS);
                 float3 p = i.positionWS;
+                float3 L = _GorgeSunDir.xyz;
+                // the strata (as Lulu/GorgeRock, at the far scale; not on the night's sand ridges)
+                float stOn = (_Night > 0.5 && _Night < 1.5) ? 0.0 : _Strata;
+                GZ_STRATA_FROM_PROPS(S)
+                GZStrataOut so = (GZStrataOut)0;
+                so.n = n0; so.shadow = 1.0;
+                float3 n = n0;
+                float3 stTint = float3(1, 1, 1);
+                float cav = 0.0;
+                if (stOn > 0.0)
+                {
+                    float3 nOS = normalize(TransformWorldToObjectDir(n0, false));
+                    float3 lOS = normalize(TransformWorldToObjectDir(L, false));
+                    float pix = length(fwidth(i.lp));
+                    so = GZStrataEval(i.lp, nOS, lOS, S, _StrataBump * stOn, pix, _StrataShadow.xyz * float3(stOn, 1, 1));
+                    n = normalize(lerp(n0, TransformObjectToWorldDir(so.n, true), stOn));
+                    stTint = lerp(float3(1, 1, 1), GZStrataTint(so, S, _StrataTintA.rgb, _StrataTintB.rgb, _StrataTintC.rgb, _StrataLight.rgb, _StrataHard.xy,
+                                  _StrataGullyTint.rgb, _StrataGullyDark, _StrataLine.xyz, _StrataLineTint.rgb, pix), _StrataColour * stOn);
+                    cav = saturate(-so.form / max(abs(_StrataAmp.x) * so.steep, 0.1)) * _StrataCav * stOn;
+                }
                 float3 col = _Colour.rgb;       // (a Color property: Unity hands it over linear)
                 col *= 1.0 + (GZfbm(i.lp / 600.0, 2.0) - 0.5) * 2.0 * _Var;
+                col *= stTint;
                 // the form: away from the sun (pulled a little sideways) goes cold
-                float3 L = _GorgeSunDir.xyz;
                 float3 side = normalize(cross(float3(0, 1, 0), float3(L.x, 0, L.z) + 1e-4));
                 float3 Lf = normalize(float3(L.x, max(L.y, 0.15), L.z) + side * _FormPull);
                 float back = GZramp(dot(n, Lf), 0.1, -0.35);
                 col = lerp(col, col * _FormTint.rgb, back * _Form);
                 // broad strokes on the face (in its own x + z, y)
-                float t = GZStrokes(i.lp.x * 0.7 + i.lp.z * 0.7, i.lp.y, _Brush.x, _Brush.y, 3.0, 0.44, 0.56, 0.01) * _BrushOn;
+                float t = GZStrokes(i.lp.x * 0.7 + i.lp.z * 0.7, i.lp.y, _Brush.x, _Brush.y, 3.0, 0.44, 0.56, 0.01) * _BrushOn * (1.0 - 0.6 * _StrataLead * stOn);
                 col *= 1.0 + t * _Brush.z;
                 col = lerp(col, col * (t > 0.0 ? _BrushWarm.rgb : _BrushCool.rgb), abs(t) * _Brush.w);
                 col *= _Bright;
-                float3 c = col * (_GorgeSunCol.rgb * _GorgeAmbientK.y * saturate(dot(n, L)) * _SunK + GZSkyLight(n) * _SkyK);
+                float3 c = col * (_GorgeSunCol.rgb * _GorgeAmbientK.y * saturate(dot(n, L)) * so.shadow * _SunK
+                                  + GZSkyLight(n) * _SkyK * lerp(float3(1, 1, 1), _StrataCavTint.rgb, cav));
                 // the far air
                 float3 hc;
                 float fa = GZHazeAmount(p, hc) * _HazeNear;

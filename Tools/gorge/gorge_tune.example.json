@@ -247,6 +247,56 @@
   "mat.gorge_rock._SandNZ": [0.55, 0.85, 0, 0],
   // SAND_LEDGE_S: s none at x, full at y
   "mat.gorge_rock._SandS": [280, 480, 0, 0],
+  // strata (0 = off: the rock as before)
+  "mat.gorge_rock._Strata": 1,
+  // the bedding plane's normal, the export's own coordinates (y up; normalised): x / z tilt the layers
+  "mat.gorge_rock._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander up and down, y: over this size (m), z: thick and thin layers (0 = all one thickness; under 0.5)
+  "mat.gorge_rock._StrataWarp": [4, 70, 0.35, 0],
+  // x: major layer thickness, y: minor (m) (chapter 1: 34, 9 on 170-380 m walls)
+  "mat.gorge_rock._StrataStep": [13, 3.2, 0, 0],
+  // x: how far a hard major layer stands out, y: a minor one (m) (chapter 1: 7, 1.8)
+  "mat.gorge_rock._StrataAmp": [2.6, 0.7, 0, 0],
+  // x: share of hard layers, y: soft ones sink by this x amp, z: a ledge rises over this share of its layer, w: its lip (share)
+  "mat.gorge_rock._StrataShape": [0.45, 0.35, 0.12, 0.03],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_rock._StrataLipMin": 0.5,
+  // gullies: x spacing, y length down the face (m), z sharpness (up = narrower), w depth (m)
+  "mat.gorge_rock._StrataGully": [24, 220, 0.86, 1.8],
+  // broad ribs: x spacing, y length (m), z height (m)
+  "mat.gorge_rock._StrataButtress": [70, 260, 2.5, 0],
+  // x: faces with n.y under this fully carved, y: over this gentle, z: the share a gentle face keeps
+  "mat.gorge_rock._StrataSteep": [0.6, 0.88, 0.2, 0],
+  // the light turns with the carved form: lit tops, dark undersides (0 = paint only)
+  "mat.gorge_rock._StrataBump": 1,
+  // the ledges' own shadow on the layers under them: x amount (0 off), y march steps, z softness (m)
+  "mat.gorge_rock._StrataShadow": [1, 6, 0.25, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_rock._StrataCav": 0.6,
+  // (x) the deep cool there
+  "mat.gorge_rock._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_rock._StrataColour": 1,
+  // major layer tint 1 (x the rock's own, linear): warm ochre
+  "mat.gorge_rock._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2: rust, darker
+  "mat.gorge_rock._StrataTintB": [0.92, 0.76, 0.7, 1],
+  // major layer tint 3: cool pale
+  "mat.gorge_rock._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_rock._StrataLight": [1.3, 1.18, 1, 1],
+  // x: hard layers toward the pale band, y: +- brightness per minor layer
+  "mat.gorge_rock._StrataHard": [0.45, 0.12, 0, 0],
+  // the gullies' darker, cooler rock (x)
+  "mat.gorge_rock._StrataGullyTint": [0.68, 0.68, 0.84, 1],
+  // how far the gullies go to it
+  "mat.gorge_rock._StrataGullyDark": 0.35,
+  // the thin lines along each layer's top: x amount, y width (m), z major lines x wider
+  "mat.gorge_rock._StrataLine": [0.45, 0.12, 2, 0],
+  // their colour (x)
+  "mat.gorge_rock._StrataLineTint": [0.55, 0.55, 0.78, 1],
+  // how far the slab colours and the strokes give way to the strata (0 = not at all, 1 = slab x 0.35, strokes x 0.4)
+  "mat.gorge_rock._StrataLead": 0.7,
   // light wrap (0 = Lambert)
   "mat.gorge_rock._Wrap": 0.02,
   // the cavity occlusion (colour A) on the sky light
@@ -271,7 +321,7 @@
   "mat.gorge_rock._Crease": [0.42, 0.03, 1, 0],
   // the canyon's own walls hide part of the sky: 0 = open sky everywhere, 1 = the slot's share (see Gorge.hlsl GZCanyon)
   "mat.gorge_rock._Canyon": 1,
-  // debug: 0 off, 1 slab RGB, 2 occlusion, 3 s, 4 hf, 5 recess, 6 strokes, 7 joints, 8 moss, 9 normal (as used), 10 light only (white), 11 sun's shadow, 12 the crease band, 13 the triangles' own normal, 14 canyon sky share
+  // debug: 0 off, 1 slab RGB, 2 occlusion, 3 s, 4 hf, 5 recess, 6 strokes, 7 joints, 8 moss, 9 normal (as used), 10 light only (white), 11 sun's shadow, 12 the crease band, 13 the triangles' own normal, 14 canyon sky share, 15 strata height, 16 strata ledge shadow, 17 strata colour, 18 light only x the strata shadow, 19 gullies
   "mat.gorge_rock._Debug": 0,
   // Cull
   "mat.gorge_rock._Cull": 2,
@@ -390,6 +440,56 @@
   "mat.gorge_rock_back._SandNZ": [0.55, 0.85, 0, 0],
   // SAND_LEDGE_S: s none at x, full at y
   "mat.gorge_rock_back._SandS": [280, 480, 0, 0],
+  // strata (0 = off: the rock as before)
+  "mat.gorge_rock_back._Strata": 1,
+  // the bedding plane's normal, the export's own coordinates (y up; normalised): x / z tilt the layers
+  "mat.gorge_rock_back._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander up and down, y: over this size (m), z: thick and thin layers (0 = all one thickness; under 0.5)
+  "mat.gorge_rock_back._StrataWarp": [6.8, 119, 0.35, 0],
+  // x: major layer thickness, y: minor (m) (chapter 1: 34, 9 on 170-380 m walls)
+  "mat.gorge_rock_back._StrataStep": [22.1, 5.44, 0, 0],
+  // x: how far a hard major layer stands out, y: a minor one (m) (chapter 1: 7, 1.8)
+  "mat.gorge_rock_back._StrataAmp": [4.42, 1.19, 0, 0],
+  // x: share of hard layers, y: soft ones sink by this x amp, z: a ledge rises over this share of its layer, w: its lip (share)
+  "mat.gorge_rock_back._StrataShape": [0.45, 0.35, 0.12, 0.03],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_rock_back._StrataLipMin": 0.85,
+  // gullies: x spacing, y length down the face (m), z sharpness (up = narrower), w depth (m)
+  "mat.gorge_rock_back._StrataGully": [40.8, 374, 0.86, 3.06],
+  // broad ribs: x spacing, y length (m), z height (m)
+  "mat.gorge_rock_back._StrataButtress": [119, 442, 4.25, 0],
+  // x: faces with n.y under this fully carved, y: over this gentle, z: the share a gentle face keeps
+  "mat.gorge_rock_back._StrataSteep": [0.6, 0.88, 0.2, 0],
+  // the light turns with the carved form: lit tops, dark undersides (0 = paint only)
+  "mat.gorge_rock_back._StrataBump": 1,
+  // the ledges' own shadow on the layers under them: x amount (0 off), y march steps, z softness (m)
+  "mat.gorge_rock_back._StrataShadow": [1, 4, 0.425, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_rock_back._StrataCav": 0.6,
+  // (x) the deep cool there
+  "mat.gorge_rock_back._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_rock_back._StrataColour": 1,
+  // major layer tint 1 (x the rock's own, linear): warm ochre
+  "mat.gorge_rock_back._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2: rust, darker
+  "mat.gorge_rock_back._StrataTintB": [0.92, 0.76, 0.7, 1],
+  // major layer tint 3: cool pale
+  "mat.gorge_rock_back._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_rock_back._StrataLight": [1.3, 1.18, 1, 1],
+  // x: hard layers toward the pale band, y: +- brightness per minor layer
+  "mat.gorge_rock_back._StrataHard": [0.45, 0.12, 0, 0],
+  // the gullies' darker, cooler rock (x)
+  "mat.gorge_rock_back._StrataGullyTint": [0.68, 0.68, 0.84, 1],
+  // how far the gullies go to it
+  "mat.gorge_rock_back._StrataGullyDark": 0.35,
+  // the thin lines along each layer's top: x amount, y width (m), z major lines x wider
+  "mat.gorge_rock_back._StrataLine": [0.4, 0.204, 2, 0],
+  // their colour (x)
+  "mat.gorge_rock_back._StrataLineTint": [0.55, 0.55, 0.78, 1],
+  // how far the slab colours and the strokes give way to the strata (0 = not at all, 1 = slab x 0.35, strokes x 0.4)
+  "mat.gorge_rock_back._StrataLead": 0.7,
   // light wrap (0 = Lambert)
   "mat.gorge_rock_back._Wrap": 0.02,
   // the cavity occlusion (colour A) on the sky light
@@ -414,7 +514,7 @@
   "mat.gorge_rock_back._Crease": [0.42, 0.03, 1, 0],
   // the canyon's own walls hide part of the sky: 0 = open sky everywhere, 1 = the slot's share (see Gorge.hlsl GZCanyon)
   "mat.gorge_rock_back._Canyon": 1,
-  // debug: 0 off, 1 slab RGB, 2 occlusion, 3 s, 4 hf, 5 recess, 6 strokes, 7 joints, 8 moss, 9 normal (as used), 10 light only (white), 11 sun's shadow, 12 the crease band, 13 the triangles' own normal, 14 canyon sky share
+  // debug: 0 off, 1 slab RGB, 2 occlusion, 3 s, 4 hf, 5 recess, 6 strokes, 7 joints, 8 moss, 9 normal (as used), 10 light only (white), 11 sun's shadow, 12 the crease band, 13 the triangles' own normal, 14 canyon sky share, 15 strata height, 16 strata ledge shadow, 17 strata colour, 18 light only x the strata shadow, 19 gullies
   "mat.gorge_rock_back._Debug": 0,
   // Cull
   "mat.gorge_rock_back._Cull": 2,
@@ -533,6 +633,56 @@
   "mat.gorge_rock_peak._SandNZ": [0.55, 0.85, 0, 0],
   // SAND_LEDGE_S: s none at x, full at y
   "mat.gorge_rock_peak._SandS": [280, 480, 0, 0],
+  // strata (0 = off: the rock as before)
+  "mat.gorge_rock_peak._Strata": 1,
+  // the bedding plane's normal, the export's own coordinates (y up; normalised): x / z tilt the layers
+  "mat.gorge_rock_peak._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander up and down, y: over this size (m), z: thick and thin layers (0 = all one thickness; under 0.5)
+  "mat.gorge_rock_peak._StrataWarp": [10.4, 182, 0.35, 0],
+  // x: major layer thickness, y: minor (m) (chapter 1: 34, 9 on 170-380 m walls)
+  "mat.gorge_rock_peak._StrataStep": [33.8, 8.32, 0, 0],
+  // x: how far a hard major layer stands out, y: a minor one (m) (chapter 1: 7, 1.8)
+  "mat.gorge_rock_peak._StrataAmp": [6.76, 1.82, 0, 0],
+  // x: share of hard layers, y: soft ones sink by this x amp, z: a ledge rises over this share of its layer, w: its lip (share)
+  "mat.gorge_rock_peak._StrataShape": [0.45, 0.35, 0.12, 0.03],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_rock_peak._StrataLipMin": 1.3,
+  // gullies: x spacing, y length down the face (m), z sharpness (up = narrower), w depth (m)
+  "mat.gorge_rock_peak._StrataGully": [62.4, 572, 0.86, 4.68],
+  // broad ribs: x spacing, y length (m), z height (m)
+  "mat.gorge_rock_peak._StrataButtress": [182, 676, 6.5, 0],
+  // x: faces with n.y under this fully carved, y: over this gentle, z: the share a gentle face keeps
+  "mat.gorge_rock_peak._StrataSteep": [0.6, 0.88, 0.2, 0],
+  // the light turns with the carved form: lit tops, dark undersides (0 = paint only)
+  "mat.gorge_rock_peak._StrataBump": 1,
+  // the ledges' own shadow on the layers under them: x amount (0 off), y march steps, z softness (m)
+  "mat.gorge_rock_peak._StrataShadow": [1, 4, 0.65, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_rock_peak._StrataCav": 0.6,
+  // (x) the deep cool there
+  "mat.gorge_rock_peak._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_rock_peak._StrataColour": 1,
+  // major layer tint 1 (x the rock's own, linear): warm ochre
+  "mat.gorge_rock_peak._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2: rust, darker
+  "mat.gorge_rock_peak._StrataTintB": [0.92, 0.76, 0.7, 1],
+  // major layer tint 3: cool pale
+  "mat.gorge_rock_peak._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_rock_peak._StrataLight": [1.3, 1.18, 1, 1],
+  // x: hard layers toward the pale band, y: +- brightness per minor layer
+  "mat.gorge_rock_peak._StrataHard": [0.45, 0.12, 0, 0],
+  // the gullies' darker, cooler rock (x)
+  "mat.gorge_rock_peak._StrataGullyTint": [0.68, 0.68, 0.84, 1],
+  // how far the gullies go to it
+  "mat.gorge_rock_peak._StrataGullyDark": 0.35,
+  // the thin lines along each layer's top: x amount, y width (m), z major lines x wider
+  "mat.gorge_rock_peak._StrataLine": [0.4, 0.312, 2, 0],
+  // their colour (x)
+  "mat.gorge_rock_peak._StrataLineTint": [0.55, 0.55, 0.78, 1],
+  // how far the slab colours and the strokes give way to the strata (0 = not at all, 1 = slab x 0.35, strokes x 0.4)
+  "mat.gorge_rock_peak._StrataLead": 0.7,
   // light wrap (0 = Lambert)
   "mat.gorge_rock_peak._Wrap": 0.02,
   // the cavity occlusion (colour A) on the sky light
@@ -557,7 +707,7 @@
   "mat.gorge_rock_peak._Crease": [0.42, 0.03, 1, 0],
   // the canyon's own walls hide part of the sky: 0 = open sky everywhere, 1 = the slot's share (see Gorge.hlsl GZCanyon)
   "mat.gorge_rock_peak._Canyon": 1,
-  // debug: 0 off, 1 slab RGB, 2 occlusion, 3 s, 4 hf, 5 recess, 6 strokes, 7 joints, 8 moss, 9 normal (as used), 10 light only (white), 11 sun's shadow, 12 the crease band, 13 the triangles' own normal, 14 canyon sky share
+  // debug: 0 off, 1 slab RGB, 2 occlusion, 3 s, 4 hf, 5 recess, 6 strokes, 7 joints, 8 moss, 9 normal (as used), 10 light only (white), 11 sun's shadow, 12 the crease band, 13 the triangles' own normal, 14 canyon sky share, 15 strata height, 16 strata ledge shadow, 17 strata colour, 18 light only x the strata shadow, 19 gullies
   "mat.gorge_rock_peak._Debug": 0,
   // Cull
   "mat.gorge_rock_peak._Cull": 2,
@@ -750,6 +900,56 @@
   "mat.gorge_far_massif_0._Melt": 0,
   // x all
   "mat.gorge_far_massif_0._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_massif_0._Strata": 1,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_massif_0._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_massif_0._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_massif_0._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_massif_0._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_massif_0._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_massif_0._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_massif_0._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_massif_0._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_massif_0._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_massif_0._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_massif_0._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_massif_0._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_massif_0._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_massif_0._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_massif_0._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_massif_0._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_massif_0._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_massif_0._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_massif_0._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_massif_0._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_massif_0._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_massif_0._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_massif_0._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_massif_0._StrataLead": 0.6,
   // ======== material gorge_far_massif_1 (Lulu/GorgeFar)
   // SC_FAR_COLOUR (sRGB here, linear in the shader)
   "mat.gorge_far_massif_1._Colour": [0.66, 0.6, 0.6, 1],
@@ -789,6 +989,56 @@
   "mat.gorge_far_massif_1._Melt": 0,
   // x all
   "mat.gorge_far_massif_1._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_massif_1._Strata": 1,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_massif_1._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_massif_1._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_massif_1._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_massif_1._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_massif_1._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_massif_1._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_massif_1._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_massif_1._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_massif_1._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_massif_1._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_massif_1._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_massif_1._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_massif_1._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_massif_1._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_massif_1._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_massif_1._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_massif_1._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_massif_1._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_massif_1._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_massif_1._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_massif_1._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_massif_1._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_massif_1._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_massif_1._StrataLead": 0.6,
   // ======== material gorge_far_massif_2 (Lulu/GorgeFar)
   // SC_FAR_COLOUR (sRGB here, linear in the shader)
   "mat.gorge_far_massif_2._Colour": [0.66, 0.6, 0.6, 1],
@@ -828,6 +1078,56 @@
   "mat.gorge_far_massif_2._Melt": 0,
   // x all
   "mat.gorge_far_massif_2._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_massif_2._Strata": 1,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_massif_2._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_massif_2._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_massif_2._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_massif_2._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_massif_2._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_massif_2._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_massif_2._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_massif_2._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_massif_2._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_massif_2._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_massif_2._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_massif_2._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_massif_2._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_massif_2._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_massif_2._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_massif_2._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_massif_2._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_massif_2._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_massif_2._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_massif_2._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_massif_2._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_massif_2._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_massif_2._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_massif_2._StrataLead": 0.6,
   // ======== material gorge_far_massif_3 (Lulu/GorgeFar)
   // SC_FAR_COLOUR (sRGB here, linear in the shader)
   "mat.gorge_far_massif_3._Colour": [0.66, 0.6, 0.6, 1],
@@ -867,6 +1167,56 @@
   "mat.gorge_far_massif_3._Melt": 0,
   // x all
   "mat.gorge_far_massif_3._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_massif_3._Strata": 1,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_massif_3._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_massif_3._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_massif_3._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_massif_3._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_massif_3._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_massif_3._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_massif_3._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_massif_3._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_massif_3._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_massif_3._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_massif_3._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_massif_3._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_massif_3._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_massif_3._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_massif_3._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_massif_3._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_massif_3._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_massif_3._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_massif_3._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_massif_3._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_massif_3._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_massif_3._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_massif_3._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_massif_3._StrataLead": 0.6,
   // ======== material gorge_far_massif_4 (Lulu/GorgeFar)
   // SC_FAR_COLOUR (sRGB here, linear in the shader)
   "mat.gorge_far_massif_4._Colour": [0.66, 0.6, 0.6, 1],
@@ -906,6 +1256,56 @@
   "mat.gorge_far_massif_4._Melt": 0,
   // x all
   "mat.gorge_far_massif_4._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_massif_4._Strata": 1,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_massif_4._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_massif_4._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_massif_4._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_massif_4._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_massif_4._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_massif_4._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_massif_4._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_massif_4._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_massif_4._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_massif_4._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_massif_4._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_massif_4._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_massif_4._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_massif_4._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_massif_4._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_massif_4._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_massif_4._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_massif_4._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_massif_4._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_massif_4._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_massif_4._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_massif_4._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_massif_4._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_massif_4._StrataLead": 0.6,
   // ======== material gorge_far_massif_5 (Lulu/GorgeFar)
   // SC_FAR_COLOUR (sRGB here, linear in the shader)
   "mat.gorge_far_massif_5._Colour": [0.66, 0.6, 0.6, 1],
@@ -945,6 +1345,56 @@
   "mat.gorge_far_massif_5._Melt": 0,
   // x all
   "mat.gorge_far_massif_5._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_massif_5._Strata": 1,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_massif_5._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_massif_5._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_massif_5._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_massif_5._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_massif_5._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_massif_5._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_massif_5._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_massif_5._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_massif_5._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_massif_5._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_massif_5._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_massif_5._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_massif_5._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_massif_5._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_massif_5._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_massif_5._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_massif_5._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_massif_5._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_massif_5._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_massif_5._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_massif_5._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_massif_5._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_massif_5._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_massif_5._StrataLead": 0.6,
   // ======== material gorge_far_massif_6 (Lulu/GorgeFar)
   // SC_FAR_COLOUR (sRGB here, linear in the shader)
   "mat.gorge_far_massif_6._Colour": [0.66, 0.6, 0.6, 1],
@@ -984,6 +1434,56 @@
   "mat.gorge_far_massif_6._Melt": 0,
   // x all
   "mat.gorge_far_massif_6._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_massif_6._Strata": 1,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_massif_6._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_massif_6._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_massif_6._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_massif_6._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_massif_6._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_massif_6._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_massif_6._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_massif_6._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_massif_6._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_massif_6._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_massif_6._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_massif_6._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_massif_6._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_massif_6._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_massif_6._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_massif_6._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_massif_6._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_massif_6._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_massif_6._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_massif_6._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_massif_6._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_massif_6._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_massif_6._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_massif_6._StrataLead": 0.6,
   // ======== material gorge_far_massif_7 (Lulu/GorgeFar)
   // SC_FAR_COLOUR (sRGB here, linear in the shader)
   "mat.gorge_far_massif_7._Colour": [0.66, 0.6, 0.6, 1],
@@ -1023,6 +1523,56 @@
   "mat.gorge_far_massif_7._Melt": 0,
   // x all
   "mat.gorge_far_massif_7._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_massif_7._Strata": 1,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_massif_7._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_massif_7._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_massif_7._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_massif_7._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_massif_7._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_massif_7._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_massif_7._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_massif_7._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_massif_7._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_massif_7._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_massif_7._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_massif_7._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_massif_7._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_massif_7._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_massif_7._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_massif_7._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_massif_7._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_massif_7._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_massif_7._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_massif_7._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_massif_7._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_massif_7._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_massif_7._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_massif_7._StrataLead": 0.6,
   // ======== material gorge_far_night_ridge_100 (Lulu/GorgeFar)
   // SC_FAR_COLOUR (sRGB here, linear in the shader)
   "mat.gorge_far_night_ridge_100._Colour": [0.34, 0.38, 0.7, 1],
@@ -1062,6 +1612,56 @@
   "mat.gorge_far_night_ridge_100._Melt": 0.22,
   // x all
   "mat.gorge_far_night_ridge_100._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_night_ridge_100._Strata": 0,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_night_ridge_100._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_night_ridge_100._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_night_ridge_100._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_night_ridge_100._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_night_ridge_100._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_night_ridge_100._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_night_ridge_100._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_night_ridge_100._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_night_ridge_100._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_night_ridge_100._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_night_ridge_100._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_night_ridge_100._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_night_ridge_100._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_night_ridge_100._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_night_ridge_100._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_night_ridge_100._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_night_ridge_100._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_night_ridge_100._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_night_ridge_100._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_night_ridge_100._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_night_ridge_100._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_night_ridge_100._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_night_ridge_100._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_night_ridge_100._StrataLead": 0.6,
   // ======== material gorge_far_night_ridge_101 (Lulu/GorgeFar)
   // SC_FAR_COLOUR (sRGB here, linear in the shader)
   "mat.gorge_far_night_ridge_101._Colour": [0.34, 0.38, 0.7, 1],
@@ -1101,6 +1701,56 @@
   "mat.gorge_far_night_ridge_101._Melt": 0.42,
   // x all
   "mat.gorge_far_night_ridge_101._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_night_ridge_101._Strata": 0,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_night_ridge_101._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_night_ridge_101._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_night_ridge_101._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_night_ridge_101._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_night_ridge_101._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_night_ridge_101._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_night_ridge_101._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_night_ridge_101._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_night_ridge_101._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_night_ridge_101._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_night_ridge_101._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_night_ridge_101._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_night_ridge_101._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_night_ridge_101._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_night_ridge_101._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_night_ridge_101._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_night_ridge_101._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_night_ridge_101._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_night_ridge_101._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_night_ridge_101._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_night_ridge_101._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_night_ridge_101._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_night_ridge_101._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_night_ridge_101._StrataLead": 0.6,
   // ======== material gorge_far_night_ridge_102 (Lulu/GorgeFar)
   // SC_FAR_COLOUR (sRGB here, linear in the shader)
   "mat.gorge_far_night_ridge_102._Colour": [0.34, 0.38, 0.7, 1],
@@ -1140,6 +1790,56 @@
   "mat.gorge_far_night_ridge_102._Melt": 0.65,
   // x all
   "mat.gorge_far_night_ridge_102._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_night_ridge_102._Strata": 0,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_night_ridge_102._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_night_ridge_102._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_night_ridge_102._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_night_ridge_102._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_night_ridge_102._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_night_ridge_102._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_night_ridge_102._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_night_ridge_102._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_night_ridge_102._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_night_ridge_102._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_night_ridge_102._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_night_ridge_102._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_night_ridge_102._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_night_ridge_102._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_night_ridge_102._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_night_ridge_102._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_night_ridge_102._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_night_ridge_102._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_night_ridge_102._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_night_ridge_102._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_night_ridge_102._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_night_ridge_102._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_night_ridge_102._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_night_ridge_102._StrataLead": 0.6,
   // ======== material gorge_prop_plant (Lulu/GorgeProp)
   // x the own colour
   "mat.gorge_prop_plant._Tint": [1, 1, 1, 1],
@@ -1160,7 +1860,7 @@
   // stones: moss where n.y over x, full at y
   "mat.gorge_prop_plant._MossUp": [0.3, 0.7, 0, 0],
   // light wrap
-  "mat.gorge_prop_plant._Wrap": 0.25,
+  "mat.gorge_prop_plant._Wrap": 0.4,
   // darker low down (x height share)
   "mat.gorge_prop_plant._AO": 0.35,
   // the share of the open sky they see in the canyon (the walls' and floor's is worked out per point; props are small)
@@ -1171,6 +1871,18 @@
   "mat.gorge_prop_plant._Bright": 1,
   // the air on it (x)
   "mat.gorge_prop_plant._Haze": 1,
+  // the light turns with a round normal out from the object's middle instead of the decimated, crumpled surface's own (0 = its own, 1 = one round mass; foliage's usual trick, PAINTERLY_RECIPE 2.4)
+  "mat.gorge_prop_plant._NormalSphere": 0.5,
+  // x: the middle's height (share of the object's height), y: how flat the round normal is (1 round, under 1 flatter: tops wider)
+  "mat.gorge_prop_plant._SphereCentre": [0.42, 0.8, 0, 0],
+  // the vertex colour's own light and dark (Tripo baked the concept's top light into it) pulled toward one value, so the real light models it (0 = as baked)
+  "mat.gorge_prop_plant._OwnFlat": 0.4,
+  // that value (linear luminance)
+  "mat.gorge_prop_plant._OwnRef": 0.12,
+  // plants: a leafy fringe cut into the silhouette where the surface turns away (0 = the closed smooth outline)
+  "mat.gorge_prop_plant._Rag": 0,
+  // its leaf size (m)
+  "mat.gorge_prop_plant._RagSize": 0.12,
   // Cull
   "mat.gorge_prop_plant._Cull": 0,
   // ======== material gorge_prop_stone (Lulu/GorgeProp)
@@ -1204,6 +1916,18 @@
   "mat.gorge_prop_stone._Bright": 1,
   // the air on it (x)
   "mat.gorge_prop_stone._Haze": 1,
+  // the light turns with a round normal out from the object's middle instead of the decimated, crumpled surface's own (0 = its own, 1 = one round mass; foliage's usual trick, PAINTERLY_RECIPE 2.4)
+  "mat.gorge_prop_stone._NormalSphere": 0.25,
+  // x: the middle's height (share of the object's height), y: how flat the round normal is (1 round, under 1 flatter: tops wider)
+  "mat.gorge_prop_stone._SphereCentre": [0.42, 0.8, 0, 0],
+  // the vertex colour's own light and dark (Tripo baked the concept's top light into it) pulled toward one value, so the real light models it (0 = as baked)
+  "mat.gorge_prop_stone._OwnFlat": 0.25,
+  // that value (linear luminance)
+  "mat.gorge_prop_stone._OwnRef": 0.12,
+  // plants: a leafy fringe cut into the silhouette where the surface turns away (0 = the closed smooth outline)
+  "mat.gorge_prop_stone._Rag": 0,
+  // its leaf size (m)
+  "mat.gorge_prop_stone._RagSize": 0.12,
   // Cull
   "mat.gorge_prop_stone._Cull": 2,
   // ======== material gorge_sky (Lulu/GorgeSky)

@@ -132,6 +132,25 @@ namespace Lulu.EditorTools
             return m;
         }
 
+        /// <summary>(2026-11-25) Every _Strata* property back to its shader default (the shader's Properties block is where
+        /// the strata's values live; a material made before keeps old numbers otherwise).</summary>
+        static void StrataDefaults(Material m)
+        {
+            var sh = m.shader;
+            for (int i = 0; i < sh.GetPropertyCount(); i++)
+            {
+                string n = sh.GetPropertyName(i);
+                if (!n.StartsWith("_Strata")) continue;
+                switch (sh.GetPropertyType(i))
+                {
+                    case UnityEngine.Rendering.ShaderPropertyType.Vector: m.SetVector(n, sh.GetPropertyDefaultVectorValue(i)); break;
+                    case UnityEngine.Rendering.ShaderPropertyType.Color: m.SetColor(n, sh.GetPropertyDefaultVectorValue(i)); break;
+                    case UnityEngine.Rendering.ShaderPropertyType.Float:
+                    case UnityEngine.Rendering.ShaderPropertyType.Range: m.SetFloat(n, sh.GetPropertyDefaultFloatValue(i)); break;
+                }
+            }
+        }
+
         static Color Srgb3(AlpineParams p, string key, Color def) { var v = p.Arr(key, new[] { def.r, def.g, def.b }); return new Color(v[0], v[1], v[2], 1f); }
         static Vector4 Vec(AlpineParams p, string key, Vector4 def) => p.V4(key, def);
 
@@ -220,6 +239,22 @@ namespace Lulu.EditorTools
                 // (2026-11-25) the strokes on Blender's own noise (Perlin fBm, BRUSH_DETAIL)
                 m.SetFloat("_BrushNoise", 1f); m.SetFloat("_BrushDetail", p.F(R + "BRUSH_DETAIL", 1.5f));
                 if (kind > 1.5f) m.SetVector("_Tint", Vec(p, R + "PEAK_TINT", new Vector4(0.92f, 0.92f, 1f, 1f)));
+                // (2026-11-25) the strata (chapter 1's wall_rock.py; Gorge.hlsl GZStrataEval): the walls at the shader's
+                // defaults; the back walls (0.5-1 km) and the peak ranks coarser, as chapter 1's farther walls read
+                StrataDefaults(m);
+                m.SetFloat("_Strata", 1f);
+                if (kind > 0.5f)
+                {
+                    float k = kind > 1.5f ? 2.6f : 1.7f;
+                    m.SetVector("_StrataStep", new Vector4(13f * k, 3.2f * k, 0, 0));
+                    m.SetVector("_StrataAmp", new Vector4(2.6f * k, 0.7f * k, 0, 0));
+                    m.SetFloat("_StrataLipMin", 0.5f * k);
+                    m.SetVector("_StrataGully", new Vector4(24f * k, 220f * k, 0.86f, 1.8f * k));
+                    m.SetVector("_StrataButtress", new Vector4(70f * k, 260f * k, 2.5f * k, 0));
+                    m.SetVector("_StrataWarp", new Vector4(4f * k, 70f * k, 0.35f, 0));
+                    m.SetVector("_StrataLine", new Vector4(0.4f, 0.12f * k, 2f, 0));
+                    m.SetVector("_StrataShadow", new Vector4(1f, 4f, 0.25f * k, 0));
+                }
                 EditorUtility.SetDirty(m);
             }
             Rock(d["rock"] = GorgeMaterial("gorge_rock", "Lulu/GorgeRock"), 0f);
@@ -282,6 +317,8 @@ namespace Lulu.EditorTools
                 f.SetFloat("_Night", night ? 1f : 0f);
                 f.SetFloat("_Melt", p.F("far.massifs." + i + ".fade_into_horizon", 0f));
                 if (night) f.SetColor("_Colour", Srgb3(p, FC + "SC_NRIDGE_COLOUR", new Color(0.34f, 0.38f, 0.7f)));
+                StrataDefaults(f);
+                f.SetFloat("_Strata", night ? 0f : 1f);     // (2026-11-25: chapter 1's layered rock on the far peaks; not on sand)
                 EditorUtility.SetDirty(f);
             }
 
@@ -290,6 +327,10 @@ namespace Lulu.EditorTools
             pl.SetColor("_DryColour", Srgb3(p, L + "SC_VEG_OLIVE", new Color(0.62f, 0.58f, 0.3f)));
             var st = d["prop_stone"] = GorgeMaterial("gorge_prop_stone", "Lulu/GorgeProp");
             st.SetFloat("_Plant", 0f); st.SetFloat("_Cull", (float)CullMode.Back); st.SetFloat("_Trans", 0f);
+            // (2026-11-25, "地上的元素还是看起来很低面": GORGE_UNITY §8b) round foliage normals and the baked light pulled flat;
+            // stones only a little (their own edges are their form)
+            pl.SetFloat("_NormalSphere", 0.5f); pl.SetFloat("_OwnFlat", 0.4f); pl.SetFloat("_Wrap", 0.4f);
+            st.SetFloat("_NormalSphere", 0.25f); st.SetFloat("_OwnFlat", 0.25f); st.SetFloat("_Rag", 0f);
             EditorUtility.SetDirty(pl); EditorUtility.SetDirty(st);
 
             d["sky"] = GorgeMaterial("gorge_sky", "Lulu/GorgeSky");

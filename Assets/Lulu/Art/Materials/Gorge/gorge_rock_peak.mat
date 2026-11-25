@@ -78,6 +78,13 @@ Material:
     - _Sand: 1
     - _ShadowK: 0
     - _Slab: 1
+    - _Strata: 1
+    - _StrataBump: 1
+    - _StrataCav: 0.6
+    - _StrataColour: 1
+    - _StrataGullyDark: 0.35
+    - _StrataLead: 0.7
+    - _StrataLipMin: 1.3
     - _Streak: 0.35
     - _StreakDark: 0.85
     - _StreakSize: 18
@@ -108,6 +115,24 @@ Material:
     - _RecessTint: {r: 0.8, g: 0.82, b: 0.95, a: 1}
     - _SandNZ: {r: 0.55, g: 0.85, b: 0, a: 0}
     - _SandS: {r: 280, g: 480, b: 0, a: 0}
+    - _StrataAmp: {r: 6.7599993, g: 1.8199999, b: 0, a: 0}
+    - _StrataButtress: {r: 182, g: 676, b: 6.5, a: 0}
+    - _StrataCavTint: {r: 0.55, g: 0.58, b: 0.9, a: 1}
+    - _StrataGully: {r: 62.399998, g: 572, b: 0.86, a: 4.68}
+    - _StrataGullyTint: {r: 0.68, g: 0.68, b: 0.84, a: 1}
+    - _StrataHard: {r: 0.45, g: 0.12, b: 0, a: 0}
+    - _StrataLight: {r: 1.3, g: 1.18, b: 1, a: 1}
+    - _StrataLine: {r: 0.4, g: 0.31199998, b: 2, a: 0}
+    - _StrataLineTint: {r: 0.55, g: 0.55, b: 0.78, a: 1}
+    - _StrataShadow: {r: 1, g: 4, b: 0.65, a: 0}
+    - _StrataShape: {r: 0.45, g: 0.35, b: 0.12, a: 0.03}
+    - _StrataSteep: {r: 0.6, g: 0.88, b: 0.2, a: 0}
+    - _StrataStep: {r: 33.8, g: 8.32, b: 0, a: 0}
+    - _StrataTilt: {r: 0.07, g: 1, b: 0.03, a: 0}
+    - _StrataTintA: {r: 1.08, g: 1, b: 0.88, a: 1}
+    - _StrataTintB: {r: 0.92, g: 0.76, b: 0.7, a: 1}
+    - _StrataTintC: {r: 0.97, g: 0.98, b: 1.08, a: 1}
+    - _StrataWarp: {r: 10.4, g: 182, b: 0.35, a: 0}
     - _Tint: {r: 0.92, g: 0.92, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -257,14 +257,167 @@ float GZShadow(float3 p, float3 n)
 float GZWrap(float x, float w) { return saturate((x + w) / (1.0 + w)); }
 
 // the direct light on a solid face: the key (with its shadow), the fill; no ambient (the caller adds GZSkyLight x its AO)
-float3 GZDirect(float3 n, float3 p, float wrap, float shadowK)
+// selfSh: an extra shadow on the key only (the strata's own ledges, GZStrataEval), 1 = none
+float3 GZDirectS(float3 n, float3 p, float wrap, float shadowK, float selfSh)
 {
     float ndl = dot(n, _GorgeSunDir.xyz);
     float lit = GZWrap(ndl, wrap);
-    float sh = lit > 0.0 ? lerp(1.0, GZShadow(p, n), shadowK) : 0.0;
+    float sh = lit > 0.0 ? lerp(1.0, GZShadow(p, n), shadowK) * selfSh : 0.0;
     float3 c = _GorgeSunCol.rgb * _GorgeAmbientK.y * lit * sh;
     c += _GorgeFillCol.rgb * _GorgeAmbientK.w * saturate(dot(n, _GorgeFillDir.xyz));
     return c;
+}
+float3 GZDirect(float3 n, float3 p, float wrap, float shadowK) { return GZDirectS(n, p, wrap, shadowK, 1.0); }
+
+// ---------------------------------------------------------------- the strata (2026-11-25)
+// Chapter 1's near walls (Tools/blender/desert/wall_rock.py material(): the form AND the colour from one strata / gully
+// function; Cycles displaced the mesh with it, then the light was baked). Here the same function runs per pixel on the
+// gorge's flat-faceted rock without moving a vertex: its height is NOT displaced, it turns the light (a bump: the normal
+// from finite differences of the height across the face), throws its own shadows (a short march toward the sun along
+// the bedding, the ledges over the layers under them) and colours the layers. What it cannot do: change the silhouette
+// or the planes' outlines (that needs the mesh; see GORGE_UNITY.md §8b).
+//   t        = p . tilt + a slow wander (warp over warpSize): the tilted bedding coordinate, m
+//   a layer  = floor(t / step); u 0 at its foot .. 1 at its top; a hash per layer: hard (stands out, a ledge: a rounded
+//              rise from the foot, a crisp lip at the top) or soft (sinks in by softK x amp). Two scales: major, minor.
+//   gullies  = ridged noise stretched down the face (p.y), cut in by depth; buttresses = broad ribs pushed out.
+//   only on steep faces (n.y under steepNY.x fully; over steepNY.y only gentleK of it).
+struct GZStrata
+{
+    float3 tilt; float warp, warpSize, thick;
+    float2 step, amp;
+    float hardShare, softK, rise, lip, lipMin;
+    float4 gully;           // spacing, length (m), sharpness, depth (m)
+    float3 buttress;        // spacing, length, height (m)
+    float3 steep;           // n.y fully carved under x, gentle over y; z: the share a gentle slope keeps
+};
+// (the materials of LuluGorgeRock / LuluGorgeFar have the same _Strata* properties; this reads them)
+#define GZ_STRATA_FROM_PROPS(S) GZStrata S; \
+    S.tilt = normalize(_StrataTilt.xyz + float3(0, 1e-4, 0)); S.warp = _StrataWarp.x; S.warpSize = max(_StrataWarp.y, 1.0); S.thick = _StrataWarp.z; \
+    S.step = max(_StrataStep.xy, 0.05); S.amp = _StrataAmp.xy; \
+    S.hardShare = _StrataShape.x; S.softK = _StrataShape.y; S.rise = max(_StrataShape.z, 0.005); S.lip = max(_StrataShape.w, 0.005); S.lipMin = _StrataLipMin; \
+    S.gully = _StrataGully; S.buttress = _StrataButtress.xyz; S.steep = _StrataSteep.xyz;
+
+float GZhashI(float idx, float seed) { return (float)(GZpcg(asuint((int)idx) ^ GZpcg(asuint((int)seed) + 1013u)) & 0xFFFFFFu) / 16777215.0; }
+float GZStrataT(float3 p, GZStrata S)
+{
+    float t = dot(p, S.tilt) + (GZfbm(p / S.warpSize, 1.0) - 0.5) * 2.0 * S.warp;
+    // thick and thin layers: t stretched and squeezed along itself (never folding back: var under ~0.5)
+    return t + S.thick * S.step.x * (GZnoise(float3(t / (S.step.x * 1.7), 3.1, 7.7)) - 0.5) * 2.0;
+}
+// a ledge: up from the layer's foot over `rise`, a crisp lip at its top over `lip` (shares; never under lipMin metres)
+float GZLedge(float u, float step, GZStrata S)
+{
+    float r = max(S.rise, S.lipMin / step), l = max(S.lip, S.lipMin / step);
+    return GZsmooth(0.0, r, u) * (1.0 - GZsmooth(1.0 - l, 1.0, u));
+}
+// the two scales of layers at t: the height out of the face (m); lay = (u1, hard1, h1, h2), lay2 = (u2, hard2)
+float GZStrataH(float t, GZStrata S, out float4 lay, out float2 lay2)
+{
+    float q1 = t / S.step.x, i1 = floor(q1), u1 = q1 - i1, h1 = GZhashI(i1, 1.0);
+    float q2 = t / S.step.y, i2 = floor(q2), u2 = q2 - i2, h2 = GZhashI(i2, 2.0);
+    float hard1 = GZsmooth(1.0 - S.hardShare - 0.02, 1.0 - S.hardShare + 0.02, h1);
+    float hard2 = GZsmooth(1.0 - S.hardShare - 0.02, 1.0 - S.hardShare + 0.02, h2);
+    float b1 = GZLedge(u1, S.step.x, S), b2 = GZLedge(u2, S.step.y, S);
+    lay = float4(u1, hard1, h1, h2); lay2 = float2(u2, hard2);
+    return (b1 * hard1 - b1 * (1.0 - hard1) * S.softK) * S.amp.x + (b2 * hard2 - b2 * (1.0 - hard2) * S.softK) * S.amp.y;
+}
+float GZStrataHt(float t, GZStrata S) { float4 a; float2 b; return GZStrataH(t, S, a, b); }
+// gullies: ridged Perlin (Blender noise, detail 0) stretched down the face; 0 .. 1 (1 in the groove)
+float GZGully(float3 p, GZStrata S)
+{
+    float gw = max(S.gully.x, 0.5), gl = max(S.gully.y, 0.5);
+    float gn = GZfbmB(p * float3(1.0 / gw, 1.0 / gl, 1.0 / gw), 0.0);
+    float ridge = 1.0 - abs(gn * 2.0 - 1.0);
+    return GZsmooth(S.gully.z, 1.0, ridge);
+}
+float GZButtress(float3 p, GZStrata S)
+{
+    float bw = max(S.buttress.x, 1.0), bl = max(S.buttress.y, 1.0);
+    return (GZfbmB(p * float3(1.0 / bw, 1.0 / bl, 1.0 / bw) + 31.7, 0.5) - 0.5) * 2.0 * S.buttress.z;
+}
+// the whole carved height at p (m out of the face)
+float GZStrataForm(float3 p, GZStrata S, float formK)
+{
+    return (GZStrataHt(GZStrataT(p, S), S) - GZGully(p, S) * S.gully.w + GZButtress(p, S)) * formK;
+}
+
+struct GZStrataOut
+{
+    float3 n;           // the normal turned by the carved form (same space as the inputs)
+    float form;         // the carved height here (m)
+    float shadow;       // the ledges' own shadow on the key: 1 lit .. 0
+    float gully;        // 0 .. 1
+    float4 lay; float2 lay2;
+    float steep;        // the carving's share here (formK)
+};
+// p, n, L in ONE space (the export's own: the shaders pass positionOS and the normal / light turned into it).
+// bump: how far the light turns with the form; pix: metres per pixel here (the finite difference never finer than it,
+// so far away the bump averages out instead of flickering); shadowP: x on, y steps, z softness (m)
+GZStrataOut GZStrataEval(float3 p, float3 n, float3 L, GZStrata S, float bump, float pix, float3 shadowP)
+{
+    GZStrataOut o;
+    o.steep = S.steep.z + GZsmooth(S.steep.y, S.steep.x, n.y) * (1.0 - S.steep.z);
+    float formK = o.steep;
+    float t = GZStrataT(p, S);
+    float Hs = GZStrataH(t, S, o.lay, o.lay2) * formK;
+    o.gully = GZGully(p, S);
+    o.form = Hs + (GZButtress(p, S) - o.gully * S.gully.w) * formK;
+    o.n = n;
+    o.shadow = 1.0;
+    if (bump > 0.0)
+    {
+        float3 up = abs(n.y) < 0.98 ? float3(0, 1, 0) : float3(1, 0, 0);
+        float3 T1 = normalize(cross(up, n));
+        float3 T2 = cross(n, T1);
+        float e = max(0.2, pix * 1.5);
+        float g1 = (GZStrataForm(p + T1 * e, S, formK) - o.form) / e;
+        float g2 = (GZStrataForm(p + T2 * e, S, formK) - o.form) / e;
+        o.n = normalize(n - (g1 * T1 + g2 * T2) * bump);
+    }
+    float Ln = dot(L, n);
+    if (shadowP.x > 0.0 && Ln > 0.02 && formK > 0.01)
+    {
+        // a ray from the carved point toward the sun: over the base plane it rises by Ln per metre, and the point of the
+        // face under it moves along the bedding by dtdr; shadowed where a layer there stands higher than the ray
+        float dtdr = dot(L, S.tilt) - Ln * dot(n, S.tilt);
+        float hmax = (abs(S.amp.x) + abs(S.amp.y)) * formK;
+        float R = clamp((hmax - Hs) / Ln, 0.0, 40.0);
+        int steps = clamp((int)round(shadowP.y), 1, 12);
+        float occ = 0.0;
+        [loop] for (int i = 1; i <= 12; i++)
+        {
+            if (i > steps) break;
+            float r = R * (i - 0.5) / steps;
+            float hs = GZStrataHt(t + r * dtdr, S) * formK;
+            occ = max(occ, saturate((hs - (Hs + r * Ln)) / max(shadowP.z, 0.01)));
+        }
+        o.shadow = 1.0 - occ * shadowP.x;
+    }
+    return o;
+}
+
+// the layers' colour as a multiplier on the rock's own (the gorge keeps its palette and its time keys): per major layer
+// one of three tints (A, B, C by its hash), hard layers toward the pale band (hl.x; minor ones half), each minor layer
+// +- hl.y, the gullies toward their tint; then a thin dark line along every minor layer's top (the shade under the lip),
+// never narrower than a pixel and gone once the minor layers are under ~3 px
+float3 GZStrataTint(GZStrataOut o, GZStrata S, float3 A, float3 B, float3 C, float3 lightBand, float2 hl, float3 gullyTint, float gullyDark,
+                    float3 lineP, float3 lineTint, float pix)
+{
+    float h1 = o.lay.z, h2 = o.lay.w;
+    float3 m = lerp(A, B, GZsmooth(0.0, 0.5, h1));
+    m = lerp(m, C, GZsmooth(0.5, 1.0, h1));
+    m = lerp(m, lightBand, o.lay.y * hl.x);
+    m = lerp(m, lightBand, o.lay2.y * hl.x * 0.5);
+    float minorK = GZramp(S.step.y / max(pix, 1e-4), 2.0, 6.0);
+    m *= 1.0 + (h2 * 2.0 - 1.0) * hl.y * minorK;
+    m = lerp(m, gullyTint, o.gully * gullyDark);
+    // the lines: distance (m) to the nearest layer boundary, minor and major
+    float w = max(lineP.y, pix * 0.8);
+    float d2 = min(o.lay2.x, 1.0 - o.lay2.x) * S.step.y;
+    float d1 = min(o.lay.x, 1.0 - o.lay.x) * S.step.x;
+    float ln = max(GZramp(d2, w, w * 0.2) * minorK, GZramp(d1, w * lineP.z, w * lineP.z * 0.2));
+    m = lerp(m, m * lineTint, saturate(ln * lineP.x) * o.steep);
+    return lerp(float3(1, 1, 1), m, saturate(o.steep * 1.5));
 }
 
 // a hand-painted stroke field: three tones (-1, 0, +1) of noise stretched along `along` (len x wide m), on the plane

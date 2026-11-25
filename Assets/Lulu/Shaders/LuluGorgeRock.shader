@@ -76,6 +76,32 @@ Shader "Lulu/GorgeRock"
         _Sand ("sand on ledges (0 = off)", Range(0, 1)) = 1
         _SandNZ ("SAND_NZ: n.y none at x, full at y", Vector) = (0.55, 0.85, 0, 0)
         _SandS ("SAND_LEDGE_S: s none at x, full at y", Vector) = (280, 480, 0, 0)
+        [Header(8 Strata chapter 1 wall_rock.py layers ledges gullies on the faces Gorge.hlsl GZStrataEval)]
+        _Strata ("strata (0 = off: the rock as before)", Range(0, 1)) = 1
+        _StrataTilt ("the bedding plane's normal, the export's own coordinates (y up; normalised): x / z tilt the layers", Vector) = (0.07, 1, 0.03, 0)
+        _StrataWarp ("x: metres the layers wander up and down, y: over this size (m), z: thick and thin layers (0 = all one thickness; under 0.5)", Vector) = (4, 70, 0.35, 0)
+        _StrataStep ("x: major layer thickness, y: minor (m) (chapter 1: 34, 9 on 170-380 m walls)", Vector) = (13, 3.2, 0, 0)
+        _StrataAmp ("x: how far a hard major layer stands out, y: a minor one (m) (chapter 1: 7, 1.8)", Vector) = (2.6, 0.7, 0, 0)
+        _StrataShape ("x: share of hard layers, y: soft ones sink by this x amp, z: a ledge rises over this share of its layer, w: its lip (share)", Vector) = (0.45, 0.35, 0.12, 0.03)
+        _StrataLipMin ("no rise or lip narrower than this (m)", Float) = 0.5
+        _StrataGully ("gullies: x spacing, y length down the face (m), z sharpness (up = narrower), w depth (m)", Vector) = (24, 220, 0.86, 1.8)
+        _StrataButtress ("broad ribs: x spacing, y length (m), z height (m)", Vector) = (70, 260, 2.5, 0)
+        _StrataSteep ("x: faces with n.y under this fully carved, y: over this gentle, z: the share a gentle face keeps", Vector) = (0.6, 0.88, 0.2, 0)
+        _StrataBump ("the light turns with the carved form: lit tops, dark undersides (0 = paint only)", Range(0, 3)) = 1
+        _StrataShadow ("the ledges' own shadow on the layers under them: x amount (0 off), y march steps, z softness (m)", Vector) = (1, 6, 0.25, 0)
+        _StrataCav ("the sunk layers and gullies: their sky light x _StrataCavTint by this", Range(0, 1)) = 0.6
+        _StrataCavTint ("(x) the deep cool there", Vector) = (0.55, 0.58, 0.9, 1)
+        _StrataColour ("the layers' colour bands (0 = off)", Range(0, 1.5)) = 1
+        _StrataTintA ("major layer tint 1 (x the rock's own, linear): warm ochre", Vector) = (1.08, 1.0, 0.88, 1)
+        _StrataTintB ("major layer tint 2: rust, darker", Vector) = (0.92, 0.76, 0.7, 1)
+        _StrataTintC ("major layer tint 3: cool pale", Vector) = (0.97, 0.98, 1.08, 1)
+        _StrataLight ("the hard layers' pale band (x)", Vector) = (1.3, 1.18, 1.0, 1)
+        _StrataHard ("x: hard layers toward the pale band, y: +- brightness per minor layer", Vector) = (0.45, 0.12, 0, 0)
+        _StrataGullyTint ("the gullies' darker, cooler rock (x)", Vector) = (0.68, 0.68, 0.84, 1)
+        _StrataGullyDark ("how far the gullies go to it", Range(0, 1)) = 0.35
+        _StrataLine ("the thin lines along each layer's top: x amount, y width (m), z major lines x wider", Vector) = (0.45, 0.12, 2, 0)
+        _StrataLineTint ("their colour (x)", Vector) = (0.55, 0.55, 0.78, 1)
+        _StrataLead ("how far the slab colours and the strokes give way to the strata (0 = not at all, 1 = slab x 0.35, strokes x 0.4)", Range(0, 1)) = 0.7
         [Header(Light)]
         _Wrap ("light wrap (0 = Lambert)", Range(0, 1)) = 0.02
         _AO ("the cavity occlusion (colour A) on the sky light", Range(0, 1)) = 1
@@ -91,7 +117,7 @@ Shader "Lulu/GorgeRock"
         _Crease ("x: the export's edge field (0 mid-plane .. 0.5 on the crease) over which the light turns with the smoothed normal (UV4) instead of the triangles' own; y: softness; z: amount (0 = the plain hard edges, 1 = the smoothed band)", Vector) = (0.42, 0.03, 1, 0)
         [NoScaleOffset] _CanyonRamp ("profiles along s: R top, G base, B half width (m)", 2D) = "black" {}
         _Canyon ("the canyon's own walls hide part of the sky: 0 = open sky everywhere, 1 = the slot's share (see Gorge.hlsl GZCanyon)", Range(0, 1)) = 1
-        _Debug ("debug: 0 off, 1 slab RGB, 2 occlusion, 3 s, 4 hf, 5 recess, 6 strokes, 7 joints, 8 moss, 9 normal (as used), 10 light only (white), 11 sun's shadow, 12 the crease band, 13 the triangles' own normal, 14 canyon sky share", Float) = 0
+        _Debug ("debug: 0 off, 1 slab RGB, 2 occlusion, 3 s, 4 hf, 5 recess, 6 strokes, 7 joints, 8 moss, 9 normal (as used), 10 light only (white), 11 sun's shadow, 12 the crease band, 13 the triangles' own normal, 14 canyon sky share, 15 strata height, 16 strata ledge shadow, 17 strata colour, 18 light only x the strata shadow, 19 gullies", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
     }
     SubShader
@@ -113,6 +139,9 @@ Shader "Lulu/GorgeRock"
             float _Sand; float4 _SandNZ, _SandS;
             float _Wrap, _AO, _AOPow, _Bounce, _NightKey, _ShadowK, _Bright, _Haze, _Kind, _ClipOn, _Debug, _Cull;
             float4 _Crease; float _Canyon;
+            float _Strata, _StrataLipMin, _StrataBump, _StrataCav, _StrataColour, _StrataGullyDark, _StrataLead;
+            float4 _StrataTilt, _StrataWarp, _StrataStep, _StrataAmp, _StrataShape, _StrataGully, _StrataButtress, _StrataSteep, _StrataShadow;
+            float4 _StrataCavTint, _StrataTintA, _StrataTintB, _StrataTintC, _StrataLight, _StrataHard, _StrataGullyTint, _StrataLine, _StrataLineTint;
         CBUFFER_END
         #define GORGE_LAYERS_DECLARED
         float4 _GorgeLayers;
@@ -144,7 +173,7 @@ Shader "Lulu/GorgeRock"
             struct Varyings
             {
                 float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 normalWS : TEXCOORD1;
-                float4 color : COLOR; float4 a : TEXCOORD2; float4 b : TEXCOORD3; float3 ns : TEXCOORD4;
+                float4 color : COLOR; float4 a : TEXCOORD2; float4 b : TEXCOORD3; float3 ns : TEXCOORD4; float3 pOS : TEXCOORD5;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -160,6 +189,7 @@ Shader "Lulu/GorgeRock"
                 o.a = float4(v.uv0, v.uv1);         // w, y, w, hf
                 o.b = float4(v.uv2, v.uv3);         // s, edge, recess, dip
                 o.ns = TransformObjectToWorldNormal(v.uv4);
+                o.pOS = v.positionOS.xyz;
                 return o;
             }
 
@@ -192,6 +222,23 @@ Shader "Lulu/GorgeRock"
                 bool wall = _Kind < 0.5;
                 bool peak = _Kind > 1.5;
 
+                // 8 · the strata (worked out first: they turn the normal the light and the sand use, and colour the layers).
+                // In the export's own coordinates (positionOS), so the layers stay put whatever the anchor's pose.
+                GZ_STRATA_FROM_PROPS(S)
+                GZStrataOut so = (GZStrataOut)0;
+                so.n = n; so.shadow = 1.0; so.steep = 0.0;
+                float3 nb = n;
+                float lead = 0.0;
+                if (_Strata > 0.0)
+                {
+                    float3 nOS = normalize(TransformWorldToObjectDir(n, false));
+                    float3 lOS = normalize(TransformWorldToObjectDir(_GorgeSunDir.xyz, false));
+                    float pix = length(fwidth(i.pOS));
+                    so = GZStrataEval(i.pOS, nOS, lOS, S, _StrataBump * _Strata, pix, _StrataShadow.xyz * float3(_Strata, 1, 1));
+                    nb = normalize(lerp(n, TransformObjectToWorldDir(so.n, true), _Strata));
+                    lead = _StrataLead * _Strata * saturate(so.steep * 1.5);
+                }
+
                 // 1 · the own colour along s, the big patches, the faint vertical streaks
                 float3 base = Ramp(TEXTURE2D_ARGS(_RockRamp, sampler_RockRamp), s) * _Tint.rgb;
                 float patch = GZramp(GZfbm(p / max(_PatchSize, 1.0), 2.0), 0.36, 0.64) * _PatchVar;
@@ -200,7 +247,16 @@ Shader "Lulu/GorgeRock"
                 col = lerp(col, base * _StreakDark, st);
                 // 2 · the slab's colour family (vertex colour x 2)
                 float3 slab = i.color.rgb * 2.0;
-                col *= lerp(float3(1, 1, 1), slab, _Slab * (peak ? 0.0 : 1.0));
+                col *= lerp(float3(1, 1, 1), slab, _Slab * (peak ? 0.0 : 1.0) * (1.0 - 0.65 * lead));
+                // 8 · the layers' colour
+                float3 stTint = float3(1, 1, 1);
+                if (_Strata > 0.0 && _StrataColour > 0.0)
+                {
+                    stTint = GZStrataTint(so, S, _StrataTintA.rgb, _StrataTintB.rgb, _StrataTintC.rgb, _StrataLight.rgb, _StrataHard.xy,
+                                          _StrataGullyTint.rgb, _StrataGullyDark, _StrataLine.xyz, _StrataLineTint.rgb, length(fwidth(i.pOS)));
+                    stTint = lerp(float3(1, 1, 1), stTint, _StrataColour * _Strata);
+                    col *= stTint;
+                }
                 // 3 · strokes along the slab's dip, three tones, warmer light / cooler dark
                 float tone = 0.0;
                 if (_Brush > 0.0)
@@ -211,7 +267,7 @@ Shader "Lulu/GorgeRock"
                     tone = _BrushNoise > 0.5
                         ? GZStrokesB(bu, bv, _BrushLen * k, _BrushW * k, dip * 51.0, _BrushLo, _BrushHi, max(_BrushEdge, 0.001), _BrushDetail)
                         : GZStrokes(bu, bv, _BrushLen * k, _BrushW * k, dip * 51.0, _BrushLo, _BrushHi, max(_BrushEdge, 0.001));
-                    float bk = GZramp(dist, _BrushFade.y, _BrushFade.x) * _Brush;
+                    float bk = GZramp(dist, _BrushFade.y, _BrushFade.x) * _Brush * (1.0 - 0.6 * lead);
                     col *= 1.0 + tone * bk * _BrushValue;
                     col = lerp(col, col * _BrushWarm.rgb, max(tone, 0.0) * bk * _BrushHue);
                     col = lerp(col, col * _BrushCool.rgb, max(-tone, 0.0) * bk * _BrushHue);
@@ -259,7 +315,7 @@ Shader "Lulu/GorgeRock"
                     col = lerp(col, lerp(_MossColour.rgb, _MossDark.rgb, mt), moss);
                 }
                 // 7 · sand fallen on the ledges towards the desert
-                float sand = GZramp(n.y, _SandNZ.x, _SandNZ.y) * GZramp(s, _SandS.x, _SandS.y) * _Sand;
+                float sand = GZramp(nb.y, _SandNZ.x, _SandNZ.y) * GZramp(s, _SandS.x, _SandS.y) * _Sand;     // (nb: the ledges' tops catch it)
                 col = lerp(col, Ramp(TEXTURE2D_ARGS(_SandRamp, sampler_SandRamp), s), sand);
                 col *= _Bright;
 
@@ -268,10 +324,14 @@ Shader "Lulu/GorgeRock"
                 float ao = lerp(1.0, pow(saturate(i.color.a), _AOPow), _AO);
                 float4 cpro = SAMPLE_TEXTURE2D_LOD(_CanyonRamp, sampler_CanyonRamp, float2(saturate(((s - _RampS.x) / max(_RampS.y, 1e-3) + 0.5) / max(_RampS.z, 1.0)), 0.5), 0);
                 float canyon = lerp(1.0, GZCanyonWall(n, hf, cpro.r - cpro.g, cpro.b), _Canyon * (wall ? 1.0 : 0.5));
-                float3 light = GZDirect(n, p, _Wrap, _ShadowK);
-                light += GZSkyLightK(n, canyon) * ao;
-                light += _GorgeBounce.rgb * _GorgeAmbientK.z * _Bounce * exp(-max(hf, 0.0) / max(_GorgeBounce.w, 0.5)) * saturate(0.6 - 0.4 * n.y) * ao;
-                light += _GorgeNightKeyCol.rgb * _NightKey * saturate(dot(n, _GorgeNightKeyDir.xyz));
+                // (the strata: the carved normal nb for all of it, the ledges' own shadow on the key, the sunk layers'
+                // and gullies' sky light deeper and cooler)
+                float cav = _Strata > 0.0 ? saturate(-so.form / max(abs(_StrataAmp.x) * so.steep, 0.1)) * _StrataCav * _Strata : 0.0;
+                float3 cavT = lerp(float3(1, 1, 1), _StrataCavTint.rgb, cav);
+                float3 light = GZDirectS(nb, p, _Wrap, _ShadowK, so.shadow);
+                light += GZSkyLightK(nb, canyon) * ao * cavT;
+                light += _GorgeBounce.rgb * _GorgeAmbientK.z * _Bounce * exp(-max(hf, 0.0) / max(_GorgeBounce.w, 0.5)) * saturate(0.6 - 0.4 * nb.y) * ao * cavT;
+                light += _GorgeNightKeyCol.rgb * _NightKey * saturate(dot(nb, _GorgeNightKeyDir.xyz));
                 float3 c = col * light;
                 c = GZHaze(c, p, _Haze);
 
@@ -292,6 +352,11 @@ Shader "Lulu/GorgeRock"
                     else if (dbg == 12) c = float3(creaseK, edge * 2.0, 0);
                     else if (dbg == 13) c = n0 * 0.5 + 0.5;
                     else if (dbg == 14) c = canyon.xxx;
+                    else if (dbg == 15) c = float3(saturate(so.form / 3.0), saturate(-so.form / 3.0), so.steep);
+                    else if (dbg == 16) c = so.shadow.xxx;
+                    else if (dbg == 17) c = stTint * 0.5;
+                    else if (dbg == 18) c = GZDirectS(nb, p, _Wrap, 0.0, so.shadow) * 0.5;
+                    else if (dbg == 19) c = so.gully.xxx;
                 }
                 if (_GorgeDebugId.x > 0.5) c = _Kind < 0.5 ? float3(1, 0, 0) : (_Kind < 1.5 ? float3(1, 0, 1) : float3(1, 0.5, 0));
                 return half4(c, 1);

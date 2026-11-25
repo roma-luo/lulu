@@ -295,6 +295,27 @@ t ≥ HAZE_NIGHT_T:  f = 1 − exp(−max(d − start, 0)/dist);  colour = 视�
 - `shots_only`：远峰（`gorge.far_shots_only`）和云片（`gorge.cards_shots_only`）按站的 t 显隐（Blender 只在对应机位放它们）。
 - 阴影贴图分辨率 `gorge.shadow_res`。
 
+## 8b. 地层和地上的东西（2026-11-25，Roma：「山脉的感觉应该跟这种第一幕匹配，然后地上的元素还是看起来很低面？」；只在仓库这份里）
+
+**地层（`Gorge.hlsl` `GZStrataEval` / `GZStrataTint`，`Lulu/GorgeRock` 三种 `_Kind` 和 `Lulu/GorgeFar` 都有，键 `mat.<材质>._Strata*`）**
+- 第一幕近处的山壁不是 `AlpineRock`（那只是草甸里的石头，不受光），是 `Tools/blender/desert/wall_rock.py` 的 `material()`：一个函数同时出形和色，Cycles 真位移，再把光烘成贴图。这里照搬的是那个函数，逐像素算：
+  - 层理坐标 `t = p·tilt + 漂移`（`_StrataTilt`、`_StrataWarp.xy`），再沿 t 拉伸压缩出厚薄不一的层（`_StrataWarp.z`，第一章没有这一项）；两种尺度（`_StrataStep` 大层 / 小层，`_StrataAmp` 凸出米数）；每层一个哈希定软硬（`_StrataShape.x`），硬层是「脚下圆鼓、顶上利落的唇」（`_StrataShape.zw`、`_StrataLipMin`，同 `ledge()`），软层往里收（`_StrataShape.y`）。
+  - 冲沟：沿竖直拉长的脊状 Perlin（`_StrataGully`，同 `gully`），扶壁：宽的拉长噪声（`_StrataButtress`）；只在陡面（`_StrataSteep`，同 `steep_nz`、`gentle_k`）。
+  - 颜色：每个大层取三种色调之一（`_StrataTintA/B/C`，乘在峡谷自己的岩石色上，所以色系和时间键不变），硬层往浅色带（`_StrataLight`、`_StrataHard.x`），小层各自 ± 一点（`_StrataHard.y`），冲沟变冷变深（`_StrataGullyTint`、`_StrataGullyDark`）。另加每层顶上一条细的深线（`_StrataLine`，第一章是烘出来的唇下阴影，这里画出来），不细于一个像素，小层不到 3 像素宽时淡掉。
+  - 体积（不移动顶点）：(1) 高度场的有限差分转法线（`_StrataBump`），唇的上沿朝上受光、圆鼓的下沿朝下背光；(2) 每个像素朝太阳沿层理方向走几步（`_StrataShadow`），上面一层的唇把影子投在下面一层上，随时间键的太阳方向变；(3) 收进去的软层和冲沟的天光乘一个冷色（`_StrataCav`、`_StrataCavTint`）。
+  - 笔触和岩板色让位：`_StrataLead`（0.7 时岩板色 × 0.55、笔触 × 0.58；Roma 的 `_BrushValue` 等原值不用改）。
+  - 后壁（`_Kind` 1）层厚 × 1.7、峰列（2）× 2.6（`SceneBuilder.Gorge` 的 `Rock()`）；远峰 `GorgeFar` 用自己的大尺度默认值，夜里的沙脊关掉。材质的 `_Strata*` 每次重建都回到着色器默认值（`StrataDefaults`），要改默认值改着色器的 Properties。
+  - 调试：`_Debug` 15 高度、16 层的自影、17 颜色、18 只看光 × 自影、19 冲沟。
+  - 代价：dry 7.6 → 8.8 ms/帧，pool 15.2 → 16.0（1376×768，同一台机器，前后各一次，`Logs/gorgeshot_35`、`_41`）。
+  - 和第一章还差的：**轮廓**。第一章的台阶是真位移，所以山的剪影、两块面的交界、墙顶的边都是一级级的；这里墙还是 Blender 那份 22–60 米的大平面，层只在面里，剪影和折线是直的。看得最清楚的是天际线上的墙顶和近处墙的侧边。要对上这一条只能改网格（Blender 里给 `FacetField` 的墙加同一个地层函数的真位移，再重新导出），本轮没动。
+
+**地上的东西（生成资产）为什么像低面**（`Logs/gorge_prop_diag.txt`，`Lulu.EditorTools.GorgePropDiag.Run` 出的）
+- 六个峡谷资产都是 Tripo 的 140 万面减到 8000–12000 面：相邻三角形平均差 16°–37°（圆灌丛 p90 92°），面是皱的；FBX 里带的是减面后的法线，4%–53% 的顶点位置在硬边上（圆灌丛 53%、矮灌丛 21%、芦苇 30%、树 17%、枯灌木 7%、河石 4%）。按面打光，就是一块块带棱的小面。
+- **已修**：`GorgePropImport.cs`（排在 `AssetTool` 之后的导入处理，只管 `*_gorge_*`）把法线改成 Unity 按角度重算：灌丛和河石 180°（全平滑），树 120°，芦苇和枯灌木 80°（薄片两面不能平均）。硬边降到 0.1%–3%（芦苇 11%）。`plant_alpine_*`、`env_alpine_*` 五个第一章也在用，导入设置没改（不在本轮范围）。
+- **着色器**（`Lulu/GorgeProp`）：`_NormalSphere`（植物 0.5、石头 0.25）把法线往「从物体中心向外」的圆法线拉，整丛读成几团大的明暗，不读每个皱褶；`_OwnFlat`（植物 0.4、石头 0.25）把顶点色里 Tripo 烘进去的上亮下暗压平，让真光来塑形（原来是黄绿的顶、青色的底，像塑料）；`_Rag`（默认 0）在轮廓转开的地方按噪声挖出叶缘，试过 0.7：被各向异性 Kuwahara（5.7 像素）抹掉，看不出来。
+- **修不了的**：灌丛、树的设定图本身就是「几个圆球拼成一团」（`01_source/generated/assets/plant_gorge_shrub_round/*_a.jpg`），Tripo 照着出了闭合的光滑球团，减面又把设定图上的毛边全丢了。光照改完它们不再带棱，但还是一团团的球。要像第一章的草那样「有叶子」，要重出设定图（叶簇、枝的剪影、留空隙）或换别的做法，要花钱，本轮没做。
+- **沙洲的草**（现在是 `GorgeGround` 里画的平色）换成第一章的真叶片：`AlpineBlade` 读第一章的全局量（`_AlpineSunDir`、风、`ALPlantFinish` 等），`AlpineFlora` 按遮罩贴图和高度图撒。要做：(1) 抄一份 `Lulu/GorgeBlade`，光照换成 `Gorge.hlsl` 的（太阳 / 天光 / 空气 / 阴影），七条草的标准做法保留；(2) 编辑器里把 `GorgeGround` 的草遮罩（`_GrassS`、`_GrassPatch`、`_GrassRag`、`_GrassCut`、离水高度，都是 `GZfbm` 噪声，要在 C# 里重写同一个噪声）烘成一张沙洲范围（s 150–322）的遮罩贴图；(3) 复用 `AlpineFlora`（不改它），高度用 `floor_collider`；(4) 草下的地面改成草脚的颜色（`TASTE.md` 草的第 2 条）。估一个整天的活，加调；本轮没做，等主管定。
+
 ## 9. 重新导出
 
 改了 `scene_gorge.py` / `scenery_kit.py` / `lotus_kit.py` 的 LOOK 以后，按开头的命令重跑导出（会覆盖同名文件），再跑一次检查脚本，看 `_readback.json` 的 `_compare_with_export` 是否全 ok。导出不改场景，也不影响默认的渲染路径（不带 `--export` 时 `scene_gorge.py` 和以前完全一样）。

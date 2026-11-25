@@ -30,16 +30,22 @@ Material:
     - _Cull: 0
     - _DryK: 1
     - _Haze: 1
+    - _NormalSphere: 0.5
+    - _OwnFlat: 0.4
+    - _OwnRef: 0.12
     - _Plant: 1
+    - _Rag: 0
+    - _RagSize: 0.12
     - _ShadowK: 1
     - _SkyShare: 0.6
     - _StoneMix: 0.6
     - _Trans: 0.22
-    - _Wrap: 0.25
+    - _Wrap: 0.4
     m_Colors:
     - _DryColour: {r: 0.62, g: 0.58, b: 0.3, a: 1}
     - _MossColour: {r: 0.41999996, g: 0.52, b: 0.15999997, a: 1}
     - _MossUp: {r: 0.3, g: 0.7, b: 0, a: 0}
+    - _SphereCentre: {r: 0.42, g: 0.8, b: 0, a: 0}
     - _Tint: {r: 1, g: 1, b: 1, a: 1}
     - _TransTint: {r: 0.9, g: 1, b: 0.55, a: 1}
   m_BuildTextureStacks: []
