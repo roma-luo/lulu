@@ -150,10 +150,12 @@ namespace Lulu
                 Log($"where: {G.lulu.transform.position} mode {G.lulu.mode} grounded {(cc != null && cc.isGrounded)} ({phase})");
             }
             // (§11.14, measuring) the river in stretches: every 5 s of real time, the frame rate and where Lulu is
-            if (G.chapter == Chapter.River)
+            if (G.chapter == Chapter.River || G.chapter == Chapter.Gorge)
             {
                 segFrames++; segSum += ft;
-                if (segSum > 5f) { Log($"fps stretch z {G.lulu.transform.position.z:F0} ({phase}): {segFrames / segSum:F0}"); segFrames = 0; segSum = 0f; }
+                // (2026-11-25: the gorge too, with how far along its line he is and its time of day)
+                string where = G.chapter == Chapter.Gorge && GorgeDirector.Current != null ? $"gorge s {GorgeDirector.Current.CurrentS:F0} t {GorgeDirector.Current.T:F2}" : $"z {G.lulu.transform.position.z:F0}";
+                if (segSum > 5f) { Log($"fps stretch {where} ({phase}): {segFrames / segSum:F0}"); segFrames = 0; segSum = 0f; }
             }
             if (ft > 0.1f && frames > 30) Log($"hitch {ft * 1000f:F0} ms ({phase}, scenes loaded {UnityEngine.SceneManagement.SceneManager.sceneCount})");
             if (G.chapter != lastChapter)
@@ -414,6 +416,7 @@ namespace Lulu
                 phase = "calibrating " + a.displayName;
                 return;
             }
+            if (Chapter4Gorge.Priming) { phase = "priming the river's light for chapter 4"; return; }
             switch (G.chapter)
             {
                 case Chapter.Title: wantW = Time.frameCount % 60 == 0; break;

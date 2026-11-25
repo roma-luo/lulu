@@ -53,15 +53,14 @@ namespace Lulu
         public override Vector3 JumpInPosition => boat != null ? boat.seat.position : JumpInAt;
         public override float JumpInYaw => RiverCourse.Yaw(Tuning.I.gorgeJumpInZ);
 
-        /// <summary>-chapter 4: the boat on the river just past the end of the rowing stretch, Lulu in it (seated in Run).</summary>
+        /// <summary>-chapter 4: the boat on the river just past the end of the rowing stretch, Lulu in it (seated in Run).
+        /// (2026-11-25: no dog, DECISIONS_LOG 71; the time of day is GorgeDirector's, not TimeOfDay's.)</summary>
         public override void PrepareJumpIn()
         {
             if (boat == null) { var c3 = FindAnyObjectByType<Chapter3River>(); if (c3 != null) boat = c3.boat; }
             Vector3 at = JumpInAt;
             Persist.AfterLibrary(Swarm, at);
-            var dog = Persist.EnsureDog(at + Vector3.right);
-            dog.mode = DogMode.Ride;
-            G.timeOfDay.SetGoal(0.45f, true);
+            HideDog();
             if (boat != null)
             {
                 boat.transform.SetPositionAndRotation(new Vector3(at.x, boat.transform.position.y, at.z), Quaternion.Euler(0f, JumpInYaw, 0f));
@@ -86,9 +85,13 @@ namespace Lulu
                 Cam.SnapBehind();
                 Swarm.cloudTarget = (i, t) => boat.transform.position + Quaternion.Euler(0, t * 30f + i * 13f, 0) * new Vector3(0, 1f + (i % 9) * 0.25f, 1.5f + (i % 7) * 0.6f);
             }
-            if (Dog != null) Dog.mode = DogMode.Ride;
+            HideDog();
             Mark($"begin, lane: {lane.Name}, {lane.Length:0} m, aground at s {lane.data.groundAtS:0}, walk {walk.Length:0} m");
             if (Autopilot.I != null) Autopilot.I.BeatShot("gorge_begin");
+            // 〔Q04〕 the sky from the still water's evening to the night at the mouth goes by distance walked: GorgeDirector
+            // (in 40_Gorge) takes the light over when the chapter becomes the gorge (Game.chapter) and turns how far Lulu
+            // has come along the gorge's line into t (PAINTERLY_RECIPE 10.2)
+            if (GorgeDirector.Current != null) GorgeDirector.Current.Activate();
 
             yield return DriftIn();
             yield return RunAground();
@@ -154,8 +157,9 @@ namespace Lulu
                 Vector3 to = boat.transform.position + boat.transform.right * tune.gorgeStepOffTo.x + boat.transform.forward * tune.gorgeStepOffTo.y;
                 Vector3 d = to - boat.seat.position; d.y = 0f;
                 float yaw = d.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(d).eulerAngles.y : boat.transform.eulerAngles.y;
+                // (on the real floor: her feet go onto the sand under the water, not into it)
+                to = Ground(to);
                 StepOffBoat(boat, boat.seat.position, yaw, to, tune.gorgeStepOffSpeed);
-                if (Dog != null) { Dog.transform.position = to + boat.transform.forward * 0.8f; Dog.mode = DogMode.Follow; }
                 yield return WaitUntilOr(() => Lulu.ScriptedArrived, tune.gorgeStepOffTimeout);
             }
             Lulu.mode = MoveMode.Walk;
@@ -166,15 +170,13 @@ namespace Lulu
         }
 
         /// <summary>〔Q03〕 On foot up the narrowing water line to the gorge mouth. (The ripples in the shallows and the footprints on
-        /// the sand belong to the gorge's scene, not built yet.)
-        /// TODO 〔Q04〕 the sky from the still water's evening to the night at the mouth, by distance walked (WalkProgress), not
-        /// by time: GorgeDirector (PAINTERLY_RECIPE §10), TimeOfDay.external.
-        /// TODO unload 30_River once it is out of sight behind him; before that, move the boat into the persistent or the
-        /// gorge scene (Persist.Keep), as it stays on the sandbar.</summary>
+        /// the sand are not made yet.) 〔Q04〕 the sky goes by distance walked: GorgeDirector.
+        /// Once he is past gorge.unload_river_s along the gorge's line (out of sight of the river), the boat is moved into the
+        /// persistent scene (it stays on the sandbar, he can turn and see it) and 30_River is unloaded.</summary>
         IEnumerator WalkUp()
         {
             Beat = "walk";
-            bool half = false;
+            bool half = false, riverOut = false;
             float end = walk.Length - Tuning.I.gorgeMouthRadius;
             while (WalkProgress(Lulu.transform.position) < end)
             {
@@ -184,9 +186,27 @@ namespace Lulu
                     Mark("half way up the walk");
                     if (Autopilot.I != null) Autopilot.I.BeatShot("gorge_walk_half");
                 }
+                var gd = GorgeDirector.Current;
+                if (!riverOut && gd != null && gd.MaxS > gd.F("gorge.unload_river_s"))
+                {
+                    riverOut = true;
+                    if (boat != null) Persist.Keep(boat.gameObject);
+                    G.streamer.Unload(SpaceStreamer.River);
+                    Mark($"river unloaded (gorge s {gd.MaxS:0}); the boat kept on the sandbar");
+                }
                 yield return null;
             }
         }
+
+        /// <summary>(2026-11-25, DECISIONS_LOG 71: the dog is cut from the whole game) Hidden here; RiverLife is not touched.</summary>
+        static void HideDog()
+        {
+            if (Persist.Dog != null && Persist.Dog.gameObject.activeSelf) Persist.Dog.gameObject.SetActive(false);
+        }
+
+        /// <summary>The station frames for the autopilot's contact sheet: one each as Lulu passes the station cameras' s.</summary>
+        static readonly (string name, float s)[] StationShots = { ("gorge_st_pool", -12f), ("gorge_st_shallows", 184f), ("gorge_st_dry", 328f), ("gorge_st_sink", 425f), ("gorge_st_mouth", 574f) };
+        int stationShot;
 
         /// <summary>〔Q05〕 Out through the gate of rock: the night desert opens. That is chapter 5, not built yet.</summary>
         void ReachMouth()
@@ -242,11 +262,21 @@ namespace Lulu
 
         void Update()
         {
-            if (!Running || Done || boat == null) return;
+            if (!Running || Done) return;
+            var gd = GorgeDirector.Current;
+            if (gd != null && stationShot < StationShots.Length && gd.CurrentS >= StationShots[stationShot].s)
+            {
+                if (Autopilot.I != null) Autopilot.I.BeatShot(StationShots[stationShot].name);
+                Mark($"station {StationShots[stationShot].name} (gorge s {gd.CurrentS:0}, t {gd.T:0.00})");
+                stationShot++;
+            }
+            if (boat == null) return;
             boat.SyncRower(Lulu);
-            // the dog rides on the bow until she gets out
-            if (Dog != null && Dog.mode == DogMode.Ride) Dog.transform.SetPositionAndRotation(boat.bow.position, boat.transform.rotation);
         }
+
+        /// <summary>True for the moment GameFlow lets the chapter be the river before a jump into chapter 4 or -gorgeshot, so
+        /// RiverLight sets its globals once (the gorge's lotus use the river's materials); the autopilot keeps still meanwhile.</summary>
+        public static bool Priming;
 
         void OnDestroy() { if (tempFloor != null) Destroy(tempFloor); }
     }

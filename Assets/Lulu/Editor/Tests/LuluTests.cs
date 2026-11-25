@@ -238,6 +238,99 @@ namespace Lulu.Tests
             Assert.AreEqual(0.5f, lane.Across(kept), 0.05f);
         }
 
+        // ------------------------------------------------------------------ chapter 4, the gorge (J11, Q01–Q05; Docs/GORGE_UNITY.md)
+
+        const string GorgeJsonPath = "Assets/Lulu/Resources/Gorge/gorge_scene.json";
+
+        static AlpineParams GorgeJson()
+        {
+            Assert.IsTrue(File.Exists(GorgeJsonPath), "the gorge's export is imported (SceneBuilder.BuildGorgeOnly)");
+            var p = new AlpineParams();
+            p.LoadJson(File.ReadAllText(GorgeJsonPath), false);
+            return p;
+        }
+
+        [Test]
+        public void Gorge_JsonReads()
+        {
+            var p = GorgeJson();
+            Assert.AreEqual("gorge_scene v1", p.S("format", ""));
+            Assert.AreEqual(0f, p.F("trial", 1f), "the full export, not a trial");
+            Assert.Greater(p.F("route.samples.count", 0f), 700f, "the walking line, every 2 m");
+            Assert.Greater(p.F("route.channel.count", 0f), 100f, "the boat's channel");
+            Assert.AreEqual(101f, p.F("time.sampled.count", 0f), "the time of day, every 0.01 of t");
+            foreach (var st in GorgeDirector.Stations) Assert.IsTrue(p.Has("shots." + st + ".pos") && p.Has("shots." + st + ".vfov_deg"), "a camera for " + st);
+            Assert.AreEqual(206f, p.F("route.boat.grounds_on_line_s", 0f), 1e-3f, "Q01: where the boat runs aground");
+        }
+
+        [Test]
+        public void Gorge_LaneIsValid()
+        {
+            var p = GorgeJson();
+            var d = GorgeLane.Make(p, GorgeAnchor.Matrix(p));
+            Assert.IsNotNull(d);
+            Assert.IsTrue(d.IsValid, "a lane Chapter4Gorge takes instead of the temporary one");
+            Assert.AreEqual(GorgeLane.Source, d.source);
+            var lane = new PolylineLane(d);
+            Assert.Greater(d.groundAtS, 150f, "Q01: it runs aground in the shallows, not in the pool");
+            Assert.Less(d.groundAtS, lane.Length, "before the channel ends");
+            Assert.AreEqual(d.groundAtS, lane.BoatEnd, 1e-4f);
+            Assert.Greater(new Polyline(d.walk).Length, 400f, "Q03: the way on foot from the sandbar to the mouth");
+            for (int i = 0; i < d.centre.Length; i++)
+            {
+                Assert.AreEqual(RiverCourse.WaterTop, d.centre[i].y, 1e-3f, "the boat floats on the water's top");
+                Assert.Greater(d.halfLeft[i], 0.5f); Assert.Greater(d.halfRight[i], 0.5f);
+            }
+        }
+
+        [Test]
+        public void Gorge_TimeOnlyGoesForwardWithDistance()
+        {
+            var r = new GorgeRoute(GorgeJson());
+            foreach (float smooth in new[] { 0f, 0.5f, 1f })
+            {
+                float last = -1f;
+                for (float s = -60f; s <= 700f; s += 0.5f)
+                {
+                    float t = r.T(s, smooth);
+                    Assert.GreaterOrEqual(t, last - 1e-6f, $"t never goes back (s {s}, smooth {smooth})");
+                    last = t;
+                }
+            }
+            Assert.AreEqual(0f, r.T(-12f, 0.5f), 1e-4f, "the pool's camera is t 0");
+            Assert.AreEqual(0.25f, r.T(184f, 0.5f), 1e-4f, "the shallows' t 0.25");
+            Assert.AreEqual(1f, r.T(574f, 0.5f), 1e-4f, "the mouth's t 1");
+        }
+
+        [Test]
+        public void Gorge_AnchorPutsTheWaterLevelWithTheRiver()
+        {
+            var p = GorgeJson();
+            var m = GorgeAnchor.Matrix(p);
+            float wy = p.F("anchor.water_y", 0f);
+            // the gorge's water (the pool, the open water at y 0) at the river's water top, anywhere along it
+            foreach (var local in new[] { new Vector3(0f, wy, 0f), new Vector3(20f, wy, 150f), new Vector3(-30f, wy, -100f) })
+                Assert.AreEqual(RiverCourse.WaterTop, m.MultiplyPoint3x4(local).y, 0.01f, "level with the river's water (1 cm)");
+            Assert.AreEqual(1f, m.lossyScale.x, 1e-5f, "a rigid transform: no scale");
+            // the gorge's line leaves along the river's at the end of the rowing stretch
+            Vector3 t = m.MultiplyVector(p.V3("anchor.s0_tangent", GorgeAnchor.DefaultTangent)).normalized;
+            Assert.Less(Vector3.Angle(t, RiverCourse.Tangent(GorgeAnchor.RiverZ)), 0.05f, "its line along the river's");
+        }
+
+        [Test]
+        public void Gorge_LaneStartsWhereTheRiverHandsOver()
+        {
+            var p = GorgeJson();
+            var d = GorgeLane.Make(p, GorgeAnchor.Matrix(p));
+            Vector3 c0 = d.centre[0], r = RiverCourse.Center(RiverCourse.RowEndZ);
+            Assert.Less(new Vector2(c0.x - r.x, c0.z - r.z).magnitude, 0.1f, "J11: the lane's first point is the river's centre at 970 (0.1 m)");
+            var lane = new PolylineLane(d);
+            Assert.Less(Vector3.Angle(lane.Tangent(0.5f), RiverCourse.Tangent(RiverCourse.RowEndZ)), 6f, "and it goes on the way the river went (no jump)");
+            // at the start it is as wide as the river there, so the boat does not slide through the river's banks
+            Assert.AreEqual(RiverCourse.SideWidth(RiverCourse.RowEndZ, -1), d.halfLeft[0], 0.05f);
+            Assert.AreEqual(RiverCourse.SideWidth(RiverCourse.RowEndZ, 1), d.halfRight[0], 0.05f);
+        }
+
         [Test]
         public void RiverLane_IsTheRiverCourse()
         {

@@ -1,0 +1,703 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace Lulu
+{
+    /// <summary>
+    /// The gorge's light, sky and air (chapter 4, 40_Gorge; Docs/GORGE_UNITY.md, PAINTERLY_RECIPE §10.2), after
+    /// AlpineDirector's pattern. Reads Resources/Gorge/gorge_scene.json and an optional tuning file
+    /// (-gorge-tune "abs.json": a flat {"name": value} table, // comments allowed) that overrides:
+    ///   · any of the export's keys (flattened: "time.sampled.25.sun.strength", "s_to_t.keys.1" ...),
+    ///   · the director's own (gorge.*: Keys below, with their defaults and what each does),
+    ///   · any material property of the gorge's materials: "mat.&lt;material name&gt;.&lt;_Property&gt;" (one number, or 3–4 for a
+    ///     colour / vector; "mat.*._Prop" = every gorge material that has it),
+    ///   · any shader global: "global.&lt;_Name&gt;" (one number or 4).
+    /// The file is read when the scene wakes, again whenever it changes (checked once a second), and before every shot of
+    /// -gorgeshot, so: change the file, run the exe again, look.
+    ///
+    /// Every frame (LateUpdate, after RiverLight's) it turns how far Lulu has walked along the gorge's line (s, only
+    /// forwards) into the time of day t (s_to_t), looks t up in the export's own sampled table (time.sampled, 101 rows that
+    /// are Blender's time_of_day() and lights() computed: no key tables re-implemented here) and sets the _Gorge* shader
+    /// globals, the sun (TimeOfDay's one light), the sky (Lulu/GorgeSky), the exposure (its own Volume's Post Exposure),
+    /// the painterly filter (_LuluPainterly*), the stars (TimeOfDay's particles), the cloud cards.
+    /// While the chapter is the gorge it owns those (as AlpineDirector does chapter 1): TimeOfDay.external, the skybox, the
+    /// fog off, Boot's far white tower hidden, the camera's far plane, URP's shadow distance and cascades; Release() puts
+    /// all of it back (the scene unloading, the chapter moving on). Before (the river, with 40_Gorge streamed in early) it
+    /// only feeds its own shaders, from the light the river has set.
+    /// The river's lotus in the gorge's first 110 m use the river's materials, lit by RiverLight's globals, which RiverLight
+    /// only drives while the chapter is the river: in the gorge this keeps _LuluRiverLit up and gives the river shaders the
+    /// gorge's sun (gorge.lotus.*). The leaves' other globals stay as RiverLight last set them.
+    /// </summary>
+    [DefaultExecutionOrder(2100)]
+    public class GorgeDirector : MonoBehaviour
+    {
+        public Transform root;              // the export's root: carries GorgeAnchor's pose
+        public Material skyMaterial;
+        public Transform cardRoot;
+        public Chapter4Gorge chapter;
+
+        public static GorgeDirector Current { get; private set; }
+        public AlpineParams P { get; private set; }
+        public GorgeRoute Route { get; private set; }
+        /// <summary>The furthest s Lulu has come along the gorge's line (only forwards), and the t it gives.</summary>
+        public float MaxS { get; private set; } = -1000f;
+        public float CurrentS { get; private set; } = -1000f;
+        public float T { get; private set; }
+        /// <summary>Test / shot mode: t set from outside (-1 = by walking).</summary>
+        [System.NonSerialized] public float forcedT = -1f;
+        [System.NonSerialized] public bool forceOwn;
+        public bool Owning => state == State.Active;
+
+        enum State { Passive, Active }
+        State state = State.Passive;
+        string tunePath;
+        System.DateTime tuneStamp;
+        float nextLook;
+        Light sun;
+        Volume vol;
+        ColorAdjustments color; Tonemapping tone; Bloom bloomFx;
+        float own;      // 0..1: how far the gorge's light has taken over from what was there (activate_fade)
+        readonly List<GorgeCard> cards = new List<GorgeCard>();
+        readonly List<Material> mats = new List<Material>();
+        Row[] rows;
+
+        // ---------------------------------------------------------------- the director's own keys (gorge.*)
+        /// <summary>name, default, what it does. Written out (with every material's properties) by SceneBuilder.BuildGorge
+        /// to Tools/gorge/gorge_tune.example.json.</summary>
+        public static readonly (string name, float[] def, string doc)[] Keys =
+        {
+            ("gorge.t_force", new[] { -1f }, "t fixed (0 .. 1) instead of by walking; -1 = by walking"),
+            ("gorge.t_smooth", new[] { 0.5f }, "s -> t between the stations' keys: 0 linear .. 1 each stretch eased in and out"),
+            ("gorge.t_speed", new[] { 0.05f }, "the most t may move in a second (live play; shots set it at once)"),
+            ("gorge.clip_s", new[] { 0f }, "anything of the export (walls, floor, water) with s under this is not drawn: it lies over the river's own stretch (the river's valley and water run to s ~30)"),
+            ("gorge.activate_fade", new[] { 2.5f }, "seconds the gorge's light takes over from the river's when chapter 4 starts"),
+            ("gorge.sun_k", new[] { 1f }, "x the key light on the gorge's shaders (strength / pi x colour)"),
+            ("gorge.light_k", new[] { 1f }, "x the URP light's intensity (= strength / pi x this): Lulu, the boat (Lulu/Toon)"),
+            ("gorge.sun_dip", new[] { 0.385f, 0.398f, 0.422f, 0.435f }, "the sun's jump (t 0.40 -> 0.42, az -140 -> 60): its strength goes down from x to 0 at y, stays 0 to z, back up by w"),
+            ("gorge.moon_k", new[] { 1f }, "x the moon as the key light (MOON_LIGHT x MOONLIGHT_FADE) once the sun is under"),
+            ("gorge.fill_k", new[] { 1f }, "x the fill light (FILL_*)"),
+            ("gorge.night_key_k", new[] { 1f }, "x the cold key on the walls (SC_NIGHT_KEY)"),
+            ("gorge.sky_k", new[] { 1f }, "x the sky's light on everything"),
+            ("gorge.sky_up_mix", new[] { 0.65f }, "the sky light on a face looking up: horizon (0) .. zenith (1)"),
+            ("gorge.sky_side_mix", new[] { 0.2f }, "the same for a face looking sideways (half of it; the other half is the ground's)"),
+            ("gorge.ground_colour", new[] { 0.62f, 0.55f, 0.44f }, "sRGB: the floor seen from below (the light from beneath)"),
+            ("gorge.ground_k", new[] { 0.35f }, "how much the lit floor lights faces turned down (x the sun on it + the sky)"),
+            ("gorge.bounce_colour", new[] { 1.0f, 0.80f, 0.58f }, "sRGB: the warm light bounced up off the sand and the lit walls"),
+            ("gorge.bounce_k", new[] { 0.18f }, "x the sun on the floor: the bounce's strength"),
+            ("gorge.bounce_h", new[] { 25f }, "metres over the floor the bounce fades over (63 %)"),
+            ("gorge.shadow_distance", new[] { 400f }, "URP shadow distance while the gorge owns the light (m)"),
+            ("gorge.shadow_cascades", new[] { 4f }, "URP shadow cascades (1 .. 4)"),
+            ("gorge.shadow_split", new[] { 0.04f, 0.14f, 0.38f }, "the 4-cascade splits (shares of the distance)"),
+            ("gorge.shadow_strength", new[] { 1f }, "how much the cast shadows count (0 none)"),
+            ("gorge.shadow_offset", new[] { 0.08f }, "m the shadow lookup moves off the surface"),
+            ("gorge.shadow_soft", new[] { 0.12f }, "penumbra radius (m); SUN_ANGLE 0.8 deg is small"),
+            ("gorge.shadow_taps", new[] { 4f }, "taps for the penumbra (1 = one hard lookup)"),
+            ("gorge.haze_k", new[] { 1f }, "x the day haze's amount (HAZE_KEYS)"),
+            ("gorge.haze_low_below", new[] { 5f }, "HAZE_LOW_BELOW: the low air starts this far under the camera"),
+            ("gorge.night_air_t", new[] { 0.86f, 0.92f }, "t: the day haze turns into the night's air (HAZE_NIGHT_T 0.9) between x and y"),
+            ("gorge.exposure", new[] { 0f }, "stops added to EXPOSURE_KEYS (Volume Post Exposure)"),
+            ("gorge.exposure_k", new[] { 1f }, "x EXPOSURE_KEYS"),
+            ("gorge.tonemap", new[] { 0f }, "0 none (Blender's Standard), 1 Neutral, 2 ACES"),
+            ("gorge.bloom", new[] { 0f }, "bloom intensity"),
+            ("gorge.paint", new[] { 1f }, "x the painterly filter (_LuluPainterly)"),
+            ("gorge.paint_fade", new[] { 0.78f, 0.92f }, "t: the painterly filter fades out from x to y (10.3)"),
+            ("gorge.paint_radius", new[] { 2.5f }, "_LuluPainterlyRadius (px at 1080 high; 6 made squares in chapter 1)"),
+            ("gorge.stars_k", new[] { 1f }, "x the stars (TimeOfDay's particles) by STAR_FADE"),
+            ("gorge.moon_bright", new[] { 6f }, "MOON_BRIGHT: the moon disc in the sky"),
+            ("gorge.moon_radius", new[] { 1f }, "MOON_RADIUS (deg)"),
+            ("gorge.moon_cut", new[] { 0.45f, 0.95f }, "MOON_CUT_OFFSET, MOON_CUT_SIZE: the crescent's bite"),
+            ("gorge.cards_on", new[] { 1f }, "the cloud / mist cards (0 = hidden)"),
+            ("gorge.cards_alpha", new[] { 1f }, "x their opacity"),
+            ("gorge.lotus_river_lit", new[] { 1f }, "keep the river's real light on the lotus (_LuluRiverLit) in the gorge"),
+            ("gorge.lotus_drive_sun", new[] { 1f }, "give the river's shaders the gorge's key light (_RiverSunDir / _RiverSunCol)"),
+            ("gorge.lotus_sun_k", new[] { 1f }, "x that light on them"),
+            ("gorge.lulu_shade_k", new[] { 1f }, "Lulu/Toon's shadow colour (_LuluShadeColor) = the sky's side light x this"),
+            ("gorge.camera_far", new[] { 12000f }, "the camera's far plane while owning (the far peaks are 8 km off)"),
+            ("gorge.hide_tower", new[] { 1f }, "hide Boot's far white tower while owning"),
+            ("gorge.unload_river_s", new[] { 330f }, "s past which the river (30_River) is unloaded, the boat moved to the persistent scene first"),
+            ("gorge.lotus_on", new[] { 1f }, "the gorge's own lotus instances (leaves, flowers, reeds, pads from the export; not the river's) shown"),
+            ("gorge.scenery_on", new[] { 1f }, "the generated props (bushes, trees, reeds, river rocks) shown"),
+            ("gorge.walls_on", new[] { 1f }, "the rock (walls, boulders, back walls, upland) shown"),
+        };
+
+        /// <summary>The groups under the root that the *_on keys switch.</summary>
+        void ShowGroups()
+        {
+            if (root == null) return;
+            void Set(string child, string key)
+            {
+                var t = root.Find(child);
+                if (t != null) t.gameObject.SetActive(F(key) > 0.5f);
+            }
+            Set("Lotus", "gorge.lotus_on");
+            Set("Scenery", "gorge.scenery_on");
+            Set("gorge_rock", "gorge.walls_on");
+        }
+
+        // ---------------------------------------------------------------- the sampled table
+        struct Row
+        {
+            public float nf, stars, moonVis, moonf, sunAz, sunEl, sunStr, moonStr, fillStr, nkStr, skyLight, leftAmt, zenDark, exposure, sunGlowAz, dayK, nightK, paint;
+            public Vector3 sunCol, toSun, toMoon, fillTo, nkTo, skyTop, skyHor, skyLightCol, skyGlow, skyLow, sunGlow, hazeCool, hazeWarm;
+            public float hStart, hReach, hAmount, hLow, hHeight, aStart, aDist, aBright;
+        }
+
+        Row ReadRow(int i)
+        {
+            string k = "time.sampled." + i + ".";
+            var r = new Row
+            {
+                nf = P.F(k + "nf", 0f), stars = P.F(k + "stars", 0f), moonVis = P.F(k + "moon_vis", 0f), moonf = P.F(k + "moonf", 0f),
+                sunAz = P.F(k + "sun.az", 0f), sunEl = P.F(k + "sun.el", 30f), sunStr = P.F(k + "sun.strength", 4f),
+                sunCol = P.V3(k + "sun.colour_linear", Vector3.one), toSun = P.V3(k + "sun.to_sun", new Vector3(0f, 0.7f, 0.7f)),
+                toMoon = P.V3(k + "moon.to_moon", new Vector3(0.13f, 0.29f, 0.95f)), moonStr = P.F(k + "moon.strength", 0f),
+                fillStr = P.F(k + "fill.strength", 0f), fillTo = P.V3(k + "fill.to_light", Vector3.up),
+                nkStr = P.F(k + "night_key.strength", 0f), nkTo = P.V3(k + "night_key.to_light", Vector3.up),
+                skyTop = P.V3(k + "sky_top_srgb", new Vector3(0.4f, 0.58f, 0.84f)), skyHor = P.V3(k + "sky_horizon_srgb", new Vector3(0.9f, 0.9f, 0.85f)),
+                skyLight = P.F(k + "sky_light", 1f), skyLightCol = P.V3(k + "sky_light_colour", Vector3.one),
+                leftAmt = P.F(k + "sky_left_amount", 0f), zenDark = P.F(k + "sky_zenith_dark", 0f),
+                skyGlow = P.V3(k + "sky_glow_srgb", Vector3.zero), skyLow = P.V3(k + "sky_low_srgb", Vector3.zero),
+                sunGlow = P.V3(k + "sun_glow_srgb", Vector3.zero), sunGlowAz = P.F(k + "sun_glow_az", 0f),
+                exposure = P.F(k + "exposure_stops", 0f),
+                hStart = P.F(k + "haze.start", 60f), hReach = P.F(k + "haze.reach", 320f), hAmount = P.F(k + "haze.amount", 0.8f),
+                hazeCool = P.V3(k + "haze.cool_srgb", new Vector3(0.66f, 0.7f, 0.88f)), hazeWarm = P.V3(k + "haze.warm_srgb", new Vector3(1f, 0.92f, 0.8f)),
+                hLow = P.F(k + "haze.low", 0.55f), hHeight = P.F(k + "haze.height", 45f),
+                aStart = P.F(k + "night_air.start", 150f), aDist = P.F(k + "night_air.dist", 4000f), aBright = P.F(k + "night_air.bright", 0.9f),
+                dayK = P.F(k + "day_layers_k", 1f), nightK = P.F(k + "night_layers_k", 0f), paint = P.F(k + "paint", 1f),
+            };
+            return r;
+        }
+
+        static float L(float a, float b, float u) => a + (b - a) * u;
+        static Vector3 L(Vector3 a, Vector3 b, float u) => a + (b - a) * u;
+
+        Row Sample(float t)
+        {
+            if (rows == null || rows.Length == 0) return default;
+            float f = Mathf.Clamp01(t) * (rows.Length - 1);
+            int i = Mathf.Min(Mathf.FloorToInt(f), rows.Length - 2);
+            if (i < 0) return rows[0];
+            float u = f - i;
+            Row a = rows[i], b = rows[i + 1];
+            return new Row
+            {
+                nf = L(a.nf, b.nf, u), stars = L(a.stars, b.stars, u), moonVis = L(a.moonVis, b.moonVis, u), moonf = L(a.moonf, b.moonf, u),
+                sunAz = L(a.sunAz, b.sunAz, u), sunEl = L(a.sunEl, b.sunEl, u), sunStr = L(a.sunStr, b.sunStr, u), moonStr = L(a.moonStr, b.moonStr, u),
+                fillStr = L(a.fillStr, b.fillStr, u), nkStr = L(a.nkStr, b.nkStr, u), skyLight = L(a.skyLight, b.skyLight, u),
+                leftAmt = L(a.leftAmt, b.leftAmt, u), zenDark = L(a.zenDark, b.zenDark, u), exposure = L(a.exposure, b.exposure, u),
+                sunGlowAz = Mathf.LerpAngle(a.sunGlowAz, b.sunGlowAz, u), dayK = L(a.dayK, b.dayK, u), nightK = L(a.nightK, b.nightK, u), paint = L(a.paint, b.paint, u),
+                sunCol = L(a.sunCol, b.sunCol, u), toSun = Vector3.Slerp(a.toSun, b.toSun, u), toMoon = Vector3.Slerp(a.toMoon, b.toMoon, u),
+                fillTo = Vector3.Slerp(a.fillTo, b.fillTo, u), nkTo = Vector3.Slerp(a.nkTo, b.nkTo, u),
+                skyTop = L(a.skyTop, b.skyTop, u), skyHor = L(a.skyHor, b.skyHor, u), skyLightCol = L(a.skyLightCol, b.skyLightCol, u),
+                skyGlow = L(a.skyGlow, b.skyGlow, u), skyLow = L(a.skyLow, b.skyLow, u), sunGlow = L(a.sunGlow, b.sunGlow, u),
+                hazeCool = L(a.hazeCool, b.hazeCool, u), hazeWarm = L(a.hazeWarm, b.hazeWarm, u),
+                hStart = L(a.hStart, b.hStart, u), hReach = L(a.hReach, b.hReach, u), hAmount = L(a.hAmount, b.hAmount, u),
+                hLow = L(a.hLow, b.hLow, u), hHeight = L(a.hHeight, b.hHeight, u),
+                aStart = L(a.aStart, b.aStart, u), aDist = L(a.aDist, b.aDist, u), aBright = L(a.aBright, b.aBright, u),
+            };
+        }
+
+        // ---------------------------------------------------------------- parameters
+        public static string Arg(string name)
+        {
+            var a = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < a.Length; i++)
+                if (a[i] == name) return i + 1 < a.Length && !a[i + 1].StartsWith("-") ? a[i + 1] : "";
+            return null;
+        }
+
+        float[] Def(string name) { foreach (var k in Keys) if (k.name == name) return k.def; return new[] { 0f }; }
+        public float F(string name) => P.F(name, Def(name)[0]);
+        Vector2 V2(string name) { var d = Def(name); return P.V2(name, new Vector2(d[0], d.Length > 1 ? d[1] : d[0])); }
+        Vector4 V4(string name) { var d = Def(name); return P.V4(name, new Vector4(d[0], d.Length > 1 ? d[1] : 0f, d.Length > 2 ? d[2] : 0f, d.Length > 3 ? d[3] : 0f)); }
+        Color Srgb(string name) { var d = Def(name); var c = P.Col(name, new Color(d[0], d.Length > 1 ? d[1] : d[0], d.Length > 2 ? d[2] : d[0])); return c; }
+        static Vector4 Lin(Vector3 srgb) => new Vector4(Mathf.GammaToLinearSpace(Mathf.Max(srgb.x, 0f)), Mathf.GammaToLinearSpace(Mathf.Max(srgb.y, 0f)), Mathf.GammaToLinearSpace(Mathf.Max(srgb.z, 0f)), 1f);
+        static Vector4 Lin(Color c) => Lin(new Vector3(c.r, c.g, c.b));
+        static Color ToSrgb(Vector3 l) => new Color(Mathf.LinearToGammaSpace(Mathf.Max(l.x, 0f)), Mathf.LinearToGammaSpace(Mathf.Max(l.y, 0f)), Mathf.LinearToGammaSpace(Mathf.Max(l.z, 0f)), 1f);
+
+        /// <summary>The export's JSON (Resources) and the tuning file over it; the materials' overrides applied.</summary>
+        public void Reload()
+        {
+            P = new AlpineParams();
+            var ta = Resources.Load<TextAsset>("Gorge/gorge_scene");
+            if (ta != null) P.LoadJson(ta.text, false); else Debug.LogWarning("[Gorge] Resources/Gorge/gorge_scene.json missing: defaults only");
+            if (!string.IsNullOrEmpty(tunePath))
+            {
+                if (File.Exists(tunePath))
+                {
+                    P.LoadJson(File.ReadAllText(tunePath), true);
+                    tuneStamp = File.GetLastWriteTimeUtc(tunePath);
+                    Debug.Log($"[Gorge] tuning {tunePath}: {P.overridden.Count} entries");
+                }
+                else Debug.LogWarning("[Gorge] tuning file not found: " + tunePath);
+            }
+            Route = new GorgeRoute(P);
+            int n = (int)P.F("time.sampled.count", 0f);
+            rows = new Row[n];
+            for (int i = 0; i < n; i++) rows[i] = ReadRow(i);
+            ApplyOverrides();
+            ShowGroups();
+        }
+
+        void CollectMaterials()
+        {
+            mats.Clear();
+            var seen = new HashSet<Material>();
+            foreach (var r in gameObject.scene.GetRootGameObjects())
+                foreach (var rend in r.GetComponentsInChildren<Renderer>(true))
+                    foreach (var m in rend.sharedMaterials)
+                        if (m != null && seen.Add(m)) mats.Add(m);
+            if (skyMaterial != null && seen.Add(skyMaterial)) mats.Add(skyMaterial);
+        }
+
+        /// <summary>"mat.&lt;name&gt;.&lt;_Prop&gt;" and "global.&lt;_Name&gt;" from the tuning file.</summary>
+        void ApplyOverrides()
+        {
+            if (mats.Count == 0) CollectMaterials();
+            int done = 0;
+            foreach (var kv in P.num)
+            {
+                string key = kv.Key; float[] v = kv.Value;
+                if (key.StartsWith("global."))
+                {
+                    string g = key.Substring(7);
+                    if (v.Length == 1) Shader.SetGlobalFloat(g, v[0]);
+                    else Shader.SetGlobalVector(g, new Vector4(v[0], v.Length > 1 ? v[1] : 0f, v.Length > 2 ? v[2] : 0f, v.Length > 3 ? v[3] : 1f));
+                    done++;
+                    continue;
+                }
+                if (!key.StartsWith("mat.")) continue;
+                int dot = key.LastIndexOf('.');
+                if (dot <= 4) continue;
+                string mname = key.Substring(4, dot - 4), prop = key.Substring(dot + 1);
+                foreach (var m in mats)
+                {
+                    if (mname != "*" && m.name != mname) continue;
+                    if (!m.HasProperty(prop)) continue;
+                    int pi = m.shader.FindPropertyIndex(prop);
+                    var pt = pi >= 0 ? m.shader.GetPropertyType(pi) : ShaderPropertyType.Float;
+                    if (pt == ShaderPropertyType.Color && v.Length >= 3) m.SetColor(prop, new Color(v[0], v[1], v[2], v.Length > 3 ? v[3] : 1f));
+                    else if (pt == ShaderPropertyType.Vector) m.SetVector(prop, new Vector4(v[0], v.Length > 1 ? v[1] : 0f, v.Length > 2 ? v[2] : 0f, v.Length > 3 ? v[3] : 0f));
+                    else m.SetFloat(prop, v[0]);
+                    done++;
+                }
+            }
+            if (done > 0) Debug.Log($"[Gorge] {done} material / global overrides applied");
+        }
+
+        // ---------------------------------------------------------------- life
+        void Awake()
+        {
+            Current = this;
+            tunePath = Arg("-gorge-tune");
+            CollectMaterials();
+            Reload();
+            foreach (var c in (cardRoot != null ? cardRoot : transform).GetComponentsInChildren<GorgeCard>(true))
+            {
+                c.mpb = new MaterialPropertyBlock();
+                c.rend = c.GetComponentInChildren<Renderer>();
+                cards.Add(c);
+            }
+        }
+
+        void OnDestroy()
+        {
+            Release();
+            if (Current == this) Current = null;
+        }
+
+        /// <summary>Local (the export's coordinates) to world.</summary>
+        public Vector3 ToWorld(Vector3 local) => root != null ? root.TransformPoint(local) : local;
+        public Vector3 DirToWorld(Vector3 local) => root != null ? root.TransformDirection(local) : local;
+        public Vector3 ToLocal(Vector3 world) => root != null ? root.InverseTransformPoint(world) : world;
+        public Quaternion RotToWorld(Quaternion local) => root != null ? root.rotation * local : local;
+
+        /// <summary>s along the gorge's line of a world point.</summary>
+        public float SOf(Vector3 world) => Route != null ? Route.Project(ToLocal(world)) : 0f;
+
+        // ---------------------------------------------------------------- taking the world over, giving it back
+        struct Saved
+        {
+            public bool valid;
+            public Material skybox; public bool fog; public AmbientMode ambientMode; public Color ambient;
+            public float far, near; public float shadowDistance; public int cascades; public Vector3 split4;
+            public Quaternion sunRot; public Color sunCol; public float sunI, sunShadow; public LightShadows sunShadows;
+            public float painterly, painterlyRadius;
+            public List<Renderer> tower;
+            public Vector3 riverSunDir; public Vector4 riverSunCol;
+        }
+        Saved saved;
+
+        public void Activate()
+        {
+            if (state == State.Active) return;
+            var g = Game.I;
+            sun = g != null && g.timeOfDay != null ? g.timeOfDay.sun : RenderSettings.sun;
+            var cam = Camera.main;
+            var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            saved = new Saved
+            {
+                valid = true,
+                skybox = RenderSettings.skybox, fog = RenderSettings.fog, ambientMode = RenderSettings.ambientMode, ambient = RenderSettings.ambientLight,
+                far = cam != null ? cam.farClipPlane : 6000f, near = cam != null ? cam.nearClipPlane : 0.05f,
+                shadowDistance = asset != null ? asset.shadowDistance : 0f, cascades = asset != null ? asset.shadowCascadeCount : 1,
+                split4 = asset != null ? asset.cascade4Split : new Vector3(0.067f, 0.2f, 0.467f),
+                sunRot = sun != null ? sun.transform.rotation : Quaternion.identity, sunCol = sun != null ? sun.color : Color.white,
+                sunI = sun != null ? sun.intensity : 1f, sunShadow = sun != null ? sun.shadowStrength : 1f, sunShadows = sun != null ? sun.shadows : LightShadows.Soft,
+                painterly = Shader.GetGlobalFloat("_LuluPainterly"), painterlyRadius = Shader.GetGlobalFloat("_LuluPainterlyRadius"),
+                tower = new List<Renderer>(),
+            };
+            if (g != null && g.timeOfDay != null) g.timeOfDay.external = true;
+            if (F("gorge.hide_tower") > 0.5f && g != null && g.tower != null)
+                foreach (var r in g.tower.GetComponentsInChildren<Renderer>())
+                    if (r.enabled) { r.enabled = false; saved.tower.Add(r); }
+            if (skyMaterial != null) RenderSettings.skybox = skyMaterial;
+            if (cam != null) { cam.clearFlags = CameraClearFlags.Skybox; cam.farClipPlane = F("gorge.camera_far"); }
+            RenderSettings.fog = false;
+            if (asset != null)
+            {
+                asset.shadowDistance = F("gorge.shadow_distance");
+                asset.shadowCascadeCount = Mathf.Clamp((int)F("gorge.shadow_cascades"), 1, 4);
+                var sp = V4("gorge.shadow_split");
+                asset.cascade4Split = new Vector3(sp.x, sp.y, sp.z);
+            }
+            MakeVolume();
+            state = State.Active;
+            own = 0f;
+            Debug.Log($"[Gorge] owning the light (chapter {(g != null ? g.chapter.ToString() : "-")})");
+        }
+
+        public void Release()
+        {
+            if (state != State.Active) return;
+            state = State.Passive;
+            var g = Game.I;
+            var cam = Camera.main;
+            if (saved.valid)
+            {
+                RenderSettings.skybox = saved.skybox; RenderSettings.fog = saved.fog;
+                RenderSettings.ambientMode = saved.ambientMode; RenderSettings.ambientLight = saved.ambient;
+                if (cam != null) { cam.farClipPlane = saved.far; cam.nearClipPlane = saved.near; }
+                var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+                if (asset != null) { asset.shadowDistance = saved.shadowDistance; asset.shadowCascadeCount = saved.cascades; asset.cascade4Split = saved.split4; }
+                if (sun != null)
+                {
+                    sun.transform.rotation = saved.sunRot; sun.color = saved.sunCol; sun.intensity = saved.sunI;
+                    sun.shadowStrength = saved.sunShadow; sun.shadows = saved.sunShadows;
+                }
+                Shader.SetGlobalFloat("_LuluPainterly", saved.painterly);
+                Shader.SetGlobalFloat("_LuluPainterlyRadius", saved.painterlyRadius);
+                if (saved.tower != null) foreach (var r in saved.tower) if (r != null) r.enabled = true;
+                saved.valid = false;
+            }
+            if (vol != null) { Destroy(vol.gameObject); vol = null; color = null; tone = null; bloomFx = null; }
+            SetStars(0f);
+            if (g != null && g.timeOfDay != null) { g.timeOfDay.external = false; g.timeOfDay.ApplyNow(); }
+            Debug.Log("[Gorge] released the light");
+        }
+
+        void MakeVolume()
+        {
+            if (vol != null) return;
+            var go = new GameObject("GorgeVolume");
+            go.transform.SetParent(transform, false);
+            vol = go.AddComponent<Volume>();
+            vol.isGlobal = true; vol.priority = 60;
+            var prof = ScriptableObject.CreateInstance<VolumeProfile>();
+            tone = prof.Add<Tonemapping>(true);
+            bloomFx = prof.Add<Bloom>(true);
+            color = prof.Add<ColorAdjustments>(true);
+            var vig = prof.Add<Vignette>(true); vig.intensity.Override(0f);
+            var dof = prof.Add<DepthOfField>(true); dof.mode.Override(DepthOfFieldMode.Off);
+            vol.sharedProfile = prof;
+        }
+
+        Material starMat;
+        void SetStars(float k)
+        {
+            var g = Game.I;
+            if (starMat == null && g != null && g.timeOfDay != null)
+            {
+                var st = g.timeOfDay.transform.Find("Stars");
+                var r = st != null ? st.GetComponent<Renderer>() : null;
+                if (r != null) starMat = r.sharedMaterial;
+            }
+            if (starMat != null && starMat.HasProperty("_Intensity")) starMat.SetFloat("_Intensity", k);
+        }
+
+        // ---------------------------------------------------------------- every frame
+        void LateUpdate()
+        {
+            if (!string.IsNullOrEmpty(tunePath) && Time.unscaledTime > nextLook)
+            {
+                nextLook = Time.unscaledTime + 1f;
+                if (File.Exists(tunePath) && File.GetLastWriteTimeUtc(tunePath) != tuneStamp) Reload();
+            }
+            var g = Game.I;
+            bool want = forceOwn || (g != null && g.chapter == Lulu.Chapter.Gorge);
+            if (want && state != State.Active) Activate();
+            else if (!want && state == State.Active) Release();
+            if (state == State.Active) own = Mathf.MoveTowards(own, 1f, Time.unscaledDeltaTime / Mathf.Max(F("gorge.activate_fade"), 0.01f));
+            if (forceOwn) own = 1f;
+
+            // where Lulu is along the line: s (only forwards), then t
+            if (g != null && g.lulu != null && Route != null)
+            {
+                CurrentS = SOf(g.lulu.transform.position);
+                if (state == State.Active) MaxS = Mathf.Max(MaxS, CurrentS);
+            }
+            float tf = F("gorge.t_force");
+            float target = forcedT >= 0f ? forcedT : tf >= 0f ? tf : Route != null ? Route.T(Mathf.Max(MaxS, -1000f), F("gorge.t_smooth")) : 0f;
+            if (forcedT >= 0f || tf >= 0f || state != State.Active) T = target;
+            else T = Mathf.MoveTowards(T, target, Time.deltaTime * F("gorge.t_speed"));
+            Apply();
+        }
+
+        static readonly int SunDirId = Shader.PropertyToID("_GorgeSunDir"), SunColId = Shader.PropertyToID("_GorgeSunCol");
+
+        /// <summary>Everything from t (and the tuning) onto the globals, the light, the sky, the post.</summary>
+        public void Apply()
+        {
+            if (P == null || rows == null) return;
+            var r = Sample(T);
+            float t = T;
+            // the key light: the sun, dipped through its jump; once it is down, the moon
+            var dip = V4("gorge.sun_dip");
+            float sunK = Mathf.Min(1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(dip.x, dip.y, t)) + (t >= dip.z ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(dip.z, dip.w, t)) : 0f), 1f);
+            if (t < dip.x || t > dip.w) sunK = 1f;
+            float sunS = r.sunStr * sunK;
+            float moonS = r.moonStr * F("gorge.moon_k");
+            bool useSun = sunS >= moonS || r.sunEl > 0f && sunS > 0.05f;
+            Vector3 toKey = DirToWorld(useSun ? r.toSun : r.toMoon).normalized;
+            // (light colours are linear in the export: FORMAT §0)
+            Vector3 moonCol = P.V3("time.MOON_LIGHT_COLOUR", new Vector3(0.6f, 0.74f, 1f));
+            Vector3 keyLin = useSun ? r.sunCol * (sunS / Mathf.PI) : moonCol * (moonS / Mathf.PI);
+            // passive (the river is the chapter): feed the gorge's shaders the light the river set
+            var g = Game.I;
+            Light L = sun != null ? sun : (g != null && g.timeOfDay != null ? g.timeOfDay.sun : RenderSettings.sun);
+            Vector3 curDir = L != null ? -L.transform.forward : toKey;
+            Vector3 curCol = L != null ? new Vector3(L.color.linear.r, L.color.linear.g, L.color.linear.b) * L.intensity : keyLin;
+            float w = state == State.Active ? own : 0f;
+            Vector3 dirNow = Vector3.Slerp(curDir, toKey, w).normalized;
+            Vector3 colNow = Vector3.Lerp(curCol, keyLin * F("gorge.sun_k"), w);
+            Shader.SetGlobalVector(SunDirId, new Vector4(dirNow.x, dirNow.y, dirNow.z, useSun ? 1f : 0f));
+            Shader.SetGlobalVector(SunColId, new Vector4(colNow.x, colNow.y, colNow.z, 1f));
+            if (state == State.Active && L != null)
+            {
+                L.transform.rotation = Quaternion.Slerp(saved.sunRot, Quaternion.LookRotation(-toKey), w);
+                L.color = Color.Lerp(saved.sunCol, ToSrgb(useSun ? r.sunCol : moonCol), w);
+                L.intensity = Mathf.Lerp(saved.sunI, (useSun ? sunS : moonS) / Mathf.PI * F("gorge.light_k"), w);
+                L.shadows = LightShadows.Soft;
+                L.shadowStrength = 1f;
+            }
+            // the fill and the walls' night key (no shadows)
+            Vector3 fd = DirToWorld(r.fillTo).normalized;
+            Vector3 fc = P.V3("time.FILL_COLOUR", new Vector3(0.45f, 0.52f, 1f)) * (r.fillStr / Mathf.PI * F("gorge.fill_k"));
+            Shader.SetGlobalVector("_GorgeFillDir", fd);
+            Shader.SetGlobalVector("_GorgeFillCol", fc);
+            Vector3 nd = DirToWorld(r.nkTo).normalized;
+            var nkc = P.Arr("time.SC_NIGHT_KEY.3", new[] { 0.72f, 0.8f, 1f });
+            Shader.SetGlobalVector("_GorgeNightKeyDir", nd);
+            Shader.SetGlobalVector("_GorgeNightKeyCol", new Vector3(nkc[0], nkc[1], nkc[2]) * (r.nkStr / Mathf.PI * F("gorge.night_key_k")));
+
+            // the sky seen
+            Vector4 top = Lin(r.skyTop), hor = Lin(r.skyHor);
+            Shader.SetGlobalVector("_GorgeSkyTop", top);
+            Shader.SetGlobalVector("_GorgeSkyHor", hor);
+            Shader.SetGlobalVector("_GorgeSkyGlow", new Vector4(Lin(r.sunGlow).x, Lin(r.sunGlow).y, Lin(r.sunGlow).z, P.F("time.SUN_GLOW_SHARP", 6f)));
+            Vector3 gd = DirToWorld(SkyDir(r.sunGlowAz, 0f));
+            Shader.SetGlobalVector("_GorgeSkyGlowDir", new Vector4(gd.x, gd.y, gd.z, P.F("time.SUN_GLOW_HEIGHT", 0.35f)));
+            Shader.SetGlobalVector("_GorgeSkyNight", new Vector4(r.nf, r.zenDark, r.leftAmt, P.F("time.SKY_GRAD", 0.7f)));
+            Shader.SetGlobalVector("_GorgeSkyLeft", Lin(P.V3("look.SKY_LEFT", new Vector3(0.026f, 0.024f, 0.2f))));
+            Shader.SetGlobalVector("_GorgeSkyLeftDir", DirToWorld(Vector3.left));
+            var low = Lin(r.skyLow); low.w = P.F("look.SKY_LOW_HEIGHT", 0.35f);
+            Shader.SetGlobalVector("_GorgeSkyLow", low);
+            var ng = Lin(r.skyGlow); ng.w = P.F("look.SKY_GLOW_SHARP", 14f);
+            Shader.SetGlobalVector("_GorgeSkyNGlow", ng);
+            Vector3 md = DirToWorld(r.toMoon).normalized;
+            Shader.SetGlobalVector("_GorgeMoonDir", new Vector4(md.x, md.y, md.z, r.moonVis));
+            var cut = V2("gorge.moon_cut");
+            Shader.SetGlobalVector("_GorgeMoonK", new Vector4(F("gorge.moon_radius") * Mathf.Deg2Rad, F("gorge.moon_bright"), cut.x, cut.y));
+            Shader.SetGlobalVector("_GorgeMoonCol", Lin(P.V3("look.MOON_COLOUR", new Vector3(1f, 0.98f, 0.92f))));
+
+            // the sky as light (Blender's world: the sky's colour x SKY_LIGHT_COLOUR / its max x SKY_LIGHT)
+            float mx = Mathf.Max(r.skyLightCol.x, Mathf.Max(r.skyLightCol.y, r.skyLightCol.z), 1e-3f);
+            Vector3 lc = r.skyLightCol / mx * r.skyLight;
+            Vector3 topL = top, horL = hor;
+            Vector3 up = Vector3.Scale(Vector3.Lerp(horL, topL, F("gorge.sky_up_mix")), lc);
+            Vector3 sideSky = Vector3.Scale(Vector3.Lerp(horL, topL, F("gorge.sky_side_mix")), lc);
+            float sunOnFloor = sunS / Mathf.PI * Mathf.Max(Mathf.Sin(r.sunEl * Mathf.Deg2Rad), 0f) + moonS / Mathf.PI * 0.25f;
+            Vector3 groundAlb = Lin(Srgb("gorge.ground_colour"));
+            Vector3 groundL = groundAlb * F("gorge.ground_k") * sunOnFloor + Vector3.Scale(groundAlb, up) * F("gorge.ground_k");
+            Vector3 side = sideSky * 0.5f + groundL * 0.5f;
+            float skyK = F("gorge.sky_k");
+            Shader.SetGlobalVector("_GorgeSkyUp", up); Shader.SetGlobalVector("_GorgeSkySide", side); Shader.SetGlobalVector("_GorgeSkyDown", groundL);
+            Shader.SetGlobalVector("_GorgeAmbientK", new Vector4(skyK, 1f, 1f, 1f));
+            Vector3 bc = (Vector3)Lin(Srgb("gorge.bounce_colour")) * (F("gorge.bounce_k") * sunOnFloor);
+            Shader.SetGlobalVector("_GorgeBounce", new Vector4(bc.x, bc.y, bc.z, F("gorge.bounce_h")));
+            Shader.SetGlobalVector("_GorgeShadow", new Vector4(F("gorge.shadow_strength"), F("gorge.shadow_offset"), F("gorge.shadow_soft"), Mathf.Clamp(F("gorge.shadow_taps"), 1f, 16f)));
+
+            // the air
+            var cam = Camera.main;
+            float camY = cam != null ? cam.transform.position.y : 0f;
+            var nat = V2("gorge.night_air_t");
+            float nightW = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(nat.x, nat.y, t));
+            Shader.SetGlobalVector("_GorgeHazeA", new Vector4(r.hStart, r.hReach, r.hAmount, r.hLow));
+            Shader.SetGlobalVector("_GorgeHazeB", new Vector4(r.hHeight, P.F("time.HAZE_SUN_SHARP", 3f), camY - F("gorge.haze_low_below"), nightW));
+            Shader.SetGlobalVector("_GorgeHazeCool", Lin(r.hazeCool));
+            Shader.SetGlobalVector("_GorgeHazeWarm", Lin(r.hazeWarm));
+            Vector3 hs = DirToWorld(SkyDir(r.sunAz, 0f)); var hs2 = new Vector2(hs.x, hs.z).normalized;
+            Shader.SetGlobalVector("_GorgeHazeSun", new Vector4(hs2.x, hs2.y, 0f, F("gorge.haze_k")));
+            Shader.SetGlobalVector("_GorgeNightAir", new Vector4(r.aStart, r.aDist, r.aBright, 0f));
+            Shader.SetGlobalVector("_GorgeLayers", new Vector4(r.dayK, r.nightK, t, F("gorge.clip_s")));
+            Shader.SetGlobalVector("_GorgeNightWater", new Vector4(r.nf, 0f, 0f, 0f));
+
+            if (state != State.Active) return;
+
+            // the post: no tone curve (Blender's Standard), the exposure by t
+            if (color != null)
+            {
+                int tm = (int)F("gorge.tonemap");
+                tone.mode.Override(tm == 1 ? TonemappingMode.Neutral : tm == 2 ? TonemappingMode.ACES : TonemappingMode.None);
+                bloomFx.intensity.Override(F("gorge.bloom"));
+                color.postExposure.Override(r.exposure * F("gorge.exposure_k") + F("gorge.exposure"));
+                vol.weight = 1f;
+            }
+            if (PostFX.I != null) PostFX.I.glare = 0f;
+            var pf = V2("gorge.paint_fade");
+            float paint = r.paint * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(pf.x, pf.y, t))) * F("gorge.paint");
+            Shader.SetGlobalFloat("_LuluPainterly", Mathf.Lerp(saved.painterly, paint, own));
+            Shader.SetGlobalFloat("_LuluPainterlyRadius", F("gorge.paint_radius"));
+            RenderSettings.fog = false;
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            Color shade = ToSrgb(side * F("gorge.lulu_shade_k"));
+            RenderSettings.ambientLight = shade;
+            Shader.SetGlobalColor("_LuluShadeColor", shade);
+            Shader.SetGlobalVector("_LuluAerial", new Vector4(hor.x, hor.y, hor.z, 0f));     // (no old air on Lulu: the gorge's shaders carry it)
+            Shader.SetGlobalVector("_LuluSunDir", new Vector4(toKey.x, toKey.y, toKey.z, useSun ? 1f : 0f));
+            if (cam != null) cam.backgroundColor = ToSrgb(hor);
+            SetStars(r.stars * F("gorge.stars_k"));
+            // the river's lotus in the gorge's first stretch: lit with the gorge's sun (RiverLight lets go of them here)
+            if (F("gorge.lotus_river_lit") > 0.5f) Shader.SetGlobalFloat("_LuluRiverLit", Mathf.Max(Shader.GetGlobalFloat("_LuluRiverLit"), own));
+            if (F("gorge.lotus_drive_sun") > 0.5f)
+            {
+                Shader.SetGlobalVector("_RiverSunDir", new Vector4(toKey.x, toKey.y, toKey.z, 0f));
+                Vector3 rc = keyLin * F("gorge.lotus_sun_k");
+                Shader.SetGlobalVector("_RiverSunCol", new Vector4(rc.x, rc.y, rc.z, 1f));
+            }
+            Cards(t);
+        }
+
+        /// <summary>Blender's sky_dir(az, el) in the export's Unity coordinates (checked on time.sampled: to_sun).</summary>
+        public static Vector3 SkyDir(float azDeg, float elDeg)
+        {
+            float a = azDeg * Mathf.Deg2Rad, e = elDeg * Mathf.Deg2Rad;
+            return new Vector3(Mathf.Cos(e) * Mathf.Sin(a), Mathf.Sin(e), Mathf.Cos(e) * Mathf.Cos(a));
+        }
+
+        void Cards(float t)
+        {
+            var cam = Camera.main;
+            bool on = F("gorge.cards_on") > 0.5f;
+            float ak = F("gorge.cards_alpha");
+            foreach (var c in cards)
+            {
+                if (c == null) continue;
+                float f = c.Fade(t);
+                bool show = on && f > 0.003f;
+                if (c.gameObject.activeSelf != show) c.gameObject.SetActive(show);
+                if (!show) continue;
+                if (cam != null)
+                {
+                    Vector3 to = cam.transform.position - c.transform.position; to.y = 0f;
+                    if (to.sqrMagnitude > 1e-4f) c.transform.rotation = Quaternion.LookRotation(-to.normalized, Vector3.up);
+                }
+                if (c.rend != null)
+                {
+                    c.rend.GetPropertyBlock(c.mpb);
+                    c.mpb.SetVector("_CardA", new Vector4(c.opacity * f * ak, c.seed, c.kind, c.aspect));
+                    c.rend.SetPropertyBlock(c.mpb);
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- -gorgeshot: the five Blender cameras
+        public static readonly string[] Stations = { "pool", "shallows", "dry", "sink", "mouth" };
+
+        /// <summary>Lulu.exe -gorgeshot "abs dir" [-gorgeshot-only pool,shallows] [-gorgeshot-size 1376x768] [-gorge-tune "abs.json"]:
+        /// for each of the JSON's station cameras, t set to its t, Lulu (and the boat) where that shot has them, the one
+        /// LuluCamera laid on the camera's pose (SetOverride: position, rotation, vertical FOV), the tuning file read again,
+        /// a shot dir/&lt;name&gt;.png; then done.txt (frame times) and quit. Called by GameFlow once the scenes are in.</summary>
+        public IEnumerator Shots(string dir, string only)
+        {
+            Directory.CreateDirectory(dir);
+            var onlySet = string.IsNullOrEmpty(only) ? null : new HashSet<string>(only.Split(','));
+            var g = Game.I;
+            forceOwn = true;
+            var log = new StringBuilder();
+            var all = new List<float>();
+            Boat boat = chapter != null ? chapter.boat : null;
+            if (boat == null) { var c3 = FindAnyObjectByType<Chapter3River>(); if (c3 != null) boat = c3.boat; }
+            if (Persist.Dog != null) Persist.Dog.gameObject.SetActive(false);
+            CamPose pose = default;
+            g.cam.SetOverride(() => pose, 0f);
+            foreach (var name in Stations)
+            {
+                if (onlySet != null && !onlySet.Contains(name)) continue;
+                string k = "shots." + name + ".";
+                if (!P.Has(k + "pos")) { log.Append(name).Append(": no camera in the JSON\n"); continue; }
+                Reload();
+                forcedT = P.F(k + "t", 0f);
+                T = forcedT;
+                // Lulu and the boat where the shot has them
+                bool inBoat = P.F(k + "spec.in_boat", 0f) > 0.5f;
+                if (boat != null && P.Has(k + "props.boat.root.pos"))
+                {
+                    boat.enabled = false;
+                    Vector3 bp = ToWorld(P.V3(k + "props.boat.root.pos", Vector3.zero)); bp.y -= boat.sink;
+                    var bq = P.V4(k + "props.boat.root.rot", new Vector4(0, 0, 0, 1));
+                    boat.transform.SetPositionAndRotation(bp, RotToWorld(new Quaternion(bq.x, bq.y, bq.z, bq.w)));
+                }
+                float yaw = P.F(k + "props.lulu.yaw", 0f) + (root != null ? root.eulerAngles.y : 0f);
+                if (inBoat && boat != null) { g.lulu.body.sitting = false; boat.SeatAboard(g.lulu); }
+                else
+                {
+                    g.lulu.Attach(null, MoveMode.Locked);
+                    g.lulu.body.sitting = false; g.lulu.body.seatHeight = 0f;
+                    g.lulu.Teleport(ToWorld(P.V3(k + "props.lulu.feet", Vector3.zero)), yaw);
+                    g.lulu.Attach(null, MoveMode.Locked);
+                }
+                var cq = P.V4(k + "rot", new Vector4(0, 0, 0, 1));
+                pose = new CamPose(ToWorld(P.V3(k + "pos", Vector3.zero)), RotToWorld(new Quaternion(cq.x, cq.y, cq.z, cq.w)), P.F(k + "vfov_deg", 42.25f));
+                MaxS = P.F(k + "s", 0f);
+                for (int f = 0; f < 25; f++) yield return null;
+                var ft = new List<float>();
+                for (int f = 0; f < 30; f++) { yield return null; ft.Add(Time.unscaledDeltaTime); }
+                all.AddRange(ft);
+                yield return new WaitForEndOfFrame();
+                string file = Path.Combine(dir, name + ".png");
+                ScreenCapture.CaptureScreenshot(file);
+                yield return null; yield return null; yield return null;
+                float ms = Avg(ft) * 1000f;
+                log.Append(name).Append(": t ").Append(T.ToString("0.00", CultureInfo.InvariantCulture)).Append(", ").Append(ms.ToString("0.0", CultureInfo.InvariantCulture))
+                   .Append(" ms/frame, camera ").Append(pose.pos).Append(" fov ").Append(pose.fov.ToString("0.0", CultureInfo.InvariantCulture)).Append('\n');
+                Debug.Log($"[Gorge] shot {file} t {T:0.00} {ms:0.0} ms");
+            }
+            log.Append("average ").Append((Avg(all) * 1000f).ToString("0.0", CultureInfo.InvariantCulture)).Append(" ms/frame at ").Append(Screen.width).Append('x').Append(Screen.height).Append('\n');
+            log.Append("tuning: ").Append(string.IsNullOrEmpty(tunePath) ? "(none)" : tunePath).Append('\n');
+            foreach (var o in P.overridden) log.Append("  ").Append(o).Append('\n');
+            File.WriteAllText(Path.Combine(dir, "done.txt"), log.ToString());
+            Debug.Log("[Gorge] shots done\n" + log);
+            yield return null;
+            Application.Quit();
+        }
+
+        static float Avg(List<float> l) { if (l.Count == 0) return 0f; float s = 0; foreach (var x in l) s += x; return s / l.Count; }
+    }
+}

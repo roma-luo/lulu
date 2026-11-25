@@ -22,6 +22,9 @@ namespace Lulu
             string arg = Arg("-chapter");
             if (!string.IsNullOrEmpty(arg) && int.TryParse(arg, out int n)) start = (Chapter)n;
             if (Arg("-explore") != null || HasFlag("-explore")) start = Chapter.Explore;
+            // (2026-11-25) -gorgeshot "abs dir": the gorge's five Blender cameras, then quit (GorgeDirector.Shots)
+            string gorgeShot = Arg("-gorgeshot");
+            if (!string.IsNullOrEmpty(gorgeShot)) { yield return GorgeShot(gorgeShot); yield break; }
 #if UNITY_EDITOR
             // pressed Play with a space scene open: start in that space (PlayFromBoot)
             if (start == Chapter.Title)
@@ -70,12 +73,53 @@ namespace Lulu
                 Chapter.OldHall => FindAnyObjectByType<Chapter4Hall>(),
                 _ => FindAnyObjectByType<Chapter5Tower>(),
             };
+            if (start == Chapter.Gorge) yield return PrimeRiverLight();
             ch.PrepareJumpIn();
             G.lulu.Teleport(ch.JumpInPosition, ch.JumpInYaw);
             G.cam.SnapBehind();
             G.lulu.mode = MoveMode.Walk;
             if (start == Chapter.Epilogue) { FindAnyObjectByType<EpilogueScript>().Begin(); yield break; }
             ch.Begin();
+        }
+
+        /// <summary>(2026-11-25) Before a jump into chapter 4 (or -gorgeshot): the chapter is the river for a moment, so RiverLight
+        /// fades its real light in and sets all its globals once: the lotus at the gorge's start use the river's materials, and
+        /// RiverLight only sets them while the chapter is the river (it is session D's; GorgeDirector keeps them lit after).</summary>
+        IEnumerator PrimeRiverLight()
+        {
+            if (RiverLight.Current == null) yield break;
+            Chapter4Gorge.Priming = true;
+            G.SetChapter(Chapter.River);
+            yield return new WaitForSecondsRealtime(2.2f);
+            Chapter4Gorge.Priming = false;
+        }
+
+        /// <summary>-gorgeshot "abs dir" [-gorgeshot-only pool,shallows] [-gorgeshot-size 1376x768] [-gorge-tune "abs.json"]:
+        /// the river (the boat, the river's lotus and light) and the gorge streamed in, the river's light primed, chapter 4 set
+        /// (without starting it), then GorgeDirector shoots its five stations and quits.</summary>
+        IEnumerator GorgeShot(string dir)
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            string size = Arg("-gorgeshot-size");
+            int w = 1376, h = 768;
+            if (!string.IsNullOrEmpty(size))
+            {
+                var wh = size.ToLowerInvariant().Split('x');
+                if (wh.Length == 2) { int.TryParse(wh[0], out w); int.TryParse(wh[1], out h); }
+            }
+            Screen.SetResolution(w, h, FullScreenMode.Windowed);
+            PostFX.I.FadeFromBlack(0f);
+            yield return G.streamer.WaitLoaded(SpaceStreamer.River);
+            yield return G.streamer.WaitLoaded(SpaceStreamer.Gorge);
+            var c4 = FindAnyObjectByType<Chapter4Gorge>();
+            if (c4 != null && c4.boat == null) { var c3 = FindAnyObjectByType<Chapter3River>(); if (c3 != null) c4.boat = c3.boat; }
+            G.lulu.Teleport(new Vector3(RiverCourse.CenterX(RiverCourse.RowEndZ), RiverCourse.WaterTop + 0.2f, RiverCourse.RowEndZ), RiverCourse.Yaw(RiverCourse.RowEndZ));
+            yield return PrimeRiverLight();
+            G.SetChapter(Chapter.Gorge);
+            var gd = GorgeDirector.Current;
+            if (gd == null) { Debug.LogError("[Lulu] -gorgeshot: no GorgeDirector (40_Gorge not built / not in the build)"); Application.Quit(); yield break; }
+            yield return gd.Shots(dir, Arg("-gorgeshot-only"));
         }
 
         IEnumerator Title(Chapter1Wasteland ch1)

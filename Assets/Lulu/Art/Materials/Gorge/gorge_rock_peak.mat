@@ -1,0 +1,105 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: gorge_rock_peak
+  m_Shader: {fileID: 4800000, guid: 5f4821c75dc3e79419664412ef6df76b, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _RockRamp:
+        m_Texture: {fileID: 2800000, guid: 9c17cc49d2470684fa7bb2cc0eed2d12, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SandRamp:
+        m_Texture: {fileID: 2800000, guid: de7a314a7fa5fe546ad20cc00dbce665, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AO: 1
+    - _AOPow: 1.5
+    - _Bounce: 1
+    - _Bright: 1
+    - _Brush: 1
+    - _BrushEdge: 0.008
+    - _BrushHi: 0.56
+    - _BrushHue: 0.6
+    - _BrushLen: 16
+    - _BrushLo: 0.44
+    - _BrushValue: 0.22
+    - _BrushW: 2.2
+    - _ClipOn: 0
+    - _Cull: 2
+    - _Debug: 0
+    - _Haze: 1
+    - _Joint: 0
+    - _JointDark: 0.38
+    - _JointFree: 0.3
+    - _JointSeed: 3
+    - _JointWarp: 0.05
+    - _JointWidth: 0.6
+    - _Kind: 2
+    - _Moss: 0
+    - _MossCleft: 0.9
+    - _MossCover: 0.1
+    - _MossEdge: 0.6
+    - _MossEdgeSoft: 0.03
+    - _MossTone: 4
+    - _NightKey: 1
+    - _PatchDark: 0.78
+    - _PatchSize: 70
+    - _PatchVar: 0.7
+    - _Recess: 0.65
+    - _RecessUnder: 0.5
+    - _Sand: 1
+    - _ShadowK: 0
+    - _Slab: 1
+    - _Streak: 0.35
+    - _StreakDark: 0.85
+    - _StreakSize: 18
+    - _Wrap: 0.02
+    m_Colors:
+    - _BrushCool: {r: 0.92, g: 0.94, b: 1.06, a: 1}
+    - _BrushFade: {r: 60, g: 260, b: 0, a: 0}
+    - _BrushWarm: {r: 1.06, g: 0.98, b: 0.9, a: 1}
+    - _Joint0: {r: 58, g: 46, b: 1, a: 0}
+    - _Joint1: {r: -70, g: 70, b: 0.6, a: 0}
+    - _Joint2: {r: 8, g: 60, b: 0.3, a: 0}
+    - _JointFade: {r: 80, g: 450, b: 0, a: 0}
+    - _JointS: {r: 300, g: 600, b: 0.6, a: 0}
+    - _JointSeg: {r: 45, g: 0.42, b: 0, a: 0}
+    - _JointSteep: {r: 0.7, g: 0.4, b: 0, a: 0}
+    - _JointTint: {r: 0.86, g: 0.88, b: 1, a: 1}
+    - _MossCleftRange: {r: 2.5, g: 6, b: 0, a: 0}
+    - _MossColour: {r: 0.56, g: 0.6, b: 0.14, a: 1}
+    - _MossDark: {r: 0.3, g: 0.46, b: 0.18, a: 1}
+    - _MossH: {r: 45, g: 105, b: 0, a: 0}
+    - _MossMass: {r: 15, g: 0.45, b: 0.42, a: 0}
+    - _MossNZ: {r: 0.12, g: 0.45, b: 0, a: 0}
+    - _MossRag: {r: 0.2, g: 2.5, b: 0, a: 0}
+    - _MossS: {r: 285, g: 338, b: 0, a: 0}
+    - _RampS: {r: -330, g: 2, b: 1166, a: 0}
+    - _RecessRange: {r: 0, g: 7, b: 0, a: 0}
+    - _RecessTint: {r: 0.8, g: 0.82, b: 0.95, a: 1}
+    - _SandNZ: {r: 0.55, g: 0.85, b: 0, a: 0}
+    - _SandS: {r: 280, g: 480, b: 0, a: 0}
+    - _Tint: {r: 0.92, g: 0.92, b: 1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
