@@ -22,5 +22,7 @@
   "gorge.kuwahara_in": [-2, -1],
   "gorge.far_shots_only": [1, 0.08, -1],
   // strata (Roma 2026-11-25: the mountains as chapter 1's): the drawn line under each lip lighter, it read as ruled stripes
-  "mat.*._StrataLine": [0.28, 0.12, 2, 0]
+  "mat.*._StrataLine": [0.28, 0.12, 2, 0],
+  // the brush at half its Blender size: at 4 the leaves, reeds and grass on the ground were smeared into lumps
+  "gorge.kuwahara_size": 2
 }

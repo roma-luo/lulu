@@ -7,17 +7,20 @@ namespace Lulu.EditorTools
     /// faces cut to 8-12k: neighbouring triangles 16-37 degrees apart on average and 4-53 % of the corners on a hard seam,
     /// Logs/gorge_prop_diag.txt), which lit them as crumpled facets. Runs after AssetTool's own preprocessing (which sets
     /// Import for every generated asset) and only for these six; the other chapters' assets are untouched.
-    /// The angle per asset: the bushes and the river rock fully smooth, the tree its trunk kept, the thin reeds and twigs a
-    /// little (their two faces must not be averaged together).</summary>
+    /// The angle per asset: the river rock fully smooth; the rest so that the two faces of a thin leaf, pad or blade are
+    /// never averaged together.
+    /// (v2, 2026-11-25: the round-2 models are no longer closed balls of foliage but separate thick leaves (both shrubs)
+    /// and thin flat leaf pads (tree), generated at ~24k faces with no decimation; 180 would round every leaf edge into
+    /// the next face, so the two shrubs and the tree go to 100. The reeds stay at 80. The dead bush is still v1.)</summary>
     public class GorgePropImport : AssetPostprocessor
     {
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
         public override int GetPostprocessOrder() => 50;
 
         static float Angle(string file)
         {
-            if (file.Contains("shrub_low") || file.Contains("shrub_round") || file.Contains("river_rock")) return 180f;
-            if (file.Contains("cliff_tree")) return 120f;
+            if (file.Contains("river_rock")) return 180f;
+            if (file.Contains("shrub_low") || file.Contains("shrub_round") || file.Contains("cliff_tree")) return 100f;
             return 80f;     // reeds, dead_bush
         }
 

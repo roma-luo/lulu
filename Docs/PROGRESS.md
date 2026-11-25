@@ -147,6 +147,12 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
     3. Unity：`SceneBuilder.Gorge.cs`、`Lulu/GorgeRock`、`GorgeDirector`、`Chapter4Gorge`（搁浅、下船、步行）；先把 pool 和 shallows 两站在游戏里和 Blender 并排。
     4. 夜沙漠同样的三步。
   - 花费：这一步没有花钱。
+- **2026-11-25 · 会话 E · 峡谷地上的资产重新生成了五个（Roma：「重新生成」；子 agent 做，我挑图、看图）**
+  - 设定图第 2 轮：`Tools/concepts/gorge_props_round2.json`，24 张在 `01_source\generated\assets\<ID>\round_2\`，用的是便宜的 `gemini-2.5-flash-image`（约 0.94 美元，估）。我挑的：shrub_low r2_2、shrub_round r2_1、cliff_tree r2_4、reeds r2_3、dead_bush r2_1、river_rock r2_4。
+  - Tripo（API，`--face-limit 25000`，不再减面）：六个各 30 点，共 **180 点，余额 1130**。五个换成 v2（`ReplaceFromArgs`，Prefab 原地换）；**dead_bush 又出成一片扇面，跳过，留 v1**。后处理脚本是新的 `Tools/blender/gorge/clean_assets_r2.py`（旧的会覆盖第 1 轮的文件）。`GorgePropImport` 版本 2，灌丛和树的平滑角 100。
+  - 已知的毛病：shrub_low 和 cliff_tree 前后很浅（深是宽的三成），侧着摆时显得小而稀；cliff_tree 云片顶面黄绿偏荧光，没拍近景。
+  - **滤镜笔刷减半**（`gorge.kuwahara_size` 2，在我的 tune 文件里）：4 的时候地上的叶片、芦苇、草被抹成一团，2 的时候看得清，岩壁的折线仍然是直的。
+  - 现在的图：`Docs/shots/gorge/current_game_shallows.png`（pool、dry 还是换资产之前的）。我看：球团没了，但**地面变稀、变空**，要靠真草叶和更密的摆放补。没验证：sink、mouth；测试和自动通关没重跑（出包 0 错）。
 - **2026-11-25 · 会话 E · 峡谷的山改成第一幕那种地层山（Roma：「山脉的感觉应该跟第一幕匹配」「地上的元素还是很低面」，TASTE §1；子 agent 写，我看了图）**
   - 山：第一幕的山壁来自 `Tools/blender/desert/wall_rock.py` 的 `material()`（真位移加烘焙），不是 `AlpineRock`。同一个函数搬进了像素着色器（`Gorge.hlsl` 的 `GZStrataEval`/`GZStrataTint`，`_Strata*` 参数，`GorgeRock` 和 `GorgeFar` 都有）：大小两档地层、软硬层、唇、冲沟、扶壁、色带，法线由高度差分得到，朝太阳走 6 步做层间投影。**顶点没动**，所以剪影、墙顶、两块大面的交界还是直的；要一级级的剪影得回 Blender 给墙加真位移再导出（会动到已通过的静水站，没做，要先问 Roma）。说明在 `Docs/GORGE_UNITY.md` §8b。`SceneBuilder.Gorge` 每次重建把 `_Strata*` 重置成着色器默认值，改默认值改着色器的 Properties。
   - 地上的东西：带棱是因为 FBX 带的是减面后的硬边法线，`Assets/Lulu/Editor/GorgePropImport.cs` 让六个 `*_gorge_*` 按角度重算法线（`AssetTool` 会把法线设回「导入」，所以单独写了导入处理）；`GorgeProp` 加了 `_NormalSphere`、`_OwnFlat`、`_Rag`。**成团是模型本身的造型**（设定图就是几个圆球拼成一团），着色器救不了，要重出设定图重新生成，没做。沙洲换真草叶（抄一份 `GorgeBlade`、复用 `AlpineFlora`）只有方案，约一天，没做。
