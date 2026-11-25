@@ -58,7 +58,7 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 - **检查工具**：`-boatshots "<绝对路径文件夹>"`（配 `-autopilot`、`-chapter 3` 或 `4`），四个机位连续截帧加一次故意撞岸，`boatshots.log` 里每帧有桨叶入水深度。峡谷要看真水面，用 `Tools/boatfx/boatfx_try_gorge.json`（`shots.settle` 45）。
 - **验证过的**：EditMode 35/35；`run_20261125_river1`：`-chapter 3` 划到峡谷口，`route complete`，没有 STUCK，搁浅照常；日志：溪流每段船够得着的茎 4 到 27 根；峡谷岸线 12 处收紧（最多 10.8 米）、水里的石头 79 块。截图：`Docs/shots/river/current_oar_ripple.png`、`current_boat_bump.png`、`Docs/shots/gorge/current_boat_ripple.png`。
 - **没做、没验证的**：
-  - 河里 `RiverLife` 旧的桨圈和船尾 V 还在，和新的叠着（桨现在真的入水，旧桨圈也会跟着出）。要关得再改 `RiverLife.cs`，没问 Roma。
+  - （已做，Roma 11-25「关掉旧的」）河里 `RiverLife` 旧的桨圈和船尾 V 关了：`RiverLife.BoatMarksElsewhere`，`BoatWater` 在画的时候置真；`general.enabled` false 时旧的自动回来。截帧 `run_20261125_boatshots5` 确认只剩一套。
   - 自动通关一路只撞了 2 次，石头和茎的反应没在画面上看过（只有测试）；卡住保险（`pinned`）没被真正触发过。
   - 峡谷里撞「岸」的位置在水深不到 0.12 米处，水是镜面看不到浅滩，可能像撞了空气：留给真人试（`PLAYTEST_ASKS.md`）。
   - 峡谷 z 970–1000 那一段船道水面比河的水面高 1 厘米，印记略浮。夜里（t 接近 1）的涟漪亮度没看过，船到不了那里（s 213 搁浅，t 约 0.25）。

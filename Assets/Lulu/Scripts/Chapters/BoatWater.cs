@@ -492,6 +492,8 @@ namespace Lulu
 
         void LateUpdate()
         {
+            // (Roma 2026-11-25: only one set) while this draws, RiverLife's old oar ring and trailing V do not
+            RiverLife.BoatMarksElsewhere = p.general.enabled && mat != null;
             if (fxPath != null && Time.unscaledTime > nextFxCheck)
             {
                 nextFxCheck = Time.unscaledTime + 1f;

@@ -1696,7 +1696,7 @@ namespace Lulu
 
             // the boat: a ring where an oar's blade meets the water, and the faint V it trails
             if (boat == null) boat = FindFirstObjectByType<Boat>();
-            if (boat != null && rippleMat != null)
+            if (boat != null && rippleMat != null && !BoatMarksElsewhere)
             {
                 oarRings.RemoveAll(m => t - (m.lossyScale.y - 1000f) > 3.4f);
                 foreach (var oar in new[] { boat.oarLeft, boat.oarRight })
@@ -2532,6 +2532,10 @@ namespace Lulu
 
         /// <summary>The river now (null when not loaded). Test only (the autopilot's -autopilot-compare nearfade).</summary>
         public static RiverLife Current;
+
+        /// <summary>(2026-11-25, Roma: only one set) True while BoatWater draws the oars' rings and the boat's waves: the old
+        /// oar ring and the trailing V here (FastDraw) are then not drawn. False = as before.</summary>
+        public static bool BoatMarksElsewhere;
 
         /// <summary>(2026-11-25, read only, for Boat: the stems it can knock) Each stem with its foot in z0..z1 that stands up through
         /// the water's top: where it crosses the water's top (world), and its width (m).</summary>
