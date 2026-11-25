@@ -147,6 +147,13 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
     3. Unity：`SceneBuilder.Gorge.cs`、`Lulu/GorgeRock`、`GorgeDirector`、`Chapter4Gorge`（搁浅、下船、步行）；先把 pool 和 shallows 两站在游戏里和 Blender 并排。
     4. 夜沙漠同样的三步。
   - 花费：这一步没有花钱。
+- **2026-11-25 · 会话 E · 沙洲铺了真草叶，地上的东西成组加密（Roma：「铺草加密」；子 agent 做，我看图、调）**
+  - 草：`GorgeGrass.cs` 加 `LuluGorgeBlade.shader`（没复用 `AlpineFlora`，只引用第一章的四个草丛网格），长在 `GorgeGround` 草遮罩的同一个函数上，草下地面用草脚的颜色，60 到 90 米沉进地面的平均草色。37 个 `gorge.grass_*` 键，说明在 `Docs/GORGE_UNITY.md` §8c。帧时间 shallows 多 1.25 ms。
+  - 加密：`SceneBuilder.Gorge` 的 `GorgeSceneryMore`（种子 4517，常量在文件顶上）：薄的三种两株交叉；灌丛和石头旁补 1 到 3 个成组；shallows 前景补两组。实例 1174 → 1758。只覆盖 s 140 到 700，pool 一带没补。
+  - 我的 tune（还没写成默认值）：`gorge.grass_bright` 1.3，地面 `_GrassCut` 0.52、`_GrassPatch` 40、`_GrassRag` 0.15：绿地从沙上的碎屑并成几大片。
+  - 现在的图：`Docs/shots/gorge/current_game_shallows.png`（`Logs/gorgeshot_67`）。
+  - **要修的性能问题：pool 一站 50 ms/帧**（换资产之前 16 ms）。我猜是新模型每个两万多面、七百多块石头、没有 LOD，pool 机位顺着峡谷看过去全在视野里，再乘阴影级联和镜面相机；没验证。下一步给这五个资产做远处用的低面版本或按距离剔除。
+  - 没验证：sink、mouth；走动时草格子填充卡不卡；自动通关没重跑（出包 0 错，测试 27/27）。
 - **2026-11-25 · 会话 E · 峡谷地上的资产重新生成了五个（Roma：「重新生成」；子 agent 做，我挑图、看图）**
   - 设定图第 2 轮：`Tools/concepts/gorge_props_round2.json`，24 张在 `01_source\generated\assets\<ID>\round_2\`，用的是便宜的 `gemini-2.5-flash-image`（约 0.94 美元，估）。我挑的：shrub_low r2_2、shrub_round r2_1、cliff_tree r2_4、reeds r2_3、dead_bush r2_1、river_rock r2_4。
   - Tripo（API，`--face-limit 25000`，不再减面）：六个各 30 点，共 **180 点，余额 1130**。五个换成 v2（`ReplaceFromArgs`，Prefab 原地换）；**dead_bush 又出成一片扇面，跳过，留 v1**。后处理脚本是新的 `Tools/blender/gorge/clean_assets_r2.py`（旧的会覆盖第 1 轮的文件）。`GorgePropImport` 版本 2，灌丛和树的平滑角 100。

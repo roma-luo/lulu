@@ -45,6 +45,8 @@ namespace Lulu
         public Material paintMaterial;
         /// <summary>Lulu/GorgeWater (the renderers using it go on the Water layer: the mirror leaves them out)</summary>
         public Material waterMaterial;
+        /// <summary>The sandbar's grass blades (set up and fed from gorge.grass_* here)</summary>
+        public GorgeGrass grass;
 
         public static GorgeDirector Current { get; private set; }
         public AlpineParams P { get; private set; }
@@ -141,6 +143,43 @@ namespace Lulu
             ("gorge.lotus_on", new[] { 1f }, "the gorge's own lotus instances (leaves, flowers, reeds, pads from the export; not the river's) shown"),
             ("gorge.scenery_on", new[] { 1f }, "the generated props (bushes, trees, reeds, river rocks) shown"),
             ("gorge.walls_on", new[] { 1f }, "the rock (walls, boulders, back walls, upland) shown"),
+            // ---- (2026-11-25) the sandbar's real grass blades (GorgeGrass + Lulu/GorgeBlade, GORGE_UNITY §8c). Where they stand
+            // follows the floor's painted grass (mat.gorge_ground._GrassS / _GrassCut / _GrassPatch / _GrassRag ...)
+            ("gorge.grass_on", new[] { 1f }, "the grass blades (0 = off: the floor's painted grass as before)"),
+            ("gorge.grass_density", new[] { 55f }, "tufts per m2 near the camera (chapter 1: 60; each tuft 8-13 blades)"),
+            ("gorge.grass_dist", new[] { 90f, 14f }, "x: tufts out to this many m from the camera; y: full density within this radius, beyond it falls with 1/r^2"),
+            ("gorge.grass_far", new[] { 3f, 45f, 0.45f }, "x: x the density at the near radius beyond it; y: from this distance (m) the tufts thin to z of the density and grow by 1/sqrt(z) (the same cover, fewer draws)"),
+            ("gorge.grass_height", new[] { 0.22f, 0.42f }, "a tuft's height (m), lowest .. tallest (chapter 1's were 0.25-0.5: the dry gorge's are lower)"),
+            ("gorge.grass_grow", new[] { 70f }, "farther tufts bigger: x (1 + distance / this)"),
+            ("gorge.grass_edge", new[] { 0.025f, 0.5f }, "x: the ragged edge: the floor's cover from (_GrassCut - x) no tufts .. (_GrassCut + x) all of them; y: tufts at the very edge are this share as tall"),
+            ("gorge.grass_min_up", new[] { 0.78f }, "no tufts where the floor's normal y is under this (the steep sand under the walls)"),
+            ("gorge.grass_build_ms", new[] { 4f }, "ms a frame spent filling the cells round the camera (0 = all at once)"),
+            ("gorge.grass_fade", new[] { 60f, 90f }, "the tufts sink into the ground between these distances (m), so the stand has no far edge"),
+            ("gorge.grass_wind", new[] { 0.02f, 1.3f }, "x: sway (m at 1 m high), y: speed"),
+            ("gorge.grass_trans_share", new[] { 0.7f }, "the translucent share of a blade's light (TASTE grass 6)"),
+            ("gorge.grass_ground_len", new[] { 0.55f }, "the blade's lower share that IS the ground's colour (TASTE grass 1)"),
+            ("gorge.grass_ground_flat", new[] { 0.25f }, "how much of the shadow's dark the ground part ignores (0 = the walls' and Lulu's shadows in full; chapter 1 0.75, but there the blades cast shadows, here they cast none)"),
+            ("gorge.grass_tip_fade", new[] { 0.6f, 0.7f }, "x: the tip fades out (dithered) by this much, y: from this share of the blade (TASTE grass 5)"),
+            ("gorge.grass_foot", new[] { 0.4f, 0.45f }, "x: the foot's length (share of the blade), y: how far it goes to the foot colour"),
+            ("gorge.grass_tip", new[] { 0.55f, 0.3f }, "x: the tip colour from this share of the blade, y: how much"),
+            ("gorge.grass_patch", new[] { 0.25f, 0.42f, 0.6f, 0.7f }, "the big light / deep patches (TASTE grass 2; blades and floor read the same): x noise scale (per m), y..z its lo..hi, w how far to the patch colour"),
+            ("gorge.grass_front", new[] { 0.15f, 0.25f, 0.4f }, "the patches and tips read with the sun behind the eye too: x light patches lifted, y deep ones dropped, z tip colour share on the diffuse side"),
+            ("gorge.grass_sky", new[] { 0.7f }, "the share of the open sky the grass sees in the canyon"),
+            ("gorge.grass_shadow_pass", new[] { 0.5f }, "the sun's share still coming through a shadow onto the blades"),
+            ("gorge.grass_bright", new[] { 1f }, "x the grass (blades and the floor's grass)"),
+            ("gorge.grass_avg", new[] { 0.6f, 50f, 90f }, "the floor's grass turns toward the stand seen as a whole by x, from y to z m (where the tufts sink away)"),
+            ("gorge.grass_dry_k", new[] { 1f }, "the most it dries toward straw along the gorge (from the floor's _GrassS z..w)"),
+            ("gorge.grass_col_trans", new[] { 0.82f, 0.8f, 0.4f }, "sRGB: the light through a blade (olive-yellow, not fluorescent)"),
+            ("gorge.grass_col_trans2", new[] { 0.64f, 0.67f, 0.29f }, "sRGB: the same, the other end of the blades' random"),
+            ("gorge.grass_col_base", new[] { 0.48f, 0.54f, 0.24f }, "sRGB: a blade's face toward the eye"),
+            ("gorge.grass_col_foot", new[] { 0.4f, 0.47f, 0.19f }, "sRGB: the foot, light through"),
+            ("gorge.grass_col_base_foot", new[] { 0.26f, 0.32f, 0.13f }, "sRGB: the foot, face"),
+            ("gorge.grass_col_patch", new[] { 0.44f, 0.49f, 0.19f }, "sRGB: the deep patches' colour"),
+            ("gorge.grass_col_tip", new[] { 0.88f, 0.84f, 0.5f }, "sRGB: the lit tip"),
+            ("gorge.grass_col_ground", new[] { 0.52f, 0.56f, 0.27f }, "sRGB: the ground under the stand (= the blades' feet), light patches"),
+            ("gorge.grass_col_ground2", new[] { 0.41f, 0.47f, 0.21f }, "sRGB: the same, deep patches"),
+            ("gorge.grass_col_dry_trans", new[] { 0.8f, 0.7f, 0.42f }, "sRGB: dried, light through"),
+            ("gorge.grass_col_dry_ground", new[] { 0.58f, 0.5f, 0.32f }, "sRGB: dried, the ground and faces"),
         };
 
         /// <summary>The groups under the root that the *_on keys switch.</summary>
@@ -260,6 +299,50 @@ namespace Lulu
             for (int i = 0; i < n; i++) rows[i] = ReadRow(i);
             ApplyOverrides();
             ShowGroups();
+            ConfigureGrass();
+        }
+
+        // ---------------------------------------------------------------- the grass (gorge.grass_*)
+        Vector4 grassDryZ;
+        void ConfigureGrass()
+        {
+            if (grass == null) return;
+            grass.on = F("gorge.grass_on") > 0.5f;
+            grass.nearDensity = F("gorge.grass_density");
+            var d = V4("gorge.grass_dist"); grass.maxDist = d.x; grass.nearR = d.y;
+            var fa = V4("gorge.grass_far"); grass.farK = fa.x; grass.farThinFrom = fa.y; grass.farThin = fa.z;
+            grass.height = V2("gorge.grass_height");
+            grass.grow = F("gorge.grass_grow");
+            var e = V4("gorge.grass_edge"); grass.edgeSoft = e.x; grass.edgeShort = e.y;
+            grass.minUp = F("gorge.grass_min_up");
+            grass.buildMs = forcedT >= 0f ? 0f : F("gorge.grass_build_ms");
+            grass.Setup(P, Route);
+            // where it dries: the floor's _GrassS z..w (s) as the gorge's own z
+            var gm = grass.groundMaterial;
+            Vector4 gs = gm != null && gm.HasProperty("_GrassS") ? gm.GetVector("_GrassS") : new Vector4(150, 165, 268, 298);
+            grassDryZ = new Vector4(Route != null ? Route.At(gs.z).z : gs.z, Route != null ? Route.At(gs.w).z : gs.w, F("gorge.grass_dry_k"), 0f);
+        }
+
+        void GrassGlobals()
+        {
+            bool on = grass != null && grass.on;
+            Shader.SetGlobalVector("_GorgeGrassA", new Vector4(F("gorge.grass_trans_share"), F("gorge.grass_ground_len"), F("gorge.grass_ground_flat"), V2("gorge.grass_tip_fade").x));
+            var tf = V2("gorge.grass_tip_fade"); var ft = V2("gorge.grass_foot"); var tp = V2("gorge.grass_tip");
+            Shader.SetGlobalVector("_GorgeGrassB", new Vector4(tf.y, ft.x, ft.y, tp.x));
+            var pa = V4("gorge.grass_patch");
+            Shader.SetGlobalVector("_GorgeGrassC", pa);
+            Shader.SetGlobalVector("_GorgeGrassD", new Vector4(tp.y, F("gorge.grass_sky"), F("gorge.grass_shadow_pass"), F("gorge.grass_bright")));
+            Shader.SetGlobalVector("_GorgeGrassE", V4("gorge.grass_front"));
+            var fd = V2("gorge.grass_fade"); var wd = V2("gorge.grass_wind");
+            Shader.SetGlobalVector("_GorgeGrassFade", new Vector4(fd.x, fd.y, wd.x, wd.y));
+            Shader.SetGlobalVector("_GorgeGrassDryZ", new Vector4(grassDryZ.x, grassDryZ.y, grassDryZ.z, on ? 1f : 0f));
+            Shader.SetGlobalVector("_GorgeGrassAvg", V4("gorge.grass_avg"));
+            void C(string g, string key) { Shader.SetGlobalVector(g, Lin(Srgb(key))); }
+            C("_GorgeGrassTrans", "gorge.grass_col_trans"); C("_GorgeGrassTrans2", "gorge.grass_col_trans2"); C("_GorgeGrassBase", "gorge.grass_col_base");
+            C("_GorgeGrassFoot", "gorge.grass_col_foot"); C("_GorgeGrassBaseFoot", "gorge.grass_col_base_foot"); C("_GorgeGrassPatchCol", "gorge.grass_col_patch");
+            C("_GorgeGrassTip", "gorge.grass_col_tip"); C("_GorgeGrassGround", "gorge.grass_col_ground"); C("_GorgeGrassGround2", "gorge.grass_col_ground2");
+            C("_GorgeGrassDryTrans", "gorge.grass_col_dry_trans"); C("_GorgeGrassDryGround", "gorge.grass_col_dry_ground");
+            Shader.SetGlobalMatrix("_GorgeWorldToLocal", root != null ? root.worldToLocalMatrix : Matrix4x4.identity);
         }
 
         void CollectMaterials()
@@ -552,6 +635,7 @@ namespace Lulu
             if (P == null || rows == null) return;
             var r = Sample(T);
             float t = T;
+            GrassGlobals();
             // the key light: the sun, dipped through its jump; once it is down, the moon
             var dip = V4("gorge.sun_dip");
             float sunK = Mathf.Min(1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(dip.x, dip.y, t)) + (t >= dip.z ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(dip.z, dip.w, t)) : 0f), 1f);
@@ -798,6 +882,14 @@ namespace Lulu
                 pose = new CamPose(ToWorld(P.V3(k + "pos", Vector3.zero)), RotToWorld(new Quaternion(cq.x, cq.y, cq.z, cq.w)), P.F(k + "vfov_deg", 42.25f));
                 MaxS = P.F(k + "s", 0f);
                 for (int f = 0; f < 25; f++) yield return null;
+                // the grass round the new camera, all of it (at most ~10 s)
+                if (grass != null && grass.on)
+                {
+                    grass.buildMs = 0f;
+                    float until = Time.realtimeSinceStartup + 10f;
+                    while (grass.Pending > 0 && Time.realtimeSinceStartup < until) yield return null;
+                    log.Append(name).Append(": grass ").Append(grass.Total).Append(" tufts, ").Append(grass.Visible).Append(" in view\n");
+                }
                 var ft = new List<float>();
                 for (int f = 0; f < 30; f++) { yield return null; ft.Add(Time.unscaledDeltaTime); }
                 all.AddRange(ft);

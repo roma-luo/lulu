@@ -132,6 +132,76 @@
   "gorge.scenery_on": 1,
   // the rock (walls, boulders, back walls, upland) shown
   "gorge.walls_on": 1,
+  // the grass blades (0 = off: the floor's painted grass as before)
+  "gorge.grass_on": 1,
+  // tufts per m2 near the camera (chapter 1: 60; each tuft 8-13 blades)
+  "gorge.grass_density": 55,
+  // x: tufts out to this many m from the camera; y: full density within this radius, beyond it falls with 1/r^2
+  "gorge.grass_dist": [90, 14],
+  // x: x the density at the near radius beyond it; y: from this distance (m) the tufts thin to z of the density and grow by 1/sqrt(z) (the same cover, fewer draws)
+  "gorge.grass_far": [3, 45, 0.45],
+  // a tuft's height (m), lowest .. tallest (chapter 1's were 0.25-0.5: the dry gorge's are lower)
+  "gorge.grass_height": [0.22, 0.42],
+  // farther tufts bigger: x (1 + distance / this)
+  "gorge.grass_grow": 70,
+  // x: the ragged edge: the floor's cover from (_GrassCut - x) no tufts .. (_GrassCut + x) all of them; y: tufts at the very edge are this share as tall
+  "gorge.grass_edge": [0.025, 0.5],
+  // no tufts where the floor's normal y is under this (the steep sand under the walls)
+  "gorge.grass_min_up": 0.78,
+  // ms a frame spent filling the cells round the camera (0 = all at once)
+  "gorge.grass_build_ms": 4,
+  // the tufts sink into the ground between these distances (m), so the stand has no far edge
+  "gorge.grass_fade": [60, 90],
+  // x: sway (m at 1 m high), y: speed
+  "gorge.grass_wind": [0.02, 1.3],
+  // the translucent share of a blade's light (TASTE grass 6)
+  "gorge.grass_trans_share": 0.7,
+  // the blade's lower share that IS the ground's colour (TASTE grass 1)
+  "gorge.grass_ground_len": 0.55,
+  // how much of the shadow's dark the ground part ignores (0 = the walls' and Lulu's shadows in full; chapter 1 0.75, but there the blades cast shadows, here they cast none)
+  "gorge.grass_ground_flat": 0.25,
+  // x: the tip fades out (dithered) by this much, y: from this share of the blade (TASTE grass 5)
+  "gorge.grass_tip_fade": [0.6, 0.7],
+  // x: the foot's length (share of the blade), y: how far it goes to the foot colour
+  "gorge.grass_foot": [0.4, 0.45],
+  // x: the tip colour from this share of the blade, y: how much
+  "gorge.grass_tip": [0.55, 0.3],
+  // the big light / deep patches (TASTE grass 2; blades and floor read the same): x noise scale (per m), y..z its lo..hi, w how far to the patch colour
+  "gorge.grass_patch": [0.25, 0.42, 0.6, 0.7],
+  // the patches and tips read with the sun behind the eye too: x light patches lifted, y deep ones dropped, z tip colour share on the diffuse side
+  "gorge.grass_front": [0.15, 0.25, 0.4],
+  // the share of the open sky the grass sees in the canyon
+  "gorge.grass_sky": 0.7,
+  // the sun's share still coming through a shadow onto the blades
+  "gorge.grass_shadow_pass": 0.5,
+  // x the grass (blades and the floor's grass)
+  "gorge.grass_bright": 1,
+  // the floor's grass turns toward the stand seen as a whole by x, from y to z m (where the tufts sink away)
+  "gorge.grass_avg": [0.6, 50, 90],
+  // the most it dries toward straw along the gorge (from the floor's _GrassS z..w)
+  "gorge.grass_dry_k": 1,
+  // sRGB: the light through a blade (olive-yellow, not fluorescent)
+  "gorge.grass_col_trans": [0.82, 0.8, 0.4],
+  // sRGB: the same, the other end of the blades' random
+  "gorge.grass_col_trans2": [0.64, 0.67, 0.29],
+  // sRGB: a blade's face toward the eye
+  "gorge.grass_col_base": [0.48, 0.54, 0.24],
+  // sRGB: the foot, light through
+  "gorge.grass_col_foot": [0.4, 0.47, 0.19],
+  // sRGB: the foot, face
+  "gorge.grass_col_base_foot": [0.26, 0.32, 0.13],
+  // sRGB: the deep patches' colour
+  "gorge.grass_col_patch": [0.44, 0.49, 0.19],
+  // sRGB: the lit tip
+  "gorge.grass_col_tip": [0.88, 0.84, 0.5],
+  // sRGB: the ground under the stand (= the blades' feet), light patches
+  "gorge.grass_col_ground": [0.52, 0.56, 0.27],
+  // sRGB: the same, deep patches
+  "gorge.grass_col_ground2": [0.41, 0.47, 0.21],
+  // sRGB: dried, light through
+  "gorge.grass_col_dry_trans": [0.8, 0.7, 0.42],
+  // sRGB: dried, the ground and faces
+  "gorge.grass_col_dry_ground": [0.58, 0.5, 0.32],
   // ======== material gorge_rock (Lulu/GorgeRock)
   // x: s of the ramp's first texel, y: metres per texel, z: texels
   "mat.gorge_rock._RampS": [-330, 2, 1166, 0],

@@ -420,6 +420,70 @@ float3 GZStrataTint(GZStrataOut o, GZStrata S, float3 A, float3 B, float3 C, flo
     return lerp(float3(1, 1, 1), m, saturate(o.steep * 1.5));
 }
 
+// ---------------------------------------------------------------- the sandbar's grass (2026-11-25, GORGE_UNITY §8c)
+// Lulu/GorgeBlade (the blades, GorgeGrass) and Lulu/GorgeGround (the floor under and beyond them) read the same globals,
+// so a blade's lower part and the ground between the tufts are one colour field (TASTE "草的标准做法" 1-3). Set every
+// frame by GorgeDirector from gorge.grass_* (colours linear).
+float4 _GorgeGrassA;        // x translucent share, y the blade's lower share that IS the ground, z sun on the ground part without the shadow's dark (0 = all shadow), w tip fade amount
+float4 _GorgeGrassB;        // x tip fade from (share of the blade), y foot length, z foot amount, w tip colour from
+float4 _GorgeGrassC;        // x patch noise scale (per m), y patch lo, z patch hi, w patch amount
+float4 _GorgeGrassD;        // x tip amount, y the sky share the grass sees (the canyon's walls), z the sun's share through a shadow, w brightness x
+float4 _GorgeGrassE;        // x light patches lifted, y deep patches dropped (on the diffuse side), z tip colour on the diffuse side
+float4 _GorgeGrassFade;     // x, y: the tufts sink into the ground between these distances (m); z wind (m at 1 m), w wind speed
+float4 _GorgeGrassDryZ;     // x, y: the gorge's own z over which the grass dries (SC_GRASS_S straw), z most dryness, w 1 = blades on
+float4 _GorgeGrassAvg;      // x: the floor's grass toward the blades' seen-as-a-whole colour by this, from y to z m (beyond: all of it)
+float4 _GorgeGrassTrans, _GorgeGrassTrans2, _GorgeGrassBase, _GorgeGrassFoot, _GorgeGrassBaseFoot, _GorgeGrassPatchCol, _GorgeGrassTip;
+float4 _GorgeGrassGround, _GorgeGrassGround2, _GorgeGrassDryTrans, _GorgeGrassDryGround;
+float4x4 _GorgeWorldToLocal;   // world -> the export's own coordinates (the root's inverse)
+
+float GZGrassPatch(float3 lp) { return GZsmooth(_GorgeGrassC.y, _GorgeGrassC.z, GZfbm(lp * _GorgeGrassC.x, 2.0)); }
+float GZGrassDry(float3 lp) { return GZramp(lp.z, _GorgeGrassDryZ.x, _GorgeGrassDryZ.y) * _GorgeGrassDryZ.z; }
+// the ground's colour under and between the tufts (= the blades' feet)
+float3 GZGrassGround(float3 lp)
+{
+    float3 g = lerp(_GorgeGrassGround.rgb, _GorgeGrassGround2.rgb, GZGrassPatch(lp));
+    return lerp(g, _GorgeGrassDryGround.rgb, GZGrassDry(lp));
+}
+// the sun at a point, its shadow kept by `keep` (1 = full shadow), a share passing tinted by the trans colour
+float3 GZGrassSun(float3 p, float keep)
+{
+    float sh = GZShadow(p, float3(0, 1, 0));
+    sh = lerp(1.0, sh, keep);
+    return _GorgeSunCol.rgb * _GorgeAmbientK.y * lerp(_GorgeGrassD.z, 1.0, sh);
+}
+// the ground part: lit as a face looking up
+float3 GZGrassGroundLight(float3 p)
+{
+    float3 up = float3(0, 1, 0);
+    return GZGrassSun(p, 1.0 - _GorgeGrassA.z) * saturate(_GorgeSunDir.y) + GZSkyLightK(up, _GorgeGrassD.y)
+         + _GorgeFillCol.rgb * _GorgeAmbientK.w * saturate(_GorgeFillDir.y);
+}
+// a thin blade (diffuse on the side facing the eye, translucent from behind; n faces the eye)
+float3 GZGrassThin(float3 base, float3 trans, float mixT, float3 n, float3 sun)
+{
+    float3 L = _GorgeSunDir.xyz;
+    float3 fill = _GorgeFillCol.rgb * _GorgeAmbientK.w;
+    float3 front = sun * saturate(dot(n, L)) + GZSkyLightK(n, _GorgeGrassD.y) + fill * saturate(dot(n, _GorgeFillDir.xyz));
+    float3 thru = sun * saturate(dot(-n, L)) + GZSkyLightK(-n, _GorgeGrassD.y) + fill * saturate(dot(-n, _GorgeFillDir.xyz));
+    return base * front * (1.0 - mixT) + trans * thru * mixT;
+}
+// the stand seen as a whole (the floor beyond the tufts): a blade facing the eye, tilted up, at this spot's colours
+float3 GZGrassAverage(float3 p, float3 lp)
+{
+    float pfr = GZGrassPatch(lp), dry = GZGrassDry(lp);
+    float3 tr = lerp(lerp(_GorgeGrassTrans.rgb, _GorgeGrassTrans2.rgb, 0.5), _GorgeGrassPatchCol.rgb, pfr * _GorgeGrassC.w);
+    tr = lerp(tr, _GorgeGrassTip.rgb, _GorgeGrassD.x * 0.4);
+    tr = lerp(tr, _GorgeGrassDryTrans.rgb, dry);
+    float3 base = _GorgeGrassBase.rgb * lerp(1.0 + _GorgeGrassE.x, 1.0 - _GorgeGrassE.y, pfr);
+    base = lerp(base, _GorgeGrassDryGround.rgb, dry);
+    float3 v = normalize(p - _WorldSpaceCameraPos);
+    float2 h = -v.xz; float hl = length(h); h = hl > 1e-4 ? h / hl : float2(0, -1);
+    float3 n = normalize(float3(h.x * 0.8, 0.6, h.y * 0.8));
+    float3 blade = GZGrassThin(base, tr, _GorgeGrassA.x, n, GZGrassSun(p, 1.0));
+    // half of what is seen of a stand is its feet, the ground
+    return lerp(blade, GZGrassGround(lp) * GZGrassGroundLight(p), 0.5) * _GorgeGrassD.w;
+}
+
 // a hand-painted stroke field: three tones (-1, 0, +1) of noise stretched along `along` (len x wide m), on the plane
 // (a, b) of the surface; lo / hi: where the noise turns to the dark / light tone; edge: how soft the turn
 float GZStrokes(float a, float b, float len, float wide, float seed, float lo, float hi, float edge)

@@ -24,5 +24,10 @@
   // strata (Roma 2026-11-25: the mountains as chapter 1's): the drawn line under each lip lighter, it read as ruled stripes
   "mat.*._StrataLine": [0.28, 0.12, 2, 0],
   // the brush at half its Blender size: at 4 the leaves, reeds and grass on the ground were smeared into lumps
-  "gorge.kuwahara_size": 2
+  "gorge.kuwahara_size": 2,
+  // grass: brighter (it read grey), and the green in fewer, larger pieces (it was crumbs on the sand)
+  "gorge.grass_bright": 1.3,
+  "mat.gorge_ground._GrassCut": 0.52,
+  "mat.gorge_ground._GrassPatch": 40,
+  "mat.gorge_ground._GrassRag": [0.15, 1.6, 0, 0]
 }

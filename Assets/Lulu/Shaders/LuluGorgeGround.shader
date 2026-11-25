@@ -160,7 +160,7 @@ Shader "Lulu/GorgeGround"
                     float t = GZStrokes(lp.x, lp.z, _BrushGrass.x, _BrushGrass.y, 5.0, 0.44, 0.56, 0.01) * bk;
                     gc *= 1.0 + t * _BrushGrass.z;
                     gc = lerp(gc, gc * (t > 0.0 ? _BrushWarm.rgb : _BrushCool.rgb), abs(t) * _BrushGrass.w);
-                    col = lerp(col, gc, gm);
+                    if (_GorgeGrassDryZ.w < 0.5) col = lerp(col, gc, gm);     // (blades on: the grass's own ground below)
                 }
                 // wet sand at the water's edge and in the thread's channel
                 col *= 1.0 - i.color.r * _WetDark;
@@ -172,6 +172,16 @@ Shader "Lulu/GorgeGround"
                 float canyon = lerp(1.0, GZCanyon(n, hf, cpro.r - cpro.g, cpro.b, i.a.y), _Canyon);
                 float3 light = GZDirect(n, p, _Wrap, _ShadowK) + GZSkyLightK(n, canyon) * ao;
                 float3 c = col * light;
+                // (2026-11-25, §8c) with the real blades on: under and between them the ground is the blades' feet
+                // (their colour, lit as they are), and as the tufts sink away with distance it turns into the stand seen
+                // as a whole, so one cannot see where the blades stop
+                if (_GorgeGrassDryZ.w > 0.5 && gm > 0.0)
+                {
+                    float3 cg = GZGrassGround(lp) * GZGrassGroundLight(p) * _GorgeGrassD.w * _Bright;
+                    float far = GZramp(dist, _GorgeGrassAvg.y, max(_GorgeGrassAvg.z, _GorgeGrassAvg.y + 1.0)) * _GorgeGrassAvg.x;
+                    if (far > 0.0) cg = lerp(cg, GZGrassAverage(p, lp) * _Bright, far);
+                    c = lerp(c, cg, gm);
+                }
                 c = GZHaze(c, p, _Haze);
                 if (_Debug > 0.5)
                 {

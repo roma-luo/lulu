@@ -38,6 +38,36 @@ namespace Lulu.EditorTools
         /// RiverCourse.EndZ) to where open_water starts (s 100).</summary>
         const float GorgeLotusWaterFrom = 28f, GorgeLotusWaterTo = 101f;
 
+        // ---- (2026-11-25, "铺草加密") the props filled in on top of the export's instances (GorgeSceneryMore; GORGE_UNITY §8c).
+        // A fixed seed: every rebuild places the same things. Groups, not a scatter (CLAUDE.md 美学: 色团, not 颗粒).
+        /// <summary>Seed of every random choice below.</summary>
+        const int GorgeMoreSeed = 4517;
+        /// <summary>Rule 1: each thin asset (deep only ~0.3 of its width) gets a second plant crossing it: same place, turned
+        /// GorgeCrossYaw degrees, GorgeCrossScale as big, moved by up to GorgeCrossShift of its width.</summary>
+        const bool GorgeCross = true;
+        static readonly string[] GorgeCrossAssets = { "plant_gorge_shrub_low", "plant_gorge_cliff_tree", "plant_gorge_dead_bush" };
+        static readonly Vector2 GorgeCrossYaw = new Vector2(70f, 110f), GorgeCrossScale = new Vector2(0.8f, 1f);
+        const float GorgeCrossShift = 0.12f;
+        /// <summary>Rule 2: companions round each of the export's gorge bushes / trees / dead bushes (GorgeGroupBush.x ..
+        /// .y of them: a river rock, a reed clump near water, a smaller low bush) and round a share of its river rocks
+        /// (GorgeGroupStoneShare of those at least GorgeGroupStoneMinH m tall: 1 .. GorgeGroupStone.y smaller rocks:
+        /// big, middle, small). Companion heights are GorgeGroupSize of the parent's; they stand GorgeGroupSpace x
+        /// (parent's + own radius) off it, on the floor collider, never under the water (GorgeGroupWet m below it for
+        /// reeds / stones), never on steep sand (normal y under GorgeGroupMinUp), never within GorgeGroupClearLine m (+ own
+        /// radius) of the walking line.</summary>
+        static readonly Vector2Int GorgeGroupBush = new Vector2Int(1, 3), GorgeGroupStone = new Vector2Int(1, 2);
+        const float GorgeGroupStoneShare = 0.35f, GorgeGroupStoneMinH = 0.35f;
+        static readonly Vector2 GorgeGroupSize = new Vector2(0.3f, 0.7f), GorgeGroupSpace = new Vector2(0.75f, 1.25f);
+        const float GorgeGroupClearLine = 1.5f, GorgeGroupMinUp = 0.7f;
+        static readonly Vector3 GorgeGroupWet = new Vector3(0.08f, -0.12f, -0.2f);   // ground over the water by at least: x plants, y reeds, z stones
+        /// <summary>Rule 3: the shallows camera's lower third: GorgeFgGroups groups at the water's edge, left and right of
+        /// the middle (Lulu and her reflection stay clear: viewport x GorgeFgKeepX), between GorgeFgDist m from the camera.
+        /// Each: a big rock (GorgeFgRockH m) with reeds, or a round bush (GorgeFgBushH m) with a low bush. Kept inside
+        /// viewport x 0.1 .. 0.9, y 0.08 .. GorgeFgMaxV (not cut by the frame's edge).</summary>
+        const int GorgeFgGroups = 3;
+        static readonly Vector2 GorgeFgKeepX = new Vector2(0.33f, 0.7f), GorgeFgDist = new Vector2(7f, 26f);
+        const float GorgeFgMaxV = 0.36f, GorgeFgRockH = 1.1f, GorgeFgBushH = 1.6f;
+
         static string GorgeSource()
         {
             var a = System.Environment.GetCommandLineArgs();
@@ -77,6 +107,13 @@ namespace Lulu.EditorTools
             var dir = dirGo.AddComponent<GorgeDirector>();
             dir.root = root; dir.skyMaterial = mats["sky"]; dir.cardRoot = cards;
             dir.paintMaterial = mats["paint"]; dir.waterMaterial = mats["water"];
+            // (2026-11-25 §8c) the sandbar's grass blades: chapter 1's tufts (referenced), the gorge's light
+            var grGo = new GameObject("GorgeGrass");
+            var gr = grGo.AddComponent<GorgeGrass>();
+            gr.root = root; gr.groundMaterial = mats["ground"]; gr.bladeMaterial = mats["blade"]; gr.floorLayer = GorgeFloorLayer;
+            gr.set = AssetDatabase.LoadAssetAtPath<AlpineFloraSet>("Assets/Lulu/Resources/Alpine/AlpineFloraSet.asset");
+            if (gr.set == null) Debug.LogWarning("[Gorge] grass: no AlpineFloraSet: no blades");
+            dir.grass = gr;
             var chGo = new GameObject("Chapter4Gorge");
             var ch = chGo.AddComponent<Chapter4Gorge>();
             ch.laneData = GorgeLane.Make(p, root.localToWorldMatrix);
@@ -333,6 +370,7 @@ namespace Lulu.EditorTools
             st.SetFloat("_NormalSphere", 0.25f); st.SetFloat("_OwnFlat", 0.25f); st.SetFloat("_Rag", 0f);
             EditorUtility.SetDirty(pl); EditorUtility.SetDirty(st);
 
+            d["blade"] = GorgeMaterial("gorge_grass_blade", "Lulu/GorgeBlade");      // (2026-11-25 §8c: every number is a global)
             d["sky"] = GorgeMaterial("gorge_sky", "Lulu/GorgeSky");
             var cd = d["card"] = GorgeMaterial("gorge_card", "Lulu/GorgeCard");
             cd.enableInstancing = false;
@@ -513,6 +551,266 @@ namespace Lulu.EditorTools
             var sb = new StringBuilder();
             foreach (var kv in skipped) sb.Append(kv.Key).Append(' ').Append(kv.Value).Append(", ");
             Debug.Log($"[Gorge] scenery: {made} prefab instances; skipped (no Unity prefab): {sb}");
+            GorgeSceneryMore(p, root, group, mats);
+        }
+
+        // ------------------------------------------------------------------ (2026-11-25) more props, in groups
+
+        class MoreParent { public string asset, kind; public Vector3 lp; public float h, r, s; public Color colour; }
+
+        static void GorgeSceneryMore(AlpineParams p, Transform root, Transform group, Dictionary<string, Material> mats)
+        {
+            Physics.SyncTransforms();
+            var rnd = new System.Random(GorgeMoreSeed);
+            float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
+            var route = new GorgeRoute(p);
+            float waterY = p.F("anchor.water_y", 0f);
+            var prefabs = new Dictionary<string, GameObject>();
+            var baseH = new Dictionary<string, float>();
+            var baseR = new Dictionary<string, float>();
+            GameObject Prefab(string asset)
+            {
+                if (prefabs.TryGetValue(asset, out var pf)) return pf;
+                pf = AssetDatabase.LoadAssetAtPath<GameObject>(AssetTool.PrefabPath(asset));
+                prefabs[asset] = pf;
+                if (pf != null)
+                {
+                    var tmp = (GameObject)PrefabUtility.InstantiatePrefab(pf);
+                    tmp.transform.position = Vector3.zero; tmp.transform.rotation = Quaternion.identity; tmp.transform.localScale = Vector3.one;
+                    var b = new Bounds(Vector3.zero, Vector3.zero); bool any = false;
+                    foreach (var rr in tmp.GetComponentsInChildren<Renderer>()) { if (!any) { b = rr.bounds; any = true; } else b.Encapsulate(rr.bounds); }
+                    baseH[asset] = Mathf.Max(b.size.y, 0.05f); baseR[asset] = Mathf.Max(Mathf.Max(b.extents.x, b.extents.z), 0.05f);
+                    UnityEngine.Object.DestroyImmediate(tmp);
+                }
+                return pf;
+            }
+            // the export's instances, read back: parents, and the colours to borrow
+            var parents = new List<MoreParent>();
+            var counts = new SortedDictionary<string, int[]>();      // asset -> [export, added]
+            int n = (int)p.F("scenery_instances.count", 0f);
+            var stoneCols = new List<(float s, Color c)>(); var plantCols = new List<(float s, Color c)>();
+            for (int i = 0; i < n; i++)
+            {
+                string k = "scenery_instances." + i + ".";
+                string asset = p.S(k + "asset", "?"), kind = p.S(k + "kind", "");
+                if (!counts.ContainsKey(asset)) counts[asset] = new int[2];
+                counts[asset][0]++;
+                var col = p.Arr(k + "colour", new[] { 0f, 0f, 0f, 1f });
+                var c = new Color(col[0], col.Length > 1 ? col[1] : 0f, col.Length > 2 ? col[2] : 0f, col.Length > 3 ? col[3] : 1f);
+                float s = p.F(k + "s", 0f);
+                bool stone = kind == "stone" || kind == "boulder" || kind == "fgstone";
+                if (asset == "env_gorge_river_rock") stoneCols.Add((s, c));
+                else if (asset.StartsWith("plant_gorge_")) plantCols.Add((s, c));
+                if (!asset.StartsWith("plant_gorge_") && asset != "env_gorge_river_rock") continue;
+                if (Prefab(asset) == null) continue;
+                float sc = p.F(k + "scale", 1f);
+                parents.Add(new MoreParent { asset = asset, kind = stone ? "stone" : kind, lp = p.V3(k + "pos", Vector3.zero), h = baseH[asset] * sc, r = baseR[asset] * sc, s = s, colour = c });
+            }
+            Color Nearest(List<(float s, Color c)> l, float s, Color def)
+            {
+                float best = float.MaxValue; Color c = def;
+                foreach (var e in l) { float d = Mathf.Abs(e.s - s); if (d < best) { best = d; c = e.c; } }
+                return c;
+            }
+            // one prop at a local point: true if it went in
+            bool Put(string asset, Vector3 lp, float yawDeg, float height, Color colour, string tag, float wetMin, bool checkGround)
+            {
+                var pf = Prefab(asset);
+                if (pf == null) return false;
+                float sc = height / baseH[asset];
+                float rad = baseR[asset] * sc;
+                if (checkGround)
+                {
+                    Vector3 wo = root.TransformPoint(lp + Vector3.up * 300f);
+                    if (!Physics.Raycast(wo, -root.up, out var hit, 800f, 1 << GorgeFloorLayer)) return false;
+                    if (root.InverseTransformDirection(hit.normal).y < GorgeGroupMinUp) return false;
+                    lp = root.InverseTransformPoint(hit.point);
+                    if (lp.y < waterY + wetMin) return false;
+                    float sv = route.Project(lp, true);
+                    Vector3 on = route.At(sv);
+                    if (new Vector2(lp.x - on.x, lp.z - on.z).magnitude < GorgeGroupClearLine + rad) return false;
+                }
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(pf, group);
+                go.name = pf.name + "_" + tag;
+                go.transform.localPosition = lp - Vector3.up * 0.04f * height;      // (a little into the ground: no floating foot)
+                go.transform.localRotation = Quaternion.Euler(0f, yawDeg, 0f);
+                go.transform.localScale = Vector3.one * sc;
+                bool stoneMat = asset.StartsWith("env_");
+                var mat = stoneMat ? mats["prop_stone"] : mats["prop_plant"];
+                foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                {
+                    var arr = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
+                    for (int j = 0; j < arr.Length; j++) arr[j] = mat;
+                    r.sharedMaterials = arr;
+                    r.shadowCastingMode = ShadowCastingMode.On; r.receiveShadows = true;
+                    r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                }
+                var tint = go.AddComponent<GorgePropTint>();
+                tint.colour = colour; tint.height = height;
+                if (!counts.ContainsKey(asset)) counts[asset] = new int[2];
+                counts[asset][1]++;
+                return true;
+            }
+            // a companion round a point: up to four tries at a free spot
+            bool Companion(Vector3 at, float atR, string asset, float height, Color colour, string tag, float wetMin)
+            {
+                Prefab(asset);
+                if (!baseH.ContainsKey(asset)) return false;
+                float rad = baseR[asset] * height / baseH[asset];
+                for (int t = 0; t < 4; t++)
+                {
+                    float a = R(0f, Mathf.PI * 2f), d = (atR + rad) * R(GorgeGroupSpace.x, GorgeGroupSpace.y);
+                    if (Put(asset, at + new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d), R(0f, 360f), height, colour, tag, wetMin, true)) return true;
+                }
+                return false;
+            }
+
+            // rule 1: crossing the thin ones
+            int crossed = 0;
+            if (GorgeCross)
+                foreach (var pa in parents)
+                {
+                    if (System.Array.IndexOf(GorgeCrossAssets, pa.asset) < 0) continue;
+                    float ya = R(GorgeCrossYaw.x, GorgeCrossYaw.y) * (rnd.NextDouble() < 0.5 ? -1f : 1f);
+                    // (the export's yaw is in its rotation: read it back off the placed instance's matrix is not needed:
+                    // the cross is relative to a random base, the thin plants' own yaw is random anyway)
+                    float a = R(0f, Mathf.PI * 2f), sh = pa.r * 2f * GorgeCrossShift * (float)rnd.NextDouble();
+                    var lp = pa.lp + new Vector3(Mathf.Cos(a) * sh, 0f, Mathf.Sin(a) * sh);
+                    if (Put(pa.asset, lp, ParentYaw(group, pa) + ya, pa.h * R(GorgeCrossScale.x, GorgeCrossScale.y), pa.colour, "x", -10f, false)) crossed++;
+                }
+            // rule 2: groups
+            int groups = 0;
+            foreach (var pa in parents)
+            {
+                if (pa.kind == "reeds") continue;
+                if (pa.kind == "stone")
+                {
+                    if (pa.h < GorgeGroupStoneMinH || rnd.NextDouble() > GorgeGroupStoneShare) continue;
+                    int m = rnd.Next(GorgeGroupStone.x, GorgeGroupStone.y + 1);
+                    float hk = 1f;
+                    for (int j = 0; j < m; j++)
+                    {
+                        hk *= R(0.45f, 0.7f);       // big, middle, small
+                        if (Companion(pa.lp, pa.r, "env_gorge_river_rock", pa.h * hk, pa.colour, "g", GorgeGroupWet.z)) groups++;
+                    }
+                    continue;
+                }
+                int mb = rnd.Next(GorgeGroupBush.x, GorgeGroupBush.y + 1);
+                bool wet = NearWater(root, pa.lp, pa.r * 2.5f + 3f, waterY);
+                for (int j = 0; j < mb; j++)
+                {
+                    double pick = rnd.NextDouble();
+                    float hk = R(GorgeGroupSize.x, GorgeGroupSize.y);
+                    if (pa.kind == "dead")      // (the dry bed: no green beside it; rocks or another dead bush)
+                    {
+                        if (pick < 0.6) Companion(pa.lp, pa.r, "env_gorge_river_rock", Mathf.Min(pa.h * hk * 0.6f, 1.2f), Nearest(stoneCols, pa.s, new Color(0.5f, 0.42f, 0.35f, 0.2f)), "g", GorgeGroupWet.z);
+                        else Companion(pa.lp, pa.r, "plant_gorge_dead_bush", pa.h * hk, pa.colour, "g", GorgeGroupWet.x);
+                    }
+                    else if (pick < 0.45) Companion(pa.lp, pa.r, "env_gorge_river_rock", Mathf.Min(pa.h * hk * 0.6f, 1.4f), Nearest(stoneCols, pa.s, new Color(0.5f, 0.42f, 0.35f, 0.2f)), "g", GorgeGroupWet.z);
+                    else if (pick < 0.75 && wet) Companion(pa.lp, pa.r, "plant_gorge_reeds", Mathf.Clamp(pa.h * hk, 0.8f, 1.8f), pa.colour, "g", GorgeGroupWet.y);
+                    else Companion(pa.lp, pa.r, "plant_gorge_shrub_low", pa.h * hk, pa.colour.r < 0.5f ? pa.colour : Nearest(plantCols, pa.s, pa.colour), "g", GorgeGroupWet.x);
+                }
+                groups++;
+            }
+            // rule 3: the shallows camera's foreground
+            int fg = GorgeForeground(p, root, R, Put, Companion, Nearest(stoneCols, 200f, new Color(0.5f, 0.42f, 0.35f, 0.2f)), Nearest(plantCols, 200f, new Color(0.1f, 0f, 0f, 1f)), waterY);
+
+            var sb = new StringBuilder();
+            int tot0 = 0, tot1 = 0;
+            foreach (var kv in counts) { sb.Append(kv.Key).Append(' ').Append(kv.Value[0]).Append(" -> ").Append(kv.Value[0] + kv.Value[1]).Append(", "); tot0 += kv.Value[0]; tot1 += kv.Value[1]; }
+            Debug.Log($"[Gorge] scenery more: {crossed} crossed, {groups} groups round the export's, {fg} foreground groups; instances {tot0} -> {tot0 + tot1}: {sb}");
+        }
+
+        static float ParentYaw(Transform group, MoreParent pa)
+        {
+            // the placed export instance at that position (its yaw in the root's frame)
+            foreach (Transform t in group)
+                if ((t.localPosition - pa.lp).sqrMagnitude < 1e-6f) return t.localEulerAngles.y;
+            return 0f;
+        }
+
+        /// <summary>Is there water (the floor under the water's top) within `r` m of a local point (8 rays round it)?</summary>
+        static bool NearWater(Transform root, Vector3 lp, float r, float waterY)
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * Mathf.PI / 4f;
+                Vector3 q = lp + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+                if (Physics.Raycast(root.TransformPoint(q + Vector3.up * 300f), -root.up, out var hit, 800f, 1 << GorgeFloorLayer)
+                    && root.InverseTransformPoint(hit.point).y < waterY) return true;
+            }
+            return false;
+        }
+
+        delegate bool PutFn(string asset, Vector3 lp, float yawDeg, float height, Color colour, string tag, float wetMin, bool checkGround);
+        delegate bool CompanionFn(Vector3 at, float atR, string asset, float height, Color colour, string tag, float wetMin);
+
+        static int GorgeForeground(AlpineParams p, Transform root, System.Func<float, float, float> R, PutFn put, CompanionFn companion,
+                                   Color stoneCol, Color plantCol, float waterY)
+        {
+            if (GorgeFgGroups <= 0 || !p.Has("shots.shallows.pos")) return 0;
+            Vector3 cp = p.V3("shots.shallows.pos", Vector3.zero);
+            var q4 = p.V4("shots.shallows.rot", new Vector4(0, 0, 0, 1));
+            var cq = new Quaternion(q4.x, q4.y, q4.z, q4.w);
+            float tv = Mathf.Tan(p.F("shots.shallows.vfov_deg", 42.25f) * 0.5f * Mathf.Deg2Rad), th = tv * p.F("shots.shallows.aspect", 1.7917f);
+            bool View(Vector3 lp, out Vector2 v)
+            {
+                var d = Quaternion.Inverse(cq) * (lp - cp);
+                v = Vector2.zero;
+                if (d.z <= 0.5f) return false;
+                v = new Vector2(0.5f + d.x / (d.z * 2f * th), 0.5f + d.y / (d.z * 2f * tv));
+                return v.x > 0.02f && v.x < 0.98f && v.y > 0.02f && v.y < 1f;
+            }
+            // candidates: dry floor at the water's edge in the lower third, out of the middle
+            var cands = new List<(Vector3 lp, Vector2 v, float d)>();
+            Vector3 fw = cq * Vector3.forward; fw.y = 0f; fw.Normalize();
+            Vector3 rt = Vector3.Cross(Vector3.up, fw);
+            for (float d = GorgeFgDist.x; d <= GorgeFgDist.y; d += 1f)
+                for (float x = -1.2f; x <= 1.2f; x += 0.05f)
+                {
+                    Vector3 q = cp + fw * d + rt * (x * d);
+                    if (!Physics.Raycast(root.TransformPoint(q + Vector3.up * 300f), -root.up, out var hit, 800f, 1 << GorgeFloorLayer)) continue;
+                    var lp = root.InverseTransformPoint(hit.point);
+                    if (lp.y < waterY + 0.08f || lp.y > waterY + 0.6f) continue;          // dry, but just over the water
+                    if (!View(lp, out var v) || v.y > GorgeFgMaxV || v.y < 0.08f || v.x < 0.1f || v.x > 0.9f || (v.x > GorgeFgKeepX.x && v.x < GorgeFgKeepX.y)) continue;
+                    if (!NearWater(root, lp, 2.5f, waterY)) continue;
+                    cands.Add((lp, v, d));
+                }
+            // the left first, then the right, then the next best: well apart on screen
+            // (near and low on screen first)
+            cands.Sort((a, b) => (a.d + a.v.y * 20f).CompareTo(b.d + b.v.y * 20f));
+            var chosen = new List<(Vector3 lp, Vector2 v)>();
+            foreach (bool left in new[] { true, false, true, false })
+            {
+                if (chosen.Count >= GorgeFgGroups) break;
+                foreach (var c in cands)
+                {
+                    if ((c.v.x < 0.5f) != left) continue;
+                    bool apart = true;
+                    foreach (var o in chosen) if ((o.v - c.v).magnitude < 0.18f) apart = false;
+                    if (!apart) continue;
+                    chosen.Add((c.lp, c.v)); break;
+                }
+            }
+            int made = 0;
+            for (int i = 0; i < chosen.Count; i++)
+            {
+                var at = chosen[i].lp;
+                if (i % 2 == 0)
+                {
+                    if (!put("env_gorge_river_rock", at, R(0f, 360f), GorgeFgRockH * R(0.85f, 1.15f), stoneCol, "fg", -1f, false)) continue;
+                    companion(at, 0.6f, "plant_gorge_reeds", R(1.0f, 1.4f), plantCol, "fg", -0.15f);
+                    companion(at, 0.6f, "env_gorge_river_rock", GorgeFgRockH * R(0.3f, 0.5f), stoneCol, "fg", -0.25f);
+                }
+                else
+                {
+                    if (!put("plant_gorge_shrub_round", at, R(0f, 360f), GorgeFgBushH * R(0.85f, 1.15f), plantCol, "fg", -1f, false)) continue;
+                    companion(at, 0.8f, "plant_gorge_shrub_low", GorgeFgBushH * R(0.5f, 0.7f), plantCol, "fg", 0.05f);
+                }
+                made++;
+                Debug.Log($"[Gorge] foreground group {i} at {at.ToString("F1")} (shallows viewport {chosen[i].v.ToString("F2")})");
+            }
+            return made;
         }
 
         static void GorgeLotus(AlpineParams p, Transform root)

@@ -316,6 +316,23 @@ t ≥ HAZE_NIGHT_T:  f = 1 − exp(−max(d − start, 0)/dist);  colour = 视�
 - **修不了的**：灌丛、树的设定图本身就是「几个圆球拼成一团」（`01_source/generated/assets/plant_gorge_shrub_round/*_a.jpg`），Tripo 照着出了闭合的光滑球团，减面又把设定图上的毛边全丢了。光照改完它们不再带棱，但还是一团团的球。要像第一章的草那样「有叶子」，要重出设定图（叶簇、枝的剪影、留空隙）或换别的做法，要花钱，本轮没做。
 - **沙洲的草**（现在是 `GorgeGround` 里画的平色）换成第一章的真叶片：`AlpineBlade` 读第一章的全局量（`_AlpineSunDir`、风、`ALPlantFinish` 等），`AlpineFlora` 按遮罩贴图和高度图撒。要做：(1) 抄一份 `Lulu/GorgeBlade`，光照换成 `Gorge.hlsl` 的（太阳 / 天光 / 空气 / 阴影），七条草的标准做法保留；(2) 编辑器里把 `GorgeGround` 的草遮罩（`_GrassS`、`_GrassPatch`、`_GrassRag`、`_GrassCut`、离水高度，都是 `GZfbm` 噪声，要在 C# 里重写同一个噪声）烘成一张沙洲范围（s 150–322）的遮罩贴图；(3) 复用 `AlpineFlora`（不改它），高度用 `floor_collider`；(4) 草下的地面改成草脚的颜色（`TASTE.md` 草的第 2 条）。估一个整天的活，加调；本轮没做，等主管定。
 
+## 8c. 沙洲的真草叶、加密的灌丛和石头（2026-11-25，「铺草加密」；只在仓库这份里）
+
+**草叶**（`GorgeGrass.cs` + `Lulu/GorgeBlade`，键 `gorge.grass_*`，全部写在 `GorgeDirector.Keys` 里，也在 `Tools/gorge/gorge_tune.example.json`）
+- 叶片网格是第一章的 `grass_tuft_1..4`（`Resources/Alpine/AlpineFloraSet.asset`，只引用）。`AlpineFlora` 没改也没复用：它按世界坐标的遮罩贴图撒，峡谷要的是峡谷自己坐标里的程序遮罩，所以抄了一份精简的（只有草，格子在根节点的本地 x、z 上）。
+- 长在哪：和 `GorgeGround` 画草的遮罩是同一个函数（`_GrassS`、`_GrassGone`、`_GrassAbove`、`_GrassPatch`、`_GrassSlope`、`_GrassRag`、`_GrassCut`，每次填格子从地面材质上读；`GZfbm`/`GZnoise` 在 C# 里照抄），只在沙洲的绿地上；水下、沙上、岩壁上没有；地面法线 y 小于 `gorge.grass_min_up` 的陡沙坡没有。边缘：遮罩从 `_GrassCut − edge` 到 `+ edge` 之间按概率稀下去，边上的草矮一半（`gorge.grass_edge`）。高度：射线打 `floor_collider`。
+- 七条：叶片是第一章的宽叶；根深尖亮（`grass_foot`、`grass_tip`）；不投影；草的下 55% 就是地面色，地面在草下和草间也换成同一组颜色、同一张斑噪声、同样的光（`Gorge.hlsl` 的 `GZGrassGround`、`GZGrassGroundLight`，两边共用）；镜头周围 14 米内每平方米 55 丛，往外按 1/r² 降、远处是原来的 3 倍（`grass_far`），45 米起再稀、放大；明暗靠 4 米的大斑（`grass_patch`）；矮，0.22–0.42 米（`grass_height`）。颜色是橄榄绿，沿峡谷按地面 `_GrassS` 的 z..w 枯成干草黄（`grass_col_dry_*`）。
+- 夜里不发亮：没有自发光，地面那部分是「朝上的面受的太阳 / 月光 + 天光」，只是把影子的暗减掉 `grass_ground_flat`（0.25，第一章是 0.75，那边草叶自己投影）。
+- 远处：60–90 米草沉进地里（`grass_fade`），同一段距离上地面的草色转向「整片草看过去的平均色」（`grass_avg`），看不出草在哪停。
+- 帧时间（1376×768，shallows，前面先拍 pool 热身）：关 12.7 / 12.9 ms，开 14.1 / 14.0 ms，平均多 1.25 ms；shallows 时 4.3 万丛、视野内 1.07 万丛。要省：降 `grass_density`、降 `grass_far.x`，或把 `grass_dist.x` 收到 60。
+- `-gorgeshot` 每站等草填完（最多 10 秒），`done.txt` 里写草的丛数。
+
+**加密**（`SceneBuilder.Gorge` 的 `GorgeSceneryMore`，常量在文件顶上 `GorgeMore*`、`GorgeCross*`、`GorgeGroup*`、`GorgeFg*`，固定种子 4517）
+1. 薄的三种（矮灌丛、小树、枯灌木）每株加一株交叉的：同位置，转 70–110°，0.8–1 倍，偏一点。
+2. 成组：每个峡谷灌丛 / 树 / 枯灌木旁补 1–3 个（河石、靠水时的芦苇、小一号的矮灌丛；枯灌木旁只配石头或枯灌木），约三分之一的 0.35 米以上的河石旁补 1–2 块小的（大中小）。贴 `floor_collider`，不进水（植物离水面 0.08 米以上，芦苇可到水下 0.12，石头可到水下 0.2），不上陡坡，离走线 1.5 米加自身半径。
+3. shallows 机位画面下三分之一、中间以外，在水边补两组（一组大石加芦苇和小石，一组圆灌丛加矮灌丛），限制在画面 x 0.1–0.9、y 0.08–0.36。
+- 实例数（导出 → 加密后）：河石 488 → 743，矮灌丛 121 → 400，圆灌丛 80 → 81，小树 6 → 12，枯灌木 23 → 63，芦苇 17 → 20；高山的五种不动；合计 1174 → 1758。
+
 ## 9. 重新导出
 
 改了 `scene_gorge.py` / `scenery_kit.py` / `lotus_kit.py` 的 LOOK 以后，按开头的命令重跑导出（会覆盖同名文件），再跑一次检查脚本，看 `_readback.json` 的 `_compare_with_export` 是否全 ok。导出不改场景，也不影响默认的渲染路径（不带 `--export` 时 `scene_gorge.py` 和以前完全一样）。
