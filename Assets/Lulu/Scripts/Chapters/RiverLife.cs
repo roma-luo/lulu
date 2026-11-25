@@ -230,6 +230,7 @@ namespace Lulu
             CattailRoots();          // (§11.24) the bank cattails standing in the deep water reach the bed
             PoolStems();             // (§11.13) the pool's stems and pads, its own random sequence (nothing else moves)
             CutDropGap();            // (§11.11) the gap in the roof over the drop stretch, after the layout (no random number used)
+            CutRiverEnd();           // (J11, 2026-11-25) the roof opens before the gorge and nothing stands past the river's end (no random number used)
             GoldfishLeap();
             // (untangled now from the cache, or later on a worker thread: FinishUntangle makes the buckets and the dark map again)
             bool ready = !(painted && untangle) || Untangle();
@@ -1134,6 +1135,43 @@ namespace Lulu
                     if (d.magnitude < tallR) { Collapse(leaves[i].stem); leaves.RemoveAt(i); nt++; }
                 }
             Debug.Log($"[Lulu] RiverLife: the drop gap at {c} (r {gr} m): {nl} leaves, {nh} heads, {np} pads ({npStems} pool stems with them), {nt} great high leaves taken out");
+        }
+
+        // (J11) where the roof starts to open, where it is fully open; where the low growth starts to thin (the end is RiverCourse.EndZ)
+        public float endRoofZ0 = 930f, endRoofZ1 = 990f, endLowZ0 = 974f;
+
+        /// <summary>(J11, Roma 2026-11-25: the river ends at the rowing stretch and the gorge follows) The layout is still
+        /// laid to the old pool, so that the random sequence, and with it every leaf of the rowing stretch, stays as it
+        /// was; here, after it, the high leaves thin out from endRoofZ0 to endRoofZ1 (the gorge is seen from the boat
+        /// before it gets there), the low ones from endLowZ0, and nothing is left past the river's end. Which leaf goes
+        /// is a hash of its place: no random number is used.</summary>
+        void CutRiverEnd()
+        {
+            float end = RiverCourse.EndZ - 2f;
+            bool Goes(Vector3 p, bool high)
+            {
+                if (p.z >= end) return true;
+                float k = high ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(endRoofZ0, endRoofZ1, p.z))
+                               : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(endLowZ0, end, p.z));
+                if (k <= 0f) return false;
+                float h = Mathf.Sin(p.x * 12.9898f + p.z * 78.233f) * 43758.5453f;
+                return h - Mathf.Floor(h) < k;
+            }
+            void Collapse(int si) { if (si >= 0 && si < stems.Count) { var st = stems[si]; st.top = st.foot; stems[si] = st; } }
+            int nl = 0, nh = 0, ns = 0;
+            for (int i = leaves.Count - 1; i >= 0; i--)
+                if (Goes(leaves[i].pos, leaves[i].pos.y > RiverCourse.WaterY + 3.4f)) { Collapse(leaves[i].stem); leaves.RemoveAt(i); nl++; }
+            for (int i = heads.Count - 1; i >= 0; i--)
+                if (Goes(stems[heads[i].stem].top, false)) { Collapse(heads[i].stem); heads.RemoveAt(i); nh++; }
+            // stems nothing is tied to (the pool's, the cattails' roots) past the end
+            for (int i = 0; i < stems.Count; i++)
+                if (stems[i].foot.z >= end && stems[i].top != stems[i].foot) { Collapse(i); ns++; }
+            bool Past(Matrix4x4 m) => m.m23 >= end;
+            foreach (var l in mossLists) l.RemoveAll(Past);
+            foreach (var l in grassLists) l.RemoveAll(Past);
+            foreach (var l in stoneLists) l.RemoveAll(Past);
+            weeds.RemoveAll(w => w.pos.z >= end);
+            Debug.Log($"[Lulu] RiverLife: the river's end at {RiverCourse.EndZ}: {nl} leaves, {nh} heads, {ns} loose stems taken out");
         }
 
         /// <summary>scene_layers.standing_leaf(): a leaf at `height` over the water, `out` metres past the shore line,

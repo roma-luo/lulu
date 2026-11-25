@@ -147,6 +147,10 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
     3. Unity：`SceneBuilder.Gorge.cs`、`Lulu/GorgeRock`、`GorgeDirector`、`Chapter4Gorge`（搁浅、下船、步行）；先把 pool 和 shallows 两站在游戏里和 Blender 并排。
     4. 夜沙漠同样的三步。
   - 花费：这一步没有花钱。
+- **2026-11-25 · 会话 E · 河尾的荷叶收住了（Roma：「你来改」，改的是会话 D 的 `RiverLife.cs`）**
+  - `RiverLife.CutRiverEnd()`，排在 `CutDropGap()` 后面，同一个做法：布局照旧铺到旧的静水塘，**随机序列不动，划船段每片叶子、光柱、鱼都在原位**；铺完再按位置的哈希删：高叶（水面 3.4 米以上）从 z 930 到 990 逐渐删光，低叶、花、睡莲叶从 974 起，998 以后全删，岸上的草、苔、石头同样截掉。三个数是 `endRoofZ0/endRoofZ1/endLowZ0`。日志一行 `the river's end at 1000: 2616 leaves, 640 heads`。
+  - 结果：静水那一站从荷叶缝里看到峡谷了，构图和 Blender 的对上（`Docs/shots/gorge/current_game_pool.png` 对 `current_pool.png`）。出包 0 错，测试 27/27。**没重跑自动通关，没看划船段 930 到 970 的实际观感（会话 D 可能要看一眼）。**
+  - 还在的：河和峡谷水面之间有一条沙洲带灌丛；远处正中那面墙有横向的台阶条纹；游戏里的水面比 Blender 的窄、叶子多。
 - **2026-11-25 · 会话 E · 第 2、3 步：峡谷导出并进了 Unity（`40_Gorge`），能从划船走到峡谷口；画面在调，还没给 Roma 验收**
   - 导出：`scene_gorge.py --export`（`Tools/blender/gorge/export_gorge_unity.py`，读回检查 `check_gorge_export.py`），格式 `Docs/GORGE_UNITY.md`，导出包在仓库外 `../blender_gorge/unity_export/`。搭 22 秒、导出 69 秒、峰值 4.2 GB。搁浅点 s 206。
   - Unity：`SceneBuilder.Gorge.cs`（`BuildGorgeOnly`，导入后处理 `GorgeImport`）、`GorgeDirector`（按走过的最远处推进 t，读 `Resources/Gorge/gorge_scene.json`）、`GorgeData.cs`、着色器 `Lulu/GorgeRock/Ground/Far/Water/Prop/Sky/Card` 加 `Gorge.hlsl`。锚点：根在 (7.69, 5.0, 970)、绕 y 转 +21.63°，所以**峡谷口落在 x≈+241、z≈1557**（夜沙漠要跟着这个摆）。
