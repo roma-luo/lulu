@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Lulu
@@ -100,6 +101,133 @@ namespace Lulu
             if (Autopilot.I != null) Autopilot.I.BeatShot("fall_" + name);
         }
         bool swimming;
+        bool orbitHeld;    // (§11.27) the look-up camera's turn is still on screen (till he starts to swim)
+
+        /// <summary>(§11.27, test shots) The look-up camera's turn round to his left (fall.orbit_time): a shot at each fifth of it,
+        /// fall_orbit_1..4, while it is still on screen (the autopilot without -autopilot-human starts to swim before it is done).</summary>
+        IEnumerator OrbitShots()
+        {
+            orbitHeld = true;
+            float delay = FS("fall.orbit_delay"), T = Mathf.Max(FS("fall.orbit_time"), 0.1f);
+            float t0 = Time.time;
+            for (int k = 1; k <= 4; k++)
+            {
+                while (Time.time < t0 + delay + T * k / 5f) { if (!orbitHeld) { Debug.Log($"[Lulu] river fall: orbit shots stopped at {k - 1} of 4 (he swims)"); yield break; } yield return null; }
+                if (!orbitHeld) { Debug.Log($"[Lulu] river fall: orbit shots stopped at {k - 1} of 4 (he swims)"); yield break; }
+                BeatShotOnly("orbit_" + k);
+                if (k == 2 || k == 4) DiagFrame("orbit_" + k, new Vector2(0.71f, 0.35f), new Vector2(0.52f, 0.39f), new Vector2(0.1f, 0.5f), new Vector2(0.2f, 0.5f));
+            }
+        }
+
+        static IEnumerator HintOff(ClickPrompt p, float after)
+        {
+            yield return new WaitForSeconds(after);
+            if (p != null) p.gameObject.SetActive(false);
+        }
+
+        /// <summary>(§11.28, test runs) What is in the picture now: the camera, her head, every renderer near the camera or her (its
+        /// shader, colour, where on the screen), what covers each of `pts` (screen 0..1 from the bottom left), the fireflies near her
+        /// head, and RiverLife's instances near her and the camera.</summary>
+        void DiagFrame(string tag, params Vector2[] pts)
+        {
+            var cam = Camera.main;
+            if (Autopilot.I == null || cam == null) return;
+            Vector3 eye = cam.transform.position, lp = Lulu.transform.position;
+            Debug.Log($"[Lulu] diag {tag}: camera {eye} fwd {cam.transform.forward} fov {cam.fieldOfView:0}; Lulu {lp} fwd {Lulu.transform.forward}; water top {RiverCourse.WaterTop:0.00}");
+            var an = Body.Model != null ? Body.Model.animator : null;
+            Transform head = an != null && an.isHuman ? an.GetBoneTransform(HumanBodyBones.Head) : null;
+            if (head != null)
+            {
+                Vector3 toCam = (eye - head.position).normalized;
+                Debug.Log($"[Lulu] diag {tag}: head {head.position} fwd {head.forward} up {head.up}; to the camera {toCam}: angle to her face {Vector3.Angle(Lulu.transform.forward, toCam):0} deg (0 = seen from the front), screen {cam.WorldToViewportPoint(head.position)}");
+                foreach (var o in Swarm.oranges)
+                {
+                    if (!o.alive || o.brightness <= 0.01f) continue;
+                    float dh = Vector3.Distance(o.pos, head.position);
+                    if (dh > 1.2f) continue;
+                    float dc = Vector3.Distance(o.pos, eye), dhc = Vector3.Distance(head.position, eye);
+                    Debug.Log($"[Lulu] diag {tag}: firefly {o.pos} {dh:0.00} m from her head, {dc:0.00} m from the camera (head {dhc:0.00}); {(dc < dhc ? "in front of" : "behind")} her head; size {o.size:0.0} halo {o.halo:0.0}; screen {cam.WorldToViewportPoint(o.pos)}");
+                }
+            }
+            var all = FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+            var rects = new List<(Renderer r, Rect rc, float d)>();
+            foreach (var r in all)
+            {
+                if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
+                var b = r.bounds;
+                float d = Mathf.Sqrt(b.SqrDistance(eye));
+                if (d > 12f) continue;
+                float x0 = 9f, y0 = 9f, x1 = -9f, y1 = -9f; bool any = false;
+                for (int k = 0; k < 8; k++)
+                {
+                    Vector3 c = new Vector3((k & 1) == 0 ? b.min.x : b.max.x, (k & 2) == 0 ? b.min.y : b.max.y, (k & 4) == 0 ? b.min.z : b.max.z);
+                    Vector3 sp = cam.WorldToViewportPoint(c);
+                    if (sp.z <= 0.01f) { x0 = Mathf.Min(x0, -1f); x1 = Mathf.Max(x1, 2f); y0 = Mathf.Min(y0, -1f); y1 = Mathf.Max(y1, 2f); any = true; continue; }
+                    x0 = Mathf.Min(x0, sp.x); x1 = Mathf.Max(x1, sp.x); y0 = Mathf.Min(y0, sp.y); y1 = Mathf.Max(y1, sp.y); any = true;
+                }
+                if (!any || x1 < 0f || x0 > 1f || y1 < 0f || y0 > 1f) continue;
+                rects.Add((r, new Rect(x0, y0, x1 - x0, y1 - y0), d));
+            }
+            string Desc(Renderer r)
+            {
+                var m = r.sharedMaterial; string col = "-";
+                if (m != null && m.HasProperty("_BaseColor")) col = m.GetColor("_BaseColor").ToString("F2"); else if (m != null && m.HasProperty("_Color")) col = m.GetColor("_Color").ToString("F2");
+                string path = r.name; for (var t = r.transform.parent; t != null && path.Length < 90; t = t.parent) path = t.name + "/" + path;
+                return $"{path} [{r.GetType().Name}] shader {(m != null ? m.shader.name : "-")} mat {(m != null ? m.name : "-")} col {col} layer {r.gameObject.layer}";
+            }
+            int n = 0;
+            foreach (var (r, rc, d) in rects)
+            {
+                bool nearHer = Vector3.Distance(r.bounds.center, lp) < 2.5f;
+                if ((d < 6f || nearHer) && n++ < 60)
+                    Debug.Log($"[Lulu] diag {tag}: renderer {Desc(r)}: {d:0.00} m from the camera, bounds {r.bounds.center} size {r.bounds.size}, screen ({rc.xMin:0.00},{rc.yMin:0.00})..({rc.xMax:0.00},{rc.yMax:0.00}){(nearHer ? " NEAR HER" : "")}");
+            }
+            foreach (var p in pts)
+            {
+                var hits = rects.FindAll(h => h.rc.Contains(p));
+                hits.Sort((a, b) => a.d.CompareTo(b.d));
+                var sb = new System.Text.StringBuilder();
+                for (int k = 0; k < Mathf.Min(6, hits.Count); k++) sb.Append($" | {hits[k].d:0.0} m {Desc(hits[k].r)}");
+                Debug.Log($"[Lulu] diag {tag}: at screen ({p.x:0.00},{p.y:0.00}):{sb}");
+            }
+            // (§11.28) the yellow "C": triangulated from orbit_2 and orbit_4 of join48 to this point (11.5 m off, 0.2 m under the top)
+            {
+                Vector3 cp = new Vector3(9.03f, 4.78f, 495.28f);
+                foreach (var r in all)
+                {
+                    if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
+                    if (r.bounds.SqrDistance(cp) < 0.6f * 0.6f && r.bounds.size.magnitude < 40f)
+                        Debug.Log($"[Lulu] diag {tag}: by the C: {Desc(r)}, bounds {r.bounds.center} size {r.bounds.size}, screen {cam.WorldToViewportPoint(cp)}");
+                }
+                foreach (var fl in FindObjectsByType<FishLeap>(FindObjectsSortMode.None))
+                    Debug.Log($"[Lulu] diag {tag}: a leaping fish at {fl.transform.position}, {Vector3.Distance(fl.transform.position, cp):0.00} m from the C");
+                if (RiverLife.Current != null) RiverLife.Current.LogInstancesNear(cam, cp, 1.2f, tag + " by the C");
+                if (RiverLife.Current != null && tag == "orbit_2") RiverLife.Current.LogLayoutNear(cam, cp, 0.8f, tag + " by the C");
+            }
+            if (RiverLife.Current != null)
+            {
+                RiverLife.Current.LogInstancesNear(cam, lp + Vector3.up * 0.5f, 2.5f, tag + " near her");
+                RiverLife.Current.LogInstancesNear(cam, eye, 2.0f, tag + " near the camera");
+                RiverLife.Current.LogDrawnStems(cam);
+            }
+        }
+
+        /// <summary>(§11.27, test shots) The drift in to under the planks when the memory takes him (Chapter3River.Memory UnderBoatMemory:
+        /// the same length, worked out the same way): fall_drift_a at a third of it, fall_drift_b at two thirds.</summary>
+        IEnumerator DriftShots(Vector3 from)
+        {
+            Transform bt = boat.transform;
+            Vector3 memAt = BoatBottom() + Vector3.down * FS("memory.below") + bt.right * FS("memory.side");
+            Vector3 to = memAt + Vector3.down * FS("memory.reach") - bt.right * 0.12f;
+            float driftT = Mathf.Max(1.2f, Vector3.Distance(from, to) / Mathf.Max(FS("memory.drift_speed"), 0.1f));
+            Debug.Log($"[Lulu] river fall: the drift in {driftT:0.00} s ({Vector3.Distance(from, to):0.00} m)");
+            yield return new WaitForSeconds(driftT / 3f);
+            BeatShotOnly("drift_a");
+            yield return new WaitForSeconds(driftT / 3f);
+            BeatShotOnly("drift_b");
+            DiagFrame("drift_b", new Vector2(0.54f, 0.44f), new Vector2(0.56f, 0.40f));
+        }
+
         /// <summary>(§11.26) -autopilot-human: the autopilot plays the fall the player's way (WASD, the camera's pitch, a real LMB
         /// click to board), through the same code the player goes through. Without it the autopilot drives (AutoDrives).</summary>
         static readonly bool humanArg = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-autopilot-human") >= 0;
@@ -337,6 +465,9 @@ namespace Lulu
             {
                 float dt = Time.deltaTime; t3 += dt;
                 if (Camera.main != null && Camera.main.transform.position.y < top - 0.1f) { uwFrames++; uwTime += Time.unscaledDeltaTime; }
+                // (§11.27, test runs) where the camera goes while he sinks (the look-up camera blends in over fall.up_in)
+                if (Autopilot.I != null && Camera.main != null && t3 < sinkT + 1.5f && Mathf.FloorToInt(t3 / 0.25f) != Mathf.FloorToInt((t3 - dt) / 0.25f))
+                    Debug.Log($"[Lulu] river fall: camera at {t3:0.00} s: {Camera.main.transform.position}");
                 float u = Mathf.Clamp01(t3 / sinkT);
                 lp = p0 + Vector3.down * (sink * (1f - (1f - u) * (1f - u)));
                 // (Eva 2026-11-23) and on down, slowly, after it (not hanging still), to a little over the bed
@@ -370,7 +501,11 @@ namespace Lulu
                 else if (!below && t3 > sinkT + 2f) { below = true; Beat("flower"); FlowerBelow?.Invoke(lp); StartCoroutine(FireflyBirth(lp + Vector3.down * 0.6f)); }
                 // he can swim from when he has stopped (and the flower has passed, or a while after)
                 bool input = LuluInput.Live && LuluInput.Move.sqrMagnitude > 0.04f;
-                if (below && orbitAt < 0f) orbitAt = Time.time + FS("fall.orbit_delay");
+                if (below && orbitAt < 0f)
+                {
+                    orbitAt = Time.time + FS("fall.orbit_delay");
+                    if (Autopilot.I != null && upCam) StartCoroutine(OrbitShots());    // (§11.27) test shots along the turn
+                }
                 // (Eva 2026-11-24) the player's: not before the look-up camera has gone round to his side (the shot plays out first)
                 bool orbitDone = !upCam || (orbitAt > 0f && Time.time > orbitAt + FS("fall.orbit_time") + FS("fall.swim_hint_after"));
                 bool canSwim = sank && (below || t3 > sinkT + 6f) && (AutoDrives || orbitDone);
@@ -383,6 +518,7 @@ namespace Lulu
             }
 
             // ---- S05 (first half): swimming to the boat
+            orbitHeld = false;
             if (upCam)
             {
                 // (Eva 2026-11-24) the swim camera takes over from where the look-up camera is (at his left, from below), coming in
@@ -476,6 +612,11 @@ namespace Lulu
                 if (memoryOn && !underBoat && (inReach || (toBoat.magnitude < 1.5f && lp.y < top - 0.5f)))
                 {
                     underBoat = true; underBoatHit = true; Beat("under_boat"); UnderBoat?.Invoke(lp);
+                    if (Autopilot.I != null) StartCoroutine(DriftShots(lp));     // (§11.27) test shots along the drift in
+                    // (§11.28, Roma 2026-11-24) she is being taken, the keys do nothing: "WASD · Swim" fades out now and does not come back
+                    // (ClickPrompt fades in real time, 0.4 s: off once the drift is a third of a second in, in game time)
+                    swimHint.show = false; swumFor = Mathf.Max(swumFor, 99f);
+                    StartCoroutine(HintOff(swimHint, 0.35f));
                     // (§11.14) E02–E04: the memory on the boat's bottom, then on to its side
                     swimming = false;
                     yield return UnderBoatMemory(v => lp = v, lp);

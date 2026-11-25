@@ -86,6 +86,7 @@ namespace Lulu
         struct Stem { public Vector3 foot, top; public float width; public int mat; }
         readonly List<Leaf> leaves = new List<Leaf>();
         readonly List<Stem> stems = new List<Stem>();
+        int poolStemFrom = -1;                             // (§11.27) the first of PoolStems' stems (diagnosis)
         // flowers, buds, seed heads: a head on a stem (stem index), its up, its turn, its scale
         struct Head { public int kind, stem; public Vector3 up; public float turn, scale; }
         readonly List<Head> heads = new List<Head>();
@@ -641,7 +642,9 @@ namespace Lulu
             var rp = new System.Random(71);
             float R(float lo, float hi) => lo + (float)rp.NextDouble() * (hi - lo);
             int firstPoolStem = stems.Count;
-            int made = 0;
+            poolStemFrom = firstPoolStem;
+            int made = 0, bare = 0;
+            int bareMode = Mathf.RoundToInt(RiverLight.Static("under.pool_bare_top")[0]);
             for (int k = 0; k < n * 4 && made < n; k++)
             {
                 float z = R(RiverCourse.DropZ0, RiverCourse.DropZ1);
@@ -666,7 +669,20 @@ namespace Lulu
                 {
                     // a bare stem, its leaf somewhere overhead
                     Vector3 top = p; top.y = RiverCourse.WaterY + R(-0.6f, 0.4f);
+                    // (§11.27, Roma 2026-11-23 「茎不能悬空断掉」) up to 0.6 m under the water it ended in the bright opening with nothing on
+                    // it (the broken tip in the look-up picture, stem 10272). under.pool_bare_top: 0 as it was; 1 up to the water's top
+                    // (from below it goes on into the bright surface; from above nothing shows); 2 a small pad on it (a pad stem then)
+                    // (in the boat's lane no pad: there 2 is as 1)
+                    if (bareMode == 1 || (bareMode == 2 && lane)) top.y = RiverCourse.WaterTop + 0.02f;
+                    else if (bareMode == 2)
+                    {
+                        float pr = Mathf.Min(r, 0.45f);
+                        Vector3 pp = p; pp.y = RiverCourse.WaterY + 0.045f;
+                        leaves.Add(new Leaf { pos = pp, rot = Quaternion.Euler(0f, (pp.x * 37f + pp.z * 11f) % 360f, 0f), radius = pr, mesh = 4, mat = MPad, phase = (pp.x + pp.z) % 6.28f, stem = -1 });
+                        top = pp + Vector3.down * 0.03f;
+                    }
                     stems.Add(new Stem { foot = foot, top = top, width = 0.03f, mat = 0 });
+                    bare++;
                 }
                 made++;
             }
@@ -700,7 +716,11 @@ namespace Lulu
             }
             ClearUpCam(firstPoolStem);
             ClearLuluSight(firstPoolStem);
-            Debug.Log($"[Lulu] RiverLife: the pool: {made} stems");
+            // (§11.27) once more: what the sight of her moved and could not keep off the lens (it steps past it, but may run out of steps)
+            ClearUpCam(firstPoolStem);
+            CheckUpCam("after the clears");
+            Debug.Log($"[Lulu] RiverLife: the sight of her after the clears: {SightCount(firstPoolStem)} pool stems in it");
+            Debug.Log($"[Lulu] RiverLife: the pool: {made} stems ({bare} bare, under.pool_bare_top {bareMode})");
         }
 
 /// <summary>(§11.24) The bank cattails (SceneBuilder's BankCattails, placed with their foot at most 0.35 m under the water) that now
@@ -715,6 +735,26 @@ namespace Lulu
             var rc = new System.Random(97);
             float R(float a, float b) => a + (float)rc.NextDouble() * (b - a);
             int nProps = 0, nStems = 0;
+            // (§11.28) under.cattail_clip: under the water the cattails' feet are not drawn (Lulu/Flat _ClipUnder; their sunlit ochre
+            // curl was the yellow "C" by the bank in the look-up pictures), and their roots go on up to the water's top instead of
+            // into the foot, so nothing ends in the water. One copy of each material (over the water nothing changes)
+            bool clipFeet = RiverLight.Static("under.cattail_clip")[0] > 0.5f;
+            if (clipFeet)
+            {
+                var copies = new Dictionary<Material, Material>();
+                foreach (var r in g.GetComponentsInChildren<Renderer>(true))
+                {
+                    var sm = r.sharedMaterials; bool changed = false;
+                    for (int k = 0; k < sm.Length; k++)
+                    {
+                        if (sm[k] == null || !sm[k].HasProperty("_ClipUnder")) continue;
+                        if (!copies.TryGetValue(sm[k], out var c)) { c = new Material(sm[k]) { name = sm[k].name + " (clip under)" }; c.SetFloat("_ClipUnder", 1f); copies[sm[k]] = c; }
+                        sm[k] = c; changed = true;
+                    }
+                    if (changed) r.sharedMaterials = sm;
+                }
+                Debug.Log($"[Lulu] RiverLife: the bank cattails' feet are not drawn under the water ({copies.Count} materials)");
+            }
             foreach (Transform c in g)
             {
                 var rs = c.GetComponentsInChildren<Renderer>();
@@ -727,6 +767,7 @@ namespace Lulu
                 for (int k = 0; k < per; k++)
                 {
                     Vector3 top = new Vector3(b.center.x + R(-0.35f, 0.35f) * b.extents.x, b.min.y + 0.15f, b.center.z + R(-0.35f, 0.35f) * b.extents.z);
+                    if (clipFeet) top.y = Mathf.Max(top.y, RiverCourse.WaterTop + 0.02f);
                     Vector3 foot = new Vector3(top.x + R(-0.15f, 0.15f), 0f, top.z + R(-0.15f, 0.15f));
                     foot.y = RiverCourse.GroundHeight(foot.x, foot.z) - 0.2f;
                     stems.Add(new Stem { foot = foot, top = top, width = R(0.025f, 0.04f), mat = 0 });
@@ -739,32 +780,122 @@ namespace Lulu
         /// <summary>(§11.24) Where the look-up camera stands (Chapter3River.Fall, fall.up_*), and the pool's stems moved off it: their feet now
         /// on the bed, one passed 0.8 m from the lens and filled a corner. Any from index `from` on whose line passes within
         /// under.stem_cam_clear of it has its foot moved away (on the bed there) until it clears; none is taken out.</summary>
+        // (§11.27) Roma 2026-11-24: a long dark stem ran from the top of the look-up picture to its bottom right corner. It was pool stem
+        // 10255, a bare one: it had stood straight up over the lens, and this used to move only its FOOT (by up to 5x the shortfall when the
+        // near point was by the top), 5 m off, so it came to lean from beside her right up to a top 7 m straight over the lens, across the
+        // whole picture (4.1 m from the lens at its nearest: outside the clear, so nothing looked at it again). Now the whole stem moves
+        // (foot, top and its pad on the water, kept upright), measured as drawn (the shader's bow, Lulu/Flat BendStem), from where the
+        // camera really stands (Chapter3River.Fall: held up over the bed by 0.45 m) and along the way it comes down into the water.
+
+        /// <summary>(§11.27) Where the look-up camera stands and the way it comes down to it, each with the clearance a stem must keep
+        /// from it: the resting place under.stem_cam_clear; the way in (the blend from the follow camera, from the water's top down to it,
+        /// as measured in join42: 0.22 m back per metre up) under.stem_cam_path_clear.</summary>
+        static List<(Vector3 p, float clear)> UpCamPoints()
+        {
+            var pts = new List<(Vector3, float)>();
+            float clear = RiverLight.Static("under.stem_cam_clear")[0];
+            if (clear <= 0f) return pts;
+            Vector3 eye = UpCamEye();
+            pts.Add((eye, clear));
+            float pc = RiverLight.Static("under.stem_cam_path_clear")[0];
+            if (pc > 0f)
+            {
+                Vector3 fw = RiverCourse.Tangent(RiverCourse.DropAt);
+                for (float h = 0.5f; eye.y + h < RiverCourse.WaterTop; h += 0.5f)
+                    pts.Add((eye + Vector3.up * h - fw * (0.22f * h), Mathf.Lerp(clear, pc, Mathf.Clamp01(h / 2f))));
+            }
+            // (§11.28, Roma 2026-11-24: a thick stem across the picture once the camera had gone round to her left) the way it goes round
+            // (Chapter3River.Fall's orbit, the same arithmetic: round the line under where she hangs, fall.orbit_deg, its radius going to
+            // fall.orbit_r, at the look-up camera's height, held over the bed) to where it stops, which is also where the swim starts
+            float oc = RiverLight.Static("under.stem_orbit_clear")[0];
+            if (oc > 0f && RiverLight.Static("fall.orbit_deg")[0] != 0f)
+            {
+                Vector3 hang = RiverCourse.DropPoint;
+                Vector3 off0 = eye - hang; off0.y = 0f;
+                float r0 = off0.magnitude, r1 = RiverLight.Static("fall.orbit_r")[0] > 0f ? RiverLight.Static("fall.orbit_r")[0] : r0;
+                if (r0 > 0.01f)
+                    for (int k = 1; k <= 16; k++)
+                    {
+                        float s = k / 16f;
+                        Vector3 c = hang + (Quaternion.AngleAxis(RiverLight.Static("fall.orbit_deg")[0] * s, Vector3.up) * off0).normalized * Mathf.Lerp(r0, r1, s);
+                        c.y = Mathf.Max(eye.y, RiverCourse.GroundHeight(c.x, c.z) + 0.45f);
+                        pts.Add((c, oc));
+                    }
+            }
+            return pts;
+        }
+
+        /// <summary>(§11.27) How far a stem is (as drawn) inside the look-up camera's clearances: &lt;= 0 clear.</summary>
+        float UpCamShort(Stem st, List<(Vector3 p, float clear)> pts)
+        {
+            if ((st.top - st.foot).sqrMagnitude < 1e-4f) return 0f;
+            float worst = 0f;
+            foreach (var (p, c) in pts) worst = Mathf.Max(worst, c - DrawnStemGap(st, p));
+            return worst;
+        }
+
+        int PadOf(Stem st)
+        {
+            for (int j = 0; j < leaves.Count; j++)
+                if (leaves[j].mat == MPad && leaves[j].stem < 0 && (leaves[j].pos - (st.top + Vector3.up * 0.03f)).sqrMagnitude < 0.01f) return j;
+            return -1;
+        }
+
         void ClearUpCam(int from)
         {
-            float clear = RiverLight.Static("under.stem_cam_clear")[0];
-            if (clear <= 0f) return;
+            var pts = UpCamPoints();
+            if (pts.Count == 0) return;
+            Vector3 eye = pts[0].p;
             Vector3 fw = RiverCourse.Tangent(RiverCourse.DropAt), rt = new Vector3(fw.z, 0f, -fw.x);
-            Vector3 eye = RiverCourse.DropPoint; eye.y = RiverCourse.WaterTop - RiverLight.Static("fall.sink")[0] - RiverLight.Static("fall.up_down")[0];
-            eye += -fw * RiverLight.Static("fall.up_back")[0] + rt * RiverLight.Static("fall.up_side")[0];
-            int moved = 0;
+            int moved = 0, stuck = 0;
             for (int i = from; i < stems.Count; i++)
             {
                 var st = stems[i];
-                for (int k = 0; k < 4; k++)
+                float s0 = UpCamShort(st, pts);
+                if (s0 <= 0f) continue;
+                Stem st0 = st;
+                int pad = PadOf(st);
+                // away from the lens (the place on the camera's way it is worst at), level, the way from it to the middle of the stem
+                // (straight over it: to the side it leans)
+                Vector3 worstAt = eye; float worstS = float.MinValue;
+                foreach (var (pp, cc) in pts) { float sh = cc - DrawnStemGap(st, pp); if (sh > worstS) { worstS = sh; worstAt = pp; } }
+                Vector3 away = (st.foot + st.top) * 0.5f - worstAt; away.y = 0f;
+                if (away.sqrMagnitude < 0.01f) { away = st.foot - st.top; away.y = 0f; }
+                if (away.sqrMagnitude < 0.01f) away = rt;
+                away.Normalize();
+                Vector3 moveBy = Vector3.zero;
+                float s = s0;
+                for (int k = 0; k < 48 && s > 0f; k++)
                 {
-                    Vector3 ab = st.top - st.foot; float L2 = ab.sqrMagnitude; if (L2 < 1e-4f) break;
-                    float u = Mathf.Clamp01(Vector3.Dot(eye - st.foot, ab) / L2);
-                    Vector3 near = st.foot + ab * u, away = near - eye; away.y = 0f;
-                    float dd = Vector3.Distance(eye, near);
-                    if (dd >= clear) break;
-                    if (away.sqrMagnitude < 1e-6f) away = rt;
-                    st.foot += away.normalized * ((clear - dd) / Mathf.Max(1f - u, 0.2f) + 0.05f);
+                    moveBy += away * 0.25f;
+                    st.top = st0.top + moveBy; st.foot = st0.foot + moveBy;
                     st.foot.y = RiverCourse.GroundHeight(st.foot.x, st.foot.z) - 0.2f;
-                    if (k == 0) moved++;
+                    s = UpCamShort(st, pts);
                 }
+                if (pad >= 0) { var lf = leaves[pad]; lf.pos += moveBy; leaves[pad] = lf; }
                 stems[i] = st;
+                if (s > 0f) stuck++; else moved++;
+                Debug.Log($"[Lulu] the look-up camera: stem {i} {(pad >= 0 ? "(with its pad)" : "(bare)")} {s0:0.00} m too near as drawn, moved {moveBy.magnitude:0.00} m: foot {st0.foot} -> {st.foot}, top {st0.top} -> {st.top}{(s > 0f ? $", still {s:0.00} m too near" : "")}");
             }
-            if (moved > 0) Debug.Log($"[Lulu] RiverLife: {moved} pool stems moved off the look-up camera ({eye})");
+            if (moved + stuck > 0) Debug.Log($"[Lulu] RiverLife: {moved} pool stems moved off the look-up camera ({eye}), whole and upright; {stuck} would not go");
+        }
+
+        /// <summary>(§11.27) After both clears: every stem (not only the pool's) still inside the look-up camera's clearances, logged.</summary>
+        void CheckUpCam(string when)
+        {
+            var pts = UpCamPoints();
+            if (pts.Count == 0) return;
+            int bad = 0; float nearest = float.MaxValue; int nearestI = -1;
+            for (int i = 0; i < stems.Count; i++)
+            {
+                var st = stems[i];
+                if ((st.top - st.foot).sqrMagnitude < 1e-4f || Mathf.Abs(st.foot.z - pts[0].p.z) > 30f) continue;
+                float g = DrawnStemGap(st, pts[0].p);
+                if (g < nearest) { nearest = g; nearestI = i; }
+                float s = UpCamShort(st, pts);
+                if (s > 0f && bad++ < 20) Debug.Log($"[Lulu] the look-up camera ({when}): stem {i}{(i >= poolStemFrom ? " (pool)" : "")} still {s:0.00} m too near: foot {st.foot} top {st.top}");
+            }
+            Debug.Log($"[Lulu] RiverLife: the look-up camera ({when}): {bad} stems inside its clearances; the nearest as drawn is stem {nearestI} at {nearest:0.00} m");
         }
 
         /// <summary>(§11.25) Lulu's way down at the drop: from her feet at the top to where she hangs (fall.sink), as points, each with her
@@ -857,6 +988,10 @@ namespace Lulu
             float bowK = 0f;
             if (stemMats[0] != null && stemMats[0].HasProperty("_Bow")) bowK = stemMats[0].GetFloat("_Bow") + (stemMats[0].HasProperty("_Bow2") ? stemMats[0].GetFloat("_Bow2") : 0f);
             float Gap(Stem q) => SightGap(eye, q.foot, q.top, skip, way) - bowK * (Mathf.Min(q.top.y, RiverCourse.WaterTop) - q.foot.y) * 0.8f;
+            // (§11.27) a place inside the look-up camera's clearances is not a place to stop: it steps on past it
+            var camPts = UpCamPoints();
+            bool CamBad(Stem q) => camPts.Count > 0 && UpCamShort(q, camPts) > 0f;
+            int camPassed = 0, bareWhole = 0;
             for (int i = from; i < stems.Count; i++)
             {
                 var st = stems[i];
@@ -866,8 +1001,14 @@ namespace Lulu
                 inSight++;
                 Stem st0 = st; float g0 = g;
                 float sgn = Mathf.Sign(Vector3.Dot(st.foot - mid, side)); if (sgn == 0f) sgn = 1f;
-                for (int k = 0; k < 12 && g < clear; k++)
+                // (§11.27) a bare stem (no pad holds its top) goes whole, upright: its foot alone moved left it leaning across the
+                // picture (stem 10255 in join45: foot 1.5 m to the right, a long diagonal down the right side to beside the lens)
+                bool whole = PadOf(st) < 0;
+                if (whole) bareWhole++;
+                for (int k = 0; k < 12 && (g < clear || CamBad(st)); k++)
                 {
+                    if (g >= clear) camPassed++;
+                    if (whole) st.top += side * (sgn * 0.35f);
                     st.foot += side * (sgn * 0.35f);
                     st.foot.y = RiverCourse.GroundHeight(st.foot.x, st.foot.z) - 0.2f;
                     g = Gap(st);
@@ -892,8 +1033,9 @@ namespace Lulu
                     int pad = -1;
                     for (int j = 0; j < leaves.Count; j++)
                         if (leaves[j].mat == MPad && (leaves[j].pos - (st.top + Vector3.up * 0.03f)).sqrMagnitude < 0.01f) { pad = j; break; }
-                    for (int k = 0; k < 12 && g < clear; k++)
+                    for (int k = 0; k < 12 && (g < clear || CamBad(st)); k++)
                     {
+                        if (g >= clear) camPassed++;
                         Vector3 step = side * (sgn * 0.35f);
                         st.top += step; st.foot += step;
                         st.foot.y = RiverCourse.GroundHeight(st.foot.x, st.foot.z) - 0.2f;
@@ -905,14 +1047,35 @@ namespace Lulu
                 if (g < clear) stuck++; else moved++;
                 stems[i] = st;
             }
-            Debug.Log($"[Lulu] RiverLife: the sight of her: {inSight} pool stems in it, {moved} moved out ({padsMoved} with their pads), {stuck} still in");
+            Debug.Log($"[Lulu] RiverLife: the sight of her: {inSight} pool stems in it, {moved} moved out ({padsMoved} with their pads), {stuck} still in; {bareWhole} bare ones moved whole; {camPassed} steps taken on past the look-up camera");
+        }
+
+        /// <summary>(§11.27) How many pool stems are in the sight of her now (the same measure as ClearLuluSight's).</summary>
+        int SightCount(int from)
+        {
+            float clear = RiverLight.Static("under.stem_lulu_clear")[0];
+            if (clear <= 0f) return 0;
+            Vector3 eye = UpCamEye(); var way = LuluWay();
+            float skip = RiverLight.Static("under.stem_lulu_pads")[0] > 0.5f ? 0f : 0.12f;
+            float bowK = 0f;
+            if (stemMats[0] != null && stemMats[0].HasProperty("_Bow")) bowK = stemMats[0].GetFloat("_Bow") + (stemMats[0].HasProperty("_Bow2") ? stemMats[0].GetFloat("_Bow2") : 0f);
+            int n = 0;
+            for (int i = from; i < stems.Count; i++)
+            {
+                var q = stems[i];
+                if ((q.top - q.foot).sqrMagnitude < 1e-4f || q.foot.y > RiverCourse.WaterTop) continue;
+                if (SightGap(eye, q.foot, q.top, skip, way) - bowK * (Mathf.Min(q.top.y, RiverCourse.WaterTop) - q.foot.y) * 0.8f < clear) n++;
+            }
+            return n;
         }
 
         static Vector3 UpCamEye()
         {
             Vector3 fw = RiverCourse.Tangent(RiverCourse.DropAt), rt = new Vector3(fw.z, 0f, -fw.x);
             Vector3 eye = RiverCourse.DropPoint; eye.y = RiverCourse.WaterTop - RiverLight.Static("fall.sink")[0] - RiverLight.Static("fall.up_down")[0];
-            return eye - fw * RiverLight.Static("fall.up_back")[0] + rt * RiverLight.Static("fall.up_side")[0];
+            eye = eye - fw * RiverLight.Static("fall.up_back")[0] + rt * RiverLight.Static("fall.up_side")[0];
+            eye.y = Mathf.Max(eye.y, RiverCourse.GroundHeight(eye.x, eye.z) + 0.45f);     // (§11.27: as Chapter3River.Fall holds it over the bed)
+            return eye;
         }
 
                 void CutDropGap()
@@ -941,14 +1104,22 @@ namespace Lulu
             // (§11.17) the pads lying on the water right over where he hangs: from below they fill the bright opening with
             // lit-through green (the reference and the Blender frame: open bright water there, pads round its edge)
             float padR = RiverLight.Static("drop.gap_pad_r")[0];
-            int np = 0;
+            int np = 0, npStems = 0;
             if (padR > 0f)
                 for (int i = leaves.Count - 1; i >= 0; i--)
                 {
                     // the pads, and the low leaves the roof's cut leaves alone (under drop.gap_min_z)
                     if (leaves[i].mat != MPad && leaves[i].pos.y >= RiverCourse.WaterY + minZ) continue;
                     Vector2 d = new Vector2(leaves[i].pos.x - c.x, leaves[i].pos.z - c.z);
-                    if (d.magnitude - leaves[i].radius * 0.5f < padR) { Collapse(leaves[i].stem); leaves.RemoveAt(i); np++; }
+                    if (d.magnitude - leaves[i].radius * 0.5f < padR)
+                    {
+                        Collapse(leaves[i].stem);
+                        // (§11.27) the pool's pads are not tied to their stems by index (stem -1): the stem under it goes too
+                        if (leaves[i].stem < 0 && leaves[i].mat == MPad && poolStemFrom >= 0)
+                            for (int s = poolStemFrom; s < stems.Count; s++)
+                                if ((stems[s].top + Vector3.up * 0.03f - leaves[i].pos).sqrMagnitude < 0.01f) { Collapse(s); npStems++; }
+                        leaves.RemoveAt(i); np++;
+                    }
                 }
             // (§11.18) the great high leaves (the lid, MTall, 8–11 m over the water, up to 5.5 m across): one whose middle is just outside the
             // ragged circle still spread over the opening, and from under the water, through the bright top, it was the big lit leaf in the
@@ -962,7 +1133,7 @@ namespace Lulu
                     Vector2 d = new Vector2(leaves[i].pos.x - c.x, leaves[i].pos.z - c.z);
                     if (d.magnitude < tallR) { Collapse(leaves[i].stem); leaves.RemoveAt(i); nt++; }
                 }
-            Debug.Log($"[Lulu] RiverLife: the drop gap at {c} (r {gr} m): {nl} leaves, {nh} heads, {np} pads, {nt} great high leaves taken out");
+            Debug.Log($"[Lulu] RiverLife: the drop gap at {c} (r {gr} m): {nl} leaves, {nh} heads, {np} pads ({npStems} pool stems with them), {nt} great high leaves taken out");
         }
 
         /// <summary>scene_layers.standing_leaf(): a leaf at `height` over the water, `out` metres past the shore line,
@@ -1595,12 +1766,22 @@ namespace Lulu
                 leaves.Clear(); leaves.AddRange(untangledLeaves);
                 stems.Clear(); stems.AddRange(untangledStems);
                 Debug.Log("[Lulu] RiverLife: untangle: the layout as untangled at the first load");
+                AfterUntangle();
                 return true;
             }
             untangleKeyNow = key;
             var lv = new List<Leaf>(leaves); var st = new List<Stem>(stems);
             untangleTask = System.Threading.Tasks.Task.Run(() => { UntangleNow(lv, st); return (lv, st); });
             return false;
+        }
+
+        /// <summary>(§11.27) The untangle moves stems' feet (up to untangleStemFoot) after the pool's clears: the look-up camera's clear
+        /// once more on the untangled layout (the same every load: the cache holds the layout before it).</summary>
+        void AfterUntangle()
+        {
+            if (poolStemFrom < 0 || poolStemFrom > stems.Count) return;
+            ClearUpCam(poolStemFrom);
+            CheckUpCam("after the untangle");
         }
 
         /// <summary>When the worker is done: its layout in, the buckets made again, the dark map started.</summary>
@@ -1614,6 +1795,7 @@ namespace Lulu
             leaves.Clear(); leaves.AddRange(lv);
             stems.Clear(); stems.AddRange(st);
             untangledLeaves = new List<Leaf>(lv); untangledStems = new List<Stem>(st); untangledKey = untangleKeyNow;
+            AfterUntangle();
             bentTop = null;
             BuildBuckets();
             BuildDarkMap();
@@ -2313,11 +2495,194 @@ namespace Lulu
         /// <summary>The river now (null when not loaded). Test only (the autopilot's -autopilot-compare nearfade).</summary>
         public static RiverLife Current;
 
+        // (§11.27) the stem shader's per-instance hash (LuluRiver.hlsl LRpcg / LRhash3), on the CPU
+        static uint Pcg(uint v)
+        {
+            unchecked
+            {
+                uint state = v * 747796405u + 2891336453u;
+                uint word = ((state >> (int)((state >> 28) + 4u)) ^ state) * 277803737u;
+                return (word >> 22) ^ word;
+            }
+        }
+        static float Hash3(Vector3 p, uint salt)
+        {
+            unchecked
+            {
+                uint qx = (uint)Mathf.FloorToInt(p.x * 64f), qy = (uint)Mathf.FloorToInt(p.y * 64f), qz = (uint)Mathf.FloorToInt(p.z * 64f);
+                uint h = Pcg(qx ^ Pcg(qy ^ Pcg(qz + salt)));
+                return (h & 0x00FFFFFFu) / 16777215f;
+            }
+        }
+
+        /// <summary>(§11.27) A point on a stem as it is drawn: the straight line foot..top (top: this frame's, bent by the wind for a flower's
+        /// stem), bowed as the stem shader bows it (Lulu/Flat BendStem, from the instance's matrix). t 0 = foot .. 1 = top.</summary>
+        Vector3 DrawnStemPoint(Vector3 foot, Vector3 top, float width, int mat, float t)
+        {
+            Vector3 span = top - foot; float len = span.magnitude;
+            Vector3 p = foot + span * t;
+            var sm = stemMats[Mathf.Clamp(mat, 0, 2)];
+            if (len < 0.05f || sm == null || !sm.HasProperty("_Bow")) return p;
+            float bow = sm.GetFloat("_Bow"), bow2 = sm.HasProperty("_Bow2") ? sm.GetFloat("_Bow2") : 0f;
+            if (bow <= 0f && bow2 <= 0f) return p;
+            Matrix4x4 M = Matrix4x4.TRS(foot, Quaternion.FromToRotation(Vector3.up, span / len), new Vector3(width, len, width)) * stemRoot;
+            Vector3 ax = ((Vector3)M.GetColumn(0)).normalized, az = ((Vector3)M.GetColumn(2)).normalized;
+            float L = ((Vector3)M.GetColumn(1)).magnitude;
+            Vector3 o = M.MultiplyPoint3x4(Vector3.zero);
+            float a1 = Hash3(o, 11u) * 6.2831853f, a2 = Hash3(o, 12u) * 6.2831853f;
+            float k1 = (0.35f + 0.65f * Hash3(o, 13u)) * bow, k2 = (0.35f + 0.65f * Hash3(o, 14u)) * bow2;
+            t = Mathf.Clamp01(t);
+            return p + (ax * Mathf.Cos(a1) + az * Mathf.Sin(a1)) * (k1 * L * Mathf.Sin(Mathf.PI * t))
+                     + (ax * Mathf.Cos(a2) + az * Mathf.Sin(a2)) * (k2 * L * Mathf.Sin(2f * Mathf.PI * t));
+        }
+
+        /// <summary>(§11.28, diagnosis) Everything RiverLife drew this frame (its instance lists) whose origin is within r of p: which list,
+        /// where, its size, where on the screen.</summary>
+        public void LogInstancesNear(Camera cam, Vector3 p, float r, string tag)
+        {
+            var groups = new List<(string, List<Matrix4x4>[])>
+            {
+                ("leaf", leafLists), ("stem", stemLists), ("head", headLists), ("sphere", sphereLists), ("stone", stoneLists),
+                ("weed", weedLists), ("fish", fishLists), ("moss", mossLists), ("grass", grassLists),
+            };
+            int n = 0;
+            foreach (var (name, lists) in groups)
+            {
+                if (lists == null) continue;
+                for (int k = 0; k < lists.Length; k++)
+                {
+                    var list = lists[k]; if (list == null) continue;
+                    foreach (var m in list)
+                    {
+                        Vector3 o = m.GetColumn(3);
+                        if ((o - p).sqrMagnitude > r * r) continue;
+                        Vector3 sp = cam.WorldToViewportPoint(o);
+                        Vector3 sc = new Vector3(((Vector3)m.GetColumn(0)).magnitude, ((Vector3)m.GetColumn(1)).magnitude, ((Vector3)m.GetColumn(2)).magnitude);
+                        if (n++ < 80) Debug.Log($"[Lulu] diag {tag}: {name}[{k}] at {o} scale {sc} screen ({sp.x:0.00},{sp.y:0.00},{sp.z:0.0}) {(o - p).magnitude:0.00} m");
+                    }
+                }
+            }
+            Debug.Log($"[Lulu] diag {tag}: {n} instances within {r} m of {p}");
+        }
+
+        /// <summary>(§11.28, diagnosis) The stems whose drawn line lies along the screen segment a..b (both of its ends within tol of
+        /// the stem's line on the screen): what a straight line in the picture is.</summary>
+        public void LogStemsAlong(Camera cam, Vector2 a, Vector2 b, float tol, string tag)
+        {
+            int n = 0;
+            Vector3 eye = cam.transform.position;
+            for (int i = 0; i < stems.Count; i++)
+            {
+                var st = stems[i];
+                if ((st.top - st.foot).sqrMagnitude < 1e-4f || (st.foot - eye).sqrMagnitude > 900f) continue;
+                float da = 9f, db = 9f; int inFront = 0;
+                for (int k = 0; k <= 24; k++)
+                {
+                    Vector3 sp = cam.WorldToViewportPoint(DrawnStemPoint(st.foot, st.top, st.width, st.mat, k / 24f));
+                    if (sp.z <= 0.05f) continue;
+                    inFront++;
+                    Vector2 s2 = new Vector2(sp.x, sp.y);
+                    da = Mathf.Min(da, (s2 - a).magnitude); db = Mathf.Min(db, (s2 - b).magnitude);
+                }
+                if (inFront > 1 && da < tol && db < tol && n++ < 10)
+                    Debug.Log($"[Lulu] diag {tag}: stem {i}{(i >= poolStemFrom && poolStemFrom >= 0 ? " (pool)" : "")} along the line: foot {st.foot} top {st.top} w {st.width:0.000} mat {st.mat}; {Vector3.Distance(eye, (st.foot + st.top) * 0.5f):0.0} m off; over the water from y {RiverCourse.WaterTop:0.00}");
+            }
+            Debug.Log($"[Lulu] diag {tag}: {n} stems along ({a.x:0.00},{a.y:0.00})..({b.x:0.00},{b.y:0.00})");
+        }
+
+        /// <summary>(§11.28, diagnosis) The layout's leaves (any kind: discs, pads, old leaves) whose disc comes within r of p, the stems
+        /// that pass within r of it, the heads on stems there (what the buckets draw: not in the per-frame lists).</summary>
+        public void LogLayoutNear(Camera cam, Vector3 p, float r, string tag)
+        {
+            int n = 0;
+            for (int i = 0; i < leaves.Count; i++)
+            {
+                var l = leaves[i];
+                float d = Vector3.Distance(l.pos, p) - l.radius;
+                if (d > r) continue;
+                if (n++ < 30) Debug.Log($"[Lulu] diag {tag}: leaf {i} mesh {l.mesh} mat {MatNames[Mathf.Clamp(l.mat, 0, MatCount - 1)]} at {l.pos} r {l.radius:0.00} normal {l.rot * Vector3.up} stem {l.stem}; its rim {d:0.00} m off; screen {cam.WorldToViewportPoint(l.pos)}");
+            }
+            for (int i = 0; i < stems.Count; i++)
+            {
+                var st = stems[i];
+                Vector3 ab = st.top - st.foot; float L2 = ab.sqrMagnitude; if (L2 < 1e-4f) continue;
+                float u = Mathf.Clamp01(Vector3.Dot(p - st.foot, ab) / L2);
+                float d = Vector3.Distance(p, st.foot + ab * u);
+                if (d > r) continue;
+                if (n++ < 60) Debug.Log($"[Lulu] diag {tag}: stem {i}{(i >= poolStemFrom && poolStemFrom >= 0 ? " (pool)" : "")} {d:0.00} m off: foot {st.foot} top {st.top} w {st.width:0.000} mat {st.mat}");
+            }
+            for (int h = 0; h < heads.Count; h++)
+            {
+                var st = stems[heads[h].stem];
+                if (Vector3.Distance(st.top, p) < r + 0.5f) Debug.Log($"[Lulu] diag {tag}: head {h} kind {heads[h].kind} on stem {heads[h].stem} at {st.top}");
+            }
+            Debug.Log($"[Lulu] diag {tag}: {n} leaves and stems within {r} m of {p}");
+        }
+
+        /// <summary>(§11.27) The nearest a stem comes to `eye` as drawn (bowed; straight top: the wind's bend of a flower's stem not counted).</summary>
+        float DrawnStemGap(Stem st, Vector3 eye)
+        {
+            float best = float.MaxValue;
+            for (int k = 0; k <= 32; k++) best = Mathf.Min(best, Vector3.Distance(eye, DrawnStemPoint(st.foot, st.top, st.width, st.mat, k / 32f)));
+            return best;
+        }
+
+        /// <summary>(§11.27, diagnosis) Every stem as drawn now (bowed, wind-bent top) that comes near the lens or spans much of the
+        /// picture, and every stem whose drawn top is in view under (or just over) the water with what holds it up.</summary>
+        public void LogDrawnStems(Camera cam)
+        {
+            Vector3 eye = cam.transform.position;
+            Debug.Log($"[Lulu] drawn stems: camera at {eye} (fwd {cam.transform.forward}, fov {cam.fieldOfView:0}); RiverLife's look-up eye {UpCamEye()}, {Vector3.Distance(eye, UpCamEye()):0.00} m apart; pool stems from {poolStemFrom}");
+            int frame = Time.frameCount;
+            var owner = new Dictionary<int, string>();
+            for (int j = 0; j < leaves.Count; j++) if (leaves[j].stem >= 0) owner[leaves[j].stem] = $"leaf {j} mat {leaves[j].mat} r {leaves[j].radius:0.00} at {leaves[j].pos}";
+            for (int h = 0; h < heads.Count; h++) owner[heads[h].stem] = $"head {h} kind {heads[h].kind}";
+            int nNear = 0, nTop = 0;
+            for (int i = 0; i < stems.Count; i++)
+            {
+                var st = stems[i];
+                if ((st.top - st.foot).sqrMagnitude < 1e-4f) continue;
+                if (Mathf.Abs(st.foot.z - eye.z) > 40f) continue;
+                Vector3 top = bentTop != null && i < bentTop.Length && bentFrame[i] >= frame - 3 ? bentTop[i] : st.top;
+                float dMin = float.MaxValue, dStraight = float.MaxValue, tMin = 0f;
+                float x0 = 9f, x1 = -9f, y0 = 9f, y1 = -9f; int inView = 0;
+                for (int k = 0; k <= 48; k++)
+                {
+                    float t = k / 48f;
+                    Vector3 q = DrawnStemPoint(st.foot, top, st.width, st.mat, t);
+                    float dq = Vector3.Distance(eye, q); if (dq < dMin) { dMin = dq; tMin = t; }
+                    dStraight = Mathf.Min(dStraight, Vector3.Distance(eye, Vector3.Lerp(st.foot, top, t)));
+                    Vector3 sp = cam.WorldToViewportPoint(q);
+                    if (sp.z > 0.05f && sp.x > -0.05f && sp.x < 1.05f && sp.y > -0.05f && sp.y < 1.05f)
+                    { inView++; x0 = Mathf.Min(x0, sp.x); x1 = Mathf.Max(x1, sp.x); y0 = Mathf.Min(y0, sp.y); y1 = Mathf.Max(y1, sp.y); }
+                }
+                float spanS = inView > 1 ? Mathf.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) : 0f;
+                string who = owner.TryGetValue(i, out var o) ? o : "none";
+                bool pool = poolStemFrom >= 0 && i >= poolStemFrom;
+                if (inView > 1 && (dMin < 4f || spanS > 0.6f))
+                {
+                    Vector3 a = cam.WorldToViewportPoint(DrawnStemPoint(st.foot, top, st.width, st.mat, 0f)), b = cam.WorldToViewportPoint(DrawnStemPoint(st.foot, top, st.width, st.mat, 1f));
+                    if (nNear++ < 60) Debug.Log($"[Lulu] drawn near/long stem {i}{(pool ? " (pool)" : "")}: nearest {dMin:0.00} m drawn ({dStraight:0.00} straight) at t {tMin:0.00}; screen box ({x0:0.00},{y0:0.00})..({x1:0.00},{y1:0.00}) span {spanS:0.00}; foot {st.foot} screen ({a.x:0.00},{a.y:0.00},{a.z:0.0}) top {top} screen ({b.x:0.00},{b.y:0.00},{b.z:0.0}) w {st.width:0.000} mat {st.mat}; held by {who}");
+                }
+                // its top in view, under the water or just over it: what holds it
+                Vector3 tp = cam.WorldToViewportPoint(DrawnStemPoint(st.foot, top, st.width, st.mat, 1f));
+                if (tp.z > 0f && tp.x > 0f && tp.x < 1f && tp.y > 0f && tp.y < 1f && top.y < RiverCourse.WaterTop + 0.6f && tp.z < 25f)
+                {
+                    string padNear = "-";
+                    for (int j = 0; j < leaves.Count; j++)
+                        if (leaves[j].mat == MPad && (new Vector2(leaves[j].pos.x - top.x, leaves[j].pos.z - top.z)).magnitude < Mathf.Max(0.3f, leaves[j].radius * 0.6f) && Mathf.Abs(leaves[j].pos.y - top.y) < 0.3f) { padNear = $"pad {j} r {leaves[j].radius:0.00}"; break; }
+                    if (nTop++ < 80) Debug.Log($"[Lulu] stem top in view {i}{(pool ? " (pool)" : "")}: top {top} ({top.y - RiverCourse.WaterTop:+0.00;-0.00} m to the top) screen ({tp.x:0.00},{tp.y:0.00}) {tp.z:0.0} m; foot {st.foot}; held by {who}; pad there {padNear}");
+                }
+            }
+            Debug.Log($"[Lulu] drawn stems: {nNear} near or long, {nTop} tops in view");
+        }
+
         /// <summary>(§11.24, diagnosis) Every stem and every prop under the water whose lower end is in view of cam and over the bed
         /// by more than 0.25 m: what it is, its foot, the bed under it, where on the screen.</summary>
         public void LogHanging(Camera cam)
         {
             if (cam == null) return;
+            LogDrawnStems(cam);
             float top = RiverCourse.WaterTop;
             int n = 0;
             for (int i = 0; i < stems.Count; i++)

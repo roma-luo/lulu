@@ -91,7 +91,7 @@ namespace Lulu
         bool human, withOptional, noRiverSounds;
         Vector2 humanCmd, humanMouse;
         SoundSource shotSource;
-        int bookStage; float bookTimer;
+        int bookStage, bookRetries; float bookTimer;
 
         /// <summary>Everything a hand would do, sent as device events, so LuluInput.Poll reads it like the real thing.</summary>
         void SendDevices(bool tab)
@@ -118,7 +118,15 @@ namespace Lulu
                 case 0: tab = true; bookStage = 1; bookTimer = 0f; Log("pressing Tab"); break;
                 case 1: if (bookTimer > 1.5f) { Log($"book open: {GameUI.I.Open}, paused: {Game.Paused}"); StartCoroutine(Shot("book")); bookStage = 2; bookTimer = 0f; } break;
                 case 2: if (bookTimer > 1f) { tab = true; bookStage = 3; bookTimer = 0f; Log("pressing Tab again"); } break;
-                case 3: if (bookTimer > 1f) { Log($"book open: {GameUI.I.Open}, paused: {Game.Paused}"); bookStage = 4; } break;
+                case 3:
+                    if (bookTimer > 1f)
+                    {
+                        Log($"book open: {GameUI.I.Open}, paused: {Game.Paused}");
+                        // (§11.27: run join44 stayed in the open book, paused, for the whole run: the closing Tab was not read) again, a few times
+                        if (GameUI.I.Open && bookRetries++ < 3) { bookStage = 2; bookTimer = 0f; Log("the book is still open: Tab again"); }
+                        else bookStage = 4;
+                    }
+                    break;
             }
             return tab;
         }

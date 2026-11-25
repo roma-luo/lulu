@@ -247,6 +247,101 @@ namespace Lulu
             return go.transform;
         }
 
+        // ---- (§11.28) the boat's underside during the memory (Lulu/MemoryUnder, Resources/River/memory_under.shader)
+        // The boat floats with its bottom 5 cm under the top (join48: bottom y 4.95, the top 5.00), so from under the water it was seen
+        // through the water's underside: streaked by the ripples' bending, greyed by the fog on things over the water, no warm light on
+        // it (the oranges' SpotA only reads on what is under the top). This layer, just under the top over the boat's outline, is what
+        // the memory's camera sees instead: a readable warm-dark plank surface lit by the fireflies themselves.
+        Transform memUnder; Material memUnderMat; float memUnderK;
+        Transform memHead;
+        static readonly int MemFliesId = Shader.PropertyToID("_MemFlies"), MemFlyCountId = Shader.PropertyToID("_MemFlyCount"),
+            MemBoatRId = Shader.PropertyToID("_MemBoatR"), MemBoatCId = Shader.PropertyToID("_MemBoatC"), MemFogColId = Shader.PropertyToID("_MemFogCol"),
+            RiverUnderShallowId = Shader.PropertyToID("_RiverUnderShallow");
+        readonly Vector4[] memFlies = new Vector4[16];
+
+        void MemUnderMake()
+        {
+            if (FS("memory.boat_under") < 0.5f || memUnder != null) return;
+            var sh = Resources.Load<Shader>("River/memory_under");
+            if (sh == null) { Debug.LogWarning("[Lulu] memory: Resources/River/memory_under.shader is missing; the boat's underside as it was"); return; }
+            Transform bt = boat.transform;
+            Vector3 R = bt.right; R.y = 0f; R = R.sqrMagnitude > 1e-6f ? R.normalized : Vector3.right;
+            Vector3 F = bt.forward; F.y = 0f; F = F.sqrMagnitude > 1e-6f ? F.normalized : Vector3.forward;
+            // its outline: the boat's meshes (not the oars), in the boat's own axes
+            Vector3 c = bt.position; float hx = 0.3f, hz = 0.3f;
+            foreach (var mf in boat.GetComponentsInChildren<MeshFilter>())
+            {
+                if (mf.sharedMesh == null) continue;
+                bool oar = false; for (var t = mf.transform; t != null && t != bt; t = t.parent) if (t.name.Contains("Oar")) { oar = true; break; }
+                if (oar) continue;
+                var mb = mf.sharedMesh.bounds;
+                for (int k = 0; k < 8; k++)
+                {
+                    Vector3 w = mf.transform.TransformPoint(new Vector3((k & 1) == 0 ? mb.min.x : mb.max.x, (k & 2) == 0 ? mb.min.y : mb.max.y, (k & 4) == 0 ? mb.min.z : mb.max.z));
+                    hx = Mathf.Max(hx, Mathf.Abs(Vector3.Dot(w - c, R))); hz = Mathf.Max(hz, Mathf.Abs(Vector3.Dot(w - c, F)));
+                }
+            }
+            var sz = RiverLight.Static("memory.boat_size");
+            float y = Mathf.Min(BoatBottom().y, RiverCourse.WaterTop) - sz[1];
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Destroy(go.GetComponent<Collider>());
+            go.name = "Memory_BoatUnder";
+            go.transform.SetPositionAndRotation(new Vector3(c.x, y, c.z), Quaternion.LookRotation(Vector3.up, F));
+            go.transform.localScale = new Vector3(2f * hx * sz[0], 2f * hz * sz[0], 1f);
+            memUnderMat = new Material(sh) { name = "memory_under" };
+            var rd = go.GetComponent<Renderer>();
+            rd.sharedMaterial = memUnderMat;
+            rd.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; rd.receiveShadows = false;
+            memUnder = go.transform; memUnderK = 0f;
+            Shader.SetGlobalVector(MemBoatRId, R); Shader.SetGlobalVector(MemBoatCId, c);
+            Debug.Log($"[Lulu] memory: the boat's underside layer at {go.transform.position}, {2f * hx * sz[0]:0.00} x {2f * hz * sz[0]:0.00} m (the boat's bottom {BoatBottom().y:0.00}, the top {RiverCourse.WaterTop:0.00})");
+        }
+
+        /// <summary>Its colours and light from the tune file, the fireflies where they are now, faded towards `target`.</summary>
+        void MemUnderUpdate(float target, float dt)
+        {
+            if (memUnder == null || memUnderMat == null) return;
+            memUnderK = Mathf.MoveTowards(memUnderK, target, dt / Mathf.Max(FS("memory.boat_fade"), 0.05f));
+            var m = memUnderMat;
+            m.SetColor("_Base", FC("memory.boat_base").linear);
+            m.SetColor("_Wood", FC("memory.boat_wood").linear);
+            m.SetColor("_LightCol", FC("memory.boat_light_col").linear * FS("memory.boat_light_k"));
+            m.SetFloat("_LightR", FS("memory.boat_light_r"));
+            var pl = RiverLight.Static("memory.boat_planks");
+            m.SetVector("_Planks", new Vector4(pl[0], pl.Length > 1 ? pl[1] : 0.45f, pl.Length > 2 ? pl[2] : 0.12f, FS("memory.defocus")));
+            var fg = RiverLight.Static("memory.boat_fog");
+            m.SetVector("_Fog", new Vector4(fg[0], fg.Length > 1 ? fg[1] : 5f, 0f, 0f));
+            var sz = RiverLight.Static("memory.boat_size");
+            m.SetVector("_Edge", new Vector4(sz.Length > 2 ? sz[2] : 0.3f, memUnderK, 0f, 0f));
+            int n = 0;
+            foreach (var o in fallOranges)
+            {
+                if (n >= 16) break;
+                if (!o.alive || o.brightness <= 0.01f) continue;
+                memFlies[n++] = new Vector4(o.pos.x, o.pos.y, o.pos.z, o.brightness);
+            }
+            for (int k = n; k < 16; k++) memFlies[k] = Vector4.zero;
+            Shader.SetGlobalVectorArray(MemFliesId, memFlies);
+            Shader.SetGlobalFloat(MemFlyCountId, n);
+            Shader.SetGlobalVector(MemFogColId, Shader.GetGlobalVector(RiverUnderShallowId));
+        }
+
+        IEnumerator MemUnderOut()
+        {
+            while (memUnder != null && memUnderK > 0f) { MemUnderUpdate(0f, Time.deltaTime); yield return null; }
+            if (memUnder != null) Destroy(memUnder.gameObject);
+            memUnder = null;
+        }
+
+        /// <summary>(§11.28) the fireflies' glows soft where they meet a surface (FireflyAdditive _Soft), on the swarm's own materials.</summary>
+        void FlySoft(float metres)
+        {
+            if (Swarm == null) return;
+            foreach (var r in Swarm.GetComponentsInChildren<ParticleSystemRenderer>(true))
+                foreach (var mm in r.sharedMaterials)
+                    if (mm != null && mm.HasProperty("_Soft")) mm.SetFloat("_Soft", metres);
+        }
+
         /// <summary>E02–E04 under the boat (the library memory's beat; see the class comment). lp: where he is; returns where he ends.</summary>
         IEnumerator UnderBoatMemory(System.Action<Vector3> placed, Vector3 lp)
         {
@@ -281,6 +376,24 @@ namespace Lulu
             lp = to;
 
             PostFX.I.memory = 1f;
+            // (§11.28) the boat's underside as its own layer, the ripples' lines off the top, the glows soft, out of focus as asked
+            MemUnderMake();
+            RiverLight.MemoryK = 1f;
+            FlySoft(FS("memory.fly_soft"));
+            var memAn = Body.Model != null ? Body.Model.animator : null;
+            memHead = memAn != null && memAn.isHuman ? memAn.GetBoneTransform(HumanBodyBones.Head) : null;
+            float focus0 = PostFX.I.focus;
+            PostFX.I.focus = Mathf.Max(focus0, FS("memory.defocus"));
+            // (the white queue behind her passed by this camera as a white dashed line across the right of the picture)
+            float white0 = Swarm != null ? Swarm.whiteBrightness : 1f;
+            if (Swarm != null) Swarm.whiteBrightness = white0 * FS("memory.queue");
+            // (§11.28) the right oar lies 1.3 m straight over the memory's camera (memory.cam_side puts it under the boat's right side):
+            // seen up through the rippled top it was the white dashed line down the right of the picture. The camera is under the
+            // water all through the memory, so over the water nothing shows of this
+            var oarsOff = new List<Renderer>();
+            if (FS("memory.oars") < 0.5f)
+                foreach (var oar in new[] { boat.oarLeft, boat.oarRight })
+                    if (oar != null) foreach (var r in oar.GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; oarsOff.Add(r); }
             Music.Set("theme", 1f, 1.5f);                         // her motif (the cue point; the music is Roma's)
             // the camera comes in close: the planks in the orange light and his raised hand, from his side and below
             Vector3 camOff = bt.right * FS("memory.cam_side") + Vector3.down * FS("memory.cam_down") - bt.forward * 0.15f;
@@ -299,6 +412,22 @@ namespace Lulu
             while (t2 < secs)
             {
                 float dt = Time.deltaTime; t2 += dt;
+                MemUnderUpdate(1f, dt);
+                // (§11.28) the gathered fireflies hang 0.1-0.4 m under the planks, where her head is: one inside it drew its glow over her
+                // face from the memory's camera (join47: the orange patch on her head). None nearer her head's middle than memory.fly_head
+                float flyHead = FS("memory.fly_head");
+                if (flyHead > 0f && memHead != null)
+                {
+                    Vector3 hc = memHead.position + memHead.up * 0.12f;
+                    foreach (var o in fallOranges)
+                    {
+                        if (!o.alive) continue;
+                        Vector3 d = o.pos - hc;
+                        if (d.sqrMagnitude < flyHead * flyHead) o.pos = hc + (d.sqrMagnitude > 1e-6f ? d.normalized : Vector3.up) * flyHead;
+                        Vector3 dt2 = o.target - hc;
+                        if (dt2.sqrMagnitude < flyHead * flyHead) o.target = hc + (dt2.sqrMagnitude > 1e-6f ? dt2.normalized : Vector3.up) * flyHead;
+                    }
+                }
                 bool held = LuluInput.LmbHeld && LuluInput.Live;
                 if (!started) { waitStart += dt; if (held || waitStart > 8f) started = true; }
                 memoryClock = t2;
@@ -319,7 +448,15 @@ namespace Lulu
                     pull = Vector2.Lerp(pull, Vector2.zero, dt * 1.5f);
                     goal += new Vector3(pull.x, 0, pull.y);
                     if (!laughed && t2 > 20f) { laughed = true; LuluAudio.Play(Synth.Laugh, mem.position, 0.5f, Bus.Voice); }
-                    if (!shot && sinceTap > 0.05f && sinceTap < 0.15f && t2 > 4f) { shot = true; BeatShotOnly("memory"); }
+                    if (!shot && sinceTap > 0.05f && sinceTap < 0.15f && t2 > 4f)
+                    {
+                        shot = true; BeatShotOnly("memory");
+                        // (§11.28, test runs) what is in that picture: the dashed line, the wedges, her head, the grey sheets
+                        DiagFrame("memory", new Vector2(0.80f, 0.25f), new Vector2(0.81f, 0.12f), new Vector2(0.30f, 0.92f), new Vector2(0.85f, 0.35f),
+                            new Vector2(0.49f, 0.31f), new Vector2(0.50f, 0.85f), new Vector2(0.30f, 0.75f), new Vector2(0.90f, 0.90f), new Vector2(0.65f, 0.65f), new Vector2(0.20f, 0.97f));
+                        if (RiverLife.Current != null && Camera.main != null) RiverLife.Current.LogStemsAlong(Camera.main, new Vector2(0.78f, 0.42f), new Vector2(0.83f, 0.05f), 0.03f, "memory dashed line");
+                        Debug.Log($"[Lulu] diag memory: mem {mem.position} up {mem.up} boat {boat.transform.position} bottom {BoatBottom()} right {bt.right} fwd {bt.forward}");
+                    }
                 }
                 handPos = Vector3.Lerp(handPos, goal, dt * 4f);
                 hand.localPosition = handPos;
@@ -332,6 +469,12 @@ namespace Lulu
             Debug.Log($"[Lulu] river fall: the memory ended after {t2:F1} s ({why}; {(started ? "she led" : "never started")})");
             memoryLive = false;
             PostFX.I.memory = 0f;
+            RiverLight.MemoryK = 0f;
+            FlySoft(0f);
+            PostFX.I.focus = focus0;
+            if (Swarm != null) Swarm.whiteBrightness = white0;
+            foreach (var r in oarsOff) if (r != null) r.enabled = true;
+            StartCoroutine(MemUnderOut());
             Music.Set("theme", 0.3f, 4f);
             Cam.ClearOverride(1.5f);
             Body.pose = HandPose.Down;
