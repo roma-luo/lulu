@@ -158,6 +158,51 @@ namespace Lulu
         [Tooltip("TEMP (no gorge scene yet): how far under the water's top the invisible walking floor lies (ankle deep).")] public float gorgeTempFloorDepth = 0.12f;
         [Tooltip("-chapter 4: the boat is put on the river at this z (just past the end of the rowing stretch, 970).")] public float gorgeJumpInZ = 972f;
 
+        [Header("Chapters 3–4 · the boat's knocks (2026-11-25; BoatContact, Boat, Chapter4Gorge.ScanWater)")]
+        [Tooltip("Slower than this into a bank or a rock (m/s, the part of its motion going into it) and it only slides along, no knock.")] public float boatBumpMinNormalSpeed = 0.35f;
+        [Tooltip("Coming in this fast (m/s, into it) is a knock of full strength (1); slower knocks are weaker in proportion.")] public float boatBumpFullNormalSpeed = 1.6f;
+        [Tooltip("At least this long (s) between two knocks.")] public float boatBumpMinInterval = 0.9f;
+        [Tooltip("It must have been clear of every bank and rock this long (s) before touching again counts as a knock (no knocking while it scrapes along).")] public float boatBumpRearm = 0.25f;
+        [Tooltip("Share of its way a full-strength knock takes (0..1; never all of it).")] [Range(0, 0.9f)] public float boatBumpSpeedLoss = 0.5f;
+        [Tooltip("The push into the water a full knock gives (m/s); fades by boatBumpKnockDamp.")] public float boatBumpKnockSpeed = 1.1f;
+        [Tooltip("How fast the push fades (1/s): 1.8 = most of it gone in a second (about 0.6 m carried at full strength).")] public float boatBumpKnockDamp = 1.8f;
+        [Tooltip("After a knock, for this long (s) it does not go on into what it hit (so it does come away while its bow turns).")] public float boatBumpDeflectSeconds = 0.7f;
+        [Tooltip("Degrees the bow turns away from what it hit, at full strength (added over a moment).")] public float boatBumpYaw = 12f;
+        [Tooltip("How fast that turn is made (1/s).")] public float boatBumpYawDamp = 3f;
+        [Tooltip("Pressing along a bank or a rock: share of its way lost per second (1/s).")] public float boatScrapeDrag = 0.5f;
+        [Tooltip("Against a rock: the share of the speed going into it that is turned into sliding round it (0..1).")] public float boatRockSlide = 0.8f;
+        [Tooltip("Against a rock: how hard the bow is steered along it (degrees/s per degree off).")] public float boatRockSteer = 1.2f;
+        [Tooltip("...and no faster than this (degrees/s).")] public float boatRockSteerMax = 35f;
+        [Tooltip("The boat's roll at a full knock (degrees, towards the side it touched).")] public float boatRollAmp = 4f;
+        [Tooltip("The boat's pitch at a full head-on knock (degrees, the bow riding up).")] public float boatPitchAmp = 1.8f;
+        [Tooltip("How fast the boat rocks back and forth after a knock (Hz).")] public float boatRockFreq = 0.85f;
+        [Tooltip("Damping of the rocking (ratio; 0.15 = it swings two or three times and settles).")] [Range(0.02f, 1f)] public float boatRockDamping = 0.15f;
+        [Tooltip("Lulu chases the boat's rocking this much (1 = as far; more = she sways further than the boat, a child's slack body).")] public float luluBumpGain = 1.25f;
+        [Tooltip("How fast she catches up (Hz; slower than the boat = she is late).")] public float luluBumpFreq = 0.6f;
+        [Tooltip("Damping of her sway (ratio).")] [Range(0.05f, 1f)] public float luluBumpDamping = 0.35f;
+        [Tooltip("Her lurch forward at a full head-on knock (degrees).")] public float luluBumpLurch = 2.5f;
+        [Tooltip("Her lean against the boat never goes past this (degrees): the oars run through her fists, keep it small.")] public float luluBumpMaxLean = 3.5f;
+        [Tooltip("The leaf as two circles, bow and stern: radius (m; the leaf is about 1.3 m wide).")] public float boatHullRadius = 0.62f;
+        [Tooltip("...each this far ahead of / behind the boat's middle (m).")] public float boatHullOffset = 0.45f;
+        [Tooltip("No knocks within this many metres of the end of its lane (the gorge's sandbar, Q01: the grounding is not interrupted).")] public float boatBumpEndGuard = 12f;
+        [Tooltip("Pressed against something, being rowed on, and getting on slower than this along the lane (m/s)...")] public float boatPinnedProgress = 0.15f;
+        [Tooltip("...for this long (s): it is eased towards the middle of the lane, through anything (nobody is ever stuck).")] public float boatPinnedSeconds = 2.5f;
+        [Tooltip("How long that easing lasts (s).")] public float boatRescueSeconds = 1.5f;
+        [Tooltip("And how fast (m/s).")] public float boatRescueSpeed = 1f;
+        [Tooltip("Loudness of Resources/Audio/boat_bump at a full knock (weaker knocks quieter; no clip = silent).")] [Range(0, 1)] public float boatBumpVolume = 0.7f;
+        [Tooltip("J01 (Roma 2026-11-25: the oars must touch the water). While she rows, the blade's tip is pressed down by up to this much (m) in the low part of the stroke (Lulu_Row carries it 4 cm over the water at its lowest). 0 = as animated.")] public float oarDipExtra = 0.11f;
+        [Tooltip("The press comes in as the animated tip's height over the water falls from y to x (m): full at x, none at y.")] public Vector2 oarDipFrom = new Vector2(0.03f, 0.2f);
+        [Tooltip("The gorge's real water's edge (Chapter4Gorge.ScanWater): the ground counts as shore where it is less than this under the water's top (m; the leaf's bottom is about 0.2 under).")] public float boatShoreDraft = 0.12f;
+        [Tooltip("The gorge's lane is never narrowed below this half width (m) by the scan.")] public float boatShoreMinHalf = 1.6f;
+        [Tooltip("Rocks in the gorge's water smaller than this radius (m) are ignored (pebbles).")] public float boatRockMinRadius = 0.15f;
+        [Tooltip("A rock's circle: this share of its bounds' half width at the leaf's height (its bounds are a box round a round stone).")] public float boatRockRadiusScale = 0.85f;
+        [Tooltip("The river's lotus stems (soft): a knock on one is this share of a rock's (way lost, push, turn, rocking; also how much brushing one slows and steers it). 0 = they are passed through.")] [Range(0, 1)] public float boatStemStrength = 0.25f;
+        [Tooltip("...and this share of the moment of not going on into it (boatBumpDeflectSeconds).")] [Range(0, 1)] public float boatStemDeflect = 0.3f;
+        [Tooltip("How firmly a stem holds the leaf off (0..1 of the overlap pushed out per pass, two passes a frame): below 1 it gives a few centimetres when pressed, so a dense stand is pushed through instead of jamming the boat.")] [Range(0.05f, 1f)] public float boatStemFirmness = 0.5f;
+        [Tooltip("A stem's circle: half its width plus this (m).")] public float boatStemRadiusMargin = 0.08f;
+        [Tooltip("At least this long (s) between two stem knocks (a dense stand is brushed through, not rattled).")] public float boatStemMinInterval = 0.7f;
+        [Tooltip("The stems are read from RiverLife this often (s), this many metres behind and ahead of the boat.")] public Vector2 boatStemRefresh = new Vector2(3f, 40f);
+
         [Header("Chapter 4 (old: the concert hall, out of the flow)")]
         [Tooltip("Seconds over which every white column is taken (K03).")] public float absorbSeconds = 120f;
         [Tooltip("A caught firefly struggles this long (min, max).")] public Vector2 catchSeconds = new Vector2(2f, 3f);

@@ -49,6 +49,22 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 
 ## 接力段（下一次会话从这里读）
 
+**2026-11-25 · 船和水的细节（单独的会话）：第一轮做完，等 Roma 自己划一遍**
+
+- Roma 的原话在 `TASTE.md` 第 1 节 11-25 那一行（船没有碰撞；桨碰到水要有涟漪）。做法和怎么改回去在 DECISIONS_LOG 82。
+- **碰撞**：`BoatContact.cs`（核心，可手动步进）、`Boat.cs`（`Tick`、`Bumped` 事件、`obstacles`、桨下压）、`Chapter4Gorge.ScanWater`（峡谷岸线收紧、扫石头）、`RiverLife.StemsNear`（只读接口，Roma 同意加的）、`Autopilot.AroundRocks`。数在 `Tuning`「the boat's knocks」一组。声音接入点：`Resources/Audio/boat_bump`，没有文件就静音。
+- **涟漪**：`BoatWater.cs`（自己找船，不用重建场景）、`LuluBoatRipple.shader`、`Resources/Materials/Boat/boat_ripple.mat`（`Lulu.EditorTools.BoatWaterSetup.Build` 重建材质并导出 `Tools/boatfx/boatfx_default.json`）。调参不用出包：`Lulu.exe -boatfx "<绝对路径 json>"`，运行中改文件会重读。
+- **查出来的根因**：划桨动画里桨叶尖最低也在水面上 4 厘米，桨从来没进过水。现在划的时候把最低那一段往下压 11 厘米（`Tuning.oarDipExtra`、`oarDipFrom`），桨杆仍穿过拳头，在茎的卷里低两三厘米。
+- **检查工具**：`-boatshots "<绝对路径文件夹>"`（配 `-autopilot`、`-chapter 3` 或 `4`），四个机位连续截帧加一次故意撞岸，`boatshots.log` 里每帧有桨叶入水深度。峡谷要看真水面，用 `Tools/boatfx/boatfx_try_gorge.json`（`shots.settle` 45）。
+- **验证过的**：EditMode 35/35；`run_20261125_river1`：`-chapter 3` 划到峡谷口，`route complete`，没有 STUCK，搁浅照常；日志：溪流每段船够得着的茎 4 到 27 根；峡谷岸线 12 处收紧（最多 10.8 米）、水里的石头 79 块。截图：`Docs/shots/river/current_oar_ripple.png`、`current_boat_bump.png`、`Docs/shots/gorge/current_boat_ripple.png`。
+- **没做、没验证的**：
+  - 河里 `RiverLife` 旧的桨圈和船尾 V 还在，和新的叠着（桨现在真的入水，旧桨圈也会跟着出）。要关得再改 `RiverLife.cs`，没问 Roma。
+  - 自动通关一路只撞了 2 次，石头和茎的反应没在画面上看过（只有测试）；卡住保险（`pinned`）没被真正触发过。
+  - 峡谷里撞「岸」的位置在水深不到 0.12 米处，水是镜面看不到浅滩，可能像撞了空气：留给真人试（`PLAYTEST_ASKS.md`）。
+  - 峡谷 z 970–1000 那一段船道水面比河的水面高 1 厘米，印记略浮。夜里（t 接近 1）的涟漪亮度没看过，船到不了那里（s 213 搁浅，t 约 0.25）。
+  - 需要会话 E 配合的：没有。`BoatWater` 只 include `Gorge.hlsl`，没改它。
+  - `Logs/` 这次没清（别的会话的截图文件夹很多，怕误删），自己的在 `run_20261125_boat*`、`run_20261125_boatshots1..4`、`run_20261125_gorgeboat*`、`run_20261125_river1`。
+
 **2026-11-22 · 结尾场景（冰山和山顶的湖）· 会话 E：第 1 轮概念图出了，等 Roma 打分**
 
 - 任务（Roma 11-22，原话在 `TASTE.md` 第 1 节最后一行）：高塔的结尾去掉，换成攀登冰山：一条很窄的路慢慢走上去，山顶中心是一个湖，湖面很多浮冰、碎冰和冰山。前面接哪个场景没定，**先当独立场景做**。溪流归会话 D，不碰。

@@ -2533,6 +2533,20 @@ namespace Lulu
         /// <summary>The river now (null when not loaded). Test only (the autopilot's -autopilot-compare nearfade).</summary>
         public static RiverLife Current;
 
+        /// <summary>(2026-11-25, read only, for Boat: the stems it can knock) Each stem with its foot in z0..z1 that stands up through
+        /// the water's top: where it crosses the water's top (world), and its width (m).</summary>
+        public void StemsNear(float z0, float z1, List<Vector3> crossings, List<float> widths)
+        {
+            float w = RiverCourse.WaterTop;
+            for (int i = 0; i < stems.Count; i++)
+            {
+                var st = stems[i];
+                if (st.foot.z < z0 || st.foot.z > z1 || st.foot.y >= w || st.top.y <= w) continue;
+                crossings.Add(Vector3.Lerp(st.foot, st.top, (w - st.foot.y) / (st.top.y - st.foot.y)));
+                widths.Add(st.width);
+            }
+        }
+
         // (§11.27) the stem shader's per-instance hash (LuluRiver.hlsl LRpcg / LRhash3), on the CPU
         static uint Pcg(uint v)
         {

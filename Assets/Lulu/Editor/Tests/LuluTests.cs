@@ -346,6 +346,224 @@ namespace Lulu.Tests
             }
         }
 
+        // ------------------------------------------------------------------ the boat's knocks (2026-11-25; BoatContact)
+
+        const float BoatDt = 1f / 60f;
+
+        static Boat TestBoat(BoatLane lane, Vector3 at, float yaw, float speed)
+        {
+            var go = new GameObject("boat-test");
+            var b = go.AddComponent<Boat>();
+            b.lane = lane;
+            b.state = Boat.State.Rowing;
+            go.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
+            b.Speed = speed;
+            return b;
+        }
+
+        static PolylineLane StraightLane(float half)
+        {
+            var c = new Vector3[41]; var l = new float[41]; var r = new float[41];
+            for (int i = 0; i < c.Length; i++) { c[i] = new Vector3(0f, RiverCourse.WaterTop, i * 5f); l[i] = half; r[i] = half; }
+            return new PolylineLane(new BoatLaneData { source = "test", centre = c, halfLeft = l, halfRight = r, groundAtS = 195f, walk = new[] { Vector3.zero, Vector3.forward } });
+        }
+
+        static float Room(BoatLane L, Vector3 p) { float a = L.Across(p); return L.SideWidth(L.Along(p), a < 0f ? -1 : 1) - BoatContact.BankMargin; }
+
+        /// <summary>Rowed slant into a bank: it knocks once, loses way (not all), comes off the bank, never goes through the bank
+        /// line, and rows on.</summary>
+        static void KnockOffBank(BoatLane L, Vector3 start, float yaw)
+        {
+            var b = TestBoat(L == RiverLane.I ? null : L, start, yaw, 2.2f);
+            try
+            {
+                int bumps = 0; float before = 0f, after = 0f, strength = 0f; Vector3 normal = Vector3.zero, point = Vector3.zero;
+                b.Bumped += (p, n, s) => { bumps++; if (bumps == 1) { after = b.Speed; strength = s; normal = n; point = p; } };
+                float s0 = L.Along(start), worst = -9f, bumpT = -1f, acrossAtBump = 0f, acrossLater = 0f;
+                for (float t = 0f; t < 14f; t += BoatDt)
+                {
+                    float sp = b.Speed;
+                    int was = bumps;
+                    b.Tick(BoatDt, new Vector2(0f, 1f));
+                    Vector3 p = b.transform.position;
+                    worst = Mathf.Max(worst, Mathf.Abs(L.Across(p)) - Room(L, p));
+                    if (bumps == 1 && was == 0) { before = sp; bumpT = t; acrossAtBump = Mathf.Abs(L.Across(p)); }
+                    if (bumpT >= 0f && t - bumpT < 0.6f) acrossLater = Mathf.Abs(L.Across(p));
+                }
+                Assert.GreaterOrEqual(bumps, 1, $"{L.Name}: rowed into the bank, it knocks");
+                Assert.Less(worst, 1e-3f, $"{L.Name}: never past the bank line");
+                Assert.Less(after, before, "the knock takes some of its way");
+                Assert.Greater(after, before * 0.3f, "but not all of it");
+                Assert.Greater(strength, 0f); Assert.LessOrEqual(strength, 1f);
+                Assert.AreEqual(1f, normal.magnitude, 1e-3f, "the normal is a unit vector");
+                Assert.AreEqual(0f, normal.y, 1e-5f, "and level");
+                Vector3 toMiddle = L.Center(L.Along(point)) - point; toMiddle.y = 0f;
+                Assert.Greater(Vector3.Dot(normal, toMiddle), 0f, "it points into the water");
+                Assert.Less(acrossLater, acrossAtBump - 0.1f, $"{L.Name}: it comes off the bank (from {acrossAtBump:0.00} to {acrossLater:0.00} across)");
+                Assert.Greater(L.Along(b.transform.position) - s0, 15f, $"{L.Name}: and rows on");
+            }
+            finally { Object.DestroyImmediate(b.gameObject); }
+        }
+
+        [Test]
+        public void Boat_KnocksOffTheRiverBank_AndRowsOn()
+        {
+            float z = 600f;
+            KnockOffBank(RiverLane.I, new Vector3(RiverCourse.CenterX(z) + 0.8f, 5f, z), RiverCourse.Yaw(z) + 35f);
+        }
+
+        [Test]
+        public void Boat_KnocksOffAPolylineLanesBank_AndRowsOn()
+        {
+            KnockOffBank(StraightLane(4f), new Vector3(-1.5f, 4.95f, 20f), -35f);
+        }
+
+        [Test]
+        public void Boat_BrushingAlongABank_DoesNotKnock()
+        {
+            var L = StraightLane(4f);
+            var b = TestBoat(L, new Vector3(4f - BoatContact.BankMargin, 4.95f, 20f), 3f, 1.2f);
+            try
+            {
+                int bumps = 0;
+                b.Bumped += (p, n, s) => bumps++;
+                for (float t = 0f; t < 6f; t += BoatDt) b.Tick(BoatDt, new Vector2(0f, 1f));
+                Assert.AreEqual(0, bumps, "sliding along the bank is not a knock");
+                Assert.LessOrEqual(Mathf.Abs(L.Across(b.transform.position)), Room(L, b.transform.position) + 1e-3f);
+                Assert.Greater(b.transform.position.z, 30f, "and it goes on");
+            }
+            finally { Object.DestroyImmediate(b.gameObject); }
+        }
+
+        [Test]
+        public void Boat_KnocksOffARock_AndGoesRound()
+        {
+            var L = StraightLane(4f);
+            var rock = new BoatObstacle(new Vector3(0f, 5f, 30f), 0.7f, "test rock");
+            var b = TestBoat(L, new Vector3(0.25f, 4.95f, 10f), 0f, 2f);
+            try
+            {
+                b.obstacles.Add(rock);
+                int bumps = 0; float bumpT = -1f, distAtBump = 0f, distLater = 0f;
+                float hr = Tuning.I.boatHullRadius, off = Tuning.I.boatHullOffset, worst = 9f;
+                b.Bumped += (p, n, s) => bumps++;
+                for (float t = 0f; t < 25f; t += BoatDt)
+                {
+                    int was = bumps;
+                    b.Tick(BoatDt, new Vector2(0f, 1f));
+                    var tr = b.transform;
+                    Vector3 fwd = tr.forward; fwd.y = 0f; fwd.Normalize();
+                    foreach (int k in new[] { -1, 1 })
+                    {
+                        Vector3 hc = tr.position + fwd * (k * off);
+                        worst = Mathf.Min(worst, new Vector2(hc.x - rock.c.x, hc.z - rock.c.y).magnitude - (hr + rock.r));
+                    }
+                    float dist = new Vector2(tr.position.x - rock.c.x, tr.position.z - rock.c.y).magnitude;
+                    if (bumps == 1 && was == 0) { bumpT = t; distAtBump = dist; }
+                    if (bumpT >= 0f && t - bumpT < 0.4f) distLater = dist;
+                }
+                Assert.GreaterOrEqual(bumps, 1, "it knocks on the rock");
+                Assert.Greater(worst, -0.02f, "never into the rock");
+                Assert.Greater(distLater, distAtBump, "it is pushed off");
+                Assert.Greater(b.transform.position.z, 45f, "and gets round it");
+            }
+            finally { Object.DestroyImmediate(b.gameObject); }
+        }
+
+        /// <summary>Into one obstacle nearly head on: the speed lost at the first knock, the closest it came (negative = into it),
+        /// the knock's strength, and where it was after `seconds`.</summary>
+        static (float loss, float worst, float strength, float z) IntoOne(BoatObstacle o, float seconds)
+        {
+            var b = TestBoat(StraightLane(4f), new Vector3(0.25f, 4.95f, 10f), 0f, 2f);
+            try
+            {
+                b.obstacles.Add(o);
+                float hr = Tuning.I.boatHullRadius, off = Tuning.I.boatHullOffset, worst = 9f, loss = -1f, strength = -1f;
+                b.Bumped += (p, n, s) => { if (strength < 0f) strength = s; };
+                for (float t = 0f; t < seconds; t += BoatDt)
+                {
+                    float sp = b.Speed;
+                    b.Tick(BoatDt, new Vector2(0f, 1f));
+                    if (strength >= 0f && loss < 0f) loss = 1f - b.Speed / sp;
+                    var tr = b.transform;
+                    Vector3 fwd = tr.forward; fwd.y = 0f; fwd.Normalize();
+                    foreach (int k in new[] { -1, 1 })
+                    {
+                        Vector3 hc = tr.position + fwd * (k * off);
+                        worst = Mathf.Min(worst, new Vector2(hc.x - o.c.x, hc.z - o.c.y).magnitude - (hr + o.r));
+                    }
+                }
+                return (loss, worst, strength, b.transform.position.z);
+            }
+            finally { Object.DestroyImmediate(b.gameObject); }
+        }
+
+        [Test]
+        public void Boat_BrushesPastAStem_MuchLighterThanARock()
+        {
+            var rock = IntoOne(new BoatObstacle(new Vector3(0f, 5f, 30f), 0.7f, "rock"), 25f);
+            float sr = 0.06f + Tuning.I.boatStemRadiusMargin;
+            var stem = IntoOne(new BoatObstacle(new Vector3(0f, 5f, 30f), sr, "stem", true), 25f);
+            Assert.Greater(stem.strength, 0f, "brushing a stem is felt");
+            Assert.LessOrEqual(stem.strength, Tuning.I.boatStemStrength + 1e-4f, "but lightly");
+            Assert.Less(stem.loss, rock.loss, $"it loses less way on a stem ({stem.loss:0.00}) than on a rock ({rock.loss:0.00})");
+            Assert.Greater(stem.worst, -0.15f, "never through the stem (it gives a few centimetres, no more)");
+            Assert.Greater(stem.z, 45f, "and goes on past it");
+        }
+
+        [Test]
+        public void Boat_ThroughAStandOfStems_DoesNotRattleOrStick()
+        {
+            var b = TestBoat(StraightLane(3f), new Vector3(0f, 4.95f, 10f), 0f, 2f);
+            try
+            {
+                float sr = 0.06f + Tuning.I.boatStemRadiusMargin;
+                for (float z = 20f; z <= 50f; z += 1.5f)
+                    for (float x = -1.8f; x <= 1.81f; x += 1.2f)
+                        b.obstacles.Add(new BoatObstacle(new Vector3(x + (z % 3f) * 0.2f, 5f, z), sr, "s", true));
+                int bumps = 0;
+                b.Bumped += (p, n, s) => bumps++;
+                const float secs = 30f;
+                for (float t = 0f; t < secs; t += BoatDt) b.Tick(BoatDt, new Vector2(0f, 1f));
+                Assert.Greater(b.transform.position.z, 55f, "through the stand");
+                Assert.LessOrEqual(bumps, Mathf.CeilToInt(secs / Tuning.I.boatStemMinInterval), "no faster than one brush per boatStemMinInterval");
+            }
+            finally { Object.DestroyImmediate(b.gameObject); }
+        }
+
+        [Test]
+        public void Boat_NeverStaysPinned_BetweenTwoRocks()
+        {
+            var L = StraightLane(2.6f);
+            var b = TestBoat(L, new Vector3(0f, 4.95f, 10f), 0f, 1.5f);
+            try
+            {
+                // a gap of 0.4 m: the leaf (1.24 m) cannot pass
+                b.obstacles.Add(new BoatObstacle(new Vector3(-1.2f, 5f, 30f), 1f, "a"));
+                b.obstacles.Add(new BoatObstacle(new Vector3(1.2f, 5f, 30f), 1f, "b"));
+                for (float t = 0f; t < 30f; t += BoatDt) b.Tick(BoatDt, new Vector2(0f, 1f));
+                Assert.Greater(b.transform.position.z, 40f, "eased through: nobody is ever stuck");
+            }
+            finally { Object.DestroyImmediate(b.gameObject); }
+        }
+
+        /// <summary>The river's lane is the real water: where the boat's side can reach (its middle BankMargin off the bank line,
+        /// half the leaf out from that) the bed is under the leaf's bottom, all along the rowing stretch.</summary>
+        [Test]
+        public void River_BankLineIsInTheWater()
+        {
+            float worst = -99f, worstZ = 0f;
+            for (float z = RiverCourse.StartZ + 2f; z <= RiverCourse.RowEndZ; z += 0.5f)
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float a = side * (RiverCourse.SideWidth(z, side) - BoatContact.BankMargin + BoatContact.HullHalfWidth);
+                    float x = RiverCourse.CenterX(z) + a / RiverCourse.Tangent(z).z;
+                    float h = RiverCourse.GroundHeight(x, z) - (RiverCourse.WaterTop - Tuning.I.boatShoreDraft);
+                    if (h > worst) { worst = h; worstZ = z * side; }
+                }
+            Assert.Less(worst, 0f, $"the leaf's side is over water everywhere (worst {worst:0.00} m over its bottom at z {worstZ})");
+        }
+
         [Test]
         public void Tower_StandsOverTheHall_OnSixteenColumns()
         {

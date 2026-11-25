@@ -105,8 +105,125 @@ namespace Lulu
             laneData = d;
             lane = new PolylineLane(d);
             walk = new Polyline(d.walk);
-            if (boat != null) boat.lane = lane;
+            if (boat != null) { boat.lane = lane; boat.obstacles.Clear(); }
             if (d.source == TempGorgeLane.Source) TempFloor();
+            else StartCoroutine(ScanWater());
+        }
+
+        // ---------------------------------------------------------------- the real water's edge and the rocks in it (2026-11-25)
+
+        /// <summary>The gorge's floor collider (SceneBuilder.GorgeFloorLayer).</summary>
+        const int FloorLayer = 8;
+
+        /// <summary>
+        /// (2026-11-25, Roma: 「撞到一些陆地，撞到一些石头，也没有任何的反应」) The lane's half widths come from the export's
+        /// half_width (at most 26 m), which is not always where the water ends: the boat could be rowed up onto the sand. Once the
+        /// gorge is loaded, from the middle of each lane point out to each side, the floor collider is read downwards (every
+        /// half metre, then halved four times) for the first ground higher than the water's top less the leaf's draft
+        /// (Tuning.boatShoreDraft); the half width there is narrowed to it (never widened, never below boatShoreMinHalf; where
+        /// there is no collider, s 0–140, it is kept). Past the sandbar (groundAtS, Q01) nothing is touched. Then the river rocks
+        /// (every gorge prop named env_*: env_gorge_river_rock, env_alpine_stones, env_alpine_boulder_b) that stand in the
+        /// lane's water at the leaf's height become the boat's obstacles. A few points a frame, so nothing hitches.
+        /// </summary>
+        IEnumerator ScanWater()
+        {
+            var tune = Tuning.I;
+            var d = laneData;
+            float t0 = Time.realtimeSinceStartup;
+            while (GorgeDirector.Current == null && Time.realtimeSinceStartup - t0 < 30f) yield return null;
+            yield return null;
+            if (lane == null || laneData != d) yield break;
+            Physics.SyncTransforms();
+            int mask = 1 << FloorLayer;
+            // its own copies (laneData may be the scene's serialized one)
+            d.halfLeft = (float[])d.halfLeft.Clone();
+            d.halfRight = (float[])d.halfRight.Clone();
+            int n = d.centre.Length, tightened = 0, dryMiddle = 0, noFloor = 0, scanned = 0;
+            float most = 0f, minHalf = float.MaxValue;
+            float along = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                if (i > 0) along += new Vector2(d.centre[i].x - d.centre[i - 1].x, d.centre[i].z - d.centre[i - 1].z).magnitude;
+                if (along > d.groundAtS) break;
+                scanned++;
+                Vector3 c = d.centre[i];
+                float water = c.y - tune.boatShoreDraft;
+                Vector3 r = lane.Right(along), t = lane.Tangent(along);
+                if (Dry(c, water, mask, out bool hitAny)) { dryMiddle++; continue; }
+                if (!hitAny) { noFloor++; continue; }
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float[] hw = side < 0 ? d.halfLeft : d.halfRight;
+                    float edge = hw[i];
+                    // half a step before and after the point too: the half width is drawn straight between points
+                    for (int k = -1; k <= 1; k++)
+                        edge = Mathf.Min(edge, Edge(c + t * k, r * side, hw[i], water, mask));
+                    edge = Mathf.Max(edge, tune.boatShoreMinHalf);
+                    if (edge < hw[i] - 0.05f) { tightened++; most = Mathf.Max(most, hw[i] - edge); hw[i] = edge; }
+                    minHalf = Mathf.Min(minHalf, hw[i]);
+                }
+                if (i % 6 == 5) yield return null;
+            }
+            Debug.Log($"[Lulu] boat shore: {lane.Name}, {scanned} points to the sandbar (s {d.groundAtS:0}): {tightened} sides narrowed to the real water (by up to {most:0.0} m), " +
+                      $"min half width {(minHalf < float.MaxValue ? minHalf : 0f):0.0} m; middle on dry ground at {dryMiddle}, no floor collider under {noFloor}");
+            Rocks();
+        }
+
+        /// <summary>Is the ground at p (XZ) higher than `water`? hitAny: there is a floor under it at all.</summary>
+        static bool Dry(Vector3 p, float water, int mask, out bool hitAny)
+        {
+            hitAny = Physics.Raycast(new Vector3(p.x, water + 40f, p.z), Vector3.down, out var hit, 90f, mask);
+            return hitAny && hit.point.y > water;
+        }
+
+        /// <summary>Metres from p along dir to the first dry ground, looking no further than `max` (max if none).</summary>
+        static float Edge(Vector3 p, Vector3 dir, float max, float water, int mask)
+        {
+            const float step = 0.5f;
+            float wet = 0f;
+            for (float x = step; x <= max + 1e-3f; x += step)
+            {
+                if (!Dry(p + dir * x, water, mask, out _)) { wet = x; continue; }
+                float a = wet, b = x;
+                for (int k = 0; k < 4; k++) { float m = (a + b) * 0.5f; if (Dry(p + dir * m, water, mask, out _)) b = m; else a = m; }
+                return a;
+            }
+            return max;
+        }
+
+        /// <summary>The rocks standing in the lane's water at the leaf's height, as circles (their slice at the leaf's height).</summary>
+        void Rocks()
+        {
+            if (boat == null) return;
+            var tune = Tuning.I;
+            int seen = 0;
+            float rMin = float.MaxValue, rMax = 0f;
+            boat.obstacles.Clear();
+            foreach (var prop in FindObjectsByType<GorgePropTint>(FindObjectsSortMode.None))
+            {
+                if (!prop.gameObject.activeInHierarchy || !prop.name.StartsWith("env_")) continue;
+                seen++;
+                var rs = prop.GetComponentsInChildren<Renderer>();
+                if (rs.Length == 0) continue;
+                Bounds b = rs[0].bounds;
+                for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
+                float s = lane.Along(b.center);
+                if (s < -5f || s > lane.data.groundAtS + 2f) continue;
+                float water = lane.WaterY(s);
+                float lo = water - tune.boatShoreDraft, hi = water + 0.3f;      // the leaf from its bottom to its rim
+                if (b.max.y < lo || b.min.y > water) continue;                  // under the leaf, or on dry land
+                // its slice at the leaf's height, as if it were an ellipsoid
+                float r = 0.5f * (b.extents.x + b.extents.z) * tune.boatRockRadiusScale;
+                float ey = Mathf.Max(b.extents.y, 1e-3f), cy = b.center.y;
+                float at = Mathf.Clamp(cy, lo, hi), u = (at - cy) / ey;
+                r *= Mathf.Sqrt(Mathf.Max(0f, 1f - u * u));
+                if (r < tune.boatRockMinRadius) continue;
+                float across = lane.Across(b.center);
+                if (Mathf.Abs(across) - r > lane.SideWidth(s, across < 0f ? -1 : 1)) continue;   // on the shore, out of reach
+                boat.obstacles.Add(new BoatObstacle(b.center, r, prop.name));
+                rMin = Mathf.Min(rMin, r); rMax = Mathf.Max(rMax, r);
+            }
+            Debug.Log($"[Lulu] boat rocks: {boat.obstacles.Count} in the gorge's water (of {seen} stones), radius {(boat.obstacles.Count > 0 ? rMin : 0f):0.00}–{rMax:0.00} m");
         }
 
         void Mark(string what) => Debug.Log($"[Lulu] gorge: {what} (t {Time.time - startTime:0.0} s into chapter 4, boat s {(boat != null ? boat.Along : 0f):0.0})");

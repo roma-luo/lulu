@@ -615,13 +615,48 @@ namespace Lulu
             Vector3 aim = RiverCourse.Center(bp.z + 7f);
             if (s != null && s.transform.position.z > bp.z - 1f && s.transform.position.z < bp.z + 22f)
                 aim = Vector3.Lerp(RiverCourse.Center(s.transform.position.z), s.transform.position, 0.75f);
-            Vector3 to = Flat(aim - bp);
+            Vector3 to = Flat(AroundRocks(boat, bp, aim) - bp);
             float steer = to.sqrMagnitude > 0.04f ? Mathf.Clamp(Vector3.SignedAngle(boat.transform.forward, to, Vector3.up) / 18f, -1f, 1f) : 0f;
             moveOverride = new Vector2(steer, boat.state == Boat.State.Rowing ? 1f : 0f);
             if (s != null && s.FlatDistance(l) < 3f) wantRmb = Time.frameCount % 30 < 24;
         }
 
         Vector2? moveOverride;
+
+        /// <summary>(2026-11-25) The boat's rocks (Boat.obstacles) between it and `aim`: aim past the nearest one on its far side
+        /// from the line (the side still in the water), else `aim` as it is. (BoatContact slides it round anyway; this keeps the
+        /// route from knocking on every rock in the shallows.)</summary>
+        static Vector3 AroundRocks(Boat boat, Vector3 bp, Vector3 aim)
+        {
+            var obs = boat.obstacles;
+            if (obs == null || obs.Count == 0) return aim;
+            Vector3 d = Flat(aim - bp);
+            float len = d.magnitude;
+            if (len < 0.1f) return aim;
+            d /= len;
+            Vector3 r = new Vector3(d.z, 0f, -d.x);
+            float clear = Tuning.I.boatHullRadius + 0.6f;
+            int hit = -1; float bestT = float.MaxValue, hitLat = 0f;
+            for (int i = 0; i < obs.Count; i++)
+            {
+                if (obs[i].soft) continue;      // (stems are brushed past)
+                Vector3 rel = Flat(obs[i].At(bp.y) - bp);
+                float t = Vector3.Dot(rel, d);
+                if (t < -0.5f || t > len + obs[i].r) continue;
+                float lat = Vector3.Dot(rel, r);
+                if (Mathf.Abs(lat) > obs[i].r + clear) continue;
+                if (t < bestT) { bestT = t; hit = i; hitLat = lat; }
+            }
+            if (hit < 0) return aim;
+            var o = obs[hit];
+            var L = boat.Lane;
+            float side = hitLat > 0f ? -1f : 1f;      // the rock right of the line: pass on its left
+            Vector3 pass = o.At(aim.y) + r * side * (o.r + clear + 0.3f);
+            float ps = L.Along(pass), pa = L.Across(pass);
+            if (Mathf.Abs(pa) > L.SideWidth(ps, pa < 0f ? -1 : 1) - BoatContact.BankMargin)
+                pass = o.At(aim.y) - r * side * (o.r + clear + 0.3f);
+            return pass;
+        }
 
         // (2026-11-25) chapter 4, the gorge: in the boat, down the middle of the lane (Boat.Lane) with W held until it runs
         // aground; on foot, along the chapter's way on foot to the gorge mouth; the beats in between drive themselves
@@ -635,7 +670,7 @@ namespace Lulu
                 var lane = boat.Lane;
                 phase = "gorge boat " + boat.state + " (" + c4.Beat + ")";
                 Vector3 bp = boat.transform.position;
-                Vector3 to = Flat(lane.Center(lane.Along(bp) + 7f) - bp);
+                Vector3 to = Flat(AroundRocks(boat, bp, lane.Center(lane.Along(bp) + 7f)) - bp);
                 float steer = to.sqrMagnitude > 0.04f ? Mathf.Clamp(Vector3.SignedAngle(boat.transform.forward, to, Vector3.up) / 18f, -1f, 1f) : 0f;
                 moveOverride = new Vector2(steer, boat.state == Boat.State.Rowing ? 1f : 0f);
                 return;
