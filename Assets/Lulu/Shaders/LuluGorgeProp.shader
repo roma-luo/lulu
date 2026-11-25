@@ -40,7 +40,14 @@ Shader "Lulu/GorgeProp"
             float _Plant, _Trans, _DryK, _StoneMix, _Wrap, _AO, _ShadowK, _Bright, _Haze, _Cull, _SkyShare;
             float _NormalSphere, _OwnFlat, _OwnRef, _Rag, _RagSize; float4 _SphereCentre;
         CBUFFER_END
-        float4 _InstK;          // (property block) x: 1 = set, y: object height (object units)
+        // (2026-11-25, the pool's frame time) GorgePropTint's per-object values as INSTANCED properties: with them as plain
+        // globals each of the ~1750 props was its own draw call in every pass (the property block also keeps the SRP
+        // batcher off); instanced, the props of one mesh are drawn together. _InstColour: plants x dryness; stones rgb linear
+        // colour, a moss share. _InstK: x 1 = set, y object height (object units).
+        UNITY_INSTANCING_BUFFER_START(GorgeProp)
+            UNITY_DEFINE_INSTANCED_PROP(float4, _InstColour)
+            UNITY_DEFINE_INSTANCED_PROP(float4, _InstK)
+        UNITY_INSTANCING_BUFFER_END(GorgeProp)
         // the leafy fringe: 1 keep / clip under 0; posOS object space, n world normal, v world view dir
         float GZPropRag(float3 posOS, float3 posWS, float3 nWS)
         {
@@ -67,7 +74,6 @@ Shader "Lulu/GorgeProp"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_instancing
             #include "Gorge.hlsl"
-            float4 _InstColour;     // (property block) plants: x dryness; stones: rgb linear colour, a moss share
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 normalWS : TEXCOORD1; float4 color : COLOR; float hy : TEXCOORD2; float3 pOS : TEXCOORD3; UNITY_VERTEX_INPUT_INSTANCE_ID };
             Varyings vert(Attributes v)
@@ -86,14 +92,16 @@ Shader "Lulu/GorgeProp"
             half4 frag(Varyings i, bool front : SV_IsFrontFace) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
+                float4 instK = UNITY_ACCESS_INSTANCED_PROP(GorgeProp, _InstK);
+                float4 instC = UNITY_ACCESS_INSTANCED_PROP(GorgeProp, _InstColour);
                 float3 n = normalize(i.normalWS);
                 if (!front) n = -n;
                 float3 p = i.positionWS;
-                bool set = _InstK.x > 0.5;
+                bool set = instK.x > 0.5;
                 // the round normal: out from the object's middle (its height from the property block), a little flattened
                 if (_NormalSphere > 0.0)
                 {
-                    float h = set ? _InstK.y : 1.0;
+                    float h = set ? instK.y : 1.0;
                     float3 d = i.pOS - float3(0.0, h * _SphereCentre.x, 0.0);
                     d.y /= max(_SphereCentre.y, 0.05);
                     float3 ns = TransformObjectToWorldNormal(normalize(d + float3(0, 1e-4, 0)));
@@ -109,16 +117,16 @@ Shader "Lulu/GorgeProp"
                 }
                 if (_Plant > 0.5)
                 {
-                    if (set) col = lerp(col, _DryColour.rgb * (0.6 + 0.4 * GZlum(col) / max(GZlum(_DryColour.rgb), 0.05)), saturate(_InstColour.x * _DryK));
+                    if (set) col = lerp(col, _DryColour.rgb * (0.6 + 0.4 * GZlum(col) / max(GZlum(_DryColour.rgb), 0.05)), saturate(instC.x * _DryK));
                 }
                 else
                 {
-                    if (set) col = lerp(col, _InstColour.rgb, _StoneMix);
-                    float m = GZramp(n.y, _MossUp.x, _MossUp.y) * (set ? _InstColour.a : 0.0);
+                    if (set) col = lerp(col, instC.rgb, _StoneMix);
+                    float m = GZramp(n.y, _MossUp.x, _MossUp.y) * (set ? instC.a : 0.0);
                     col = lerp(col, _MossColour.rgb, saturate(m));
                 }
                 col *= _Bright;
-                float low = lerp(1.0 - _AO, 1.0, saturate(i.hy / max(_InstK.y, 0.3)));
+                float low = lerp(1.0 - _AO, 1.0, saturate(i.hy / max(instK.y, 0.3)));
                 float3 L = _GorgeSunDir.xyz;
                 float3 light = GZDirect(n, p, _Wrap, _ShadowK) + GZSkyLightK(n, _SkyShare) * low;
                 if (_Plant > 0.5 && _Trans > 0.0)
@@ -195,7 +203,7 @@ Shader "Lulu/GorgeProp"
                     float3 n = normalize(i.nWS); if (!front) n = -n;
                     if (_NormalSphere > 0.0)
                     {
-                        float h = _InstK.x > 0.5 ? _InstK.y : 1.0;
+                        float4 instK = UNITY_ACCESS_INSTANCED_PROP(GorgeProp, _InstK); float h = instK.x > 0.5 ? instK.y : 1.0;
                         float3 d = i.pOS - float3(0.0, h * _SphereCentre.x, 0.0); d.y /= max(_SphereCentre.y, 0.05);
                         n = normalize(lerp(n, TransformObjectToWorldNormal(normalize(d + float3(0, 1e-4, 0))), _NormalSphere));
                     }

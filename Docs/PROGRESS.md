@@ -174,7 +174,8 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
   - 加密：`SceneBuilder.Gorge` 的 `GorgeSceneryMore`（种子 4517，常量在文件顶上）：薄的三种两株交叉；灌丛和石头旁补 1 到 3 个成组；shallows 前景补两组。实例 1174 → 1758。只覆盖 s 140 到 700，pool 一带没补。
   - 我的 tune（还没写成默认值）：`gorge.grass_bright` 1.3，地面 `_GrassCut` 0.52、`_GrassPatch` 40、`_GrassRag` 0.15：绿地从沙上的碎屑并成几大片。
   - 现在的图：`Docs/shots/gorge/current_game_shallows.png`（`Logs/gorgeshot_67`）。
-  - **要修的性能问题：pool 一站 50 ms/帧**（换资产之前 16 ms）。我猜是新模型每个两万多面、七百多块石头、没有 LOD，pool 机位顺着峡谷看过去全在视野里，再乘阴影级联和镜面相机；没验证。下一步给这五个资产做远处用的低面版本或按距离剔除。
+  - **性能后来修了（同一天，Roma：「先修卡顿」）**：量出来道具一项占约 17 ms（五种 v2 各约 2.4 万面、1751 个在视锥里、每个单独一次 draw call，主相机、4 级阴影、镜面各画一遍）；草、河、地层、滤镜各只有 1 到 2 ms。修法：每种两档 LOD（`Tools/blender/gorge/make_prop_lods.py` 出 `_v2_lod1` 约 3500 面、`_v2_lod2` 约 700 面；`GorgePropLod.cs` 给 Prefab 加 LODGroup，`Heights` (0.10, 0.03, 0.004)，LOD2 不投影）；`LuluGorgeProp` 的 `_InstColour`、`_InstK` 改成实例化属性，同网格同材质合批。**pool 稳定 27.5 → 10.7 ms，沿路峰值 14.6 ms（s 180）**，shallows 14.5，dry 6.5；画面对比看不出变化（`Logs/crop103_shallows.png`）。我之前写的 50 ms 是拍图时第一站的热身（着色器首次编译），**开局那一下的卡还在，没处理**（可以在进第四章前预热着色器）。新的测量：`-gorgeperf`、`lane<s>` 机位。没验证：走动时 LOD 切换跳不跳。下面是修之前写的：
+  - **（已修）pool 一站 50 ms/帧**（换资产之前 16 ms）。我猜是新模型每个两万多面、七百多块石头、没有 LOD，pool 机位顺着峡谷看过去全在视野里，再乘阴影级联和镜面相机；没验证。下一步给这五个资产做远处用的低面版本或按距离剔除。
   - 没验证：sink、mouth；走动时草格子填充卡不卡；自动通关没重跑（出包 0 错，测试 27/27）。
 - **2026-11-25 · 会话 E · 峡谷地上的资产重新生成了五个（Roma：「重新生成」；子 agent 做，我挑图、看图）**
   - 设定图第 2 轮：`Tools/concepts/gorge_props_round2.json`，24 张在 `01_source\generated\assets\<ID>\round_2\`，用的是便宜的 `gemini-2.5-flash-image`（约 0.94 美元，估）。我挑的：shrub_low r2_2、shrub_round r2_1、cliff_tree r2_4、reeds r2_3、dead_bush r2_1、river_rock r2_4。

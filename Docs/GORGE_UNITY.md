@@ -354,6 +354,19 @@ t ≥ HAZE_NIGHT_T:  f = 1 − exp(−max(d − start, 0)/dist);  colour = 视�
 - 岸的切口（2026-11-25 修，「修切口」）：`seam` 里水上的两块地（左边带深斑和褐带的、右边直边的）都是**河的河谷网格** `30_River/River/river_valley`（`Lulu/RiverGround`；`-gorge-hide river_valley` 一藏两块都没了，`Logs/gorgeshot_91`）：河的岸一直高出水面到 z 1000 戛然而止。修法在河那边、只动 z 970 以后：`RiverCourse.EndSinkZ` (972, 996)、`EndSinkDepth` 1.2：这段的河谷（岸和河床）渐渐沉到水面下 1.2 米（只降不升），岸上的起伏（`BankRoll`，着色器里也抬地面）在同一段淡掉（`RollZ` 改成 (500, 530, 972, 996)，以前是 1580–1620，早已过了河尾）。z ≤ 970 一个数不变（`River_RowingStretch_IsUnchanged` 过；`riverrow` 机位修前修后逐像素平均差 0.48/255）。沉下去的端头在峡谷水的「veil」下面看不见。
 - 新的检查手段（`-gorgeshot`）：`-gorge-probe` 列出 z 975–1045 水面附近每个渲染物体（场景、路径、材质、包围盒）写进 `done.txt`；`-gorge-hide a,b,c` 按名字关掉物体；机位 `riverrow`（划船段 z 925→962）。
 
+## 8e. 帧时间（2026-11-25，pool 一站约 28 ms 稳态，加上第一站的热身约 50 ms）
+
+**怎么量**：`-gorgeperf <文件>`：每站拍完以后，文件里每一行（`名字 | 藏的物体 | 渲染缩放 | 键=值;…`）设上、等 20 帧、量两段各 60 帧、撤回，写进 `perf.txt`，带视锥内的渲染器数和三角形数（按场景，峡谷的生成道具单列；有 LOD 以后这个数把三档都算上了，偏大）。新机位 `lane<s>`（船在航道 s 处、跟随相机的高度）。变体文件例子：`Logs/perf_variants.txt`。
+
+**修前（pool，ms，两段，1376×768）**：基线 27.7/27.3；渲染一半分辨率 24.2；藏全部生成道具 10.2；只藏 v2 的五种 11.2；只藏加密补的 19.7；关草 26.8；关镜面 16.2；镜面不画阴影 21.6；阴影图 2048 27.6；两级级联 23.0；阴影距离 150 m 18.4；不要阴影 15.3；关 Kuwahara 25.7；藏峡谷自己的荷叶 26.6；藏 RiverLife / Thicket 25.9；地层不步进 27.4；关地层 26.7；藏岩壁 25.4。视锥里 1751 个道具、3100 万三角形（v2 每个约 2.4 万），每个道具在主相机、4 级阴影、镜面（和镜面的阴影）里各画一次，而且每个都是单独的 draw call（`GorgePropTint` 的属性块 + 着色器里不是实例化属性）。降一半分辨率只省 3 ms：卡在几何和 draw call，不在像素。沿路：lane30 29.1、lane60 27.5、lane100 27.2、lane140 27.2、lane180 24.6、shallows 21.7、dry 7.0。
+
+**修**：
+- `GorgePropLod`（编辑器，`SceneBuilder.BuildGorge` 调）：五个 v2 的 Prefab 加 LODGroup（LOD1 约 3500、LOD2 约 700 三角形，LOD2 不投影；`Heights` (0.10, 0.03, 0.004)）。低模由 `Tools/blender/gorge/make_prop_lods.py` 做。
+- `Lulu/GorgeProp`：`_InstColour`、`_InstK` 改成实例化属性（`UNITY_INSTANCING_BUFFER`），同一网格的道具合批。
+- 加密时量道具大小只看 LOD0（否则补的位置会变）。
+
+**修后**：pool 10.7（第一站热身窗口 25.6，第二段 10.7；第二次跑 10.7/10.6）、lane30 12.2、lane60 11.2、lane100 11.6、lane140 13.5、lane180 14.6、shallows 14.5、dry 6.5。画面：dry 平均像素差 0.07/255，shallows 0.47（草叶），道具放大对比 `Logs/crop103_shallows.png`。
+
 ## 9. 重新导出
 
 改了 `scene_gorge.py` / `scenery_kit.py` / `lotus_kit.py` 的 LOOK 以后，按开头的命令重跑导出（会覆盖同名文件），再跑一次检查脚本，看 `_readback.json` 的 `_compare_with_export` 是否全 ok。导出不改场景，也不影响默认的渲染路径（不带 `--export` 时 `scene_gorge.py` 和以前完全一样）。

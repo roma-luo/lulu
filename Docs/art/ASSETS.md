@@ -130,6 +130,7 @@
 | plant_gorge_dead_bush（v1，8000） | 峡谷：干河床石头堆旁的枯灌木（`dead`）。高 1.2 米，1.15 × 1.20 × 0.23 米：**Tripo 做成了一片扇面**，正面看是设定图，侧面看只剩一条线。**round 2 也是扇面**（深是宽的 31%，还有一截飘着的断枝），没换，仍是 v1 | Blender 里每四组石头约一株 | 同上；用的时候要随机转向或两株交叉摆 |
 | plant_gorge_reeds（**v2**，23760） | 峡谷：沙洲水边的芦苇丛（`reeds`）。v2：宽叶向四面拱出、四根香蒲穗，高 1.4 米，1.42 × 1.40 × 1.07 米 | Blender 里沙洲草丛的 35% | 同上（80°） |
 | env_gorge_river_rock（**v2**，23759） | 峡谷：水里、岸上、前景的石头和大石（`stone`、`boulder`、`fgstone`）。v2：圆石侧面一道台阶，横向浅色层理，台阶和顶上有苔藓；宽 1.0 米，1.00 × 0.55 × 0.96 米 | Blender 里最多的资产 | 2026-11-25 换成 v2，Prefab 材质照旧（`toon_model`）；法线 180° |
+| 上面五个 v2 的 LOD（2026-11-25） | 峡谷 pool 一站帧时间（27.5 → 11 ms）：每个 Prefab 加 LODGroup，LOD0 是 v2 本身，LOD1 `<ID>_v2_lod1.fbx`（约 3500 三角形），LOD2 `<ID>_v2_lod2.fbx`（约 700，不投影），切换高度 0.10 / 0.03 / 0.004（屏幕高的份额，`GorgePropLod.Heights`）。由 `Tools/blender/gorge/make_prop_lods.py` 从 v2 的 FBX 焊接后减面，顶点色保留；Prefab 名和 v2 FBX 不变 | 同上 | `SceneBuilder.BuildGorge` 每次重建调 `GorgePropLod.Apply` |
 | char_lulu | 00_Boot | 1 | Eva 的 `Assets/Art/Incoming/char_lulu_v02.fbx` 在用（走 ArtSlots）；按 STYLE §6 重做是 M3-5 |
 | char_dog | 20_Library 起 | 1 | Eva 的 `char_dog_v01.fbx` 在用（走 ArtSlots） |
 | char_robot | 20_Library（3），40_HallTower（约 500，实例化） | 约 500 | 占位（胶囊体） |

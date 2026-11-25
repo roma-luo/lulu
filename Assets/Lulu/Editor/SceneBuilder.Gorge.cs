@@ -107,6 +107,7 @@ namespace Lulu.EditorTools
             var mats = GorgeMaterials(p);
             GorgeModels(root, mats);
             GorgeLotusWater(p, root, mats["water_lotus"]);
+            GorgePropLod.Apply();     // (2026-11-25) the five v2 props' LODs, before they are placed
             GorgeScenery(p, root, mats);
             GorgeLotus(p, root);
             var cards = GorgeCards(p, root, mats["card"]);
@@ -559,7 +560,7 @@ namespace Lulu.EditorTools
                     var arr = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
                     for (int j = 0; j < arr.Length; j++) arr[j] = mat;
                     r.sharedMaterials = arr;
-                    r.shadowCastingMode = ShadowCastingMode.On; r.receiveShadows = true;
+                    r.shadowCastingMode = r.name.Contains("_lodmesh_2") && !GorgePropLod.FarShadows ? ShadowCastingMode.Off : ShadowCastingMode.On; r.receiveShadows = true;
                     r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
                 }
                 var tint = go.AddComponent<GorgePropTint>();
@@ -600,7 +601,11 @@ namespace Lulu.EditorTools
                     var tmp = (GameObject)PrefabUtility.InstantiatePrefab(pf);
                     tmp.transform.position = Vector3.zero; tmp.transform.rotation = Quaternion.identity; tmp.transform.localScale = Vector3.one;
                     var b = new Bounds(Vector3.zero, Vector3.zero); bool any = false;
-                    foreach (var rr in tmp.GetComponentsInChildren<Renderer>()) { if (!any) { b = rr.bounds; any = true; } else b.Encapsulate(rr.bounds); }
+                    foreach (var rr in tmp.GetComponentsInChildren<Renderer>())
+                    {
+                        if (rr.name.Contains("_lodmesh_")) continue;      // (the LOD copies: not the size; GorgePropLod)
+                        if (!any) { b = rr.bounds; any = true; } else b.Encapsulate(rr.bounds);
+                    }
                     baseH[asset] = Mathf.Max(b.size.y, 0.05f); baseR[asset] = Mathf.Max(Mathf.Max(b.extents.x, b.extents.z), 0.05f);
                     UnityEngine.Object.DestroyImmediate(tmp);
                 }
@@ -664,7 +669,7 @@ namespace Lulu.EditorTools
                     var arr = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
                     for (int j = 0; j < arr.Length; j++) arr[j] = mat;
                     r.sharedMaterials = arr;
-                    r.shadowCastingMode = ShadowCastingMode.On; r.receiveShadows = true;
+                    r.shadowCastingMode = r.name.Contains("_lodmesh_2") && !GorgePropLod.FarShadows ? ShadowCastingMode.Off : ShadowCastingMode.On; r.receiveShadows = true;
                     r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
                 }
                 var tint = go.AddComponent<GorgePropTint>();

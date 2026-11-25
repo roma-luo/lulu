@@ -892,6 +892,150 @@ namespace Lulu
             return sb.ToString();
         }
 
+        // ---------------------------------------------------------------- (2026-11-25) -gorgeperf <variants.txt>: what the frame costs
+        // After a station's still, each line of the file is set up, settled and timed (two windows of PerfFrames frames), then
+        // undone. A line: name | hide tokens (comma; "=x" an exact name, "$x" a name ending so, else "contains") | render scale
+        // (1 = as is) | key=json;key=json (any tuning key: gorge.*, mat.<m>.<_P>, global.*). Lines starting with # are skipped.
+        const int PerfFrames = 60;
+
+        IEnumerator Perf(string station, string file, StringBuilder log)
+        {
+            if (!File.Exists(file)) { log.Append("perf: no file ").Append(file).Append('\n'); yield break; }
+            log.Append("perf ").Append(station).Append(" (").Append(Screen.width).Append('x').Append(Screen.height).Append(")\n");
+            var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            foreach (var raw in File.ReadAllLines(file))
+            {
+                var line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith("#")) continue;
+                var parts = line.Split('|');
+                string vname = parts[0].Trim();
+                string hideS = parts.Length > 1 ? parts[1].Trim() : "";
+                float scale = 1f;
+                if (parts.Length > 2 && parts[2].Trim().Length > 0) float.TryParse(parts[2].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out scale);
+                string keys = parts.Length > 3 ? parts[3].Trim() : "";
+                // the keys: as a JSON over the tuning; the materials' values they touch remembered first
+                var saved = new List<(Material m, string prop, ShaderPropertyType t, Vector4 v)>();
+                if (keys.Length > 0)
+                {
+                    var js = new StringBuilder("{");
+                    foreach (var kv in keys.Split(';'))
+                    {
+                        int eq = kv.IndexOf('=');
+                        if (eq <= 0) continue;
+                        string key = kv.Substring(0, eq).Trim(), val = kv.Substring(eq + 1).Trim();
+                        if (js.Length > 1) js.Append(',');
+                        js.Append('"').Append(key).Append("\": ").Append(val);
+                        if (key.StartsWith("mat."))
+                        {
+                            int dot = key.LastIndexOf('.');
+                            string mname = key.Substring(4, dot - 4), prop = key.Substring(dot + 1);
+                            foreach (var m in mats)
+                            {
+                                if ((mname != "*" && m.name != mname) || !m.HasProperty(prop)) continue;
+                                int pi = m.shader.FindPropertyIndex(prop);
+                                var pt = pi >= 0 ? m.shader.GetPropertyType(pi) : ShaderPropertyType.Float;
+                                Vector4 v = pt == ShaderPropertyType.Vector || pt == ShaderPropertyType.Color ? m.GetVector(prop) : new Vector4(m.GetFloat(prop), 0, 0, 0);
+                                saved.Add((m, prop, pt, v));
+                            }
+                        }
+                    }
+                    js.Append('}');
+                    P.LoadJson(js.ToString(), true);
+                    ApplyOverrides(); ShowGroups(); ConfigureGrass();
+                }
+                ApplyShadowSettings();
+                var hidden = new List<GameObject>();
+                if (hideS.Length > 0) HideList(hideS.Split(','), hidden);
+                float scale0 = urp != null ? urp.renderScale : 1f;
+                if (urp != null) urp.renderScale = Mathf.Clamp(scale, 0.1f, 2f);
+                for (int f = 0; f < 20; f++) yield return null;
+                string stats = ViewStats();
+                var w = new float[2];
+                for (int k = 0; k < 2; k++)
+                {
+                    var ft = new List<float>();
+                    for (int f = 0; f < PerfFrames; f++) { yield return null; ft.Add(Time.unscaledDeltaTime); }
+                    w[k] = Avg(ft) * 1000f;
+                    for (int f = 0; f < 10; f++) yield return null;
+                }
+                log.Append("  ").Append(vname.PadRight(22)).Append(w[0].ToString("0.0", CultureInfo.InvariantCulture)).Append(" / ").Append(w[1].ToString("0.0", CultureInfo.InvariantCulture))
+                   .Append(" ms, mean ").Append(((w[0] + w[1]) * 0.5f).ToString("0.0", CultureInfo.InvariantCulture)).Append(" | ").Append(stats).Append(" | hidden ").Append(hidden.Count).Append('\n');
+                // undo
+                if (urp != null) urp.renderScale = scale0;
+                foreach (var go in hidden) if (go != null) go.SetActive(true);
+                foreach (var (m, prop, pt, v) in saved)
+                {
+                    if (pt == ShaderPropertyType.Color) m.SetColor(prop, v); else if (pt == ShaderPropertyType.Vector) m.SetVector(prop, v); else m.SetFloat(prop, v.x);
+                }
+                Reload();
+                ApplyShadowSettings();
+                for (int f = 0; f < 5; f++) yield return null;
+            }
+        }
+
+        void ApplyShadowSettings()
+        {
+            var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (asset == null || state != State.Active) return;
+            asset.shadowDistance = F("gorge.shadow_distance");
+            asset.shadowCascadeCount = Mathf.Clamp((int)F("gorge.shadow_cascades"), 1, 4);
+            var sp = V4("gorge.shadow_split");
+            asset.cascade4Split = new Vector3(sp.x, sp.y, sp.z);
+            asset.mainLightShadowmapResolution = Mathf.ClosestPowerOfTwo(Mathf.Clamp((int)F("gorge.shadow_res"), 512, 8192));
+        }
+
+        static void HideList(string[] tokens, List<GameObject> hidden)
+        {
+            for (int si = 0; si < UnityEngine.SceneManagement.SceneManager.sceneCount; si++)
+            {
+                var sc = UnityEngine.SceneManagement.SceneManager.GetSceneAt(si);
+                if (!sc.isLoaded) continue;
+                foreach (var go in sc.GetRootGameObjects())
+                    foreach (var t in go.GetComponentsInChildren<Transform>(false))
+                        foreach (var raw in tokens)
+                        {
+                            string tok = raw.Trim();
+                            if (tok.Length == 0) continue;
+                            bool hit = tok[0] == '=' ? t.name == tok.Substring(1) : tok[0] == '$' ? t.name.EndsWith(tok.Substring(1)) : t.name.Contains(tok);
+                            if (hit && t.gameObject.activeSelf) { t.gameObject.SetActive(false); hidden.Add(t.gameObject); break; }
+                        }
+            }
+        }
+
+        /// <summary>Renderers in the main camera's frustum, by scene (and the gorge's props apart): count, triangles.</summary>
+        static string ViewStats()
+        {
+            var cam = Camera.main;
+            if (cam == null) return "";
+            var planes = GeometryUtility.CalculateFrustumPlanes(cam);
+            var sb = new StringBuilder();
+            long totalTris = 0; int totalN = 0;
+            for (int si = 0; si < UnityEngine.SceneManagement.SceneManager.sceneCount; si++)
+            {
+                var sc = UnityEngine.SceneManagement.SceneManager.GetSceneAt(si);
+                if (!sc.isLoaded) continue;
+                long tris = 0, ptris = 0; int n = 0, pn = 0, shadowN = 0;
+                foreach (var go in sc.GetRootGameObjects())
+                    foreach (var r in go.GetComponentsInChildren<Renderer>(false))
+                    {
+                        if (!r.enabled || !GeometryUtility.TestPlanesAABB(planes, r.bounds)) continue;
+                        long t = 0;
+                        var mf = r.GetComponent<MeshFilter>();
+                        if (mf != null && mf.sharedMesh != null) for (int s = 0; s < mf.sharedMesh.subMeshCount; s++) t += mf.sharedMesh.GetIndexCount(s) / 3;
+                        else if (r is SkinnedMeshRenderer sm && sm.sharedMesh != null) t = sm.sharedMesh.triangles.Length / 3;
+                        n++; tris += t;
+                        if (r.shadowCastingMode != ShadowCastingMode.Off) shadowN++;
+                        if (r.GetComponentInParent<GorgePropTint>() != null) { pn++; ptris += t; }
+                    }
+                sb.Append(sc.name).Append(' ').Append(n).Append(" r ").Append((tris / 1000).ToString()).Append("k tri (casters ").Append(shadowN).Append(')');
+                if (pn > 0) sb.Append(" [props ").Append(pn).Append(" r ").Append((ptris / 1000).ToString()).Append("k tri]");
+                sb.Append("; ");
+                totalTris += tris; totalN += n;
+            }
+            sb.Append("total ").Append(totalN).Append(" r ").Append((totalTris / 1000).ToString()).Append("k tri");
+            return sb.ToString();
+        }
+
         /// <summary>The boat's place and heading on the lane at s (the lane's centre is every 2 m of s from s 0).</summary>
         void SeamPose(float s, out Vector3 pos, out Vector3 fwd)
         {
@@ -938,6 +1082,8 @@ namespace Lulu
             }
             var names = new List<string>(Stations);
             names.AddRange(SeamStations);
+            // (2026-11-25) lane<s>: the follow camera behind the boat on the lane at s (e.g. lane60), asked for by -gorgeshot-only
+            if (onlySet != null) foreach (var o in onlySet) if (o.StartsWith("lane") && !names.Contains(o)) names.Add(o);
             // (2026-11-25, a check) -gorge-probe: list every renderer of every loaded scene whose bounds reach the river's end
             // (world z SeamProbe.x .. y, within SeamProbe.z m of the water's height); -gorge-hide a,b,c: switch off every
             // object whose name contains one of those (all loaded scenes), to see who is who in the pictures
@@ -947,7 +1093,10 @@ namespace Lulu
             foreach (var name in names)
             {
                 if (onlySet != null && !onlySet.Contains(name)) continue;
-                bool seam = System.Array.IndexOf(SeamStations, name) >= 0;
+                bool lane = name.StartsWith("lane");
+                bool seam = System.Array.IndexOf(SeamStations, name) >= 0 || lane;
+                float laneS = 0f;
+                if (lane) float.TryParse(name.Substring(4), NumberStyles.Float, CultureInfo.InvariantCulture, out laneS);
                 string k = "shots." + (seam ? "pool" : name) + ".";
                 if (!P.Has(k + "pos")) { log.Append(name).Append(": no camera in the JSON\n"); continue; }
                 Reload();
@@ -959,7 +1108,8 @@ namespace Lulu
                 if (seam)
                 {
                     // the river's end (s 30 = z 1000): the boat on the lane a little before it
-                    SeamPose(name == "seam" ? SeamBoatS.x : SeamBoatS.y, out seamBoat, out seamFwd);
+                    SeamPose(lane ? laneS : name == "seam" ? SeamBoatS.x : SeamBoatS.y, out seamBoat, out seamFwd);
+                    if (lane) { forcedT = Route != null ? Route.T(laneS, F("gorge.t_smooth")) : 0f; T = forcedT; }
                     inBoat = true;
                     if (boat != null)
                     {
@@ -995,7 +1145,7 @@ namespace Lulu
                     else if (name == "seam") { eye = seamBoat - seamFwd * 3f + Vector3.up * 8f; look = seamBoat + seamFwd * 14f; }
                     else { eye = seamBoat - seamFwd * 7f + Vector3.up * 2.2f; look = seamBoat + seamFwd * 30f + Vector3.up * 0.3f; }
                     pose = new CamPose(eye, Quaternion.LookRotation(look - eye, Vector3.up), 49.4f);
-                    MaxS = -12f;
+                    MaxS = lane ? laneS : -12f;
                 }
                 for (int f = 0; f < 25; f++) yield return null;
                 // the grass round the new camera, all of it (at most ~10 s)
@@ -1017,6 +1167,14 @@ namespace Lulu
                 log.Append(name).Append(": t ").Append(T.ToString("0.00", CultureInfo.InvariantCulture)).Append(", ").Append(ms.ToString("0.0", CultureInfo.InvariantCulture))
                    .Append(" ms/frame, camera ").Append(pose.pos).Append(" fov ").Append(pose.fov.ToString("0.0", CultureInfo.InvariantCulture)).Append('\n');
                 Debug.Log($"[Gorge] shot {file} t {T:0.00} {ms:0.0} ms");
+                string perfFile = Arg("-gorgeperf");
+                if (!string.IsNullOrEmpty(perfFile))
+                {
+                    var plog = new StringBuilder();
+                    yield return Perf(name, perfFile, plog);
+                    log.Append(plog);
+                    File.AppendAllText(Path.Combine(dir, "perf.txt"), plog.ToString());
+                }
                 if (seqName == name)
                 {
                     // on along the line (the walking stations) or the boat's way (seam*), SeqStep m a frame
