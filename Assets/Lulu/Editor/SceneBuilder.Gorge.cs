@@ -76,6 +76,7 @@ namespace Lulu.EditorTools
             var dirGo = new GameObject("GorgeDirector");
             var dir = dirGo.AddComponent<GorgeDirector>();
             dir.root = root; dir.skyMaterial = mats["sky"]; dir.cardRoot = cards;
+            dir.paintMaterial = mats["paint"]; dir.waterMaterial = mats["water"];
             var chGo = new GameObject("Chapter4Gorge");
             var ch = chGo.AddComponent<Chapter4Gorge>();
             ch.laneData = GorgeLane.Make(p, root.localToWorldMatrix);
@@ -216,6 +217,8 @@ namespace Lulu.EditorTools
                 // (round 2: the lead's tuning on shallows, 2026-11-25, over the JSON's values: less moss, quieter strokes with
                 // softer edges; Tools/gorge/gorge_tune.json)
                 m.SetFloat("_MossCover", 0.34f); m.SetFloat("_BrushValue", 0.14f); m.SetFloat("_BrushEdge", 0.03f);
+                // (2026-11-25) the strokes on Blender's own noise (Perlin fBm, BRUSH_DETAIL)
+                m.SetFloat("_BrushNoise", 1f); m.SetFloat("_BrushDetail", p.F(R + "BRUSH_DETAIL", 1.5f));
                 if (kind > 1.5f) m.SetVector("_Tint", Vec(p, R + "PEAK_TINT", new Vector4(0.92f, 0.92f, 1f, 1f)));
                 EditorUtility.SetDirty(m);
             }
@@ -257,6 +260,8 @@ namespace Lulu.EditorTools
             w.SetVector("_LotusS", Vec(p, W + "LOTUS_WATER_S", new Vector4(55, 110, 0, 0))); w.SetVector("_OpenS", Vec(p, W + "SC_WATER_S", new Vector4(150, 175, 0, 0)));
             w.SetColor("_NightDeep", Srgb3(p, W + "WATER_NIGHT_DEEP", new Color(0.016f, 0.018f, 0.09f))); w.SetFloat("_NightRefl", p.F(W + "night_reflect", 0.38f));
             w.SetFloat("_Ripple", 0.005f);          // (0.04 bent the mirrored walls into waves: the Blender water is calm; 0.005 the lead's)
+            w.SetFloat("_ReflTexOn", 1f);           // (2026-11-25: the planar mirror, GorgeReflection)
+            w.SetVector("_ReflTexS", new Vector4(270f, 290f, 0f, 0f));
             w.renderQueue = -1;
             EditorUtility.SetDirty(w);
 
@@ -288,8 +293,29 @@ namespace Lulu.EditorTools
             EditorUtility.SetDirty(pl); EditorUtility.SetDirty(st);
 
             d["sky"] = GorgeMaterial("gorge_sky", "Lulu/GorgeSky");
-            d["card"] = GorgeMaterial("gorge_card", "Lulu/GorgeCard");
-            d["card"].enableInstancing = false;
+            var cd = d["card"] = GorgeMaterial("gorge_card", "Lulu/GorgeCard");
+            cd.enableInstancing = false;
+            // (2026-11-25) the cards as Blender's cloud_material(): its colours and shapes from materials.far_and_clouds
+            cd.SetFloat("_Air", 0f);
+            cd.SetFloat("_CloudLit", p.F(FC + "SC_CLOUD_LIT", 2.2f)); cd.SetFloat("_CloudSun", p.F(FC + "SC_CLOUD_SUN", 0.55f));
+            cd.SetFloat("_CloudShade", p.F(FC + "SC_CLOUD_SHADE", 0.5f)); cd.SetFloat("_CloudShadeWarm", p.F(FC + "SC_CLOUD_SHADE_WARM", 0.2f));
+            cd.SetFloat("_CumulusShade", p.F(FC + "SC_CUMULUS_SHADE", 1.2f));
+            cd.SetVector("_GMist", new Vector4(p.F(FC + "SC_GMIST_LIT", 0.6f), p.F(FC + "SC_GMIST_OPA", 0.4f), p.F(FC + "SC_GMIST_TOP", 0.55f), p.F(FC + "SC_GMIST_VALUE", 1.05f)));
+            cd.SetFloat("_SkyWarp", p.F(FC + "SC_SKYC_WARP", 0.22f)); cd.SetFloat("_SkyTatter", p.F(FC + "SC_SKYC_TATTER", 0.7f));
+            cd.SetFloat("_SkyEdge", p.F(FC + "SC_SKYC_EDGE", 0.2f)); cd.SetFloat("_SkyBrush", p.F(FC + "SC_SKYC_BRUSH", 0.35f));
+            var bands = p.Arr(FC + "SC_SKYC_BANDS", new[] { 0.32f, 0.58f });
+            cd.SetVector("_SkyBands", new Vector4(bands[0], bands.Length > 1 ? bands[1] : 0.58f, p.F(FC + "SC_SKYC_MID", 0.5f), 0.02f));
+            var dt = p.Arr(FC + "SC_SKYC_DUSK_T", new[] { 0.35f, 0.45f });
+            cd.SetVector("_SkyDuskT", new Vector4(dt[0], dt.Length > 1 ? dt[1] : 0.45f, 0, 0));
+            cd.SetColor("_SkyDuskShade", Srgb3(p, FC + "SC_SKYC_DUSK_SHADE", new Color(0.45f, 0.36f, 0.62f)));
+            cd.SetColor("_SkyDuskLit", Srgb3(p, FC + "SC_SKYC_DUSK_LIT", new Color(1f, 0.72f, 0.62f)));
+            cd.SetFloat("_SkyDuskK", p.F(FC + "SC_SKYC_DUSK_K", 0.9f));
+            cd.SetFloat("_BankSoft", p.F(FC + "SC_CLOUD_SOFT", 0.05f)); cd.SetFloat("_BankBillow", p.F(FC + "SC_CLOUD_BILLOW", 0.24f));
+            cd.SetFloat("_BankLump", p.F(FC + "SC_CLOUD_LUMP", 0.3f)); cd.SetFloat("_BankDepth", p.F(FC + "SC_CLOUD_DEPTH", 0.55f));
+            EditorUtility.SetDirty(cd);
+            // (2026-11-25) the painting filter (GorgePaint): a material so Hidden/Lulu/GorgePaint is in the build
+            d["paint"] = GorgeMaterial("gorge_paint", "Hidden/Lulu/GorgePaint");
+            d["paint"].enableInstancing = false;
             AssetDatabase.SaveAssets();
             return d;
         }

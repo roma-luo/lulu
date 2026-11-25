@@ -71,6 +71,53 @@ float GZfbm(float3 x, float detail)
     return sum / (1.0 + w);
 }
 
+// (2026-11-25) Blender's own Noise Texture, as near as can be without its hash: Perlin GRADIENT noise (quintic fade,
+// signed, x 0.982 as Blender's 3D perlin), fBm with roughness 0.5 and lacunarity 2, a fractional last octave mixed in
+// as Blender does, mapped to 0..1. The value noise above (GZnoise) is blobbier and its 0..1 spread is wider, so a
+// threshold like the strokes' 0.44 / 0.56 cut it into round soft spots instead of Blender's long streaks.
+uint GZpcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+float3 GZgrad(int3 c)
+{
+    uint h = GZpcg(asuint(c.x) + GZpcg(asuint(c.y) + GZpcg(asuint(c.z))));
+    // one of the 12 edge directions of a cube (Perlin's improved noise)
+    uint k = h % 12u;
+    float3 g = k < 4u ? float3((k & 1u) ? -1 : 1, (k & 2u) ? -1 : 1, 0) : (k < 8u ? float3((k & 1u) ? -1 : 1, 0, (k & 2u) ? -1 : 1) : float3(0, (k & 1u) ? -1 : 1, (k & 2u) ? -1 : 1));
+    return g;
+}
+float GZperlin(float3 p)
+{
+    float3 fl = floor(p);
+    int3 i = (int3)fl;
+    float3 f = p - fl;
+    float3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float n000 = dot(GZgrad(i + int3(0, 0, 0)), f - float3(0, 0, 0)), n100 = dot(GZgrad(i + int3(1, 0, 0)), f - float3(1, 0, 0));
+    float n010 = dot(GZgrad(i + int3(0, 1, 0)), f - float3(0, 1, 0)), n110 = dot(GZgrad(i + int3(1, 1, 0)), f - float3(1, 1, 0));
+    float n001 = dot(GZgrad(i + int3(0, 0, 1)), f - float3(0, 0, 1)), n101 = dot(GZgrad(i + int3(1, 0, 1)), f - float3(1, 0, 1));
+    float n011 = dot(GZgrad(i + int3(0, 1, 1)), f - float3(0, 1, 1)), n111 = dot(GZgrad(i + int3(1, 1, 1)), f - float3(1, 1, 1));
+    float r = lerp(lerp(lerp(n000, n100, u.x), lerp(n010, n110, u.x), u.y), lerp(lerp(n001, n101, u.x), lerp(n011, n111, u.x), u.y), u.z);
+    return r * 0.982;
+}
+// Blender noise_fbm (normalised), 0..1; detail up to 4
+float GZfbmB(float3 p, float detail)
+{
+    float fscale = 1.0, amp = 1.0, maxamp = 0.0, sum = 0.0;
+    int n = (int)floor(detail);
+    [loop] for (int i = 0; i <= 4; i++)
+    {
+        if (i > n) break;
+        sum += GZperlin(p * fscale) * amp;
+        maxamp += amp; amp *= 0.5; fscale *= 2.0;
+    }
+    float rmd = detail - floor(detail);
+    float a = 0.5 * sum / maxamp + 0.5;
+    if (rmd > 0.0)
+    {
+        float sum2 = sum + GZperlin(p * fscale) * amp;
+        a = lerp(a, 0.5 * sum2 / (maxamp + amp) + 0.5, rmd);
+    }
+    return a;
+}
+
 // ---------------------------------------------------------------- the sky (the export's sky_colour(), linear)
 float3 GZSky(float3 d)
 {
@@ -225,6 +272,12 @@ float3 GZDirect(float3 n, float3 p, float wrap, float shadowK)
 float GZStrokes(float a, float b, float len, float wide, float seed, float lo, float hi, float edge)
 {
     float z = GZfbm(float3(a / max(len, 0.01), b / max(wide, 0.01), seed), 1.5);
+    return GZramp(z, hi - edge, hi + edge) - GZramp(z, lo + edge, lo - edge);
+}
+// the same on Blender's noise (GZfbmB): BRUSH in rock_material() is noise(vec, 1, BRUSH_DETAIL 1.5); detail given
+float GZStrokesB(float a, float b, float len, float wide, float seed, float lo, float hi, float edge, float detail)
+{
+    float z = GZfbmB(float3(a / max(len, 0.01), b / max(wide, 0.01), seed), detail);
     return GZramp(z, hi - edge, hi + edge) - GZramp(z, lo + edge, lo - edge);
 }
 

@@ -68,12 +68,38 @@
   "gorge.tonemap": 0,
   // bloom intensity
   "gorge.bloom": 0,
-  // x the painterly filter (_LuluPainterly)
-  "gorge.paint": 1,
-  // t: the painterly filter fades out from x to y (10.3)
+  // x the OLD painterly filter of the other chapters (Lulu/Painterly, square Kuwahara: it only rounds; 2026-11-25 off, gorge.kuwahara replaces it)
+  "gorge.paint": 0,
+  // t: the painterly filters (both) fade out from x to y (10.3)
   "gorge.paint_fade": [0.78, 0.92],
   // _LuluPainterlyRadius (px at 1080 high; 6 made squares in chapter 1)
   "gorge.paint_radius": 2.5,
+  // the gorge's own painting filter (GorgePaint: anisotropic Kuwahara, Blender's PAINT_FILTER): its mix, x the export's paint by t, x paint_fade. This is what straightens the creases' 1 m stairs and pulls the stroke noise into long hard-edged strokes in the Blender frame. 0 = off
+  "gorge.kuwahara": 1,
+  // PAINT_SIZE: the brush's radius, px at 960 wide (scaled with the screen's width: 5.7 px at 1376)
+  "gorge.kuwahara_size": 4,
+  // q: how decisively the calmest sector wins (more = harder edges between the patches; Kyprianidis 8)
+  "gorge.kuwahara_sharp": 8,
+  // PAINT_ECCENTRICITY: how far the brush stretches along the edges (more = longer strokes)
+  "gorge.kuwahara_ecc": 1,
+  // the uniformity: blur radius of the edge directions, px at 960 wide (more = straighter, calmer strokes)
+  "gorge.kuwahara_uniformity": 4,
+  // the planar mirror (GorgeReflection): strength 0 .. 1 (0 = off: the water falls back to the screen-space march)
+  "gorge.refl": 1,
+  // its texture's size, share of the screen each way
+  "gorge.refl_res": 0.75,
+  // cast shadows in the mirror (1) or not (0; cheaper)
+  "gorge.refl_shadows": 1,
+  // m over the water under which nothing is mirrored (the bed)
+  "gorge.refl_clip": 0.03,
+  // t over which gorge.kuwahara comes in. The default keeps pool (t 0) as it was (the lead has not decided on pool); [-2, -1] = on from the start, as Blender (its pool frame is filtered too)
+  "gorge.kuwahara_in": [0.05, 0.15],
+  // x: 1 = the far peaks the export marks for one station only (massif_2 shallows, massif_3 dry) are seen only near that station's t (Blender hides them elsewhere), 0 = all always; y: t either side over which they fade; z: under this t nothing is hidden (keeps pool, t 0, as it was; -1 = as Blender at pool too)
+  "gorge.far_shots_only": [1, 0.08, 0.1],
+  // the same for the cloud / mist cards (the day clouds: shallows .. mouth; the night's: sink). z -1: at pool too, as Blender (pool had faint soft clouds before; with the new crisp clouds they would be a new thing in that approved frame)
+  "gorge.cards_shots_only": [1, 0.08, -1],
+  // URP main light shadow map resolution while the gorge owns the light (1024 .. 8192)
+  "gorge.shadow_res": 4096,
   // x the stars (TimeOfDay's particles) by STAR_FADE
   "gorge.stars_k": 1,
   // MOON_BRIGHT: the moon disc in the sky
@@ -84,8 +110,8 @@
   "gorge.moon_cut": [0.45, 0.95],
   // the cloud / mist cards (0 = hidden)
   "gorge.cards_on": 1,
-  // x their opacity
-  "gorge.cards_alpha": 0.6,
+  // x their opacity (2026-11-25: 1, Blender's; 0.6 was for the old soft heaps)
+  "gorge.cards_alpha": 1,
   // keep the river's real light on the lotus (_LuluRiverLit) in the gorge
   "gorge.lotus_river_lit": 1,
   // give the river's shaders the gorge's key light (_RiverSunDir / _RiverSunCol)
@@ -147,6 +173,10 @@
   "mat.gorge_rock._BrushCool": [0.92, 0.94, 1.06, 1],
   // BRUSH_FADE: full nearer than x m, none past y m
   "mat.gorge_rock._BrushFade": [60, 260, 0, 0],
+  // the strokes' noise: 0 the old value noise (round soft spots), 1 Blender's Perlin fBm (long streaks; Gorge.hlsl GZfbmB)
+  "mat.gorge_rock._BrushNoise": 1,
+  // BRUSH_DETAIL (octaves of that noise; Blender 1.5)
+  "mat.gorge_rock._BrushDetail": 1.5,
   // RECESS (0 = off)
   "mat.gorge_rock._Recess": 0.65,
   // RECESS_RANGE (m stood back into the rock: none .. all)
@@ -286,6 +316,10 @@
   "mat.gorge_rock_back._BrushCool": [0.92, 0.94, 1.06, 1],
   // BRUSH_FADE: full nearer than x m, none past y m
   "mat.gorge_rock_back._BrushFade": [60, 260, 0, 0],
+  // the strokes' noise: 0 the old value noise (round soft spots), 1 Blender's Perlin fBm (long streaks; Gorge.hlsl GZfbmB)
+  "mat.gorge_rock_back._BrushNoise": 1,
+  // BRUSH_DETAIL (octaves of that noise; Blender 1.5)
+  "mat.gorge_rock_back._BrushDetail": 1.5,
   // RECESS (0 = off)
   "mat.gorge_rock_back._Recess": 0.65,
   // RECESS_RANGE (m stood back into the rock: none .. all)
@@ -425,6 +459,10 @@
   "mat.gorge_rock_peak._BrushCool": [0.92, 0.94, 1.06, 1],
   // BRUSH_FADE: full nearer than x m, none past y m
   "mat.gorge_rock_peak._BrushFade": [60, 260, 0, 0],
+  // the strokes' noise: 0 the old value noise (round soft spots), 1 Blender's Perlin fBm (long streaks; Gorge.hlsl GZfbmB)
+  "mat.gorge_rock_peak._BrushNoise": 1,
+  // BRUSH_DETAIL (octaves of that noise; Blender 1.5)
+  "mat.gorge_rock_peak._BrushDetail": 1.5,
   // RECESS (0 = off)
   "mat.gorge_rock_peak._Recess": 0.65,
   // RECESS_RANGE (m stood back into the rock: none .. all)
@@ -651,8 +689,12 @@
   "mat.gorge_water._ReflWallSoft": 0.12,
   // x the reflection
   "mat.gorge_water._ReflK": 1,
-  // TODO: sample _GorgeReflTex (the planar camera) instead (needs the camera)
-  "mat.gorge_water._ReflTexOn": 0,
+  // the planar mirror (GorgeReflection's _GorgeReflTex) instead of the sky / march: 0 off .. 1
+  "mat.gorge_water._ReflTexOn": 1,
+  // where: full while s < x, gone by s y (the thread of the dry bed lies above the mirror's plane)
+  "mat.gorge_water._ReflTexS": [270, 290, 0, 0],
+  // how far the ripples bend the mirror (screen share per unit of the tipped normal)
+  "mat.gorge_water._ReflTexBend": 0.01,
   // sun glint
   "mat.gorge_water._Glint": 1,
   // glint sharpness
@@ -1180,14 +1222,54 @@
   "mat.gorge_card._Soft": 0.22,
   // lumps on the edge
   "mat.gorge_card._Lump": 0.45,
-  // x the scene's air on it
-  "mat.gorge_card._Air": 0.6,
+  // x the scene's air on it (bank, wisp, gbank, nbank; Blender puts none on any)
+  "mat.gorge_card._Air": 0,
   // x the opacity
   "mat.gorge_card._Alpha": 1,
-  // (round 2) how the opacity falls from the middle to the edge: 0 = flat inside, 1 = a soft gradient all the way
+  // (night bank) how the opacity falls from the middle to the edge
   "mat.gorge_card._Core": 0.8,
-  // how much of that is upward (the base stays denser) vs out from the middle
+  // (night bank) how much of that is upward
   "mat.gorge_card._CoreHeight": 0.5,
   // metres over which a card fades where it meets what is behind it (the ground, the walls)
-  "mat.gorge_card._SoftDepth": 18
+  "mat.gorge_card._SoftDepth": 18,
+  // SC_CLOUD_LIT: the lit top x the horizon's brightness
+  "mat.gorge_card._CloudLit": 2.2,
+  // SC_CLOUD_SUN: how far the lit top takes the sun's colour
+  "mat.gorge_card._CloudSun": 0.55,
+  // SC_CLOUD_SHADE: the belly x the haze's cool colour
+  "mat.gorge_card._CloudShade": 0.5,
+  // SC_CLOUD_SHADE_WARM: the belly pulled to the horizon's colour
+  "mat.gorge_card._CloudShadeWarm": 0.2,
+  // SC_CUMULUS_SHADE: x the shade for the sky clouds
+  "mat.gorge_card._CumulusShade": 1.2,
+  // x SC_GMIST_LIT (lit, in the gorge), y SC_GMIST_OPA, z SC_GMIST_TOP, w SC_GMIST_VALUE
+  "mat.gorge_card._GMist": [0.6, 0.4, 0.55, 1.05],
+  // SC_SKYC_WARP
+  "mat.gorge_card._SkyWarp": 0.22,
+  // SC_SKYC_TATTER
+  "mat.gorge_card._SkyTatter": 0.7,
+  // SC_SKYC_EDGE: how far the edge melts where it is soft (it is hard, 0.015, elsewhere)
+  "mat.gorge_card._SkyEdge": 0.2,
+  // the hard edge's width (card heights; Blender 0.015)
+  "mat.gorge_card._SkyEdgeMin": 0.015,
+  // SC_SKYC_BRUSH: the wobble on the tone blocks' borders
+  "mat.gorge_card._SkyBrush": 0.35,
+  // SC_SKYC_BANDS x shade -> mid, y mid -> lit, z SC_SKYC_MID, w the blocks' border width
+  "mat.gorge_card._SkyBands": [0.32, 0.58, 0.5, 0.02],
+  // SC_SKYC_DUSK_T
+  "mat.gorge_card._SkyDuskT": [0.35, 0.45, 0, 0],
+  // SC_SKYC_DUSK_SHADE (sRGB)
+  "mat.gorge_card._SkyDuskShade": [0.45, 0.36, 0.62, 1],
+  // SC_SKYC_DUSK_LIT (sRGB)
+  "mat.gorge_card._SkyDuskLit": [1, 0.72, 0.62, 1],
+  // SC_SKYC_DUSK_K
+  "mat.gorge_card._SkyDuskK": 0.9,
+  // SC_CLOUD_SOFT: share of the card, the soft edge
+  "mat.gorge_card._BankSoft": 0.05,
+  // SC_CLOUD_BILLOW
+  "mat.gorge_card._BankBillow": 0.24,
+  // SC_CLOUD_LUMP
+  "mat.gorge_card._BankLump": 0.3,
+  // SC_CLOUD_DEPTH
+  "mat.gorge_card._BankDepth": 0.55
 }

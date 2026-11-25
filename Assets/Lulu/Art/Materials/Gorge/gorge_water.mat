@@ -35,7 +35,8 @@ Material:
     - _OpenClear: 1.4
     - _OpenOpaque: 0.6
     - _ReflK: 1
-    - _ReflTexOn: 0
+    - _ReflTexBend: 0.01
+    - _ReflTexOn: 1
     - _ReflWallEl: 0.35
     - _ReflWallOn: 0
     - _ReflWallSoft: 0.12
@@ -58,6 +59,7 @@ Material:
     - _OpenRefl: {r: 0.3, g: 1, b: 0, a: 0}
     - _OpenS: {r: 150, g: 175, b: 0, a: 0}
     - _OpenTint: {r: 0.95, g: 0.97, b: 0.9, a: 1}
+    - _ReflTexS: {r: 270, g: 290, b: 0, a: 0}
     - _ReflTint: {r: 0.92, g: 0.96, b: 0.98, a: 1}
     - _ReflWall: {r: 0.45, g: 0.37999994, b: 0.35999998, a: 1}
     - _StreamDeep: {r: 0.2, g: 0.64, b: 0.52, a: 1}

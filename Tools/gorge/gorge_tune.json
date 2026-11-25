@@ -6,5 +6,19 @@
   "mat.*._MossColour": [0.36, 0.46, 0.14, 1],
   "mat.*._MossDark": [0.16, 0.3, 0.14, 1],
   // the mirror was brighter than the things it mirrors
-  "mat.gorge_water._ReflK": 0.8
+  "mat.gorge_water._ReflK": 0.8,
+  // ---- Roma 2026-11-25: "很糊". Hard edges back:
+  // the smoothed band along the folds: a hair's width only (it was melting the planes into each other)
+  "mat.*._Crease": [0.485, 0.008, 1, 0],
+  // strokes: hard edges, more value between the two tones
+  "mat.*._BrushEdge": 0.004,
+  "mat.*._BrushValue": 0.2,
+  "mat.*._MossEdgeSoft": 0.004,
+  // shadows: hard
+  "gorge.shadow_soft": 0.03,
+  "gorge.shadow_taps": 4,
+  "mat.gorge_water._Ripple": 0.0015,
+  // the pool as the Blender pool: the filter from the start, the dry station's stepped peak and the cards not there
+  "gorge.kuwahara_in": [-2, -1],
+  "gorge.far_shots_only": [1, 0.08, -1]
 }

@@ -285,6 +285,16 @@ t ≥ HAZE_NIGHT_T:  f = 1 − exp(−max(d − start, 0)/dist);  colour = 视�
 - 鱼没有核对 Unity Prefab；萤火虫只有位置。
 - 地面网格的精度就是 Blender 渲染时的精度（路线附近 1.5 米一格），没有另外加密。
 
+## 8a. Unity 这边为了「清晰」加的东西（2026-11-25，只在仓库这份里；`blender_gorge/unity_export/FORMAT.md` 没同步）
+
+- **Blender 画面清楚的主要原因是合成器里的各向异性 Kuwahara**（`PAINT_SIZE` 4 px@960、`PAINT_SHARP`、`PAINT_ECCENTRICITY` 1）。同一帧不开滤镜（`Logs/previews/gorge/sk_nopaint_shallows.png`）岩面折线上一样有 1 米网格的台阶、笔触一样是软斑；滤镜沿局部边的方向拉长取平均、横向保持硬边，才变成笔直的折线和长条硬边笔触。网格和法线两边一样，不是导出的问题。
+- Unity 侧：`Hidden/Lulu/GorgePaint`（`LuluGorgePaint.shader`）+ `GorgePaintPass`（`GorgePaint.cs`），由 `GorgeDirector` 在主相机上 enqueue（不改渲染器资源），键 `gorge.kuwahara*`。旧的方块 Kuwahara（`gorge.paint`）默认关。
+- 岩石笔触改用仿 Blender 的 Perlin fBm（`Gorge.hlsl` `GZfbmB` / `GZStrokesB`，材质 `_BrushNoise` 1、`_BrushDetail` 1.5）。
+- 水的镜面：`GorgeReflection.cs`（平面反射相机，镜像在 `anchor.water_y`），水着色器 `_ReflTexOn` / `_ReflTexS`（s 270–290 以后退回屏幕空间步进：细水的水面比镜面平面高）。水的 Renderer 运行时放到 Water 层（4）。键 `gorge.refl*`。
+- 云片：`LuluGorgeCard.shader` 按 `scenery_kit.cloud_material()` 逐种移植（sky / bank / wisp / gbank），`GorgeCard.MakeMass()` 按种子生成鼓包（随机数不是 Python 的，形状和 Blender 不是同一朵）。Blender 里云底色读的是 `tm["haze"][4]`，即暖色那份，照搬。
+- `shots_only`：远峰（`gorge.far_shots_only`）和云片（`gorge.cards_shots_only`）按站的 t 显隐（Blender 只在对应机位放它们）。
+- 阴影贴图分辨率 `gorge.shadow_res`。
+
 ## 9. 重新导出
 
 改了 `scene_gorge.py` / `scenery_kit.py` / `lotus_kit.py` 的 LOOK 以后，按开头的命令重跑导出（会覆盖同名文件），再跑一次检查脚本，看 `_readback.json` 的 `_compare_with_export` 是否全 ok。导出不改场景，也不影响默认的渲染路径（不带 `--export` 时 `scene_gorge.py` 和以前完全一样）。

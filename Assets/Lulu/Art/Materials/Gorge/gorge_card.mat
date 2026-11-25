@@ -25,12 +25,35 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Air: 0.6
+    - _Air: 0
     - _Alpha: 1
+    - _BankBillow: 0.24
+    - _BankDepth: 0.55
+    - _BankLump: 0.3
+    - _BankSoft: 0.05
+    - _CloudLit: 2.2
+    - _CloudShade: 0.5
+    - _CloudShadeWarm: 0.2
+    - _CloudSun: 0.55
+    - _Core: 0.8
+    - _CoreHeight: 0.5
+    - _CumulusShade: 1.2
     - _Lump: 0.45
+    - _SkyBrush: 0.35
+    - _SkyDuskK: 0.9
+    - _SkyEdge: 0.2
+    - _SkyEdgeMin: 0.015
+    - _SkyTatter: 0.7
+    - _SkyWarp: 0.22
     - _Soft: 0.22
+    - _SoftDepth: 18
     m_Colors:
+    - _GMist: {r: 0.6, g: 0.4, b: 0.55, a: 1.05}
     - _Lit: {r: 1, g: 0.97, b: 0.92, a: 1}
     - _Shade: {r: 0.62, g: 0.66, b: 0.86, a: 1}
+    - _SkyBands: {r: 0.32, g: 0.58, b: 0.5, a: 0.02}
+    - _SkyDuskLit: {r: 1, g: 0.72, b: 0.62, a: 1}
+    - _SkyDuskShade: {r: 0.45, g: 0.36, b: 0.62, a: 1}
+    - _SkyDuskT: {r: 0.35, g: 0.45, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

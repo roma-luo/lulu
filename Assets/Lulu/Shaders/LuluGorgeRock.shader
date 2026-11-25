@@ -35,6 +35,8 @@ Shader "Lulu/GorgeRock"
         _BrushWarm ("BRUSH_WARM (x)", Vector) = (1.06, 0.98, 0.9, 1)
         _BrushCool ("BRUSH_COOL (x)", Vector) = (0.92, 0.94, 1.06, 1)
         _BrushFade ("BRUSH_FADE: full nearer than x m, none past y m", Vector) = (60, 260, 0, 0)
+        _BrushNoise ("the strokes' noise: 0 the old value noise (round soft spots), 1 Blender's Perlin fBm (long streaks; Gorge.hlsl GZfbmB)", Range(0, 1)) = 1
+        _BrushDetail ("BRUSH_DETAIL (octaves of that noise; Blender 1.5)", Range(0, 4)) = 1.5
         [Header(4 Recess cool and deep)]
         _Recess ("RECESS (0 = off)", Range(0, 1)) = 0.65
         _RecessRange ("RECESS_RANGE (m stood back into the rock: none .. all)", Vector) = (0, 7, 0, 0)
@@ -102,7 +104,7 @@ Shader "Lulu/GorgeRock"
             float4 _RampS, _Tint;
             float _PatchSize, _PatchVar, _PatchDark, _Streak, _StreakSize, _StreakDark, _Slab;
             float _Brush, _BrushLen, _BrushW, _BrushLo, _BrushHi, _BrushEdge, _BrushValue, _BrushHue;
-            float4 _BrushWarm, _BrushCool, _BrushFade;
+            float4 _BrushWarm, _BrushCool, _BrushFade; float _BrushNoise, _BrushDetail;
             float _Recess, _RecessUnder; float4 _RecessRange, _RecessTint;
             float _Joint; float4 _Joint0, _Joint1, _Joint2; float _JointWidth, _JointDark, _JointWarp, _JointFree, _JointSeed;
             float4 _JointTint, _JointSeg, _JointSteep, _JointFade, _JointS;
@@ -206,7 +208,9 @@ Shader "Lulu/GorgeRock"
                     float cs = cos(dip), sn = sin(dip);
                     float bu = w * cs + y * sn, bv = y * cs - w * sn;
                     float k = wall ? 1.0 : 2.5;      // the back walls and peaks: broader strokes
-                    tone = GZStrokes(bu, bv, _BrushLen * k, _BrushW * k, dip * 51.0, _BrushLo, _BrushHi, max(_BrushEdge, 0.001));
+                    tone = _BrushNoise > 0.5
+                        ? GZStrokesB(bu, bv, _BrushLen * k, _BrushW * k, dip * 51.0, _BrushLo, _BrushHi, max(_BrushEdge, 0.001), _BrushDetail)
+                        : GZStrokes(bu, bv, _BrushLen * k, _BrushW * k, dip * 51.0, _BrushLo, _BrushHi, max(_BrushEdge, 0.001));
                     float bk = GZramp(dist, _BrushFade.y, _BrushFade.x) * _Brush;
                     col *= 1.0 + tone * bk * _BrushValue;
                     col = lerp(col, col * _BrushWarm.rgb, max(tone, 0.0) * bk * _BrushHue);

@@ -147,6 +147,12 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
     3. Unity：`SceneBuilder.Gorge.cs`、`Lulu/GorgeRock`、`GorgeDirector`、`Chapter4Gorge`（搁浅、下船、步行）；先把 pool 和 shallows 两站在游戏里和 Blender 并排。
     4. 夜沙漠同样的三步。
   - 花费：这一步没有花钱。
+- **2026-11-25 · 会话 E · 峡谷「很糊」修了一轮（Roma 的原话在 TASTE §1；子 agent 写，我看了图）**
+  - 原因：Blender 的清晰来自合成器的各向异性 Kuwahara（不开滤镜的原始帧 `Logs/previews/gorge/sk_nopaint_shallows.png` 同样有台阶和软斑）。Unity 里补上了：`Hidden/Lulu/GorgePaint`（`LuluGorgePaint.shader`、`GorgePaint.cs`，只挂主相机，只写了 render graph 路径）。旧的方块滤镜 `gorge.paint` 默认 0。
+  - 一起做的：笔触改用仿 Blender 的 Perlin（`_BrushNoise`、`_BrushDetail`）；水面平面镜面反射 `GorgeReflection.cs`（`gorge.refl*`，s 270 到 290 以后退回屏幕反射）；云按 `scenery_kit.cloud_material()` 移植成成团的硬边云；只给某一站用的远峰和云片按 t 淡入淡出（`gorge.far_shots_only`、`gorge.cards_shots_only`）；阴影贴图 4096。全部键在 `gorge_tune.example.json`，说明在 `Docs/GORGE_UNITY.md` §8a。
+  - 我的 tune 文件（`Tools/gorge/gorge_tune.json`，还没写成默认值）现在多了：折线带收窄、笔触和苔藓硬边、影子硬、静水站从头就开滤镜并藏掉 dry 那座台阶峰（照 Blender 的静水帧）。
+  - 现在的图：`Docs/shots/gorge/current_game_{pool,shallows,dry}.png`。自评 shallows 约 18/24：折线直了、笔触对了、云和倒影对了；差在倒影偏淡、右墙苔藓比 Blender 少、前景灌丛被滤镜抹得有点软、Blender 右侧大岩下半的斜投影游戏里没有（没查）、左墙的长裂线看不到（没查）。
+  - **没验证**：sink、mouth 两站；走动时滤镜和镜面的帧率（静帧 shallows 10 ms、pool 15 ms）；滤镜盖在河的荷叶上（静水站）走起来的观感；没重跑自动通关。
 - **2026-11-25 · 会话 E · 河尾的荷叶收住了（Roma：「你来改」，改的是会话 D 的 `RiverLife.cs`）**
   - `RiverLife.CutRiverEnd()`，排在 `CutDropGap()` 后面，同一个做法：布局照旧铺到旧的静水塘，**随机序列不动，划船段每片叶子、光柱、鱼都在原位**；铺完再按位置的哈希删：高叶（水面 3.4 米以上）从 z 930 到 990 逐渐删光，低叶、花、睡莲叶从 974 起，998 以后全删，岸上的草、苔、石头同样截掉。三个数是 `endRoofZ0/endRoofZ1/endLowZ0`。日志一行 `the river's end at 1000: 2616 leaves, 640 heads`。
   - 结果：静水那一站从荷叶缝里看到峡谷了，构图和 Blender 的对上（`Docs/shots/gorge/current_game_pool.png` 对 `current_pool.png`）。出包 0 错，测试 27/27。**没重跑自动通关，没看划船段 930 到 970 的实际观感（会话 D 可能要看一眼）。**

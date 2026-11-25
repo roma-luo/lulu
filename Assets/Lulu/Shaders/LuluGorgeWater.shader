@@ -7,8 +7,9 @@
 //     the reflected ray meets "the walls" (_ReflWall) instead of the sky;
 //   · along s: the stream's old water (s < LOTUS_WATER_S) to the gorge's (LOTUS_WATER_S) to the sky mirror (SC_WATER_S);
 //   · the sun's glint, the cast shadow darkening it, then the air.
-// TODO (10.4 option 1, not done): a planar reflection camera (RiverReflection's way) into _GorgeReflTex; _ReflTexOn
-// switches the sampling in when it exists.
+// (2026-11-25, 10.4 option 1) The mirror: GorgeReflection's planar camera renders into _GorgeReflTex (_GorgeReflOn > 0
+// while it does); _ReflTexOn x that replaces the sky / march where s is under _ReflTexS (the planar camera mirrors in the
+// open water's plane, y water_y: the dry bed's thread lies higher, so it keeps the march).
 // Vertex data: UV0 (x, z), UV1 (s, depth m: > 0 under water, < 0 the ground is over the water), UV2 (u, 0).
 Shader "Lulu/GorgeWater"
 {
@@ -45,7 +46,9 @@ Shader "Lulu/GorgeWater"
         _ReflWallEl ("the walls fill the reflection below this elevation (sin)", Range(0, 1)) = 0.35
         _ReflWallSoft ("how soft their top edge", Range(0.001, 0.5)) = 0.12
         _ReflK ("x the reflection", Range(0, 2)) = 1
-        _ReflTexOn ("TODO: sample _GorgeReflTex (the planar camera) instead (needs the camera)", Float) = 0
+        _ReflTexOn ("the planar mirror (GorgeReflection's _GorgeReflTex) instead of the sky / march: 0 off .. 1", Range(0, 1)) = 1
+        _ReflTexS ("where: full while s < x, gone by s y (the thread of the dry bed lies above the mirror's plane)", Vector) = (270, 290, 0, 0)
+        _ReflTexBend ("how far the ripples bend the mirror (screen share per unit of the tipped normal)", Range(0, 0.1)) = 0.01
         [Header(Surface)]
         _Glint ("sun glint", Range(0, 4)) = 1
         _GlintPow ("glint sharpness", Float) = 400
@@ -79,6 +82,7 @@ Shader "Lulu/GorgeWater"
                 float4 _StreamTint, _StreamDeep, _OpenTint, _OpenDeep, _OpenRefl, _LotusS, _OpenS, _NightDeep, _ReflWall, _ReflTint;
                 float _StreamClear, _StreamOpaque, _StreamGloss, _OpenClear, _OpenOpaque, _Fresnel, _NightRefl;
                 float _SSR, _SSRSteps, _SSRStart, _SSRGrow, _SSRThick, _SSREdge, _ReflWallOn;
+                float4 _ReflTexS; float _ReflTexBend;
                 float _ReflWallEl, _ReflWallSoft, _ReflK, _ReflTexOn, _Glint, _GlintPow, _Ripple, _RippleScale, _ShadowDark, _EdgeFade, _Haze, _ClipOn;
             CBUFFER_END
 
@@ -115,6 +119,8 @@ Shader "Lulu/GorgeWater"
                 return col;
             }
             float4 _GorgeNightWater;    // x: the night's share for the water (nf)
+            TEXTURE2D(_GorgeReflTex); SAMPLER(sampler_GorgeReflTex);
+            float _GorgeReflOn;         // GorgeReflection: its strength while it renders, else 0
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv0 : TEXCOORD0; float2 uv1 : TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 normalWS : TEXCOORD1; float4 screen : TEXCOORD2; float2 sd : TEXCOORD3; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -170,6 +176,14 @@ Shader "Lulu/GorgeWater"
                     float hit;
                     float3 seen = MarchReflection(p + float3(0, 0.02, 0), R, hit);
                     refl = lerp(refl, seen, hit * _SSR);
+                }
+                float kPlanar = _ReflTexOn * saturate(_GorgeReflOn) * GZramp(s, _ReflTexS.y, _ReflTexS.x);
+                if (kPlanar > 0.0)
+                {
+                    float2 su = i.screen.xy / i.screen.w;
+                    float2 ruv = float2(1.0 - su.x, su.y) + float2(-n.x, n.z) * _ReflTexBend;
+                    float3 mirror = SAMPLE_TEXTURE2D_LOD(_GorgeReflTex, sampler_GorgeReflTex, ruv, 0).rgb;
+                    refl = lerp(refl, mirror, kPlanar);
                 }
                 refl *= _ReflTint.rgb;
                 float facing = saturate(dot(n, V));

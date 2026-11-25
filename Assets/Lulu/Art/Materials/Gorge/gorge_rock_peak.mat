@@ -42,11 +42,13 @@ Material:
     - _Bounce: 1
     - _Bright: 1
     - _Brush: 1
+    - _BrushDetail: 1.5
     - _BrushEdge: 0.03
     - _BrushHi: 0.56
     - _BrushHue: 0.6
     - _BrushLen: 16
     - _BrushLo: 0.44
+    - _BrushNoise: 1
     - _BrushValue: 0.14
     - _BrushW: 2.2
     - _Canyon: 1

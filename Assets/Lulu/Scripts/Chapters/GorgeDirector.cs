@@ -41,6 +41,10 @@ namespace Lulu
         public Material skyMaterial;
         public Transform cardRoot;
         public Chapter4Gorge chapter;
+        /// <summary>Hidden/Lulu/GorgePaint (the anisotropic Kuwahara; a material so the shader is in the build)</summary>
+        public Material paintMaterial;
+        /// <summary>Lulu/GorgeWater (the renderers using it go on the Water layer: the mirror leaves them out)</summary>
+        public Material waterMaterial;
 
         public static GorgeDirector Current { get; private set; }
         public AlpineParams P { get; private set; }
@@ -105,15 +109,28 @@ namespace Lulu
             ("gorge.exposure_k", new[] { 1f }, "x EXPOSURE_KEYS"),
             ("gorge.tonemap", new[] { 0f }, "0 none (Blender's Standard), 1 Neutral, 2 ACES"),
             ("gorge.bloom", new[] { 0f }, "bloom intensity"),
-            ("gorge.paint", new[] { 1f }, "x the painterly filter (_LuluPainterly)"),
-            ("gorge.paint_fade", new[] { 0.78f, 0.92f }, "t: the painterly filter fades out from x to y (10.3)"),
+            ("gorge.paint", new[] { 0f }, "x the OLD painterly filter of the other chapters (Lulu/Painterly, square Kuwahara: it only rounds; 2026-11-25 off, gorge.kuwahara replaces it)"),
+            ("gorge.paint_fade", new[] { 0.78f, 0.92f }, "t: the painterly filters (both) fade out from x to y (10.3)"),
             ("gorge.paint_radius", new[] { 2.5f }, "_LuluPainterlyRadius (px at 1080 high; 6 made squares in chapter 1)"),
+            ("gorge.kuwahara", new[] { 1f }, "the gorge's own painting filter (GorgePaint: anisotropic Kuwahara, Blender's PAINT_FILTER): its mix, x the export's paint by t, x paint_fade. This is what straightens the creases' 1 m stairs and pulls the stroke noise into long hard-edged strokes in the Blender frame. 0 = off"),
+            ("gorge.kuwahara_size", new[] { 4f }, "PAINT_SIZE: the brush's radius, px at 960 wide (scaled with the screen's width: 5.7 px at 1376)"),
+            ("gorge.kuwahara_sharp", new[] { 8f }, "q: how decisively the calmest sector wins (more = harder edges between the patches; Kyprianidis 8)"),
+            ("gorge.kuwahara_ecc", new[] { 1f }, "PAINT_ECCENTRICITY: how far the brush stretches along the edges (more = longer strokes)"),
+            ("gorge.kuwahara_uniformity", new[] { 4f }, "the uniformity: blur radius of the edge directions, px at 960 wide (more = straighter, calmer strokes)"),
+            ("gorge.refl", new[] { 1f }, "the planar mirror (GorgeReflection): strength 0 .. 1 (0 = off: the water falls back to the screen-space march)"),
+            ("gorge.refl_res", new[] { 0.75f }, "its texture's size, share of the screen each way"),
+            ("gorge.refl_shadows", new[] { 1f }, "cast shadows in the mirror (1) or not (0; cheaper)"),
+            ("gorge.refl_clip", new[] { 0.03f }, "m over the water under which nothing is mirrored (the bed)"),
+            ("gorge.kuwahara_in", new[] { 0.05f, 0.15f }, "t over which gorge.kuwahara comes in. The default keeps pool (t 0) as it was (the lead has not decided on pool); [-2, -1] = on from the start, as Blender (its pool frame is filtered too)"),
+            ("gorge.far_shots_only", new[] { 1f, 0.08f, 0.1f }, "x: 1 = the far peaks the export marks for one station only (massif_2 shallows, massif_3 dry) are seen only near that station's t (Blender hides them elsewhere), 0 = all always; y: t either side over which they fade; z: under this t nothing is hidden (keeps pool, t 0, as it was; -1 = as Blender at pool too)"),
+            ("gorge.cards_shots_only", new[] { 1f, 0.08f, -1f }, "the same for the cloud / mist cards (the day clouds: shallows .. mouth; the night's: sink). z -1: at pool too, as Blender (pool had faint soft clouds before; with the new crisp clouds they would be a new thing in that approved frame)"),
+            ("gorge.shadow_res", new[] { 4096f }, "URP main light shadow map resolution while the gorge owns the light (1024 .. 8192)"),
             ("gorge.stars_k", new[] { 1f }, "x the stars (TimeOfDay's particles) by STAR_FADE"),
             ("gorge.moon_bright", new[] { 6f }, "MOON_BRIGHT: the moon disc in the sky"),
             ("gorge.moon_radius", new[] { 1f }, "MOON_RADIUS (deg)"),
             ("gorge.moon_cut", new[] { 0.45f, 0.95f }, "MOON_CUT_OFFSET, MOON_CUT_SIZE: the crescent's bite"),
             ("gorge.cards_on", new[] { 1f }, "the cloud / mist cards (0 = hidden)"),
-            ("gorge.cards_alpha", new[] { 0.6f }, "x their opacity"),
+            ("gorge.cards_alpha", new[] { 1f }, "x their opacity (2026-11-25: 1, Blender's; 0.6 was for the old soft heaps)"),
             ("gorge.lotus_river_lit", new[] { 1f }, "keep the river's real light on the lotus (_LuluRiverLit) in the gorge"),
             ("gorge.lotus_drive_sun", new[] { 1f }, "give the river's shaders the gorge's key light (_RiverSunDir / _RiverSunCol)"),
             ("gorge.lotus_sun_k", new[] { 1f }, "x that light on them"),
@@ -302,12 +319,77 @@ namespace Lulu
             {
                 c.mpb = new MaterialPropertyBlock();
                 c.rend = c.GetComponentInChildren<Renderer>();
+                c.MakeMass();
                 cards.Add(c);
             }
+            // the painting filter (enqueued on the main camera while owning) and the mirror
+            if (paintMaterial == null) { var sh = Shader.Find("Hidden/Lulu/GorgePaint"); if (sh != null) paintMaterial = new Material(sh); }
+            paintPass = new GorgePaintPass { material = paintMaterial };
+            RenderPipelineManager.beginCameraRendering += BeginCamera;
+            var rg = new GameObject("GorgeReflection");
+            rg.transform.SetParent(transform, false);
+            reflection = rg.AddComponent<GorgeReflection>();
+            int nw = GorgeReflection.TagWater(root, waterMaterial);
+            // the far peaks one station only sees (FORMAT §5.10 far.massifs[].shots_only)
+            if (root != null)
+                foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (!r.gameObject.name.StartsWith("massif_")) continue;
+                    int mi = -1;
+                    int nm = (int)P.F("far.massifs.count", 0f);
+                    for (int i = 0; i < nm; i++) if (P.S("far.massifs." + i + ".name", "") == r.gameObject.name) mi = i;
+                    if (mi < 0) continue;
+                    var ts = StationTs("far.massifs." + mi + ".shots_only");
+                    if (ts != null) shotOnly.Add((r, ts, r.sharedMaterial != null && r.sharedMaterial.HasProperty("_LayerHaze") ? r.sharedMaterial.GetFloat("_LayerHaze") : 0f));
+                }
+            {
+                int nc = (int)P.F("cards.count", 0f);
+                foreach (var c in cards)
+                    for (int i = 0; i < nc; i++)
+                        if (P.S("cards." + i + ".name", "") == c.name) { cardTs[c] = StationTs("cards." + i + ".shots_only"); break; }
+            }
+            Debug.Log($"[Gorge] mirror: {nw} water renderers on the Water layer; {shotOnly.Count} far peaks seen by one station only");
+        }
+
+        GorgePaintPass paintPass;
+        GorgeReflection reflection;
+        readonly Dictionary<GorgeCard, float[]> cardTs = new Dictionary<GorgeCard, float[]>();
+        readonly List<(Renderer r, float[] ts, float haze)> shotOnly = new List<(Renderer, float[], float)>();
+
+        /// <summary>1 near (in t) one of the stations listed, 0 away from all of them (gorge.far_shots_only); null = always 1.</summary>
+        float ShotOnlyWeight(float[] ts, float t, string key = "gorge.far_shots_only")
+        {
+            var fso = V4(key);
+            if (ts == null || ts.Length == 0 || fso.x < 0.5f || t < fso.z) return 1f;
+            float wv = 0f;
+            foreach (float st in ts) wv = Mathf.Max(wv, 1f - Mathf.SmoothStep(0f, 1f, Mathf.Abs(t - st) / Mathf.Max(fso.y, 1e-3f)));
+            return wv;
+        }
+
+        float[] StationTs(string listKey)
+        {
+            int ns = (int)P.F(listKey + ".count", 0f);
+            if (ns <= 0) return null;
+            var ts = new List<float>();
+            for (int j = 0; j < ns; j++) { string st = P.S(listKey + "." + j, ""); if (P.Has("shots." + st + ".t")) ts.Add(P.F("shots." + st + ".t", 0f)); }
+            return ts.Count > 0 ? ts.ToArray() : null;
+        }
+
+        void BeginCamera(ScriptableRenderContext ctx, Camera c)
+        {
+            if (state != State.Active || paintPass == null || paintPass.material == null || paintPass.k.x <= 0.001f) return;
+            if (c != Camera.main || c.cameraType != CameraType.Game) return;
+            var data = c.GetUniversalAdditionalCameraData();
+            if (data == null || data.scriptableRenderer == null) return;
+            float sc = c.pixelWidth / 960f;
+            paintPass.k.y = F("gorge.kuwahara_size") * sc;
+            paintPass.tensorBlur = F("gorge.kuwahara_uniformity") * sc;
+            data.scriptableRenderer.EnqueuePass(paintPass);
         }
 
         void OnDestroy()
         {
+            RenderPipelineManager.beginCameraRendering -= BeginCamera;
             Release();
             if (Current == this) Current = null;
         }
@@ -326,7 +408,7 @@ namespace Lulu
         {
             public bool valid;
             public Material skybox; public bool fog; public AmbientMode ambientMode; public Color ambient;
-            public float far, near; public float shadowDistance; public int cascades; public Vector3 split4;
+            public float far, near; public float shadowDistance; public int cascades; public Vector3 split4; public int shadowRes;
             public Quaternion sunRot; public Color sunCol; public float sunI, sunShadow; public LightShadows sunShadows;
             public float painterly, painterlyRadius;
             public List<Renderer> tower;
@@ -348,6 +430,7 @@ namespace Lulu
                 far = cam != null ? cam.farClipPlane : 6000f, near = cam != null ? cam.nearClipPlane : 0.05f,
                 shadowDistance = asset != null ? asset.shadowDistance : 0f, cascades = asset != null ? asset.shadowCascadeCount : 1,
                 split4 = asset != null ? asset.cascade4Split : new Vector3(0.067f, 0.2f, 0.467f),
+                shadowRes = asset != null ? asset.mainLightShadowmapResolution : 4096,
                 sunRot = sun != null ? sun.transform.rotation : Quaternion.identity, sunCol = sun != null ? sun.color : Color.white,
                 sunI = sun != null ? sun.intensity : 1f, sunShadow = sun != null ? sun.shadowStrength : 1f, sunShadows = sun != null ? sun.shadows : LightShadows.Soft,
                 painterly = Shader.GetGlobalFloat("_LuluPainterly"), painterlyRadius = Shader.GetGlobalFloat("_LuluPainterlyRadius"),
@@ -366,6 +449,7 @@ namespace Lulu
                 asset.shadowCascadeCount = Mathf.Clamp((int)F("gorge.shadow_cascades"), 1, 4);
                 var sp = V4("gorge.shadow_split");
                 asset.cascade4Split = new Vector3(sp.x, sp.y, sp.z);
+                asset.mainLightShadowmapResolution = Mathf.ClosestPowerOfTwo(Mathf.Clamp((int)F("gorge.shadow_res"), 512, 8192));
             }
             MakeVolume();
             state = State.Active;
@@ -385,7 +469,7 @@ namespace Lulu
                 RenderSettings.ambientMode = saved.ambientMode; RenderSettings.ambientLight = saved.ambient;
                 if (cam != null) { cam.farClipPlane = saved.far; cam.nearClipPlane = saved.near; }
                 var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
-                if (asset != null) { asset.shadowDistance = saved.shadowDistance; asset.shadowCascadeCount = saved.cascades; asset.cascade4Split = saved.split4; }
+                if (asset != null) { asset.shadowDistance = saved.shadowDistance; asset.shadowCascadeCount = saved.cascades; asset.cascade4Split = saved.split4; asset.mainLightShadowmapResolution = saved.shadowRes; }
                 if (sun != null)
                 {
                     sun.transform.rotation = saved.sunRot; sun.color = saved.sunCol; sun.intensity = saved.sunI;
@@ -397,6 +481,7 @@ namespace Lulu
                 saved.valid = false;
             }
             if (vol != null) { Destroy(vol.gameObject); vol = null; color = null; tone = null; bloomFx = null; }
+            if (reflection != null) reflection.on = false;
             SetStars(0f);
             if (g != null && g.timeOfDay != null) { g.timeOfDay.external = false; g.timeOfDay.ApplyNow(); }
             Debug.Log("[Gorge] released the light");
@@ -581,6 +666,33 @@ namespace Lulu
             float paint = r.paint * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(pf.x, pf.y, t))) * F("gorge.paint");
             Shader.SetGlobalFloat("_LuluPainterly", Mathf.Lerp(saved.painterly, paint, own));
             Shader.SetGlobalFloat("_LuluPainterlyRadius", F("gorge.paint_radius"));
+            // the gorge's own painting filter (BeginCamera enqueues it): Blender's PAINT_FILTER x the export's paint by t
+            if (paintPass != null)
+            {
+                var kin = V2("gorge.kuwahara_in");
+                float kw = r.paint * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(pf.x, pf.y, t))) * F("gorge.kuwahara") * own
+                           * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(kin.x, kin.y, t));
+                paintPass.k = new Vector4(kw, paintPass.k.y, F("gorge.kuwahara_sharp"), F("gorge.kuwahara_ecc"));
+            }
+            // the mirror
+            if (reflection != null)
+            {
+                reflection.strength = F("gorge.refl");
+                reflection.on = reflection.strength > 0.001f;
+                reflection.resolution = Mathf.Clamp(F("gorge.refl_res"), 0.2f, 1f);
+                reflection.shadows = F("gorge.refl_shadows") > 0.5f;
+                reflection.clipAbove = F("gorge.refl_clip");
+                reflection.waterY = ToWorld(new Vector3(0f, P.F("anchor.water_y", 0f), 0f)).y;
+            }
+            // the far peaks of one station only
+            foreach (var (fr, ts, baseHaze) in shotOnly)
+            {
+                if (fr == null) continue;
+                float wv = ShotOnlyWeight(ts, t);
+                fr.enabled = wv > 0.002f;
+                if (fr.sharedMaterial != null && fr.sharedMaterial.HasProperty("_LayerHaze")) fr.sharedMaterial.SetFloat("_LayerHaze", Mathf.Lerp(1f, baseHaze, wv));
+            }
+            Shader.SetGlobalVector("_GorgeSunTint", new Vector4(r.sunCol.x, r.sunCol.y, r.sunCol.z, Mathf.Sin(r.sunAz * Mathf.Deg2Rad) < 0f ? 1f : 0f));
             RenderSettings.fog = false;
             RenderSettings.ambientMode = AmbientMode.Flat;
             Color shade = ToSrgb(side * F("gorge.lulu_shade_k"));
@@ -616,7 +728,7 @@ namespace Lulu
             foreach (var c in cards)
             {
                 if (c == null) continue;
-                float f = c.Fade(t);
+                float f = c.Fade(t) * ShotOnlyWeight(cardTs.TryGetValue(c, out var cts) ? cts : null, t, "gorge.cards_shots_only");
                 bool show = on && f > 0.003f;
                 if (c.gameObject.activeSelf != show) c.gameObject.SetActive(show);
                 if (!show) continue;
@@ -629,6 +741,8 @@ namespace Lulu
                 {
                     c.rend.GetPropertyBlock(c.mpb);
                     c.mpb.SetVector("_CardA", new Vector4(c.opacity * f * ak, c.seed, c.kind, c.aspect));
+                    c.mpb.SetVector("_CardB", c.mass);
+                    c.mpb.SetVectorArray("_CardBumps", c.bumps);
                     c.rend.SetPropertyBlock(c.mpb);
                 }
             }
