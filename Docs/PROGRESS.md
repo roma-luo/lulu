@@ -132,7 +132,21 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
       - **五站连渲在第二站内存不足停了**（Cycles Out of memory，已用约 6.8 GB），只出了 `v20_pool.png`；没重试，等 Roma 腾内存。再渲时一站起一次 Blender。**补：Roma 腾了内存后，四站各起一次 Blender 渲完了（960/128，每站连搭带渲 2–3.5 分钟），`Docs/shots/gorge/current_*` 已是第 20 版，新增 `current_sink.png`。以后五站一律分开渲。**
     - **第 21 版（11-25）**：Roma「同意，先做那种成团的云」。sink 加了体积云（`scenery_kit.py` 的 `SC_VCLOUD_*`，做法照 `ending/scene_night_lake.py` 的 HEAP；只在渲 sink 时才建，其余四站不建）。三团：月亮左边一大团、左壁顶上一团、缺口右边一小团（`SC_VCLOUD_HEAPS`）。这个机位正对月亮，云是逆光的，照搬夜沙漠的参数只出一片发亮的平色，所以加了一盏只照云的侧光 `SC_VCLOUD_KEY`（方位 -70、仰角 40、强度 4.5），并把前向散射降到 0.35、自发光 0.4、吸收 0.6、圆顶改小改圆（SIZE 0.2、MOUND 0.6、PUFF 0.9）。云片 `SC_NIGHT_CLOUDS` 在体积云开着时不建。云对内存和时间没有看得出的影响（峰值仍约 15 GB，是搭场景阶段的）。`current_sink.png` 已换。还差：云的明暗对比比夜沙漠那张弱，团的边偏软。
     - 已知不足：岩壁现在偏素，面上没有东西；苔藓只有零星几块，有一块偏荧光绿；雾几乎看不见；Lulu、船、荷叶是占位的简单形体；俯瞰那张最弱；峡谷口近处沙上的波纹和闪粒偏重（是夜沙漠的沙在近处的样子）；夜沙漠的云没搬过来。
-  - 留着问的：这一段会加长全片、要动叙事和 TECH_PLAN §3 的排布，接进游戏之前要 Roma 点头（他口头说了「没问题」，改原件时再确认一次）。
+  - 留着问的：这一段会加长全片、要动叙事和 TECH_PLAN §3 的排布，接进游戏之前要 Roma 点头（他口头说了「没问题」，改原件时再确认一次）。**11-25 问了，见下一条。**
+- **2026-11-25 · 会话 E · 搬进 Unity 的第 0 步（准备）做完，Unity 里还没有 gorge 的场景**
+  - Roma：「要开始将这一幕搬进游戏并且真正的和溪流那一幕结合了」。四个「先问」他都答了（DECISIONS_LOG 80）：划船段后接峡谷，河后半段、音乐厅、塔、尾声退出流程（全片约 19 分钟）；会话 D 名单外的河的文件我可以改；叙事和 TECH_PLAN 直接改；不要冰，夜沙漠按现在的搬。
+  - 已改：叙事（`00_admin` 原件和 `Docs/source/`，备份 `Lulu_Final_Narrative_before_2026-11-25.md`）：0.10 的表、第三章到划船段为止〔J11〕、新的第四章峡谷〔Q01–Q05〕、第五章夜沙漠〔R01–R04〕，旧四、五、尾声标「〔退出流程〕」原文不删；`TECH_PLAN.md` §3 追加了新排布（峡谷 z 970–约 1570 `40_Gorge`，夜沙漠约 1570–2200 `50_NightDesert`，枚举 4、5 改名不改号）。**游戏代码一行没动。**
+  - `PAINTERLY_RECIPE.md` 第 10 节（子 agent 写，我读过）：岩壁、空气层次、绘画滤镜、夜的三样在 Unity 里怎么做，全部未验证。要点：岩壁网格直接导 FBX（硬边法线 Import），岩板色族进顶点色、`s/hf/edge/w/recess/dip` 进 UV 层，新着色器 `Lulu/GorgeRock`（光照抄 `LuluRiverLight.hlsl` 的 `LRSolid`、`LRShadowEx`，实时阴影，不烘光）；远峰用网格加 `_LayerHaze`；体积云在 Blender 渲成天空板；浅水复用 `RiverReflection`；`GorgeDirector` 按 s 推进 t、只进不退、`TimeOfDay.external = true`。**两处要我看着画面定**：`SUN_KEYS` 在 t 0.40–0.42 太阳方位从 −140 跳到 60（连续走时影子会甩）；`PAINT_T` 代码是 t<0.8（sink 开着滤镜）而注释说 sink 不开。
+  - 只读审视的结论（子 agent，行号在它的报告里，这里记要点）：河没有结尾段，`RiverCourse.EndZ` 1672 直接进白盘；`RowEndZ` 970；`LuluTests.cs:125,141,147,172` 把 468/1672 和池的宽度钉死；第三章结尾全在 `Chapter3River.cs` 的 `Run()`（:100–155），J07–J10 从没写过；下船唯一的实现在 `Chapter4Hall.cs:55-72`（`Lulu.Detach` → `WalkTo`），`Boat` 没有下船接口，只有 `Aground`；`StreamTrigger` 不存在，用的是 `Core/Zone.cs`，加载卸载是各章脚本直接调 `SpaceStreamer`；场景清单写死三份（`SceneBuilder.cs` 的 `BuildAll`/`SetBuildList`、`BuildTools.cs:12`、`PlayFromBoot.cs:33`）；`Lulu/Sky` 没有月亮，星星是 `TimeOfDay.MakeStars()` 的粒子；Boot 的白塔只有 `AlpineDirector.Activate()` 会藏；小狗还在第三、四、五章和尾声的代码里；会碰到但在会话 D 名单里的：`RiverLife.cs`（荷叶生成 z 480–1670、`riverPaint` 按 EndZ 淡出）、`RiverLight.cs`（`RollZ`）、`water_river.mat` 的 `_PaintFadeZ` (1625,1670)。
+  - **资产**：六个峡谷资产已转 FBX（`Assets/Art/Generated/{plant,env}/*_gorge_*_v1.fbx`）并建了 Prefab（子 agent 做，预览图我看过四张，形和颜色对）。尺寸是代表值（灌丛宽 2.4 米、树高 2.8、枯灌木高 1.2、芦苇高 1.4、石头宽 1.0），摆的时候再缩放；这一批 Tripo 的正面在 Blender +X，导出时转了 −90°，从 Blender 原样搬旋转角要补这 90°。`export_clean_fbx.py` 加了 `--height/--width/--rot-z/--version`。已知问题：小树树冠偏黄、树干斜（树根离轴心约半米）；枯灌木是一片扇面，要随机转向或交叉摆；Prefab 用的是 `Lulu/Toon`（切色阶），进场景时换成真光的材质。**没在游戏里看过（没出包）。**
+  - **坑：`AssetTool.Sync` 会把全部 Prefab 重写一遍，并给 `prop_fluffball.prefab` 多塞一个 `Model` 子物体（会多出一个球）。** 这次子 agent 先备份 `Assets/Lulu/Prefabs` 再覆盖回去（备份在 `Logs/sync_backup_20261125_prefabs`）。下次跑 Sync 之前先把它改成只处理新的或版本变了的资产。Sync 还让 `toon_model*.mat` 各多了一行 `_PetalHead`，不是这边的改动，没提交。
+  - **等 Roma 定的（已报）**：① Plan v4「永不砍」有六件在退出的章节里，是放下还是搬进峡谷和夜沙漠；② 到湖边以后发生什么〔R04〕、片名和名单；③ 白塔不在以后的「目的地」。
+  - **下一步（新会话接着做，顺序）**：
+    1. 河收尾：`RiverCourse` 的终点改到约 1000、`Chapter3River.Run()` 在 970 后不进飞驰而是交给新的第四章、`LuluTests` 跟着改；`RiverLife`、`water_river.mat` 里按 EndZ 的数在会话 D 名单里，列清单给 Roma 转。
+    2. 导出：`scene_gorge.py` 加导出（地面、两壁、山嘴、远峰、水面网格、碰撞走廊、`*_KEYS` 的 JSON、资产摆放表），照 `Docs/ALPINE_UNITY.md` 的格式。
+    3. Unity：`SceneBuilder.Gorge.cs`、`Lulu/GorgeRock`、`GorgeDirector`、`Chapter4Gorge`（搁浅、下船、步行）；先把 pool 和 shallows 两站在游戏里和 Blender 并排。
+    4. 夜沙漠同样的三步。
+  - 花费：这一步没有花钱。
 - 复刻像了以后要问 Roma 的：冰山、浮冰、窄路的攀登怎么和这张画面合在一起（这张图里是沙或雪的缓坡和石板路，没有冰）；湖心那点光是什么、Lulu 到了以后做什么。
 - 我对空间的设想（白模就按这个搭，还没给他确认）：山脚起步 → 贴着冰壁的窄路盘上去（一边是壁一边是云海，路上能看到山顶的光）→ 最后一段是两面冰壁之间的窄缝 → 走出窄缝平视整片湖 → 踩着浮冰沿一道水路往湖心走，两侧冰山越来越高 → 湖心一片开阔的水，光悬在上面。
 - 他回了以后：按最高分出第 2 轮；定了目标图出 2K 存 `target_ending_final.png`；然后 Blender 白模（山的整体、窄路的路线、山口、湖），进 Unity 前要和别的会话排队。

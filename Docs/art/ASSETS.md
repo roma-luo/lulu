@@ -30,6 +30,7 @@
 | env_dune | env | `Assets/Lulu/Prefabs/env/env_dune.prefab` | `Assets/Art/Generated/env/env_dune_v1.fbx` | v1 | `Tools/blender/wasteland/dune.py` | 1344 |
 | env_dune_b | env | `Assets/Lulu/Prefabs/env/env_dune_b.prefab` | `Assets/Art/Generated/env/env_dune_b_v1.fbx` | v1 | `Tools/blender/wasteland/dune.py` | 1344 |
 | env_dune_c | env | `Assets/Lulu/Prefabs/env/env_dune_c.prefab` | `Assets/Art/Generated/env/env_dune_c_v1.fbx` | v1 | `Tools/blender/wasteland/dune.py` | 1344 |
+| env_gorge_river_rock | env | `Assets/Lulu/Prefabs/env/env_gorge_river_rock.prefab` | `Assets/Art/Generated/env/env_gorge_river_rock_v1.fbx` | v1 | — | 11998 |
 | env_hall_steps | env | `Assets/Lulu/Prefabs/env/env_hall_steps.prefab` | `Assets/Art/Generated/env/env_hall_steps_v1.fbx` | v1 | `Tools/blender/hall/steps.py` | 38400 |
 | env_library_rotunda | env | `Assets/Lulu/Prefabs/env/env_library_rotunda.prefab` | `Assets/Art/Generated/env/env_library_rotunda_v1.fbx` | v1 | `Tools/blender/library/rotunda.py` | 5352 |
 | env_puddle | env | `Assets/Lulu/Prefabs/env/env_puddle.prefab` | `Assets/Art/Generated/env/env_puddle_v1.fbx` | v1 | `Tools/blender/hall/puddle.py` | 120 |
@@ -52,6 +53,11 @@
 | plant_dead_shrub | plant | `Assets/Lulu/Prefabs/plant/plant_dead_shrub.prefab` | `Assets/Art/Generated/plant/plant_dead_shrub_v1.fbx` | v1 | `Tools/blender/wasteland/dead_shrub.py` | 594 |
 | plant_dry_grass | plant | `Assets/Lulu/Prefabs/plant/plant_dry_grass.prefab` | `Assets/Art/Generated/plant/plant_dry_grass_v1.fbx` | v1 | `Tools/blender/wasteland/dry_grass.py` | 102 |
 | plant_dry_grass_b | plant | `Assets/Lulu/Prefabs/plant/plant_dry_grass_b.prefab` | `Assets/Art/Generated/plant/plant_dry_grass_b_v1.fbx` | v1 | `Tools/blender/wasteland/dry_grass.py` | 123 |
+| plant_gorge_cliff_tree | plant | `Assets/Lulu/Prefabs/plant/plant_gorge_cliff_tree.prefab` | `Assets/Art/Generated/plant/plant_gorge_cliff_tree_v1.fbx` | v1 | — | 12000 |
+| plant_gorge_dead_bush | plant | `Assets/Lulu/Prefabs/plant/plant_gorge_dead_bush.prefab` | `Assets/Art/Generated/plant/plant_gorge_dead_bush_v1.fbx` | v1 | — | 8000 |
+| plant_gorge_reeds | plant | `Assets/Lulu/Prefabs/plant/plant_gorge_reeds.prefab` | `Assets/Art/Generated/plant/plant_gorge_reeds_v1.fbx` | v1 | — | 12000 |
+| plant_gorge_shrub_low | plant | `Assets/Lulu/Prefabs/plant/plant_gorge_shrub_low.prefab` | `Assets/Art/Generated/plant/plant_gorge_shrub_low_v1.fbx` | v1 | — | 11999 |
+| plant_gorge_shrub_round | plant | `Assets/Lulu/Prefabs/plant/plant_gorge_shrub_round.prefab` | `Assets/Art/Generated/plant/plant_gorge_shrub_round_v1.fbx` | v1 | — | 12000 |
 | plant_grass | plant | `Assets/Lulu/Prefabs/plant/plant_grass.prefab` | `Assets/Art/Generated/plant/plant_grass_v1.fbx` | v1 | `Tools/blender/wasteland/dry_grass.py` | 102 |
 | plant_grass_b | plant | `Assets/Lulu/Prefabs/plant/plant_grass_b.prefab` | `Assets/Art/Generated/plant/plant_grass_b_v1.fbx` | v1 | `Tools/blender/wasteland/dry_grass.py` | 116 |
 | plant_lily_pad | plant | `Assets/Lulu/Prefabs/plant/plant_lily_pad.prefab` | `Assets/Art/Generated/plant/plant_lily_pad_v1.fbx` | v1 | `Tools/blender/river/lily_pad.py` | 140 |
@@ -78,11 +84,11 @@
 | plant_water_weed | plant | `Assets/Lulu/Prefabs/plant/plant_water_weed.prefab` | `Assets/Art/Generated/plant/plant_water_weed_v1.fbx` | v1 | `Tools/blender/river/water_weed.py` | 112 |
 | plant_water_weed_b | plant | `Assets/Lulu/Prefabs/plant/plant_water_weed_b.prefab` | `Assets/Art/Generated/plant/plant_water_weed_b_v1.fbx` | v1 | `Tools/blender/river/water_weed.py` | 154 |
 | plant_water_weed_c | plant | `Assets/Lulu/Prefabs/plant/plant_water_weed_c.prefab` | `Assets/Art/Generated/plant/plant_water_weed_c_v1.fbx` | v1 | `Tools/blender/river/water_weed.py` | 44 |
-| prop_boat | prop | `Assets/Lulu/Prefabs/prop/prop_boat.prefab` | `Assets/Art/Generated/prop/prop_boat_v1.fbx` | v1 | `Tools/blender/river/boat.py` | 1044 |
+| prop_boat | prop | `Assets/Lulu/Prefabs/prop/prop_boat.prefab` | `Assets/Art/Generated/prop/prop_boat_v2.fbx` | v2 | `Tools/blender/river/boat.py` | 94544 |
 | prop_book_open | prop | `Assets/Lulu/Prefabs/prop/prop_book_open.prefab` | `Assets/Art/Generated/prop/prop_book_open_v1.fbx` | v1 | `Tools/blender/library/table.py` | 32 |
 | prop_fish | prop | `Assets/Lulu/Prefabs/prop/prop_fish.prefab` | `Assets/Art/Generated/prop/prop_fish_v1.fbx` | v1 | `Tools/blender/river/fish.py` | 125 |
 | prop_fluffball | prop | `Assets/Lulu/Prefabs/prop/prop_fluffball.prefab` | `Assets/Art/Generated/prop/prop_fluffball_v2.fbx` | v2 | — | 3999 |
-| prop_oar | prop | `Assets/Lulu/Prefabs/prop/prop_oar.prefab` | `Assets/Art/Generated/prop/prop_oar_v1.fbx` | v1 | `Tools/blender/river/oar.py` | 132 |
+| prop_oar | prop | `Assets/Lulu/Prefabs/prop/prop_oar.prefab` | `Assets/Art/Generated/prop/prop_oar_v2.fbx` | v2 | `Tools/blender/river/oar.py` | 316 |
 | prop_table | prop | `Assets/Lulu/Prefabs/prop/prop_table.prefab` | `Assets/Art/Generated/prop/prop_table_v1.fbx` | v1 | `Tools/blender/library/table.py` | 96 |
 | prop_tumbleweed | prop | `Assets/Lulu/Prefabs/prop/prop_tumbleweed.prefab` | `Assets/Art/Generated/prop/prop_tumbleweed_v1.fbx` | v1 | `Tools/blender/wasteland/dead_shrub.py` | 1404 |
 | river_goldfish_a | river | `Assets/Lulu/Prefabs/river/river_goldfish_a.prefab` | `Assets/Art/Generated/river/river_goldfish_a_v1.fbx` | v1 | — | 2400 |
@@ -113,6 +119,12 @@
 | prop_boat | 30_River：小木船（`SceneBuilder.BuildRiver` 放的 Prefab 实例）；船底有一层底板，高过水面 | 1 | 草模：已接进游戏 |
 | prop_oar | 30_River：船两边的桨（`BuildRiver` 放的 Prefab 实例，`Boat.Oars` 摆动）。轴心在搁在船舷上的那一点，不在底面 | 2 | 草模：已接进游戏 |
 | plant_cypress、_b | 20_Library：图书馆两侧和场地两边的柏树排、草地上零散几棵（`BuildLibrary`） | 约 150 | 草模：已接进游戏 |
+| plant_gorge_shrub_low（v1，11999 三角形） | 衔接段峡谷（gorge）：岩壁脚下和台地上的低矮灌丛（Blender `SC_ASSETS` 的 `bush`，权重 1.5）。FBX 2.25 × 1.01 × 2.40 米（x × 高 × z），宽 2.4 米 = Blender 里最小一档灌丛的宽 | Unity 里 0（Blender 场景里的数量没数） | 2026-11-25 FBX + Prefab（`toon_model_twosided`）；场景未搬 |
+| plant_gorge_shrub_round（v1，12000） | 峡谷：圆团灌丛（`bush`，权重 1.0）。2.40 × 1.62 × 2.20 米 | 同上 | 同上 |
+| plant_gorge_cliff_tree（v1，12000） | 峡谷：岩壁脚下和台地上的小树（`tree`）。高 2.8 米（Blender 2.2 到 3.5 米的中间），3.15 × 2.80 × 2.06 米；树干斜着长，**树根不在包围盒中心**，轴心按规范放在包围盒底面中心 | Blender 里约 5%（`SC_VEG_TREE_ASSET`） | 同上 |
+| plant_gorge_dead_bush（v1，8000） | 峡谷：干河床石头堆旁的枯灌木（`dead`）。高 1.2 米，1.15 × 1.20 × 0.23 米：**Tripo 做成了一片扇面**，正面看是设定图，侧面看只剩一条线 | Blender 里每四组石头约一株 | 同上；用的时候要随机转向或两株交叉摆 |
+| plant_gorge_reeds（v1，12000） | 峡谷：沙洲水边的芦苇丛（`reeds`）。高 1.4 米（Blender 1.0 到 1.8 米），1.70 × 1.40 × 1.68 米 | Blender 里沙洲草丛的 35% | 同上 |
+| env_gorge_river_rock（v1，11998） | 峡谷：水里、岸上、前景的石头和大石（`stone`、`boulder`、`fgstone`）。宽 1.0 米，1.00 × 0.71 × 0.93 米；顶上一条苔藓 | Blender 里最多的资产 | 2026-11-25 FBX + Prefab（`toon_model`）；场景未搬 |
 | char_lulu | 00_Boot | 1 | Eva 的 `Assets/Art/Incoming/char_lulu_v02.fbx` 在用（走 ArtSlots）；按 STYLE §6 重做是 M3-5 |
 | char_dog | 20_Library 起 | 1 | Eva 的 `char_dog_v01.fbx` 在用（走 ArtSlots） |
 | char_robot | 20_Library（3），40_HallTower（约 500，实例化） | 约 500 | 占位（胶囊体） |
@@ -132,7 +144,7 @@
 
 | 资产 ID | 来源 | 设定图 | Tripo 任务号 | 花费 | 许可证 |
 | --- | --- | --- | --- | --- | --- |
-| 峡谷的 6 个：plant_gorge_shrub_low、plant_gorge_shrub_round、plant_gorge_cliff_tree、plant_gorge_dead_bush、plant_gorge_reeds、env_gorge_river_rock。**只在 Blender 里用（`Tools/blender/gorge/scenery_kit.py` 的 `SC_ASSETS`），原始 GLB 一百多万面，没出 `_clean`、没转 FBX、没进 Unity** | Tripo API 图生 3D，2026-11-24。场景脚本读入时减到 1.5 万面，贴图只当固有色 | 各 3 张候选（`Tools/concepts/gorge_assets.json`，画风样本 `target_gorge_valley_style.png`）；选的是 shrub_low a、shrub_round a、cliff_tree a、dead_bush b、reeds a、river_rock b | rock `35d3a57c-0ee5-4834-be1a-29592e2ce651`；tree `1dc196a3-320d-4d64-ae10-3a3d5825df16`；dead `1ed24823-1233-44b6-b96d-10fb0a51b694`；reeds `2910d7cd-9d2b-425f-8a22-8a31191b2fd8`；low `d3b78eed-9518-4e7a-b973-ee3c99590c35`；round `8130f10e-e62d-4f78-ab7b-5ebeae75361e` | 180 点（各 30，余额 1310）；设定图 18 张约 2.45 美元（估） | Tripo 生成，账号是 Roma 的 |
+| 峡谷的 6 个：plant_gorge_shrub_low、plant_gorge_shrub_round、plant_gorge_cliff_tree、plant_gorge_dead_bush、plant_gorge_reeds、env_gorge_river_rock。Blender 里用（`Tools/blender/gorge/scenery_kit.py` 的 `SC_ASSETS`）；**2026-11-25 转了 FBX（v1）、建了 Prefab**，场景还没搬进 Unity | Tripo API 图生 3D，2026-11-24。原始 GLB 一百多万面；`Tools/blender/gorge/clean_assets.py` 减到 8000 到 1.2 万面、轴心放到包围盒底面中心、贴图烘成顶点色 `_COL`（`<资产 ID>_clean.glb`，尺寸保持 Tripo 原样约 1 单位）。`Tools/blender/desert/export_clean_fbx.py --height/--width --rot-z -90` 出 FBX：缩到实际米数、转 −90° 让设定图的正面朝 Unity +Z（Tripo 这一批把正面放在 Blender +X）、顶点色层 `Col`（sRGB）。Prefab 由 `AssetTool.Sync` 建，材质是 `toon_model_twosided`（植物）/ `toon_model`（石头）。预览 `Logs/previews/<资产 ID>_v1_sheet.png` | 各 3 张候选（`Tools/concepts/gorge_assets.json`，画风样本 `target_gorge_valley_style.png`）；选的是 shrub_low a、shrub_round a、cliff_tree a、dead_bush b、reeds a、river_rock b | rock `35d3a57c-0ee5-4834-be1a-29592e2ce651`；tree `1dc196a3-320d-4d64-ae10-3a3d5825df16`；dead `1ed24823-1233-44b6-b96d-10fb0a51b694`；reeds `2910d7cd-9d2b-425f-8a22-8a31191b2fd8`；low `d3b78eed-9518-4e7a-b973-ee3c99590c35`；round `8130f10e-e62d-4f78-ab7b-5ebeae75361e` | 180 点（各 30，余额 1310）；设定图 18 张约 2.45 美元（估） | Tripo 生成，账号是 Roma 的 |
 | plant_lotus_flower（v2，花头，不带茎） | Tripo Studio 网页，图生 3D（H3.1，PBR 关，4K 贴图，三角面，200 万面）；`Tools/blender/river/prep_lotus_flower.py` 切茎、焊接、减到 4999 面、按内外面写平色（不用 Tripo 的贴图）。2026-11-14 Sync 进 Unity，Prefab 指向 v2 | `plant_lotus_flower/sheet_c_few_big_petals.jpg` | https://studio.tripo3d.ai/workspace/generate/f91d5ab6-d281-41d5-9dad-c75945a533e2 | 50 点；设定图 4 张 | Tripo 生成，账号是 Roma 的 |
 | fish_koi（a：黄锦鲤；b：白底黑橙斑锦鲤）。进了 Unity：`river_koi_a_v1.fbx`、`river_koi_b_v1.fbx` + Prefab | Tripo API 图生 3D（同下一行）。2026-11-22。`Tools/blender/river/prep_goldfish.py --src --id` 减到 2400 面、头朝 +Z、鼻到尾 1 单位、贴图写成顶点色。游戏里 0.55 到 0.8 米，一群 5 到 10 条，多在中层和深层 | `fish_koi/koi_a_yellow.jpg`、`koi_b_white_black_orange.jpg`（批量文件 `Tools/concepts/river_fish_more.json`；第三张 `minnow_c_blue_silver.jpg` 蓝银小鱼没做成模型，在青绿的水里会看不见） | a：`6faced5a-eec7-41e3-8253-43c1b016c54b`；b：`77cbd10a-a750-4431-a3f8-6a8894d31593` | 60 点（各 30，余额 1490）；设定图 3 张约 0.4 美元（估） | Tripo 生成，账号是 Roma 的 |
 | fish_goldfish（a：红橙白；c：白底红斑）。2026-11-22 进了 Unity：`river_goldfish_a_v1.fbx`、`river_goldfish_c_v1.fbx` + Prefab（`prep_goldfish.py`，各 2400 面） | Tripo API 图生 3D（`Tools/tripo.py image`，v3.1，PBR 关，带贴图）。2026-11-22。Blender 里由 `scene_underwater.py` 的 `FISH3D_*` 直接读 GLB、成群摆在水面以下；模型 1 米长、头朝 −Y，用时缩到 0.34 到 0.46 米。贴图当固有色用 | `fish_goldfish/goldfish_a_red_white.jpg`、`goldfish_c_white_red_cap.jpg`（批量文件 `Tools/concepts/river_goldfish.json`，参考图 `Docs/art/reference/target_river_goldfish_style.png`；b 橙色有描边，没用） | a：`ec72b03f-31c2-4b43-b40b-f45c1327f66c`；c：`dbf78726-39d4-42be-80a7-9cff0c104907` | 60 点（各 30）；设定图 3 张约 0.4 美元（估） | Tripo 生成，账号是 Roma 的 |
