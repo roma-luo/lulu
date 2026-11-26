@@ -49,6 +49,16 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 
 ## 接力段（下一次会话从这里读）
 
+**2026-11-25 · 入场和所有界面（单独的会话）：§8.3 第 1 步审视完，方案已报给 Roma，等他回**
+
+- 管的范围：双击 exe 到第一次能动（启动、片名、开场镜头、第一次提示），加全片的字和界面（暂停、设置、声音册、片尾、交互提示）。Roma 的原话和图标参考在 `TASTE.md` 第 1 节 11-25 最后一行，参考图 `Docs/art/reference/target_ui_icons.png`。
+- 现状的截图（现有的包，没改代码、没出包）：`Docs/shots/ui/current_{title,hint,prompt,pause,book}.png`；整串在 `Logs/run_20261125_ui1/`（`entry_NN` 是从启动起第 NN 秒）。截法不用新参数：入场 `-autopilot <目录> -autopilot-speed 1 -autoshot <前缀> -autoshot-times 1,2,…`；片名单独 `-autoshot`（不带自动通关，片名会一直等按键）；花旁提示 `-ch1-end -autoshot`。都加 `-screen-width 1920 -screen-height 1080 -screen-fullscreen 0`。
+- 看到的：所有的字和控件都是 Unity IMGUI 的默认样子（Arial、灰色渐变按钮、默认滑条），`UiStyle.cs` 自己写着是灰盒；暂停是整屏 60% 的黑；花旁的「LMB · Pick the Flower」白字落在白云上读不出，旁边的圆点成了一个灰方块；片名压在雪山的天际线上；入场是黑 5 秒 → 片名 → 按键 → 再黑 5 秒 → 贴草的开场镜头 → 约第 39 秒交出控制，交出时没有任何提示；结尾什么都没有（路线到峡谷口为止，`EpilogueScript` 的片名和名单随旧章节退出了构建）。`ProjectSettings` 里 Unity 启动画面还开着。
+- 结论：入场的结构保留、局部改（去掉第二次黑、片名的字和位置）；片名、提示、暂停、设置、声音册的画法推翻重做（等 Roma 批）；结尾新做。
+- 等 Roma 定的：§4 改成允许无字的按键图标；下载一套 CC0 按键图标和一个 OFL 字体；结尾怎么收；名单上写谁。
+- 不是这个会话的、已报给他：片名画面的天上还有白塔的光柱（塔已退出流程）。
+- 提交信息写在 `Logs/commit_msg_ui.txt`。
+
 **2026-11-25 · 船和水的细节（单独的会话）：第一轮做完，等 Roma 自己划一遍**
 
 - Roma 的原话在 `TASTE.md` 第 1 节 11-25 那一行（船没有碰撞；桨碰到水要有涟漪）。做法和怎么改回去在 DECISIONS_LOG 82。
