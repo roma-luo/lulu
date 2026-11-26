@@ -150,11 +150,12 @@ namespace Lulu
                 Log($"where: {G.lulu.transform.position} mode {G.lulu.mode} grounded {(cc != null && cc.isGrounded)} ({phase})");
             }
             // (§11.14, measuring) the river in stretches: every 5 s of real time, the frame rate and where Lulu is
-            if (G.chapter == Chapter.River || G.chapter == Chapter.Gorge)
+            if (G.chapter == Chapter.River || G.chapter == Chapter.Gorge || G.chapter == Chapter.NightDesert)
             {
                 segFrames++; segSum += ft;
                 // (2026-11-25: the gorge too, with how far along its line he is and its time of day)
-                string where = G.chapter == Chapter.Gorge && GorgeDirector.Current != null ? $"gorge s {GorgeDirector.Current.CurrentS:F0} t {GorgeDirector.Current.T:F2}" : $"z {G.lulu.transform.position.z:F0}";
+                string where = G.chapter == Chapter.Gorge && GorgeDirector.Current != null ? $"gorge s {GorgeDirector.Current.CurrentS:F0} t {GorgeDirector.Current.T:F2}"
+                    : G.chapter == Chapter.NightDesert && NightDesertDirector.Current != null ? $"desert s {NightDesertDirector.Current.CurrentS:F0}" : $"z {G.lulu.transform.position.z:F0}";
                 if (segSum > 5f) { Log($"fps stretch {where} ({phase}): {segFrames / segSum:F0}"); segFrames = 0; segSum = 0f; }
             }
             if (ft > 0.1f && frames > 30) Log($"hitch {ft * 1000f:F0} ms ({phase}, scenes loaded {UnityEngine.SceneManagement.SceneManager.sceneCount})");
@@ -424,6 +425,7 @@ namespace Lulu
                 case Chapter.Library: Library(l); break;
                 case Chapter.River: River(l); break;
                 case Chapter.Gorge: Gorge(l); break;
+                case Chapter.NightDesert: NightDesert(l); break;
                 case Chapter.OldHall: Hall(l); break;
                 case Chapter.OldTower: Tower(l); break;
                 case Chapter.Epilogue: wantW = Time.frameCount % 90 == 0; break;
@@ -682,6 +684,28 @@ namespace Lulu
                 return;
             }
             phase = "gorge " + c4.Beat;
+        }
+
+        // (2026-11-25) chapter 5, the night desert: on foot along the chapter's walk to the water's edge; the crest's held view
+        // and the end drive themselves. Logs the height every 5 s of real time (the ridge's 36 deg slip face).
+        float nextNdLog;
+        void NightDesert(Vector3 l)
+        {
+            var c5 = Chapter5NightDesert.Current;
+            if (c5 == null) { phase = "night desert (no script)"; return; }
+            if (G.lulu.mode == MoveMode.Walk && c5.Walking)
+            {
+                target = c5.WalkAhead(l, 6f); targetName = $"night desert walk {c5.WalkProgress(l):0}/{c5.WalkLength:0} m";
+                phase = "night desert walk";
+            }
+            else phase = "night desert " + c5.Beat;
+            if (Time.unscaledTime > nextNdLog)
+            {
+                nextNdLog = Time.unscaledTime + 5f;
+                var nd = NightDesertDirector.Current;
+                var cc = G.lulu.GetComponent<CharacterController>();
+                Log($"night desert: walk {c5.WalkProgress(l):0} m, desert s {(nd != null ? nd.CurrentS : 0f):0}, at {l}, grounded {(cc != null && cc.isGrounded)}");
+            }
         }
 
         /// <summary>A chapter has reached the end of what is built (2026-11-25: the gorge mouth, chapter 5 not built yet):

@@ -25,6 +25,9 @@ namespace Lulu
             // (2026-11-25) -gorgeshot "abs dir": the gorge's five Blender cameras, then quit (GorgeDirector.Shots)
             string gorgeShot = Arg("-gorgeshot");
             if (!string.IsNullOrEmpty(gorgeShot)) { yield return GorgeShot(gorgeShot); yield break; }
+            // (2026-11-25) -ndshot "abs dir": the night desert's Blender cameras (and the seam), then quit (NightDesertDirector.Shots)
+            string ndShot = Arg("-ndshot");
+            if (!string.IsNullOrEmpty(ndShot)) { yield return NightDesertShot(ndShot); yield break; }
 #if UNITY_EDITOR
             // pressed Play with a space scene open: start in that space (PlayFromBoot)
             if (start == Chapter.Title)
@@ -39,7 +42,21 @@ namespace Lulu
 #endif
             // (2026-11-25) chapter 5 is not built yet: -chapter 5 starts chapter 4. The old hall, tower and epilogue are out of
             // the flow and out of the build: they start the game from the title.
-            if (start == Chapter.NightDesert) { Debug.LogWarning("[Lulu] chapter 5 (NightDesert) is not built yet: starting chapter 4"); start = Chapter.Gorge; }
+            if (start == Chapter.NightDesert && !SpaceStreamer.InBuild(SpaceStreamer.NightDesert)) { Debug.LogWarning("[Lulu] chapter 5 (NightDesert) is not in the build: starting chapter 4"); start = Chapter.Gorge; }
+            if (start == Chapter.NightDesert)
+            {
+                // (2026-11-25) chapter 5 on its own: the gorge (the mouth behind her) and the desert, Lulu at the start of its walk
+                PostFX.I.FadeFromBlack(0f);
+                yield return G.streamer.WaitLoaded(SpaceStreamer.Gorge);
+                yield return G.streamer.WaitLoaded(SpaceStreamer.NightDesert);
+                var c5 = FindAnyObjectByType<Chapter5NightDesert>();
+                c5.PrepareJumpIn();
+                G.lulu.Teleport(c5.JumpInPosition, c5.JumpInYaw);
+                G.cam.SnapBehind();
+                G.lulu.mode = MoveMode.Walk;
+                c5.Begin();
+                yield break;
+            }
             if ((start == Chapter.OldHall || start == Chapter.OldTower || start == Chapter.Epilogue) && !SpaceStreamer.InBuild(SpaceStreamer.HallTower))
             { Debug.LogWarning($"[Lulu] chapter {start} is out of the flow (40_HallTower is not in the build): starting from the title"); start = Chapter.Title; }
             if (start == Chapter.Title && Chapter1Wasteland.EndTestMode) start = Chapter.Wasteland;     // (test: straight to the cliff tip, no title)
@@ -120,6 +137,30 @@ namespace Lulu
             var gd = GorgeDirector.Current;
             if (gd == null) { Debug.LogError("[Lulu] -gorgeshot: no GorgeDirector (40_Gorge not built / not in the build)"); Application.Quit(); yield break; }
             yield return gd.Shots(dir, Arg("-gorgeshot-only"));
+        }
+
+        /// <summary>-ndshot "abs dir" [-ndshot-only crest,lake,handover] [-ndshot-size 960x576] [-nd-tune "abs.json"] [-ndperf]: the gorge
+        /// and the night desert streamed in, chapter 5 set (without starting it), then NightDesertDirector shoots and quits.
+        /// 960 x 576 is Blender's 735 : 441.</summary>
+        IEnumerator NightDesertShot(string dir)
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            string size = Arg("-ndshot-size");
+            int w = 960, h = 576;
+            if (!string.IsNullOrEmpty(size))
+            {
+                var wh = size.ToLowerInvariant().Split('x');
+                if (wh.Length == 2) { int.TryParse(wh[0], out w); int.TryParse(wh[1], out h); }
+            }
+            Screen.SetResolution(w, h, FullScreenMode.Windowed);
+            PostFX.I.FadeFromBlack(0f);
+            yield return G.streamer.WaitLoaded(SpaceStreamer.Gorge);
+            yield return G.streamer.WaitLoaded(SpaceStreamer.NightDesert);
+            G.SetChapter(Chapter.NightDesert);
+            var nd = NightDesertDirector.Current;
+            if (nd == null) { Debug.LogError("[Lulu] -ndshot: no NightDesertDirector (50_NightDesert not built / not in the build)"); Application.Quit(); yield break; }
+            yield return nd.Shots(dir, Arg("-ndshot-only"));
         }
 
         IEnumerator Title(Chapter1Wasteland ch1)

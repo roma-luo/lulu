@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: nd_ground
+  m_Shader: {fileID: 4800000, guid: 348d2ab79f482cf44a47afb910fcf598, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _Air: 1
+    - _Bright: 1
+    - _Debug: 0
+    - _Patch: 0.6
+    - _PatchScale: 0.09
+    - _ShadowK: 1
+    - _ShoreDark: 0.85
+    - _Wrap: 0.05
+    m_Colors:
+    - _Ground1: {r: 0.29500002, g: 0.279125, b: 0.47, a: 1}
+    - _Ground2: {r: 0.21375, g: 0.202125, b: 0.38, a: 1}
+    - _NSGlitA: {r: 70, g: 22, b: 16, a: 16}
+    - _NSGlitB: {r: 3.5, g: 12, b: 0, a: 0}
+    - _NSGlitR0: {r: 0, g: 0, b: 8, a: 22}
+    - _NSGlitR1: {r: 6, g: 16, b: 45, a: 110}
+    - _NSGlitR2: {r: 40, g: 90, b: 260, a: 520}
+    - _NSGlitter: {r: 0.8, g: 0.7, b: 120, a: 0.3}
+    - _NSGrain: {r: 0.012, g: 60, b: 3, a: 30}
+    - _NSIrreg: {r: 0.45, g: 45, b: 0.43, a: 0.53}
+    - _NSMaster: {r: 1, g: 1, b: 1, a: 1}
+    - _NSRim: {r: 0.6, g: 0.08, b: 8, a: 20}
+    - _NSRimCol: {r: 0.45, g: 0.52, b: 1, a: 1}
+    - _NSRipple: {r: 0.045, g: 0.55, b: 70, a: 1.6}
+    - _NSRipple2: {r: 0.12, g: 2.6, b: 58, a: 5}
+    - _NSRipple2Fade: {r: 15, g: 40, b: 150, a: 380}
+    - _NSRipple2Wavy: {r: 5, g: 22, b: 0, a: 0}
+    - _NSRippleK: {r: 1, g: 1, b: 4, a: 1}
+    - _NSRippleWavy: {r: 1.6, g: 7, b: 10, a: 45}
+    - _NSShine: {r: 0.35, g: 40, b: 0.2, a: 0}
+    - _NSShineCol: {r: 0.42, g: 0.52, b: 1, a: 1}
+    - _NSSpark: {r: 34, g: 0.5, b: 0.22, a: 7}
+    - _NSSpark2: {r: 6, g: 0.4, b: 0.2, a: 4}
+    - _NSSpark2R: {r: 14, g: 30, b: 220, a: 0}
+    - _NSSparkCol: {r: 0.62, g: 0.68, b: 1, a: 1}
+    - _NSSparkFade: {r: 6, g: 24, b: 0, a: 0}
+    - _NSSparkK: {r: 0.9, g: 0.06, b: 6.5, a: 16.6}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

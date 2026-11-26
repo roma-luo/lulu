@@ -331,6 +331,66 @@ namespace Lulu.Tests
             Assert.AreEqual(RiverCourse.SideWidth(RiverCourse.RowEndZ, 1), d.halfRight[0], 0.05f);
         }
 
+        // ------------------------------------------------------------------ chapter 5, the night desert (R01–R04; Docs/NIGHTDESERT_UNITY_PLAN.md)
+
+        const string NDJsonPath = "Assets/Lulu/Resources/NightDesert/nightdesert_scene.json";
+
+        static AlpineParams NDJson()
+        {
+            Assert.IsTrue(File.Exists(NDJsonPath), "the night desert's export (Tools/blender/nightdesert/export_nightdesert.py)");
+            var p = new AlpineParams();
+            p.LoadJson(File.ReadAllText(NDJsonPath), false);
+            return p;
+        }
+
+        [Test]
+        public void NightDesert_JsonReads()
+        {
+            var p = NDJson();
+            Assert.AreEqual("lulu-nightdesert-1", p.S("format", ""));
+            Assert.AreEqual(0f, p.F("trial", 1f), "the full export, not a trial");
+            Assert.Greater(p.F("route.samples.count", 0f), 400f, "the route, every 1 m");
+            Assert.Greater(p.F("walk.points.count", 0f), 200f, "chapter 5's way on foot");
+            foreach (var st in new[] { "start", "mid1", "mid2", "crest", "descent", "lake", "back" })
+                Assert.IsTrue(p.Has("shots." + st + ".pos") && p.Has("shots." + st + ".vfov_deg"), "a camera for " + st);
+        }
+
+        [Test]
+        public void NightDesert_MoonMatchesTheGorge()
+        {
+            var g = GorgeJson(); var p = NDJson();
+            Vector3 gm = GorgeAnchor.Matrix(g).MultiplyVector(g.V3("time.sampled.100.moon.to_moon", Vector3.zero)).normalized;
+            Vector3 dm = NightDesertAnchor.Matrix(g, p).MultiplyVector(p.V3("night.moon.to_light", Vector3.zero)).normalized;
+            Assert.Less(Vector3.Angle(gm, dm), 0.1f, "walking out of the gorge's mouth the moon does not move");
+        }
+
+        [Test]
+        public void NightDesert_WalkStartsAtTheGorgeMouth()
+        {
+            var g = GorgeJson(); var p = NDJson();
+            var walk = NightDesertWalk.Make(p, NightDesertAnchor.Matrix(g, p));
+            var route = new GorgeRoute(g);
+            Vector3 mouth = GorgeAnchor.Matrix(g).MultiplyPoint3x4(route.At(640f));
+            Assert.Less(new Vector2(walk[0].x - mouth.x, walk[0].z - mouth.z).magnitude, 0.5f, "Q05 -> R01: the walk goes on from the gorge's line at s 640");
+            for (int i = 1; i < walk.Length; i++)
+            {
+                Vector3 d = walk[i] - walk[i - 1];
+                Assert.Less(new Vector2(d.x, d.z).magnitude, 3f, $"no gap in the walk at point {i}");
+            }
+        }
+
+        [Test]
+        public void NightDesert_WalkEndsByTheWater()
+        {
+            var g = GorgeJson(); var p = NDJson();
+            var m = NightDesertAnchor.Matrix(g, p);
+            var walk = NightDesertWalk.Make(p, m);
+            Vector3 lake = m.MultiplyPoint3x4(p.V3("lake.centre", Vector3.zero));
+            Vector3 end = walk[walk.Length - 1];
+            float off = new Vector2(end.x - lake.x, end.z - lake.z).magnitude - p.F("lake.r", 220f);
+            Assert.That(off, Is.InRange(8f, 12f), "R04: she stands 8 to 12 m from the water");
+        }
+
         [Test]
         public void RiverLane_IsTheRiverCourse()
         {

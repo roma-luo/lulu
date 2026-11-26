@@ -31,7 +31,19 @@ namespace Lulu
         Camera cam;
         RenderTexture rt;
         UniversalAdditionalCameraData data;
-        static readonly int TexId = Shader.PropertyToID("_GorgeReflTex"), OnId = Shader.PropertyToID("_GorgeReflOn");
+        // (2026-11-25) the globals it writes and whether its camera makes a depth texture: Configure() (the night desert's
+        // lake has its own mirror: _NightReflTex / _NightReflOn, with depth for the cloud volume). Defaults = the gorge's.
+        int TexId = Shader.PropertyToID("_GorgeReflTex"), OnId = Shader.PropertyToID("_GorgeReflOn");
+
+        /// <summary>The globals it writes (texture, strength) and whether its camera renders a depth texture. Call right after
+        /// AddComponent; the gorge's own mirror never calls it (its defaults are unchanged).</summary>
+        public void Configure(string texName, string onName, bool depth)
+        {
+            Shader.SetGlobalFloat(OnId, 0f);
+            TexId = Shader.PropertyToID(texName);
+            OnId = Shader.PropertyToID(onName);
+            if (data != null) data.requiresDepthOption = depth ? CameraOverrideOption.On : CameraOverrideOption.Off;
+        }
 
         void Awake()
         {
