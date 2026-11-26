@@ -57,7 +57,14 @@ namespace Lulu
         /// <summary>The lab shows the cursor for its panel.</summary>
         public bool freeCursor;
 
-        void OpenScreen(Screen_ s) { screen = s; Game.SetPaused(true); }
+        void OpenScreen(Screen_ s)
+        {
+            screen = s; Game.SetPaused(true);
+            // (2026-11-25) the frosted backdrop: the picture as it was just before the menu, kept while the menu is open
+            openFrame = Time.frameCount; openedAt = Time.unscaledTime; backdropHeld = false; KeyCapsBlur.Hold = false;
+        }
+
+        int openFrame; float openedAt; bool backdropHeld;
 
         /// <summary>Testing only (the automated run-through's screenshots): 0 closes, 1 book, 2 pause, 3 settings.</summary>
         public void ShowForTest(int which, int bookPage = -1)
@@ -78,6 +85,7 @@ namespace Lulu
         void Close()
         {
             screen = Screen_.None;
+            KeyCapsBlur.Hold = false; backdropHeld = false;
             Game.SetPaused(false);
             Settings.Save();
         }
@@ -145,43 +153,154 @@ namespace Lulu
             }
             if (screen == Screen_.None) return;
             GUI.depth = -2000;
-            var old = GUI.color;
-            GUI.color = new Color(0, 0, 0, 0.6f);
-            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), white);
-            GUI.color = old;
+            // (Roma 2026-11-25: glass, as the key caps) the picture behind the menu, frosted: the blurred copy of the frame
+            // just before the menu, held while it is open. The menu waits a frame or two for it; without the shader, the
+            // old dark veil.
+            KeyCapsBlur.Want();
+            if (!backdropHeld)
+            {
+                if (KeyCapsBlur.Ready) { KeyCapsBlur.Hold = true; backdropHeld = true; openedAt = Time.unscaledTime; }
+                else if (Time.frameCount - openFrame < 4) return;
+            }
+            ua = Mathf.Clamp01((Time.unscaledTime - openedAt) / Glass.fadeIn);
+            ua = ua * ua * (3f - 2f * ua);
+            if (Event.current.type == EventType.Repaint)
+            {
+                var old = GUI.color;
+                var all = new Rect(0, 0, Screen.width, Screen.height);
+                bool frost = backdropHeld && KeyCapsBlur.DrawBackdrop(all, ua);
+                GUI.color = new Color(0.02f, 0.03f, 0.08f, (frost ? Glass.veil : 0.6f) * ua);
+                GUI.DrawTexture(all, white);
+                GUI.color = old;
+            }
 
             if (screen == Screen_.Book) DrawBook(S);
             else if (screen == Screen_.Pause) DrawPause(S);
             else if (screen == Screen_.Settings) DrawSettings(S);
+            GUI.color = Color.white;
+        }
+
+        // ------------------------------------------------------------------ glass (the menus' own look; numbers to tune by eye)
+
+        static class Glass
+        {
+            public static float fadeIn = 0.3f;              // s
+            public static float veil = 0.20f;               // a dark tint over the frosted picture, so white text holds
+            public static float fill = 0.13f;               // a glass pane: white, this opaque
+            public static float rim = 0.50f;                // its thin bright edge
+            public static float lit = 0.93f;                // under the mouse (or switched on): white
+            public static Color ink = new Color(1f, 1f, 1f, 0.96f);
+            public static Color inkLit = new Color(0.13f, 0.16f, 0.24f, 1f);
+            public static Color orange = new Color(1f, 0.62f, 0.22f, 1f);
+        }
+
+        float ua = 1f;                                      // the open menu's fade (0..1)
+        static Texture2D paneTex, paneRimTex, dotTex, lineTex;
+        static GUIStyle paneStyle, paneRimStyle, textStyle, trackStyle, thumbStyle;
+
+        static Texture2D Tex(int n, System.Func<float, float, float> alpha)
+        {
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(alpha((x + 0.5f) / n * 2f - 1f, (y + 0.5f) / n * 2f - 1f)) * 255f));
+            t.SetPixels32(px); t.Apply(false, true);
+            return t;
+        }
+
+        static void BuildGlass()
+        {
+            if (paneTex != null && paneStyle != null) return;
+            const int n = 64; const float r = 0.5f;         // corner radius 16 px of the 64
+            float Box(float u, float v) { float qx = Mathf.Abs(u) - 1f + r, qy = Mathf.Abs(v) - 1f + r; float ox = Mathf.Max(qx, 0f), oy = Mathf.Max(qy, 0f); return Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(qx, qy), 0f) - r; }
+            float Edge(float d) => Mathf.Clamp01(0.5f - d * n * 0.5f);
+            paneTex = Tex(n, (u, v) => Edge(Box(u, v)));
+            paneRimTex = Tex(n, (u, v) => Edge(Box(u, v)) * (1f - Edge(Box(u, v) + 0.05f)));
+            dotTex = Tex(n, (u, v) => Edge(Mathf.Sqrt(u * u + v * v) - 0.9f));
+            lineTex = Tex(16, (u, v) => Mathf.Abs(v) < 0.14f ? 1f : 0f);
+            var b = new RectOffset(20, 20, 20, 20);
+            paneStyle = new GUIStyle { border = b }; paneStyle.normal.background = paneTex;
+            paneRimStyle = new GUIStyle { border = b }; paneRimStyle.normal.background = paneRimTex;
+            textStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = false, clipping = TextClipping.Overflow, padding = new RectOffset(0, 0, 0, 0) };
+            textStyle.normal.textColor = Color.white;
+            trackStyle = new GUIStyle(); trackStyle.normal.background = lineTex;
+            thumbStyle = new GUIStyle(); thumbStyle.normal.background = dotTex;
+        }
+
+        /// <summary>A glass pane: over the frosted picture a faint white, a thin bright rim; lit, it is white.</summary>
+        void Pane(Rect r, float lit = 0f)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            BuildGlass();
+            GUI.color = new Color(1f, 1f, 1f, Mathf.Lerp(Glass.fill, Glass.lit, lit) * ua);
+            paneStyle.Draw(r, GUIContent.none, false, false, false, false);
+            GUI.color = new Color(1f, 1f, 1f, Mathf.Lerp(Glass.rim, 1f, lit) * ua);
+            paneRimStyle.Draw(r, GUIContent.none, false, false, false, false);
+        }
+
+        void Text(Rect r, string s, float size, Color c, TextAnchor anchor = TextAnchor.MiddleCenter)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            BuildGlass();
+            textStyle.fontSize = Mathf.Max(8, Mathf.RoundToInt(size));
+            textStyle.alignment = anchor;
+            GUI.color = new Color(c.r, c.g, c.b, c.a * ua);
+            GUI.Label(r, s, textStyle);
+        }
+
+        void Dot(Vector2 c, float size, Color col)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            BuildGlass();
+            GUI.color = new Color(col.r, col.g, col.b, col.a * ua);
+            GUI.DrawTexture(new Rect(c.x - size * 0.5f, c.y - size * 0.5f, size, size), dotTex);
+        }
+
+        /// <summary>A glass button: lit white under the mouse (or when on), the text dark on it then.</summary>
+        bool GlassButton(Rect r, string text, float size, bool on = false)
+        {
+            bool lit = on || r.Contains(Event.current.mousePosition);
+            Pane(r, lit ? 1f : 0f);
+            Text(r, text, size, lit ? Glass.inkLit : Glass.ink);
+            return GUI.Button(r, GUIContent.none, GUIStyle.none);
         }
 
         void DrawBook(float S)
         {
             var p = Pages();
-            if (p.Count == 0) { GUI.Label(new Rect(0, Screen.height * 0.45f, Screen.width, 60 * S), "", UiStyle.Page); return; }
+            if (p.Count == 0) return;
             page = Mathf.Clamp(page, 0, p.Count - 1);
             var pg = p[page];
-            float w = 520 * S, h = 360 * S;
+            // one glass page: the sound's name, its fireflies as dots (no numbers: dim where the sound is gone, orange for
+            // the page with no name), the pages as small dots under it
+            float w = 540 * S, h = 380 * S;
             var r = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
-            var c = GUI.color;
-            GUI.color = new Color(0.95f, 0.93f, 0.88f, 0.12f);
-            GUI.DrawTexture(r, white);
-            GUI.color = c;
-            GUI.Label(new Rect(r.x, r.y + 90 * S, w, 60 * S), pg.name, UiStyle.Page);
-            GUI.Label(new Rect(r.x, r.y + 170 * S, w, 40 * S), pg.empty ? "" : (pg.orange ? "" : pg.count.ToString()), UiStyle.PageSmall);
-            if (pg.empty) GUI.Label(new Rect(r.x, r.y + 170 * S, w, 40 * S), pg.count.ToString(), UiStyle.PageSmall);
-            GUI.Label(new Rect(r.x, r.y + h - 60 * S, w, 40 * S), $"{page + 1} / {p.Count}", UiStyle.PageSmall);
-            if (GUI.Button(new Rect(r.x - 80 * S, r.y + h * 0.5f - 30 * S, 60 * S, 60 * S), "‹", UiStyle.Button)) { page = (page - 1 + p.Count) % p.Count; PlayPage(); }
-            if (GUI.Button(new Rect(r.xMax + 20 * S, r.y + h * 0.5f - 30 * S, 60 * S, 60 * S), "›", UiStyle.Button)) { page = (page + 1) % p.Count; PlayPage(); }
-            if (GUI.Button(new Rect(r.x + w * 0.5f - 40 * S, r.y + 230 * S, 80 * S, 44 * S), "♪", UiStyle.Button)) PlayPage();
+            Pane(r);
+            Text(new Rect(r.x, r.y + 56 * S, w, 64 * S), pg.name, 44 * S, pg.empty ? new Color(1f, 1f, 1f, 0.55f) : Glass.ink);
+            int dots = Mathf.Min(pg.count, 36);
+            int rows = Mathf.Max(1, Mathf.CeilToInt(dots / 12f)), perRow = Mathf.Max(1, Mathf.CeilToInt(dots / (float)rows));   // even rows: 13 is 7 and 6, not 12 and 1
+            float step = 20 * S, d = 9 * S;
+            Color dc = pg.orange ? Glass.orange : pg.empty ? new Color(1f, 1f, 1f, 0.16f) : new Color(1f, 1f, 1f, 0.92f);
+            for (int i = 0; i < dots; i++)
+            {
+                int row = i / perRow, inRow = Mathf.Min(perRow, dots - row * perRow), col = i % perRow;
+                Dot(new Vector2(r.center.x + (col - (inRow - 1) * 0.5f) * step, r.y + 156 * S + row * step), d, dc);
+            }
+            for (int i = 0; i < p.Count; i++)
+                Dot(new Vector2(r.center.x + (i - (p.Count - 1) * 0.5f) * 16 * S, r.yMax - 34 * S), (i == page ? 8 : 5) * S, new Color(1f, 1f, 1f, i == page ? 0.95f : 0.4f));
+            if (GlassButton(new Rect(r.x - 84 * S, r.center.y - 30 * S, 60 * S, 60 * S), "‹", 34 * S)) { page = (page - 1 + p.Count) % p.Count; PlayPage(); }
+            if (GlassButton(new Rect(r.xMax + 24 * S, r.center.y - 30 * S, 60 * S, 60 * S), "›", 34 * S)) { page = (page + 1) % p.Count; PlayPage(); }
+            if (!pg.empty && GlassButton(new Rect(r.center.x - 44 * S, r.y + 246 * S, 88 * S, 48 * S), "♪", 26 * S)) PlayPage();
         }
 
         void DrawPause(float S)
         {
-            float w = 360 * S, h = 64 * S, x = (Screen.width - w) * 0.5f, y = Screen.height * 0.38f;
-            if (GUI.Button(new Rect(x, y, w, h), "Continue", UiStyle.Button)) Close();
-            if (GUI.Button(new Rect(x, y + h * 1.3f, w, h), "Settings", UiStyle.Button)) screen = Screen_.Settings;
-            if (quitAllowed && GUI.Button(new Rect(x, y + h * 2.6f, w, h), "Quit", UiStyle.Button))
+            float w = 320 * S, h = 60 * S, gap = 16 * S, x = (Screen.width - w) * 0.5f;
+            float y = (Screen.height - (h * 3 + gap * 2)) * 0.5f;
+            if (GlassButton(new Rect(x, y, w, h), "Continue", 25 * S)) { Close(); return; }
+            if (GlassButton(new Rect(x, y + (h + gap), w, h), "Settings", 25 * S)) screen = Screen_.Settings;
+            if (quitAllowed && GlassButton(new Rect(x, y + (h + gap) * 2, w, h), "Quit", 25 * S))
             {
 #if UNITY_EDITOR
                 UnityEditor.EditorApplication.isPlaying = false;
@@ -193,20 +312,30 @@ namespace Lulu
 
         void DrawSettings(float S)
         {
-            float w = 560 * S, x = (Screen.width - w) * 0.5f, y = Screen.height * 0.3f, row = 56 * S;
-            Settings.Music = Slider("Music", Settings.Music, 0, 1, x, y, w, S);
-            Settings.Sfx = Slider("Effects", Settings.Sfx, 0, 1, x, y + row, w, S);
-            Settings.Voice = Slider("Voice", Settings.Voice, 0, 1, x, y + row * 2, w, S);
-            Settings.MouseSensitivity = Slider("Mouse", Settings.MouseSensitivity, 0.2f, 3f, x, y + row * 3, w, S);
-            Settings.InvertY = GUI.Toggle(new Rect(x, y + row * 4, w, 40 * S), Settings.InvertY, "  Invert Y", UiStyle.Small);
+            // one glass pane: four thin sliders, then two glass buttons under it
+            float w = 600 * S, row = 58 * S, pad = 40 * S, btnH = 56 * S, gap = 16 * S;
+            float paneH = pad * 2 + row * 4, total = paneH + gap + btnH;
+            float x = (Screen.width - w) * 0.5f, y = (Screen.height - total) * 0.5f;
+            Pane(new Rect(x, y, w, paneH));
+            float ix = x + pad, iw = w - pad * 2, iy = y + pad;
+            Settings.Music = Slider("Music", Settings.Music, 0, 1, ix, iy, iw, row, S);
+            Settings.Sfx = Slider("Effects", Settings.Sfx, 0, 1, ix, iy + row, iw, row, S);
+            Settings.Voice = Slider("Voice", Settings.Voice, 0, 1, ix, iy + row * 2, iw, row, S);
+            Settings.MouseSensitivity = Slider("Mouse", Settings.MouseSensitivity, 0.2f, 3f, ix, iy + row * 3, iw, row, S);
+            float by = y + paneH + gap, bw = (w - gap) * 0.5f;
+            if (GlassButton(new Rect(x, by, bw, btnH), "Invert Y", 22 * S, Settings.InvertY)) Settings.InvertY = !Settings.InvertY;
             LuluInput.Sensitivity = Settings.MouseSensitivity; LuluInput.InvertY = Settings.InvertY;
-            if (GUI.Button(new Rect(x, y + row * 5.2f, w, 60 * S), "Back", UiStyle.Button)) { Settings.Save(); screen = Screen_.Pause; }
+            if (GlassButton(new Rect(x + bw + gap, by, bw, btnH), "Back", 22 * S)) { Settings.Save(); screen = Screen_.Pause; }
         }
 
-        float Slider(string label, float v, float a, float b, float x, float y, float w, float S)
+        float Slider(string label, float v, float a, float b, float x, float y, float w, float row, float S)
         {
-            GUI.Label(new Rect(x, y, 180 * S, 40 * S), label, UiStyle.Small);
-            return GUI.HorizontalSlider(new Rect(x + 190 * S, y + 12 * S, w - 190 * S, 30 * S), v, a, b);
+            BuildGlass();
+            Text(new Rect(x, y, 150 * S, row), label, 21 * S, Glass.ink, TextAnchor.MiddleLeft);
+            float th = 20 * S;
+            trackStyle.fixedHeight = th; thumbStyle.fixedHeight = th; thumbStyle.fixedWidth = th;
+            GUI.color = new Color(1f, 1f, 1f, 0.9f * ua);
+            return GUI.HorizontalSlider(new Rect(x + 160 * S, y + (row - th) * 0.5f, w - 160 * S, th), v, a, b, trackStyle, thumbStyle);
         }
     }
 }

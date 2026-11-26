@@ -215,7 +215,30 @@ namespace Lulu
         public static float flip = 0f, gamma = 0.4545f;
         public static bool Ready => inst != null && ready && Tex != null && Mat != null;
 
-        RenderTexture full, half, quarter, eighth;
+        RenderTexture full, half, quarter, eighth, sixteenth;
+
+        /// <summary>The 1/16 copy: a wider blur, for a whole screen behind a menu (GameUI).</summary>
+        public static RenderTexture TexWide { get; private set; }
+
+        /// <summary>While set (and there is a copy), the copy is kept as it is: a menu is open over it, and a new copy would
+        /// have the menu in it, blurred again every frame.</summary>
+        public static bool Hold;
+
+        /// <summary>The blurred screen over a rect (the whole screen behind a menu). False if there is none to draw.</summary>
+        public static bool DrawBackdrop(Rect r, float alpha, float spread = 1.0f)     // (1.6 left a fine grid over the whole screen: taps between texels)
+        {
+            if (!Ready || TexWide == null || Event.current.type != EventType.Repaint) return false;
+            Mat.SetTexture("_Blur", TexWide);
+            Mat.SetFloat("_Alpha", alpha);
+            Mat.SetFloat("_Flip", flip);
+            Mat.SetFloat("_Gamma", gamma);
+            Mat.SetFloat("_Sat", 1.1f);
+            Mat.SetFloat("_Spread", spread);
+            Mat.SetVector("_Screen", new Vector4(Screen.width, Screen.height, 0f, 0f));
+            Mat.SetVector("_Texel", new Vector4(1f / TexWide.width, 1f / TexWide.height, 0f, 0f));
+            Graphics.DrawTexture(r, Texture2D.whiteTexture, Mat);
+            return true;
+        }
 
         public static void Want()
         {
@@ -244,15 +267,15 @@ namespace Lulu
             int w = Screen.width, h = Screen.height;
             if (full != null && full.width == w && full.height == h) return;
             Release();
-            full = Make(w, h); half = Make(w / 2, h / 2); quarter = Make(w / 4, h / 4); eighth = Make(w / 8, h / 8);
+            full = Make(w, h); half = Make(w / 2, h / 2); quarter = Make(w / 4, h / 4); eighth = Make(w / 8, h / 8); sixteenth = Make(w / 16, h / 16);
         }
 
         void Release()
         {
-            ready = false; Tex = null;
+            ready = false; Tex = null; TexWide = null;
             RenderTexture.active = null;
-            foreach (var t in new[] { full, half, quarter, eighth }) if (t != null) { t.Release(); Destroy(t); }
-            full = half = quarter = eighth = null;
+            foreach (var t in new[] { full, half, quarter, eighth, sixteenth }) if (t != null) { t.Release(); Destroy(t); }
+            full = half = quarter = eighth = sixteenth = null;
         }
 
         System.Collections.IEnumerator Start()
@@ -261,6 +284,7 @@ namespace Lulu
             while (true)
             {
                 yield return eof;
+                if (Hold && ready) continue;
                 if (Time.frameCount - wanted > 2)
                 {
                     if (full != null && Time.frameCount - wanted > 600) Release();     // no key for a while: give the memory back
@@ -272,7 +296,9 @@ namespace Lulu
                 Graphics.Blit(full, half);
                 Graphics.Blit(half, quarter);
                 Graphics.Blit(quarter, eighth);
-                RenderTexture.active = null;        // (Blit leaves its target active: screenshots after it failed, "exceeds the active Render Target")
+                Graphics.Blit(eighth, sixteenth);
+                TexWide = sixteenth;
+                RenderTexture.active = null;       // (Blit leaves its target active: screenshots after it failed, "exceeds the active Render Target")
                 Tex = eighth;
                 ready = true;
             }
