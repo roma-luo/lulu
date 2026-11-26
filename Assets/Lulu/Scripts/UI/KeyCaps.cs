@@ -3,9 +3,12 @@ using UnityEngine;
 namespace Lulu
 {
     /// <summary>
-    /// (Roma 2026-11-25, Docs/art/reference/target_ui_keycaps.png) A key to press, drawn as a key: a clear dark rounded
-    /// frame with the one letter in it (or a small mouse with the button to press filled), no words beside it, and it
-    /// "presses" by itself: it dips in size every beat, so it reads as "press me". A key to hold stays down longer.
+    /// (Roma 2026-11-25, Docs/art/reference/target_ui_keycaps.png) A key to press, drawn as a key: a clear rounded frame
+    /// with the one letter in it (or a small mouse with the button to press filled), no words beside it, and it
+    /// "presses" by itself every beat, so it reads as "press me". A key to hold stays down longer.
+    /// (Roma 2026-11-25, later the same day: not the dark navy cap) The cap is glass, as on iOS: see-through, the picture
+    /// showing behind it, a light sheen at its top and a thin bright rim; pressed, it lights up white (and the letter
+    /// goes dark on it).
     ///
     /// What to show comes as a short spec, the part before " · " of the old prompt lines, so the callers did not change:
     ///   "R"  "E"  "Tab"        one key
@@ -20,19 +23,22 @@ namespace Lulu
         {
             public static float size = 50f;                 // one key, px at 1080 lines
             public static float gap = 6f;                   // between the keys of WASD
-            public static Color cap = new Color(0.105f, 0.145f, 0.245f, 0.94f);     // the frame: deep navy (the reference)
-            public static Color rim = new Color(0.36f, 0.43f, 0.58f, 0.55f);        // a thin lighter edge, so it holds on dark ground too
-            public static Color ink = new Color(0.97f, 0.95f, 0.90f, 1f);           // the letter: Lulu's cream, not pure white
-            public static Color accent = new Color(1f, 0.62f, 0.22f, 1f);           // the button to press: the fireflies' orange
+            public static float shade = 0.20f;              // a dark tint under the glass, so the white letter holds on bright cloud
+            public static float glass = 0.16f;              // the glass itself: white, this opaque
+            public static float sheen = 0.22f;              // the lighter top of the glass
+            public static float rim = 0.60f;                // the thin bright edge
+            public static float lit = 0.94f;                // pressed: the glass is white, this opaque (the highlight)
+            public static Color ink = new Color(1f, 1f, 1f, 1f);                    // the letter on the glass
+            public static Color inkLit = new Color(0.13f, 0.16f, 0.24f, 1f);        // the letter on the lit key
+            public static float inkShadow = 0.35f;          // a soft dark copy under the letter
             public static float letter = 0.52f;             // the letter's height in the key
             public static float period = 1.5f;              // s, one press
             public static float holdPeriod = 2.6f;          // s, one hold
-            public static float dip = 0.14f;                // how much smaller it is while down
-            public static float dim = 0.22f;                // and how much darker
+            public static float dip = 0.12f;                // how much smaller it is while down
             public static float stagger = 0.22f;            // WASD: each key this part of the period after the one before
         }
 
-        static Texture2D capTex, mouseBody, mouseL, mouseR;
+        static Texture2D capTex, sheenTex, rimTex, mouseBody, mouseL, mouseR;
         static GUIStyle letterStyle;
         static int styleFor;
 
@@ -65,7 +71,12 @@ namespace Lulu
         static void Build()
         {
             if (capTex != null) return;
-            capTex = Make((u, v) => Edge(RoundBox(u, v, 0.94f, 0.94f, 0.2f)));
+            float Cap(float u, float v) => RoundBox(u, v, 0.94f, 0.94f, 0.3f);
+            capTex = Make((u, v) => Edge(Cap(u, v)));
+            // the sheen: strongest at the top edge, gone by the middle
+            sheenTex = Make((u, v) => Edge(Cap(u, v)) * Mathf.SmoothStep(0f, 1f, (v + 0.05f) / 0.95f));
+            // the rim: a thin line just inside the edge, a little brighter at the top
+            rimTex = Make((u, v) => Edge(Cap(u, v)) * (1f - Edge(Cap(u, v) + 0.055f)) * Mathf.Lerp(0.55f, 1f, v * 0.5f + 0.5f));
             // the mouse: a tall rounded body; its top part is the two buttons, a gap between them and under them
             float Body(float u, float v) => RoundBox(u, v + 0.02f, 0.36f, 0.56f, 0.34f);
             const float split = 0.06f, gapW = 0.035f;
@@ -95,29 +106,41 @@ namespace Lulu
             return Mathf.SmoothStep(0f, 1f, u / downBy) * (1f - Mathf.SmoothStep(0f, 1f, (u - upFrom) / (upBy - upFrom)));
         }
 
-        static void Tint(Color c, float a, float dark) => GUI.color = new Color(c.r * dark, c.g * dark, c.b * dark, c.a * a);
+        static void White(float a) => GUI.color = new Color(1f, 1f, 1f, a);
+        static void Tint(Color c, float a) => GUI.color = new Color(c.r, c.g, c.b, c.a * a);
 
         static void One(Vector2 c, float size, string text, int mouse, float alpha, float press)
         {
             float s = size * (1f - Look.dip * press);
-            float dark = 1f - Look.dim * press;
             var r = new Rect(c.x - s * 0.5f, c.y - s * 0.5f, s, s);
-            float rimW = s * 0.035f;
-            Tint(Look.rim, alpha, 1f);
-            GUI.DrawTexture(new Rect(r.x - rimW, r.y - rimW, s + rimW * 2f, s + rimW * 2f), capTex);
-            Tint(Look.cap, alpha, 1f);
+            // the glass: a faint shade, the glass, its sheen, its rim; pressed, it fills with white
+            GUI.color = new Color(0f, 0f, 0.03f, Look.shade * (1f - press) * alpha);
             GUI.DrawTexture(r, capTex);
+            White(Mathf.Lerp(Look.glass, Look.lit, press) * alpha);
+            GUI.DrawTexture(r, capTex);
+            White(Look.sheen * (1f - press) * alpha);
+            GUI.DrawTexture(r, sheenTex);
+            White(Mathf.Lerp(Look.rim, 1f, press) * alpha);
+            GUI.DrawTexture(r, rimTex);
+
+            Color ink = Color.Lerp(Look.ink, Look.inkLit, press);
+            float px1 = Mathf.Max(1f, s * 0.03f);
+            var rs = new Rect(r.x, r.y + px1, r.width, r.height);
+            float shadow = Look.inkShadow * (1f - press) * alpha;
             if (mouse != 0)
             {
-                Tint(Look.ink, alpha, dark); GUI.DrawTexture(r, mouseBody);
-                Tint(mouse < 0 ? Look.accent : Look.ink, alpha * (mouse < 0 ? 1f : 0.55f), mouse < 0 ? 1f + 0.15f * press : dark); GUI.DrawTexture(r, mouseL);
-                Tint(mouse > 0 ? Look.accent : Look.ink, alpha * (mouse > 0 ? 1f : 0.55f), mouse > 0 ? 1f + 0.15f * press : dark); GUI.DrawTexture(r, mouseR);
+                GUI.color = new Color(0f, 0f, 0f, shadow); GUI.DrawTexture(rs, mouseBody); GUI.DrawTexture(rs, mouse < 0 ? mouseL : mouseR);
+                // the body and the other button faint, the button to press solid
+                Tint(ink, alpha * 0.55f); GUI.DrawTexture(r, mouseBody);
+                Tint(ink, alpha * (mouse < 0 ? 1f : 0.35f)); GUI.DrawTexture(r, mouseL);
+                Tint(ink, alpha * (mouse > 0 ? 1f : 0.35f)); GUI.DrawTexture(r, mouseR);
             }
             else
             {
                 float k = text.Length <= 1 ? 1f : text.Length == 2 ? 0.8f : 0.58f;
-                Tint(Look.ink, alpha, dark);
-                GUI.Label(r, text, Letter(Mathf.Max(8, Mathf.RoundToInt(s * Look.letter * k))));
+                var st = Letter(Mathf.Max(8, Mathf.RoundToInt(s * Look.letter * k)));
+                GUI.color = new Color(0f, 0f, 0f, shadow); GUI.Label(rs, text, st);
+                Tint(ink, alpha); GUI.Label(r, text, st);
             }
         }
 
