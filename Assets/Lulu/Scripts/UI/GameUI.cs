@@ -224,6 +224,7 @@ namespace Lulu
             paneRimStyle = new GUIStyle { border = b }; paneRimStyle.normal.background = paneRimTex;
             textStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = false, clipping = TextClipping.Overflow, padding = new RectOffset(0, 0, 0, 0) };
             textStyle.normal.textColor = Color.white;
+            UiStyle.Face(textStyle);
             trackStyle = new GUIStyle(); trackStyle.normal.background = lineTex;
             thumbStyle = new GUIStyle(); thumbStyle.normal.background = dotTex;
         }

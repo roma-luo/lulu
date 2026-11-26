@@ -95,6 +95,7 @@ namespace Lulu
                 letterStyle = new GUIStyle(GUI.skin.label) { fontSize = px, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, clipping = TextClipping.Overflow, wordWrap = false };
                 letterStyle.normal.textColor = Color.white;
                 letterStyle.padding = new RectOffset(0, 0, 0, 0);
+                UiStyle.Face(letterStyle);
                 styleFor = px;
             }
             return letterStyle;
