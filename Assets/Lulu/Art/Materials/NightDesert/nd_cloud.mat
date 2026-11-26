@@ -33,6 +33,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Jitter: 0
     - _On: 1
     - _StepSoft: 0.7
     m_Colors:
@@ -44,7 +45,7 @@ Material:
     - _LightMarch: {r: 4, g: 30, b: 1, a: 1}
     - _Lit: {r: 0.55, g: 0.65, b: 1, a: 1}
     - _Low: {r: 0.05, g: 6, b: 28, a: 7.2000003}
-    - _March: {r: 64, g: 4, b: 1.06, a: 4500}
+    - _March: {r: 52, g: 4, b: 1.08, a: 4500}
     - _Rect: {r: -2600.977, g: -2630, b: 5200, a: 0}
     - _Shore: {r: 0.1, g: 4, b: 18, a: 6}
     - _Streak: {r: 0.03, g: 200, b: 25, a: 0}

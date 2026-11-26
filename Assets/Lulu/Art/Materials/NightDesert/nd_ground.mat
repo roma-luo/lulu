@@ -40,16 +40,17 @@ Material:
     m_Colors:
     - _Ground1: {r: 0.29500002, g: 0.279125, b: 0.47, a: 1}
     - _Ground2: {r: 0.21375, g: 0.202125, b: 0.38, a: 1}
-    - _NSAgg: {r: 1, g: 2, b: 0.25, a: 1}
-    - _NSGlitA: {r: 70, g: 22, b: 16, a: 16}
+    - _NSAgg: {r: 1, g: 3, b: 0.25, a: 1}
+    - _NSDrift: {r: 0.045, g: 0.04, b: 0.15, a: 0.3}
+    - _NSGlitA: {r: 70, g: 7, b: 16, a: 6}
     - _NSGlitB: {r: 3.5, g: 12, b: 0, a: 0}
     - _NSGlitR0: {r: 0, g: 0, b: 8, a: 22}
     - _NSGlitR1: {r: 6, g: 16, b: 45, a: 110}
     - _NSGlitR2: {r: 40, g: 90, b: 260, a: 520}
-    - _NSGlitter: {r: 0.8, g: 0.7, b: 120, a: 0.3}
+    - _NSGlitter: {r: 0.8, g: 0.35, b: 120, a: 0.3}
     - _NSGrain: {r: 0.012, g: 60, b: 3, a: 30}
     - _NSIrreg: {r: 0.45, g: 45, b: 0.43, a: 0.53}
-    - _NSMaster: {r: 1, g: 1, b: 1, a: 1}
+    - _NSMaster: {r: 0.5, g: 0.6, b: 1, a: 1}
     - _NSRim: {r: 0.6, g: 0.08, b: 8, a: 20}
     - _NSRimCol: {r: 0.45, g: 0.52, b: 1, a: 1}
     - _NSRipple: {r: 0.045, g: 0.55, b: 70, a: 1.6}
@@ -60,12 +61,16 @@ Material:
     - _NSRippleWavy: {r: 1.6, g: 7, b: 10, a: 45}
     - _NSShine: {r: 0.35, g: 40, b: 0.2, a: 0}
     - _NSShineCol: {r: 0.42, g: 0.52, b: 1, a: 1}
-    - _NSSpark: {r: 34, g: 0.5, b: 0.22, a: 7}
+    - _NSSlideK: {r: 1, g: 0.5, b: 0.8, a: 1}
+    - _NSSpark: {r: 34, g: 0.25, b: 0.22, a: 4}
     - _NSSpark2: {r: 6, g: 0.4, b: 0.2, a: 4}
     - _NSSpark2R: {r: 14, g: 30, b: 220, a: 0}
     - _NSSparkCol: {r: 0.62, g: 0.68, b: 1, a: 1}
     - _NSSparkFade: {r: 6, g: 24, b: 0, a: 0}
     - _NSSparkK: {r: 0.9, g: 0.06, b: 6.5, a: 16.6}
+    - _NSTrail: {r: 1, g: 0.08, b: 0.5, a: 40}
+    - _NSTrailLook: {r: 0.85, g: 1, b: 0.3, a: 0}
+    - _NSWind: {r: 1, g: 70, b: 1.4, a: 26}
     - _Rect: {r: -2600.977, g: -2630, b: 5200, a: 0.6}
     - _ShadowNear: {r: 30, g: 15, b: 0, a: 0}
     - _TerrainShadow: {r: 1, g: 7, b: 6, a: 24}

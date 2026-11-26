@@ -31,6 +31,10 @@ namespace Lulu
         public Transform root;              // the export's root: carries NightDesertAnchor's pose
         public Material skyMaterial, groundMaterial, waterMaterial, cloudMaterial;
         public Chapter5NightDesert chapter;
+        /// <summary>cloud_map.exr (read/write on): R = the final ground's height, desert-local (the camera's ground, GroundY)</summary>
+        public Texture2D groundMap;
+        /// <summary>Hidden/Lulu/NightSandTrail (the footprints' texture: NightSandTrail)</summary>
+        public Material trailMaterial;
 
         public static NightDesertDirector Current { get; private set; }
         public AlpineParams P { get; private set; }
@@ -85,11 +89,24 @@ namespace Lulu
             ("nd.clouds", new[] { 1f }, "the cloud volume shown (0 = off)"),
             ("nd.lulu_shade_k", new[] { 1f }, "Lulu/Toon's shadow colour = the sky's side light x this"),
             ("nd.stars_particles", new[] { 0f }, "x TimeOfDay's star particles while owning (the sky draws the ending's stars itself)"),
+            ("nd.cam_ground", new[] { 1f }, "keep the follow camera over the sand (LuluCamera.groundHeight = GroundY): 0 = off (as before 2026-11-25: it sank into the slip face)"),
+            ("nd.cam_margin", new[] { 0.8f, 10f }, "x: m the camera (and the whole sightline to Lulu) keeps over the ground; y: the most it is lifted (m)"),
+            ("nd.cam_rate", new[] { 10f, 2.5f }, "how fast the lift follows: x when the ground pushes up, y when it lets go (1/s; it settles back slower than it rises: no bob)"),
+            ("nd.cam_frame", new[] { 12f }, "while lifted the view keeps its pitch and tips down only as far as keeps Lulu's shoulder within this many deg under the frame's centre (half the frame is 27.5)"),
+            ("nd.trail", new[] { 1f }, "Lulu's steps leave marks in the sand (NightSandTrail; how they look: mat.nd_ground._NSTrail / _NSTrailLook)"),
+            ("nd.trail_window", new[] { 64f, 2048f }, "the trail texture: x the square window round Lulu (m), y its texels (2048 over 64 m: 3 cm)"),
+            ("nd.trail_fill", new[] { 150f }, "s the sand takes to fill a full mark back in (fading evenly: still clear at a minute, gone by this)"),
+            ("nd.trail_foot", new[] { 0.12f, 0.08f, 0.1f, 0.8f }, "a footprint: x half its length, y half its width, z each foot's step off the middle (m), w its rim (0..1)"),
+            ("nd.trail_dent", new[] { 1f, 0.3f, 0.6f, 0.8f }, "x the dent (0..1), y the trodden patch round it (radius m), z how trodden (0..1: ripples smoothed, glints dulled), w on a slope how much more rim downhill"),
+            ("nd.slide", new[] { 20f, 34f, 1f, 6f }, "sand let go by a step on a steep face: x from (deg), y full by (deg), z amount (0 = off), w the most sliding at once (<= 8)"),
+            ("nd.slide_motion", new[] { 2.6f, 2.6f, 0.4f, 1.1f }, "x its start speed down the slope (m/s, slowing to 0: it runs ahead of her, ~2 m), y its life (s), z its radius at the start, w at the end (m)"),
+            ("nd.slide_streak", new[] { 0.15f, 0.5f }, "the streak it leaves in the trail: x a shallow groove (0..1 of a dent), y how smoothed (0..1)"),
             ("nd.moon_glow", new[] { 0.6f, 7f, 0.9f }, "the soft glow round the moon in the gorge's sky shader (as gorge.moon_glow at t 1): opacity, radius deg, brightness"),
         };
 
         float[] Def(string name) { foreach (var k in Keys) if (k.name == name) return k.def; return new[] { 0f }; }
         public float F(string name) => P.F(name, Def(name)[0]);
+        public Vector4 V4Key(string name) => V4(name);
         Vector4 V4(string name) { var d = Def(name); return P.V4(name, new Vector4(d[0], d.Length > 1 ? d[1] : 0f, d.Length > 2 ? d[2] : 0f, d.Length > 3 ? d[3] : 0f)); }
         static Vector4 V(Vector3 v, float w = 1f) => new Vector4(v.x, v.y, v.z, w);
         static Color ToSrgb(Vector3 l) => new Color(Mathf.LinearToGammaSpace(Mathf.Max(l.x, 0f)), Mathf.LinearToGammaSpace(Mathf.Max(l.y, 0f)), Mathf.LinearToGammaSpace(Mathf.Max(l.z, 0f)), 1f);
@@ -109,6 +126,30 @@ namespace Lulu
         public Vector3 ToLocal(Vector3 world) => root != null ? root.InverseTransformPoint(world) : world;
         public float SOf(Vector3 world) => Route != null ? Route.Project(ToLocal(world)) : 0f;
 
+        /// <summary>
+        /// The ground's height (world y) under a world point, for the camera (LuluCamera.groundHeight): the higher of the
+        /// height map (cloud_map.exr R: the final ground everywhere on the desert, 6.8 m cells, bilinear) and the floor
+        /// collider straight below (layer 8: exact along the walk, and the gorge's floor in its mouth). -1e6 where neither has it.
+        /// </summary>
+        public float GroundY(Vector3 world)
+        {
+            float best = -1e6f;
+            if (groundMap != null && root != null)
+            {
+                Vector3 l = ToLocal(world);
+                var rect = P.Arr("clouds.map_texture.rect_desert_xz", new[] { -2600f, -2600f, 5200f });
+                float u = (l.x - rect[0]) / rect[2], v = (l.z - rect[1]) / rect[2];
+                if (u >= 0f && u <= 1f && v >= 0f && v <= 1f)
+                {
+                    float h = groundMap.GetPixelBilinear(u, v).r;
+                    if (h > -50f) best = ToWorld(new Vector3(l.x, h, l.z)).y;
+                }
+            }
+            if (Physics.Raycast(new Vector3(world.x, world.y + 300f, world.z), Vector3.down, out var hit, 700f, 1 << 8, QueryTriggerInteraction.Ignore))
+                best = Mathf.Max(best, hit.point.y);
+            return best;
+        }
+
         // ---------------------------------------------------------------- life
         void Awake()
         {
@@ -120,6 +161,8 @@ namespace Lulu
             rg.transform.SetParent(transform, false);
             mirror = rg.AddComponent<GorgeReflection>();
             mirror.Configure("_NightReflTex", "_NightReflOn", true);
+            var tr = gameObject.AddComponent<NightSandTrail>();
+            tr.director = this; tr.material = trailMaterial;
             if (root != null)
                 foreach (var r in root.GetComponentsInChildren<Renderer>(true))
                     if (waterMaterial != null && r.sharedMaterial == waterMaterial) r.gameObject.layer = GorgeReflection.WaterLayer;
@@ -237,6 +280,15 @@ namespace Lulu
                 asset.mainLightShadowmapResolution = Mathf.ClosestPowerOfTwo(Mathf.Clamp((int)F("nd.shadow_res"), 512, 8192));
             }
             MakeVolume();
+            if (g != null && g.cam != null && F("nd.cam_ground") > 0.5f)
+            {
+                var m = V4("nd.cam_margin"); var r = V4("nd.cam_rate");
+                g.cam.groundHeight = GroundY;
+                g.cam.collisionIgnore = root;
+                var fr = V4("nd.cam_frame");
+                g.cam.groundMargin = m.x; g.cam.groundMaxLift = m.y; g.cam.groundLiftUp = r.x; g.cam.groundLiftDown = r.y;
+                g.cam.groundMaxBelow = fr.x;
+            }
             state = State.Active;
             Debug.Log($"[NightDesert] owning the light (chapter {(g != null ? g.chapter.ToString() : "-")})");
         }
@@ -264,6 +316,7 @@ namespace Lulu
             }
             if (vol != null) { Destroy(vol.gameObject); vol = null; color = null; tone = null; bloomFx = null; }
             if (mirror != null) mirror.on = false;
+            if (g != null && g.cam != null) { g.cam.groundHeight = null; g.cam.collisionIgnore = null; }
             if (g != null && g.timeOfDay != null) { g.timeOfDay.external = false; g.timeOfDay.ApplyNow(); }
             Debug.Log("[NightDesert] released the light");
         }
@@ -459,6 +512,15 @@ namespace Lulu
             if (gd != null) gd.forcedT = 1f;          // the gorge behind at its night (its cards are hidden by NightDesertSeam)
             var log = new StringBuilder();
             var all = new List<float>();
+            string seq = Arg("-ndshot-seq");
+            if (!string.IsNullOrEmpty(seq))
+            {
+                yield return Seq(dir, seq, log);
+                WriteDone(dir, log, all);
+                yield return null;
+                Application.Quit();
+                yield break;
+            }
             // Blender's frames have no Lulu, no fireflies
             if (g.lulu != null) foreach (var r in g.lulu.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
             if (g.swarm != null) foreach (var r in g.swarm.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
@@ -513,13 +575,135 @@ namespace Lulu
                 Debug.Log($"[NightDesert] shot {file} {ms:0.0} ms");
                 if (perf) yield return Perf(name, log);
             }
-            log.Append("average ").Append((Avg(all) * 1000f).ToString("0.0", CultureInfo.InvariantCulture)).Append(" ms/frame at ").Append(Screen.width).Append('x').Append(Screen.height).Append('\n');
+            WriteDone(dir, log, all);
+            yield return null;
+            Application.Quit();
+        }
+
+        void WriteDone(string dir, StringBuilder log, List<float> all)
+        {
+            if (all.Count > 0) log.Append("average ").Append((Avg(all) * 1000f).ToString("0.0", CultureInfo.InvariantCulture)).Append(" ms/frame at ").Append(Screen.width).Append('x').Append(Screen.height).Append('\n');
             log.Append("tuning: ").Append(string.IsNullOrEmpty(tunePath) ? "(none)" : tunePath).Append('\n');
             foreach (var o in P.overridden) log.Append("  ").Append(o).Append('\n');
             File.WriteAllText(Path.Combine(dir, "done.txt"), log.ToString());
             Debug.Log("[NightDesert] shots done\n" + log);
+        }
+
+        // ---------------------------------------------------------------- -ndshot-seq: Lulu walks, the real follow camera
+        /// <summary>The walk's stretches for -ndshot-seq (desert s from .. to, or walk s for "seam"; a shot every `every` m).
+        /// down: over the crest and down the 36 deg slip face to the lake (the crest's held view comes in by itself: the chapter
+        /// runs); up: the 22.9 deg climb to the crest; seam: out of the gorge's mouth over the seam.</summary>
+        /// flat / steep: the sand answering the walk (NightSandTrail): the camera turned yawOff deg from behind her and pitched
+        /// down `pitch` deg, so it looks back at the marks she leaves; then she stops and `hold` more shots, `holdEvery` s apart
+        /// (the marks staying, the slides fading, the wind's drift moving).
+        static readonly (string name, bool walkS, float from, float to, float every, float yawOff, float pitch, bool runChapter, int hold, float holdEvery)[] Seqs =
+        {
+            ("down", false, 318f, 399f, 4f, 0f, float.NaN, true, 0, 0f),
+            ("up", false, 262f, 334f, 4f, 0f, float.NaN, false, 0, 0f),
+            ("seam", true, 2f, 70f, 4f, 0f, float.NaN, false, 0, 0f),
+            ("flat", false, 150f, 158f, 1f, 150f, 28f, false, 4, 3f),
+            ("steep", false, 352f, 359f, 1f, 70f, 24f, false, 4, 0.7f),
+        };
+
+        /// <summary>-ndshot-seq down|up|seam [-ndshot-every m]: Lulu (shown) put on the walk and walked along it at her walking
+        /// speed by the chapter's own script (Chapter5NightDesert runs: the crest view is its own), the follow camera turned
+        /// along the walk as a player's mouse would; a shot every few metres. Every frame logs the camera's clearance over the
+        /// ground (GroundY, whether or not the camera uses it) and that of the near plane's lower corners; done.txt has the
+        /// lowest, each shot's and the frame times.</summary>
+        IEnumerator Seq(string dir, string name, StringBuilder log)
+        {
+            var g = Game.I;
+            int si = System.Array.FindIndex(Seqs, x => x.name == name);
+            Vector3[] walk = chapter != null ? chapter.walk : null;
+            if (si < 0 || walk == null || walk.Length < 4) { log.Append("seq ").Append(name).Append(": unknown or no walk\n"); yield break; }
+            var sq = Seqs[si];
+            string every = Arg("-ndshot-every");
+            float step = sq.every;
+            if (!string.IsNullOrEmpty(every)) float.TryParse(every, NumberStyles.Float, CultureInfo.InvariantCulture, out step);
+            var pl = new Polyline(walk);
+            float WalkSOfDesert(float ds) { for (float sw = 0f; sw < pl.Length; sw += 0.5f) if (SOf(pl.At(sw)) >= ds) return sw; return pl.Length; }
+            float w0 = sq.walkS ? sq.from : WalkSOfDesert(sq.from), w1 = sq.walkS ? sq.to : WalkSOfDesert(sq.to);
+            Vector3 d0 = pl.Direction(w0);
+            g.lulu.Teleport(pl.At(w0) + Vector3.up * 0.4f, Quaternion.LookRotation(d0).eulerAngles.y);
+            g.cam.SnapBehind();
+            g.cam.LookAlong(d0);
+            if (!float.IsNaN(sq.pitch)) g.cam.pitch = sq.pitch;
+            if (sq.yawOff != 0f) g.cam.yaw = Quaternion.LookRotation(d0).eulerAngles.y + sq.yawOff;
+            for (int f = 0; f < 40; f++) { g.lulu.WalkTo(g.lulu.transform.position, 0f); yield return null; }
+            // (its Run: the crest's view at desert s crestS; begun once CurrentS is that of where she now stands)
+            if (chapter != null && sq.runChapter) chapter.Begin();
             yield return null;
-            Application.Quit();
+            log.Append("seq ").Append(name).Append(": walk s ").Append(w0.ToString("0")).Append(" .. ").Append(w1.ToString("0"))
+               .Append(", a shot every ").Append(step.ToString("0.0", CultureInfo.InvariantCulture)).Append(" m, camera kept over the ground: ")
+               .Append(g.cam.groundHeight != null ? "on" : "OFF").Append('\n');
+            float next = w0, minCam = 1e6f, minNear = 1e6f, maxJump = 0f; string minAt = "", nearAt = "", jumpAt = "";
+            int idx = 0, frames = 0;
+            Vector3 prevCam = g.cam.transform.position;
+            var ft = new List<float>();
+            float speed = g.lulu.walkSpeed * g.lulu.speedScale;
+            while (true)
+            {
+                Vector3 lp = g.lulu.transform.position;
+                float ws = pl.Project(lp);
+                if (ws >= w1) break;
+                g.lulu.WalkTo(pl.At(Mathf.Min(ws + 4f, pl.Length)), speed);
+                // a player's mouse: the camera eases round to look along the walk
+                Vector3 ahead = pl.Direction(Mathf.Min(ws + 3f, pl.Length));
+                float want = Quaternion.LookRotation(ahead).eulerAngles.y + sq.yawOff;
+                g.cam.yaw = Mathf.LerpAngle(g.cam.yaw, want, 1f - Mathf.Exp(-Time.deltaTime * 1.5f));
+                if (!float.IsNaN(sq.pitch)) g.cam.pitch = sq.pitch;
+                yield return null;
+                frames++;
+                ft.Add(Time.unscaledDeltaTime);
+                // the clearance this frame (after the camera's LateUpdate)
+                var c = g.cam.Cam;
+                Vector3 cp = c.transform.position;
+                float cl = cp.y - GroundY(cp);
+                if (cl < minCam) { minCam = cl; minAt = $"walk s {ws:0}, desert s {CurrentS:0}"; }
+                var corners = new Vector3[4];
+                c.CalculateFrustumCorners(new Rect(0, 0, 1, 1), c.nearClipPlane, Camera.MonoOrStereoscopicEye.Mono, corners);
+                foreach (var k in new[] { 0, 3 })
+                {
+                    Vector3 w = c.transform.TransformPoint(corners[k]);
+                    float nc = w.y - GroundY(w);
+                    if (nc < minNear) { minNear = nc; nearAt = $"walk s {ws:0}, desert s {CurrentS:0}"; }
+                }
+                if (frames > 2)
+                {
+                    float v = (cp - prevCam).magnitude;      // (per frame: the frame times around a screenshot are not real)
+                    if (v > maxJump) { maxJump = v; jumpAt = $"walk s {ws:0.0}, desert s {CurrentS:0.0}, lift {g.cam.LastGroundLift:0.00}, override {g.cam.OverrideWeight:0.00}"; }
+                }
+                prevCam = cp;
+                if (ws >= next)
+                {
+                    next += step;
+                    yield return new WaitForEndOfFrame();
+                    string file = Path.Combine(dir, $"{name}_{idx:00}.png");
+                    ScreenCapture.CaptureScreenshot(file);
+                    float h = GroundY(cp);
+                    log.Append($"  {name}_{idx:00}: walk s {ws:0.0}, desert s {CurrentS:0.0}, lulu y {lp.y:0.00}, camera {cp} over the ground {cl:0.00} m (ground {h:0.00}), lift {g.cam.LastGroundLift:0.00}, beat {(chapter != null ? chapter.Beat : "-")}, override {g.cam.OverrideWeight:0.00}\n");
+                    idx++;
+                }
+            }
+            var trail = GetComponent<NightSandTrail>();
+            if (trail != null) log.Append("  trail: ").Append(trail.Probe()).Append('\n');
+            // she stops; the view holds on what she left
+            for (int h = 0; h < sq.hold; h++)
+            {
+                float t0 = Time.time;
+                while (Time.time - t0 < sq.holdEvery) { g.lulu.WalkTo(g.lulu.transform.position, 0f); yield return null; ft.Add(Time.unscaledDeltaTime); }
+                yield return new WaitForEndOfFrame();
+                string file = Path.Combine(dir, $"{name}_{idx:00}.png");
+                ScreenCapture.CaptureScreenshot(file);
+                log.Append($"  {name}_{idx:00}: held {(h + 1) * sq.holdEvery:0.0} s after she stopped\n");
+                idx++;
+            }
+            float avg = Avg(ft) * 1000f;
+            log.Append($"seq {name}: {idx} shots, {frames} frames, avg {avg:0.0} ms/frame\n");
+            log.Append($"  lowest camera over the ground: {minCam:0.00} m ({minAt})\n");
+            log.Append($"  lowest near-plane lower corner over the ground: {minNear:0.00} m ({nearAt})\n");
+            log.Append($"  the camera's biggest move in one frame: {maxJump:0.000} m (Lulu walks {speed:0.0} m/s, {speed * Avg(ft):0.000} m a frame) at {jumpAt}\n");
+            Debug.Log($"[NightDesert] seq {name} done: {idx} shots, lowest camera {minCam:0.00} m");
         }
 
         /// <summary>-ndperf: at each station, the frame time with one thing off at a time (60 frames each).</summary>

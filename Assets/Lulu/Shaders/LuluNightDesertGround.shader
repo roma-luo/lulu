@@ -41,6 +41,12 @@ Shader "Lulu/NightDesertGround"
         _NSRimCol ("GROUND_RIM_COLOUR", Color) = (0.45, 0.52, 1, 1)
         _NSMaster ("restraint: x the sheen + glitter, y the specks, z the rim, w the grazing sheen (1 = Blender's)", Vector) = (1, 1, 1, 1)
         _NSAgg ("NightSand NSMoonGlintsAgg: x 1 = keep the sub-pixel glints as a fine shimmer (0 = the gorge's fade-out), y the fewest pixels a cell may span before it is coarsened, z the sheen's tip per facet, w how broken the sheen is (0 smooth .. 1)", Vector) = (1, 2, 0.25, 1)
+        [Header(The sand answers the walk and the wind NightSand.hlsl NSTrail NSSlides NSWindDrift)]
+        _NSTrail ("the trodden marks: x 1 = on, y the dents' depth (m), z the rims' height (share of the depth), w shown within (m)", Vector) = (1, 0.045, 0.4, 40)
+        _NSTrailLook ("where trodden: x the ripples smoothed, y the glints put out (1: gone where half-trodden), z the pits a touch darker (share of the colour), w -", Vector) = (0.85, 1, 0.0, 0)
+        _NSSlideK ("the sand a step lets go on a steep face: x 1 = on, y its head lighter (share of the colour), z the ripples smoothed under it, w its glints put out (the sand in motion is dull)", Vector) = (1, 0.5, 0.8, 1)
+        _NSWind ("the wind's drift: x 1 = on, y direction (deg, as the ripples), z speed (m/s), w size of its light and dark (m)", Vector) = (1, 70, 1.4, 26)
+        _NSDrift ("x amount (0.05 = +-5% of the colour), y how fast it changes shape (1/s), z how much it softens the ripples, w how much it veils the glints", Vector) = (0.045, 0.04, 0.15, 0.3)
         [Header(Light)]
         _Wrap ("light wrap", Range(0, 1)) = 0.05
         _ShadowK ("cast shadows received (the URP shadow map: Lulu, the gorge's rock; only near the camera, _ShadowNear)", Range(0, 1)) = 1
@@ -50,7 +56,7 @@ Shader "Lulu/NightDesertGround"
         _TerrainShadow ("the dunes' moon shadows marched on the height map: x 1 = on, y half the moon lamp's angle (deg; MOON_LIGHT_ANGLE 14 / 2), z first step (m), w steps", Vector) = (1, 7, 6, 24)
         _Bright ("x all", Range(0, 3)) = 1
         _Air ("x the air (FOG_*)", Range(0, 2)) = 1
-        _Debug ("debug: 0 off, 1 vertex colour, 2 light only, 3 the moon's shadow, 4 normal, 5 rippled normal, 6 the moon's glints only, 7 no air", Float) = 0
+        _Debug ("debug: 0 off, 1 vertex colour, 2 light only, 3 the moon's shadow, 4 normal, 5 rippled normal, 6 the moon's glints only, 7 no air, 8 the walk's marks (r trodden, g dent, b rim + slides)", Float) = 0
     }
     SubShader
     {
@@ -65,6 +71,7 @@ Shader "Lulu/NightDesertGround"
             float4 _NSRipple, _NSRippleWavy, _NSRipple2, _NSRipple2Wavy, _NSRipple2Fade, _NSIrreg, _NSRippleK, _NSGrain, _NSShine, _NSShineCol;
             float4 _NSGlitter, _NSGlitA, _NSGlitB, _NSGlitR0, _NSGlitR1, _NSGlitR2, _NSSpark, _NSSparkK, _NSSparkFade, _NSSpark2, _NSSpark2R, _NSSparkCol;
             float4 _NSRim, _NSRimCol, _NSMaster, _NSAgg;
+            float4 _NSTrail, _NSTrailLook, _NSSlideK, _NSWind, _NSDrift;
         CBUFFER_END
         ENDHLSL
 
@@ -84,6 +91,11 @@ Shader "Lulu/NightDesertGround"
             #include "NightSky.hlsl"
             #include "NightDesert.hlsl"
             TEXTURE2D(_Map); SAMPLER(sampler_Map);
+            // the walk's marks and slides (NightSandTrail.cs sets these globals; desert-local x, z)
+            TEXTURE2D(_NDTrailTex); SAMPLER(sampler_NDTrailTex);
+            float4 _NDTrailRect;            // x0, z0, size (m), 1 / texels; size 0 = no trail yet
+            float4 _NDSlide[8], _NDSlideDir[8];
+            float _NDSlideCount, _NDTime;
 
             // The dunes' shadows from the moon, soft as Blender's 14 deg lamp: a march towards it over the ground's height map
             // (the classic soft height-field shadow: the narrowest clearance over the distance, k = 1 / tan(half angle), so the
@@ -141,10 +153,17 @@ Shader "Lulu/NightDesertGround"
                 float3 col = lerp(_Ground1.rgb, _Ground2.rgb, patch);
                 col *= 1.0 - saturate(i.color.r) * _ShoreDark;
                 col *= _Bright;
+                // the walk's marks, the slides, the wind's drift (NightSand.hlsl; each off by its own x)
+                float4 tr = _NDTrailRect.z > 0.0 ? NSTrail(TEXTURE2D_ARGS(_NDTrailTex, sampler_NDTrailTex), lp, dist, _NDTrailRect, _NSTrail) : 0;
+                float2 sl = _NSSlideK.x > 0.5 ? NSSlides(lp, _NDSlide, _NDSlideDir, (int)_NDSlideCount) : 0;
+                float3 wd = NSWindDrift(lp, _NDTime, _NSWind, _NSDrift);
+                col *= wd.x * (1.0 + sl.x * _NSSlideK.y) * (1.0 - saturate(-tr.z / max(_NSTrail.y, 1e-3)) * _NSTrailLook.z);
+                float soften = saturate(max(max(tr.w * _NSTrailLook.x, sl.y * _NSSlideK.z), wd.y));
                 // the night sand (before any branch: its ripples take screen derivatives)
                 NS_FROM_PROPS(NS)
                 float3 nOS = normalize(TransformWorldToObjectDir(n, false));
-                NSOut nso = NSRipples(lp, nOS, dist, 1.0, NS);
+                NSOut nso = NSRipples(lp, nOS, dist, max(1.0 - soften, 0.02), NS);
+                if (_NSTrail.x > 0.5) nso.n = NSTurn(nso.n, tr.xy);
                 float3 nb = normalize(TransformObjectToWorldDir(nso.n, true));
                 float3 V = normalize(_WorldSpaceCameraPos - p);
                 float pixM = max(length(fwidth(p)), 1e-5);
@@ -152,6 +171,10 @@ Shader "Lulu/NightDesertGround"
                 float2 dlx = ddx(lp.xz), dly = ddy(lp.xz);
                 float4 jac = float4(dlx.x, dlx.y, dly.x, dly.y);
                 if (!NDMirrorCamera()) em = NSMoonGlintsAgg(lp, nb, n, V, _GorgeSunDir.xyz, dist, 1.0, 1.0, pixM, NS, _NSAgg, jac);
+                // trodden sand is dull: no fresh glints in a footprint (the glints are far over 1: halving them changes
+                // nothing on screen, so they go out by half-trodden)
+                em *= saturate(1.0 - 2.0 * tr.w * _NSTrailLook.y);
+                em *= saturate(1.0 - sl.y * _NSSlideK.w) * wd.z;     // under a slide and under the wind's veil: fewer glints
                 float graze = NSGrazing(nb, V, 1.0, NS);
                 float3 Ll = normalize(TransformWorldToObjectDir(_GorgeSunDir.xyz, false));
                 float terrain = TerrainShadow(lp, Ll);
@@ -169,6 +192,7 @@ Shader "Lulu/NightDesertGround"
                     else if (dbg == 4) c = n * 0.5 + 0.5;
                     else if (dbg == 5) c = nb * 0.5 + 0.5;
                     else if (dbg == 6) c = em;
+                    else if (dbg == 8) c = float3(tr.w, saturate(-tr.z * 20.0), saturate(tr.z * 40.0)) + float3(0, 0, sl.x);
                 }
                 return half4(c, 1);
             }

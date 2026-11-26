@@ -13,7 +13,7 @@ namespace Lulu.EditorTools
     public class NightDesertImport : AssetPostprocessor
     {
         public const string Art = "Assets/Art/NightDesert";
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
 
         void OnPreprocessModel()
         {
@@ -49,6 +49,8 @@ namespace Lulu.EditorTools
             ti.alphaIsTransparency = false;
             ti.textureCompression = TextureImporterCompression.Uncompressed;
             ti.maxTextureSize = 4096;
+            // cloud_map's ground height is also read on the CPU (NightDesertDirector.GroundY: the camera kept over the sand)
+            ti.isReadable = Path.GetFileName(assetPath).ToLowerInvariant() == "cloud_map.exr";
             var ps = ti.GetPlatformTextureSettings("Standalone");
             ps.overridden = true;
             ps.maxTextureSize = 4096;

@@ -199,7 +199,9 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
     - 现状：`50_NightDesert` 在游戏里，`Chapter5NightDesert` 在峡谷 s 640 自己接棒，空气墙没了，自动通关 `-chapter 4` 走到水边 `route complete`（`Logs/run_20261125_nightdesert2`，在沙和阴影的修补之前跑的）。到水边只打一行日志，之后的收尾没做。测试 39/39。
     - 拍图：`Lulu.exe -ndshot "<绝对路径>" [-ndshot-only start,mid1,mid2,crest,descent,lake,back,handover] -ndshot-size 960x576 -nd-tune "<绝对路径>/Tools/nightdesert/nd_tune.json"`；峡谷的夜用 `-gorge-tune .../Tools/gorge/gorge_tune_night.json`（= 我的 tune 加夜里的几行）。最后用的编号：ndshot_08、gorgeshot_120。
     - 我的调参（没写进默认值）：`nd_tune.json` 里闪粒收到 0.55、聚合格子 3 像素。
-    - 截图：`Docs/shots/ending/current_game_*.png`、`Docs/shots/gorge/current_game_{sink,mouth}.png`。**等 Roma 试玩验收。**
+    - 截图：`Docs/shots/ending/current_game_*.png`、`Docs/shots/gorge/current_game_{sink,mouth}.png`。
+    - **Roma 试玩后（11-25 晚）：「还挺不错的效果」；要求修下坡镜头陷进地形；建议沙对走过有反应、更生动。都做了（DECISIONS_LOG 84）**：镜头不再穿地（逐帧最低离地 0.8 米）；脚印、陡坡滑沙、风的明暗；闪粒减少调暗、脚印加深、云步进 52，这些已写进 `SceneBuilder.NightDesert` 的默认值，`nd_tune.json` 现在是空的。自动通关 `Logs/run_20261125_nightdesert3` 到水边 `route complete`（在我改默认值之前跑的）。走动序列：`-ndshot-seq down|up|seam|flat|steep`。最后用的编号 ndshot_14。**等 Roma 再试玩。**
+    - 还没验证：鼠标把镜头转到侧面或回头时下坡的表现；脚印只留在沙漠自己的地上，峡谷口那段没有；峡谷的夜沙没接脚印和风（接口留了，默认关）。
     - 没验证／没做：走动时闪粒会不会爬和闪（只看了静帧）；36° 下坡真人走稳不稳；沙丘的月影不落在 Lulu 身上；crest 倒影里还有淡的横纹；对岸云带偏亮偏硬；峡谷的云堆偏卡通、mouth 左壁一整块暗；走出峡谷口星星会跳一下（`NightSky.hlsl` 的 `NKStarField` 可以接进 `LuluGorgeSky`）；crest、descent、lake 帧时间 10.5–11.6 ms 贴着 12；第五章 5.5 分钟比叙事多；水边之后怎么收没定；修补之后自动通关没重跑。
 - **2026-11-25 · 会话 E · 峡谷地上的资产重新生成了五个（Roma：「重新生成」；子 agent 做，我挑图、看图）**
   - 设定图第 2 轮：`Tools/concepts/gorge_props_round2.json`，24 张在 `01_source\generated\assets\<ID>\round_2\`，用的是便宜的 `gemini-2.5-flash-image`（约 0.94 美元，估）。我挑的：shrub_low r2_2、shrub_round r2_1、cliff_tree r2_4、reeds r2_3、dead_bush r2_1、river_rock r2_4。

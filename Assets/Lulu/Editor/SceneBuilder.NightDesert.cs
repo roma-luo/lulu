@@ -65,6 +65,8 @@ namespace Lulu.EditorTools
             var dirGo = new GameObject("NightDesertDirector");
             var dir = dirGo.AddComponent<NightDesertDirector>();
             dir.root = root; dir.skyMaterial = mats["sky"]; dir.groundMaterial = mats["ground"]; dir.waterMaterial = mats["water"]; dir.cloudMaterial = mats["cloud"];
+            dir.groundMap = AssetDatabase.LoadAssetAtPath<Texture2D>(NDArt + "/cloud_map.exr");
+            dir.trailMaterial = NDMaterial("nd_trail","Hidden/Lulu/NightSandTrail");
             new GameObject("NightDesertSeam").AddComponent<NightDesertSeam>();
             var chGo = new GameObject("Chapter5NightDesert");
             var ch = chGo.AddComponent<Chapter5NightDesert>();
@@ -98,7 +100,8 @@ namespace Lulu.EditorTools
             foreach (var f in new[] { "cloud_tops.exr", "cloud_map.exr" })
             {
                 var ti = AssetImporter.GetAtPath(NDArt + "/" + f) as TextureImporter;
-                if (ti != null && (ti.sRGBTexture || ti.mipmapEnabled || ti.textureCompression != TextureImporterCompression.Uncompressed))
+                if (ti != null && (ti.sRGBTexture || ti.mipmapEnabled || ti.textureCompression != TextureImporterCompression.Uncompressed
+                                   || (f == "cloud_map.exr" && !ti.isReadable)))
                 { AssetDatabase.ImportAsset(NDArt + "/" + f, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport); n++; }
             }
             foreach (var f in NDModelFiles)
@@ -112,6 +115,13 @@ namespace Lulu.EditorTools
         }
 
         // ------------------------------------------------------------------ materials
+
+        // the sand answering the walk: the ground's defaults (tune live with mat.nd_ground._NSTrail etc.)
+        static readonly Vector4 NDTrail = new Vector4(1f, 0.045f, 0.4f, 40f);
+        static readonly Vector4 NDTrailLook = new Vector4(0.85f, 1f, 0f, 0f);
+        static readonly Vector4 NDSlideK = new Vector4(1f, 0.5f, 0.8f, 1f);
+        static readonly Vector2 NDWind = new Vector2(1.4f, 26f);                 // speed (m/s), size (m); the direction is the ripples'
+        static readonly Vector4 NDDrift = new Vector4(0.045f, 0.04f, 0.15f, 0.3f);
 
         static Material NDMaterial(string name, string shader)
         {
@@ -194,6 +204,23 @@ namespace Lulu.EditorTools
             g.SetVector("_NSRim", new Vector4(p.F(S + "GROUND_RIM", 0.6f), p.F(S + "GROUND_RIM_WIDTH", 0.08f), rn.x, rn.y));
             g.SetColor("_NSRimCol", NDSrgb(p, S + "GROUND_RIM_COLOUR", new Color(0.45f, 0.52f, 1f)));
             g.SetVector("_NSMaster", Vector4.one);      // (Blender's: the desert's specks and glitter in full; the gorge keeps its restraint)
+            // (2026-11-25, Roma: the sand answers the walk) the trodden marks, the slides, the wind's drift (NightSand.hlsl
+            // NSTrail / NSSlides / NSWindDrift; NightSandTrail.cs; the meaning of each number in the shader's properties)
+            g.SetVector("_NSTrail", NDTrail);
+            g.SetVector("_NSTrailLook", NDTrailLook);
+            // The director's tuning by eye (2026-11-25, DECISIONS_LOG 84), over Blender's values above: at the game's
+            // resolution Blender's glitter reads as static, so there are fewer and dimmer grains, and the footprints are
+            // deeper so that they still read without the glitter round them. Delete this block to go back to Blender's.
+            g.SetVector("_NSMaster", new Vector4(0.5f, 0.6f, 1f, 1f));
+            g.SetVector("_NSAgg", new Vector4(1f, 3f, 0.25f, 1f));
+            g.SetVector("_NSGlitter", new Vector4(0.8f, 0.35f, 120f, 0.3f));
+            g.SetVector("_NSGlitA", new Vector4(70f, 7f, 16f, 6f));
+            g.SetVector("_NSSpark", new Vector4(34f, 0.25f, 0.22f, 4f));
+            g.SetVector("_NSTrail", new Vector4(1f, 0.08f, 0.5f, 40f));
+            g.SetVector("_NSTrailLook", new Vector4(0.85f, 1f, 0.3f, 0f));
+            g.SetVector("_NSSlideK", NDSlideK);
+            g.SetVector("_NSWind", new Vector4(1f, p.F(S + "SAND_RIPPLE_DIR", 70f), NDWind.x, NDWind.y));
+            g.SetVector("_NSDrift", NDDrift);
             EditorUtility.SetDirty(g);
 
             // ---- the sky (the stars and the moon; its colour comes from the director's globals)
@@ -258,7 +285,7 @@ namespace Lulu.EditorTools
             c.SetVector("_Inner", new Vector4(p.F(C + "CLOUD_INNER", 0.35f), p.F(C + "CLOUD_INNER_SIZE", 45f), Mathf.Clamp01(p.F(C + "CLOUD_AMOUNT", 1f)), 0f));
             c.SetColor("_Lit", NDSrgb(p, C + "CLOUD_LIT", new Color(0.55f, 0.65f, 1f)));
             c.SetColor("_Glow", NDSrgb(p, C + "CLOUD_GLOW", new Color(0.03f, 0.045f, 0.2f)));
-            c.SetVector("_March", new Vector4(64f, 4f, 1.06f, 4500f));
+            c.SetVector("_March", new Vector4(52f, 4f, 1.08f, 4500f));   // 64 / 1.06 was a millisecond slower with the same clouds
             c.SetFloat("_StepSoft", 0.7f);
             var k = c.GetVector("_K");
             c.SetVector("_K", new Vector4(p.F(C + "CLOUD_GLOW_K", 0.8f), p.F(C + "CLOUD_DARK", 0.45f), p.F(C + "CLOUD_ANISO", 0.7f), k.w));

@@ -66,6 +66,22 @@ namespace Lulu
         [System.NonSerialized] public Func<CamPose> basePoseOverride;
         public float shake;
 
+        /// <summary>
+        /// (2026-11-25, the night desert) A space may give the height of its ground at a world point (world y). While it is
+        /// set, the final pose (after the focus and the overrides) is kept groundMargin m over the ground, and so is the line
+        /// from Lulu's pivot to the camera (four points along it, the margin growing from 0 at the pivot): when the ground
+        /// would swallow the camera (down a dune's slip face the slope behind her is higher than the camera) the camera is
+        /// lifted, smoothly (groundLiftUp / groundLiftDown per second), and turned to keep looking at the same point, so she
+        /// stays in frame and the view looks down past her. Null everywhere else: then nothing in this camera changes.
+        /// </summary>
+        [System.NonSerialized] public Func<Vector3, float> groundHeight;
+        /// <summary>(with groundHeight) colliders under this transform do not pull the camera in: the ground they stand for is
+        /// kept under the camera by groundHeight instead, smoothly (the sphere cast against a coarse dune collider snapped the
+        /// camera in by half a metre in a frame over a crest). Null everywhere else.</summary>
+        [System.NonSerialized] public Transform collisionIgnore;
+        public float groundMargin = 0.8f, groundMaxLift = 10f, groundLiftUp = 10f, groundLiftDown = 2.5f, groundMaxBelow = 12f;
+        float groundLift;
+
         Func<CamPose> overrideFn;
         CamPose lastOverride, xPrev;
         float xT = 1f, xSpeed = 1f;
@@ -173,6 +189,7 @@ namespace Lulu
             foreach (var h in hits)
             {
                 if (h.collider.transform.IsChildOf(target) || h.distance <= 0f) continue;
+                if (collisionIgnore != null && h.collider.transform.IsChildOf(collisionIgnore)) continue;
                 if (h.distance < best) best = h.distance;
             }
             Vector3 camPos;
@@ -206,6 +223,9 @@ namespace Lulu
             }
             if (overrideW <= 0f && overrideTarget <= 0f) overrideFn = null;
 
+            if (groundHeight != null) pose = KeepOverGround(pose, dt);
+            else { groundLift = 0f; LastGroundLift = 0f; }
+
             if (shake > 0f)
             {
                 float t = Time.unscaledTime * 18f;
@@ -218,6 +238,47 @@ namespace Lulu
         }
 
         static float Smooth(float t) => t * t * (3f - 2f * t);
+
+        /// <summary>groundHeight's lift (see there). The lift needed: the most any of four points from the pivot to the camera
+        /// is under the ground + its share of the margin, divided by its share (lifting the camera by L lifts the point at
+        /// share f by f L). Smoothed; never under the ground + 0.3 m even while smoothing up.</summary>
+        CamPose KeepOverGround(CamPose pose, float dt)
+        {
+            Vector3 pivot = target.position + Vector3.up * profile.pivotHeight;
+            Vector3 cp = pose.pos;
+            float need = 0f;
+            for (int k = 1; k <= 4; k++)
+            {
+                float f = k / 4f;
+                Vector3 q = Vector3.Lerp(pivot, cp, f);
+                float g = groundHeight(q);
+                need = Mathf.Max(need, (g + groundMargin * f - q.y) / f);
+            }
+            need = Mathf.Clamp(need, 0f, groundMaxLift);
+            float rate = need > groundLift ? groundLiftUp : groundLiftDown;
+            groundLift = dt > 0f ? Mathf.Lerp(groundLift, need, 1f - Mathf.Exp(-dt * rate)) : need;
+            // the camera itself never under ground + margin, at once (the ground is smooth: no jolt; the smoothing above is
+            // for the sightline's share, which can change quickly over a crest)
+            float hard = groundHeight(cp) + groundMargin - cp.y;
+            float lift = Mathf.Max(groundLift, hard);
+            LastGroundLift = Mathf.Max(lift, 0f);
+            if (lift <= 1e-4f) return pose;
+            Vector3 np = cp + Vector3.up * lift;
+            // the view keeps its own pitch (the lake ahead stays where it was in the frame) and tips down only as far as
+            // keeps her pivot within groundMaxBelow deg under the frame's centre
+            Quaternion rot = pose.rot;
+            Vector3 fwd = rot * Vector3.forward, toP = pivot - np;
+            if (toP.sqrMagnitude > 1e-4f)
+            {
+                float below = Mathf.Asin(Mathf.Clamp(fwd.y, -1f, 1f)) * Mathf.Rad2Deg - Mathf.Asin(Mathf.Clamp(toP.normalized.y, -1f, 1f)) * Mathf.Rad2Deg;
+                float extra = below - groundMaxBelow;
+                if (extra > 0f) rot = Quaternion.AngleAxis(extra, rot * Vector3.right) * rot;
+            }
+            return new CamPose(np, rot, pose.fov);
+        }
+
+        /// <summary>The lift KeepOverGround gave the last frame (m; for the shots' logs).</summary>
+        public float LastGroundLift { get; private set; }
 
         /// <summary>Yaw so that the camera looks along the given direction (e.g. back at the queue).</summary>
         public void LookAlong(Vector3 dir)

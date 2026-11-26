@@ -442,4 +442,89 @@ float NSGrazing(float3 nb, float3 V, float night, NSand S)
     return S.shine.z * S.master.w * night * f * f * f * f;
 }
 
+// ======================================================================================================================
+// (2026-11-25, the night desert) The sand answers the walk, and the wind moves over it. Two functions a ground shader may
+// call; nothing above calls them, so a material that does not (the gorge's floor) is unchanged. Each has its own
+// switch in its parameters (off = returns "nothing here").
+//
+// NSTrail: the trodden marks. A trail texture (NightSandTrail.cs) covers a square window round Lulu in the same frame as
+// p (x, z): R the dents (0..1, a footprint's pit), G the rims (0..1, the sand pushed up round it), B where the sand was
+// trodden flat (0..1: a broader patch round each print and the streak a slide leaves), all filling back in slowly
+// (the texture loses fill/s each second). The marks are a HEIGHT: h = (rim x G - R) x depth; returned as its slope
+// (dh/dx, dh/dz; the shader turns the normal with it, so the moon lights the far wall of a print and the near wall is in
+// shade: real light, no painted dark) and how trodden the sand is here (to smooth the ripples and dull the glints there).
+//   rect:  x0, z0 of the window (p's frame), its size (m), 1 / its texel count
+//   trail: x 1 = on, y the dents' depth (m), z the rims' height (share of the depth), w how far the marks still show (m)
+// returns float4(dh/dx, dh/dz, h, trodden 0..1)
+float4 NSTrail(TEXTURE2D_PARAM(tex, smp), float3 p, float dist, float4 rect, float4 trail)
+{
+    if (trail.x < 0.5) return 0;
+    float2 uv = (p.xz - rect.xy) / max(rect.z, 1e-3);
+    if (any(uv < 0.0) || any(uv > 1.0)) return 0;
+    float fade = saturate((trail.w - dist) / max(trail.w * 0.3, 1e-3));
+    if (fade <= 0.0) return 0;
+    float e = rect.w;                      // one texel, in uv
+    float4 c  = SAMPLE_TEXTURE2D_LOD(tex, smp, uv, 0);
+    float4 px = SAMPLE_TEXTURE2D_LOD(tex, smp, uv + float2(e, 0), 0);
+    float4 nx = SAMPLE_TEXTURE2D_LOD(tex, smp, uv - float2(e, 0), 0);
+    float4 pz = SAMPLE_TEXTURE2D_LOD(tex, smp, uv + float2(0, e), 0);
+    float4 nz = SAMPLE_TEXTURE2D_LOD(tex, smp, uv - float2(0, e), 0);
+    float k = trail.y * fade;
+    float hc = (trail.z * c.g - c.r) * k;
+    float hpx = (trail.z * px.g - px.r) * k, hnx = (trail.z * nx.g - nx.r) * k;
+    float hpz = (trail.z * pz.g - pz.r) * k, hnz = (trail.z * nz.g - nz.r) * k;
+    float m2 = 2.0 * rect.z * e;           // metres between the two taps
+    return float4((hpx - hnx) / m2, (hpz - hnz) / m2, hc, saturate(max(c.b, c.r)) * fade);
+}
+
+// a normal n (p's frame, y up) turned by a height field's slope (dh/dx, dh/dz) laid over it (the marks are small: the
+// field's frame is taken as level, which is near enough on a dune's flank for a bump)
+float3 NSTurn(float3 n, float2 dh)
+{
+    return normalize(n - float3(dh.x, 0.0, dh.y));
+}
+
+// NSSlides: the sand a step lets go on a steep face, sliding a little way down: up to 8 soft patches (x, z, radius m,
+// strength 0..1) each with its direction of travel and its length along it (dx, dz, stretch, 0). A patch is a colour
+// mass: lighter at its head (loose sand turned up to the moon), the rest only softening the ripples under it.
+// returns float2(light, smooth): light -1..1 (x the caller's amount), smooth 0..1
+float2 NSSlides(float3 p, float4 slide[8], float4 slideDir[8], int count)
+{
+    float light = 0.0, smooth = 0.0;
+    [loop] for (int i = 0; i < 8; i++)
+    {
+        if (i >= count) break;
+        float4 s = slide[i];
+        if (s.w <= 1e-3 || s.z <= 1e-3) continue;
+        float2 d = p.xz - s.xy, f = slideDir[i].xy;
+        float along = dot(d, f), across = dot(d, float2(-f.y, f.x));
+        float stretch = max(slideDir[i].z, 1.0);
+        float2 q = float2(along / (s.z * stretch), across / s.z);
+        float r2 = dot(q, q);
+        float body = exp(-2.2 * r2);
+        float head = body * smoothstep(-0.2, 0.7, q.x);        // the front half: the loose sand catching the moon
+        light += head * s.w;
+        smooth = max(smooth, body * s.w);
+    }
+    return float2(saturate(light), saturate(smooth));
+}
+
+// NSWindDrift: a very faint, very broad light and dark that the wind carries across the dunes (the sand's own colour
+// breathing; no grain, no streak). Multiplies the sand's colour.
+//   wind:  x 1 = on, y direction (deg, NSB order as the ripples: 0 = +x, 90 = +z), z speed (m/s), w size (m)
+//   drift: x amount (0.05 = +-5%), y how fast it changes shape as it goes (1/s), z how much it also softens the ripples,
+//          w how much it veils the glints (the blown sand over them)
+// t: seconds. returns float3(colour multiplier, ripple softening 0..1, glints x)
+float3 NSWindDrift(float3 p, float t, float4 wind, float4 drift)
+{
+    if (wind.x < 0.5 || drift.x <= 0.0) return float3(1.0, 0.0, 1.0);
+    float a = radians(wind.y);
+    float2 dir = float2(cos(a), sin(a));
+    float2 q = (p.xz - dir * wind.z * t) / max(wind.w, 0.1);
+    float n = NS_NOISE(float3(q.x, q.y, t * drift.y), 2.0);              // ~0.5 +- 0.2
+    float m = saturate((n - 0.3) / 0.4);
+    m = m * m * (3.0 - 2.0 * m);
+    return float3(1.0 + drift.x * (2.0 * m - 1.0), drift.z * m, 1.0 - saturate(drift.w) * m);
+}
+
 #endif
