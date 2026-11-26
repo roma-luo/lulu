@@ -23,7 +23,10 @@ namespace Lulu
         {
             public static float size = 50f;                 // one key, px at 1080 lines
             public static float gap = 6f;                   // between the keys of WASD
-            public static float shade = 0.20f;              // a dark tint under the glass, so the white letter holds on bright cloud
+            public static bool blur = true;                 // the frost: the picture behind the key, blurred
+            public static float blurSpread = 1.5f;          // how far the blur reaches (texels of the 1/8 copy)
+            public static float blurSaturation = 1.15f;     // the frosted picture's colour, a little richer (as iOS)
+            public static float shade = 0.10f;            // a dark tint under the glass, so the white letter holds on bright cloud
             public static float glass = 0.16f;              // the glass itself: white, this opaque
             public static float sheen = 0.22f;              // the lighter top of the glass
             public static float rim = 0.60f;                // the thin bright edge
@@ -113,6 +116,21 @@ namespace Lulu
         {
             float s = size * (1f - Look.dip * press);
             var r = new Rect(c.x - s * 0.5f, c.y - s * 0.5f, s, s);
+            // the frost: the blurred picture behind the key, cut to the cap (KeyCapsBlur; without it the glass is only see-through)
+            if (Look.blur && KeyCapsBlur.Ready)
+            {
+                var m = KeyCapsBlur.Mat;
+                var bt = KeyCapsBlur.Tex;
+                m.SetTexture("_Blur", bt);
+                m.SetFloat("_Alpha", alpha);
+                m.SetFloat("_Flip", KeyCapsBlur.flip);
+                m.SetFloat("_Gamma", KeyCapsBlur.gamma);
+                m.SetFloat("_Sat", Look.blurSaturation);
+                m.SetFloat("_Spread", Look.blurSpread);
+                m.SetVector("_Screen", new Vector4(Screen.width, Screen.height, 0f, 0f));
+                m.SetVector("_Texel", new Vector4(1f / bt.width, 1f / bt.height, 0f, 0f));
+                Graphics.DrawTexture(r, capTex, m);
+            }
             // the glass: a faint shade, the glass, its sheen, its rim; pressed, it fills with white
             GUI.color = new Color(0f, 0f, 0.03f, Look.shade * (1f - press) * alpha);
             GUI.DrawTexture(r, capTex);
@@ -157,6 +175,7 @@ namespace Lulu
         {
             if (alpha <= 0.001f || string.IsNullOrEmpty(spec) || Event.current.type != EventType.Repaint) return;
             Build();
+            if (Look.blur) KeyCapsBlur.Want();
             float S = Screen.height / 1080f, size = Look.size * S, gap = Look.gap * S;
             float t = Time.unscaledTime;
             var keep = GUI.color;
@@ -176,5 +195,89 @@ namespace Lulu
             else One(centre, size, up.Length <= 1 ? up : spec, 0, alpha, Press(t, hold, 0f));
             GUI.color = keep;
         }
+    }
+
+    /// <summary>
+    /// The small blurred copy of the screen behind the key caps. Only while a key is on screen: at the end of each such
+    /// frame the screen is copied and halved three times (1/8 size; the shader Lulu/UIGlass spreads it further). The copy is
+    /// of the frame before, keys included, so a lit key glows a little into its neighbours' glass.
+    /// Test only: -glass-flip 0|1 (the copy's y), -glass-gamma g.
+    /// </summary>
+    public class KeyCapsBlur : MonoBehaviour
+    {
+        static KeyCapsBlur inst;
+        static bool tried, ready;
+        static int wanted = -100;
+        public static Material Mat { get; private set; }
+        public static RenderTexture Tex { get; private set; }
+        // (checked on frames 2026-11-25: the copy is the right way up; drawn as it is it came out too dark, the GUI's target
+        // does not re-encode, so the shader does)
+        public static float flip = 0f, gamma = 0.4545f;
+        public static bool Ready => inst != null && ready && Tex != null && Mat != null;
+
+        RenderTexture full, half, quarter, eighth;
+
+        public static void Want()
+        {
+            wanted = Time.frameCount;
+            if (inst != null || tried) return;
+            tried = true;
+            var sh = Resources.Load<Shader>("UI/LuluUIGlass");
+            if (sh == null || !sh.isSupported) { Debug.LogWarning("[Lulu] KeyCaps: no Lulu/UIGlass shader, the key caps are plain glass"); return; }
+            Mat = new Material(sh) { hideFlags = HideFlags.HideAndDontSave };
+            var a = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < a.Length - 1; i++)
+            {
+                if (a[i] == "-glass-flip") float.TryParse(a[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out flip);
+                if (a[i] == "-glass-gamma") float.TryParse(a[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out gamma);
+            }
+            var go = new GameObject("KeyCapsBlur");
+            DontDestroyOnLoad(go);
+            inst = go.AddComponent<KeyCapsBlur>();
+        }
+
+        static RenderTexture Make(int w, int h) =>
+            new RenderTexture(Mathf.Max(1, w), Mathf.Max(1, h), 0, RenderTextureFormat.ARGB32) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+
+        void Ensure()
+        {
+            int w = Screen.width, h = Screen.height;
+            if (full != null && full.width == w && full.height == h) return;
+            Release();
+            full = Make(w, h); half = Make(w / 2, h / 2); quarter = Make(w / 4, h / 4); eighth = Make(w / 8, h / 8);
+        }
+
+        void Release()
+        {
+            ready = false; Tex = null;
+            RenderTexture.active = null;
+            foreach (var t in new[] { full, half, quarter, eighth }) if (t != null) { t.Release(); Destroy(t); }
+            full = half = quarter = eighth = null;
+        }
+
+        System.Collections.IEnumerator Start()
+        {
+            var eof = new WaitForEndOfFrame();
+            while (true)
+            {
+                yield return eof;
+                if (Time.frameCount - wanted > 2)
+                {
+                    if (full != null && Time.frameCount - wanted > 600) Release();     // no key for a while: give the memory back
+                    ready = false;
+                    continue;
+                }
+                Ensure();
+                ScreenCapture.CaptureScreenshotIntoRenderTexture(full);
+                Graphics.Blit(full, half);
+                Graphics.Blit(half, quarter);
+                Graphics.Blit(quarter, eighth);
+                RenderTexture.active = null;        // (Blit leaves its target active: screenshots after it failed, "exceeds the active Render Target")
+                Tex = eighth;
+                ready = true;
+            }
+        }
+
+        void OnDestroy() => Release();
     }
 }

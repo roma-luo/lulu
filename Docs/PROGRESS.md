@@ -63,6 +63,7 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
   - 字母现在用的是 Unity 自带字体的粗体，等 Roma 批了下载字体再换。暂停、设置、声音册、片名、结尾都还没动，等他回。
   - 截图 `Docs/shots/ui/current_flower.png`（花旁的左键）、`current_move.png`（WASD，是挪低之前那一版截的，现在低 0.4 米）。`current_prompt.png` 还是改之前的白字（当时文件被看图软件占着盖不掉），下次用新图盖掉或删掉。
   - **第二版（Roma：不要深蓝，要 iOS 那种半透明玻璃，高亮是白色）：** `KeyCaps.cs` 重写了画法：一层很淡的暗底（`shade`，白云上白字才读得出）、半透明的白玻璃（`glass` 0.16）、顶部一层亮（`sheen`）、一圈细亮边（`rim`）；按下去时整块变白（`lit` 0.94），字从白变深。橘色不用了。**没有做真的背景模糊**（只是半透明，后面的画面是清楚的）；要毛玻璃得加一个取屏幕的着色器，等他看了再说。截图是 `Docs/shots/ui/current_keys.png`；`current_move.png`、`current_flower.png`、`current_prompt.png` 都是旧版（被看图软件占着盖不掉），下次删掉或盖掉。这一版只出了包、截了 WASD，没重跑自动通关（只改了画法）。
+  - **第三版（Roma：「加模糊」）：真的毛玻璃。** 着色器 `Assets/Lulu/Resources/UI/LuluUIGlass.shader`（放在 Resources 下，出包才带得上）；`KeyCaps.cs` 末尾的 `KeyCapsBlur`：只在有键帽显示的那些帧，帧末把屏幕拷一份、连缩三次到 1/8，键帽用它在自己位置上的那一块、裁成圆角。数在 `KeyCaps.Look`（`blur`、`blurSpread`、`blurSaturation`、`shade` 0.10）。坑：`Graphics.Blit` 做完要把 `RenderTexture.active` 还成 null，不然之后的截图全失败（「exceeds the active Render Target」）；拷来的图直接画偏暗，着色器里补了 gamma 0.4545（`-glass-gamma`、`-glass-flip` 可以不出包试）。拷的是上一帧、含键帽自己，所以亮白的键会往旁边的玻璃里透一点光。别的会话改了镜头以后，WASD 出现的时间从约 38 秒变成约 44 秒。
   - 验证（第一版）：EditMode 35/35；`run_20261125_ui3` 自动通关 `route complete`，没有 STUCK、ERROR。**没在画面上看到的**：按住右键的那个提示（自动通关一到就按，截不到；和左键是同一段代码）、游泳和上船的提示、按下去的动态。
 
 **2026-11-25 · 船和水的细节（单独的会话）：第一轮做完，等 Roma 自己划一遍**
