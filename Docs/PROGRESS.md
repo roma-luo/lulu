@@ -58,6 +58,11 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 - 等 Roma 定的：§4 改成允许无字的按键图标；下载一套 CC0 按键图标和一个 OFL 字体；结尾怎么收；名单上写谁。
 - 不是这个会话的、已报给他：片名画面的天上还有白塔的光柱（塔已退出流程）。
 - 提交信息写在 `Logs/commit_msg_ui.txt`。
+- **键帽提示第一版做了（Roma 11-25 第二条：明确的框、只有要按的键、没有注释、自己在「被按」；参考 `target_ui_keycaps.png`）。** 新文件 `Assets/Lulu/Scripts/UI/KeyCaps.cs`：深藏青的圆角键帽加奶白的字母，鼠标是键帽里一只小鼠标、要按的键涂橘色；每 1.5 秒自己按下去一次（缩小 14%、变暗），「按住」的按下去停得久；`WASD` 是四个键按键盘的位置排、一个接一个按。数都在 `KeyCaps.Look`。
+  - 接法：`ClickPrompt` 的 `label` 还是原来的字符串，只画「·」前面那一段（`LMB · Pick the Flower` → 鼠标左键），所以会话 D 的 `Chapter3River.Fall.cs` 没动，游泳（WASD）和上船（左键）自动换了样子；`CalibrationManager` 的 `Hold RMB · Listen` 换成按住的鼠标右键，加了淡入淡出；`Chapter1Wasteland.MoveHint` 是新加的：第一次交出控制时 Lulu 头上出 WASD，走满 1.2 秒就消失（`tune.moveHintUp/After/Walk`）。
+  - 字母现在用的是 Unity 自带字体的粗体，等 Roma 批了下载字体再换。暂停、设置、声音册、片名、结尾都还没动，等他回。
+  - 截图 `Docs/shots/ui/current_flower.png`（花旁的左键）、`current_move.png`（WASD，是挪低之前那一版截的，现在低 0.4 米）。`current_prompt.png` 还是改之前的白字（当时文件被看图软件占着盖不掉），下次用新图盖掉或删掉。
+  - 验证：EditMode 35/35；`run_20261125_ui3` 自动通关 `route complete`，没有 STUCK、ERROR。**没在画面上看到的**：按住右键的那个提示（自动通关一到就按，截不到；和左键是同一段代码）、游泳和上船的提示、按下去的动态。
 
 **2026-11-25 · 船和水的细节（单独的会话）：第一轮做完，等 Roma 自己划一遍**
 

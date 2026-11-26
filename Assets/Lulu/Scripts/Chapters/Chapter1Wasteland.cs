@@ -183,9 +183,10 @@ namespace Lulu
             openingWalk = false;
             Lulu.mode = MoveMode.Walk;
             LuluInput.Blocked = false;
+            StartCoroutine(MoveHint());
             Cal.allowSessions = true;
             G.soundBookAllowed = true;
-            Music.farBox = true;                                    // 0 and 1, from here to the tower (F04)
+            Music.farBox = true;                                   // 0 and 1, from here to the tower (F04)
 
             // ---- the first calibration (tutorial). The orange waits for it. ----
             yield return new WaitUntil(() => hum.collected);
@@ -567,6 +568,24 @@ namespace Lulu
             Debug.Log($"[Lulu] chapter 1: the tip's floor, {mesh.triangles.Length / 3} triangles");
         }
 
+        /// <summary>(Roma 2026-11-25: the game shows which keys) The moment control is his: the four keys over Lulu, pressing
+        /// one after the other, until he has walked for a moment. Once.</summary>
+        IEnumerator MoveHint()
+        {
+            var hint = ClickPrompt.Create(Lulu.transform, Vector3.up * tune.moveHintUp);
+            hint.label = "WASD";
+            yield return Wait(tune.moveHintAfter);
+            hint.show = true;
+            float moved = 0f;
+            while (moved < tune.moveHintWalk)
+            {
+                if (LuluInput.Move.sqrMagnitude > 0.1f) moved += Time.deltaTime;
+                yield return null;
+            }
+            hint.show = false;
+            Destroy(hint.gameObject, 1f);
+        }
+
         /// <summary>(Eva 2026-11-23) Waits by the big flower: within reach, a small white dot on it; a left click starts the leap.</summary>
         IEnumerator WaitForFlowerClick()
         {
@@ -816,6 +835,9 @@ namespace Lulu
         public float fallMax = 40f;
         public float flowerMeadowR = 14f;       // (Eva 2026-11-23) the meadow grows this far round the big flower
         public float clickReach = 3.5f;
+        // (2026-11-25) the WASD keys when control is first his: how high over Lulu's feet (m), how long after control (s),
+        // and how long he has to have walked before they go (s)
+        public float moveHintUp = 1.35f, moveHintAfter = 0.8f, moveHintWalk = 1.2f;
         public float tipMeadowR = 16f, tipMeadowBack = 40f;   // the meadow over the whole mound: discs this big, back along the route this far
         public float tipMeadowDown = 2.5f;     // planted grass not more than this below the mound's top there (not down the cliff)        // the white dot shows (and a left click works) within this of the flower (m)
         public float glideCamDist = 3.4f, glideCamUp = 0.6f, glideCamLookUp = 1.25f, glideCamAhead = 3f, glideCamYaw = 35f, glideCamFov = 48f, glideCamFollow = 10f;

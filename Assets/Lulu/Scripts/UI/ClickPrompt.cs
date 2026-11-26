@@ -52,15 +52,17 @@ namespace Lulu
             if (cam == null) return;
             Vector3 sp = cam.WorldToScreenPoint(target.position + offset);
             if (sp.z <= 0f) return;
+            // (Roma 2026-11-25) with a label: the key itself, as a key, pressing; no words, no dot (KeyCaps)
+            if (!string.IsNullOrEmpty(label))
+            {
+                // (just above the point, so the key does not sit on the thing it is about)
+                KeyCaps.Draw(new Vector2(sp.x, Screen.height - sp.y - KeyCaps.Look.size * 0.8f * Screen.height / 1080f), KeyCaps.Keys(label), alpha);
+                return;
+            }
             float s = size * Screen.height / 1080f * (1f + 0.08f * Mathf.Sin(Time.unscaledTime * 2.4f));
             var c = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, alpha * maxAlpha * (0.8f + 0.2f * Mathf.Sin(Time.unscaledTime * 2.4f)));
             GUI.DrawTexture(new Rect(sp.x - s * 0.5f, Screen.height - sp.y - s * 0.5f, s, s), Dot());
-            if (!string.IsNullOrEmpty(label))
-            {
-                GUI.color = new Color(1f, 1f, 1f, alpha);
-                GUI.Label(new Rect(sp.x + s * 0.5f + 8f, Screen.height - sp.y - 14f, 300f, 28f), label, UiStyle.Hint);
-            }
             GUI.color = c;
         }
     }

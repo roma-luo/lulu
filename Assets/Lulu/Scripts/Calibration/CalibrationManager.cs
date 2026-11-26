@@ -47,6 +47,7 @@ namespace Lulu
         public bool Busy => Active != null;
         float sessionStart;
         bool hintVisible;
+        float hintAlpha;
 
         /// <summary>source, result, seconds held</summary>
         public event Action<SoundSource, CalResult, float> SessionEnded;
@@ -304,14 +305,13 @@ namespace Lulu
             if (Game.Paused) return;
             if (GreyboxHints && Active != null && Current != null && Ctx != null && Ctx.special != CalSpecial.Summit) GreyboxHint(Current.Hint);
             else if (GreyboxHints && Time.time < bookHintUntil) GreyboxHint("Tab · Sound Book");
-            if (hintVisible && cam != null && lulu != null)
+            // (Roma 2026-11-25) the one prompt is the key itself (the mouse, its right button filled, held), no words; it
+            // fades in and out
+            if (Event.current.type == EventType.Repaint) hintAlpha = Mathf.MoveTowards(hintAlpha, hintVisible ? 1f : 0f, Time.unscaledDeltaTime * 2f);
+            if (hintAlpha > 0.001f && cam != null && lulu != null)
             {
-                Vector3 p = cam.Cam.WorldToScreenPoint(lulu.transform.position + Vector3.up * 1.0f + cam.transform.right * 0.45f);
-                if (p.z > 0)
-                {
-                    var st = UiStyle.Hint;
-                    GUI.Label(new Rect(p.x, Screen.height - p.y - 14, 260, 28), "Hold RMB · Listen", st);
-                }
+                Vector3 p = cam.Cam.WorldToScreenPoint(lulu.transform.position + Vector3.up * 1.15f + cam.transform.right * 0.6f);
+                if (p.z > 0) KeyCaps.Draw(new Vector2(p.x, Screen.height - p.y), "Hold RMB", hintAlpha);
             }
             if (showLabReadout && Active != null)
             {
