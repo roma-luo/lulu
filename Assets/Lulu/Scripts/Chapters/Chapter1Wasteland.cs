@@ -366,7 +366,7 @@ namespace Lulu
             // the camera lifts and pulls back for ~3 s, so the cliff, the cloud sea, the snow peaks and the tower are in
             // the frame and he is small (STYLE §1); LULU in the sky; control is never taken (G02)
             float d0 = Cam.extraDistance, h0 = Cam.extraHeight;
-            G.GetComponent<GameUI>().ShowTitle("LULU", 1.5f, 4f, 1.5f);
+            if (GameFlow.TitleAtStart) G.GetComponent<GameUI>().ShowTitle("LULU", 1.5f, 4f, 1.5f);     // (Roma 2026-11-26: only at the end now)
             float back = tune.crestBack, up = tune.crestUp;
             yield return Tween(tune.crestIn, u => { float e = u * u * (3f - 2f * u); Cam.extraDistance = Mathf.Lerp(d0, back, e); Cam.extraHeight = Mathf.Lerp(h0, up, e); });
             yield return Wait(tune.crestHold);

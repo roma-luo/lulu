@@ -315,7 +315,7 @@ namespace Lulu
         {
             // one glass pane: four thin sliders, then two glass buttons under it
             float w = 600 * S, row = 58 * S, pad = 40 * S, btnH = 56 * S, gap = 16 * S;
-            float paneH = pad * 2 + row * 4, total = paneH + gap + btnH;
+            float paneH = pad * 2 + row * 5, total = paneH + gap + btnH;
             float x = (Screen.width - w) * 0.5f, y = (Screen.height - total) * 0.5f;
             Pane(new Rect(x, y, w, paneH));
             float ix = x + pad, iw = w - pad * 2, iy = y + pad;
@@ -323,6 +323,7 @@ namespace Lulu
             Settings.Sfx = Slider("Effects", Settings.Sfx, 0, 1, ix, iy + row, iw, row, S);
             Settings.Voice = Slider("Voice", Settings.Voice, 0, 1, ix, iy + row * 2, iw, row, S);
             Settings.MouseSensitivity = Slider("Mouse", Settings.MouseSensitivity, 0.2f, 3f, ix, iy + row * 3, iw, row, S);
+            Settings.View = Slider("View", Settings.View, 0f, 1f, ix, iy + row * 4, iw, row, S);     // (how wide the camera sees)
             float by = y + paneH + gap, bw = (w - gap) * 0.5f;
             if (GlassButton(new Rect(x, by, bw, btnH), "Invert Y", 22 * S, Settings.InvertY)) Settings.InvertY = !Settings.InvertY;
             LuluInput.Sensitivity = Settings.MouseSensitivity; LuluInput.InvertY = Settings.InvertY;

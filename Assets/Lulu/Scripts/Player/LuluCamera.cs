@@ -120,8 +120,19 @@ namespace Lulu
             init = true;
         }
 
+        /// <summary>(Roma 2026-11-26: the camera moves into a shot too briskly; it should drift in, slowly) Every blend into
+        /// and out of a shot, and between profiles, takes this many times the seconds its caller asked for; the close-up on
+        /// the hands (0.4 s in, 0.5 s out as asked) its own factor. A blend of 0 is still a snap. 1 = as before.</summary>
+        public static float BlendSlow = 1.8f, FocusSlow = 2.4f;
+
+        /// <summary>(Roma 2026-11-26: a wider view of the land) With Settings.View (0..1): the camera's own view (not the
+        /// scripted shots) is this many degrees wider at 1, and the default third-person camera this much further back
+        /// (a factor on its distance, at 1).</summary>
+        public static float ViewFovGain = 18f, ViewDistGain = 0.5f;
+
         public void SetProfile(CamProfile p, float blendSeconds)
         {
+            blendSeconds *= BlendSlow;
             goalProfile = p;
             profileBlendSpeed = blendSeconds <= 0 ? 1000f : 1f / blendSeconds;
             if (blendSeconds <= 0) profile = p;
@@ -130,6 +141,7 @@ namespace Lulu
         /// <summary>Blend an absolute pose in over `blend` seconds. The function is evaluated every frame.</summary>
         public void SetOverride(Func<CamPose> fn, float blend)
         {
+            blend *= BlendSlow;
             if (overrideFn == null) lastOverride = FinalPose;
             else if (overrideW > 0f && blend > 0f)
             {
@@ -142,6 +154,7 @@ namespace Lulu
 
         public void ClearOverride(float blend)
         {
+            blend *= BlendSlow;
             // blend out from where the shot last was: the shot's subject may be destroyed right after this call
             var last = lastOverride;
             if (overrideFn != null) overrideFn = () => last;
@@ -152,10 +165,10 @@ namespace Lulu
         /// <summary>The calibration close-up on the hands (pushes in; releases within 0.5 s).</summary>
         public void SetFocus(Func<CamPose> fn, float blendIn = 0.4f)
         {
-            focusFn = fn; focusTarget = 1f; focusSpeed = 1f / Mathf.Max(0.01f, blendIn);
+            focusFn = fn; focusTarget = 1f; focusSpeed = 1f / Mathf.Max(0.01f, blendIn * FocusSlow);
         }
 
-        public void ClearFocus(float blendOut = 0.5f) { focusTarget = 0f; focusSpeed = 1f / Mathf.Max(0.01f, blendOut); }
+        public void ClearFocus(float blendOut = 0.5f) { focusTarget = 0f; focusSpeed = 1f / Mathf.Max(0.01f, blendOut * FocusSlow); }
 
         void LateUpdate()
         {
@@ -180,7 +193,8 @@ namespace Lulu
 
             Quaternion rot = Quaternion.Euler(pitch, yaw, 0);
             Vector3 shoulderPt = pivotSmoothed + rot * new Vector3(profile.shoulder, 0, 0);
-            float wantDist = profile.distance + extraDistance;
+            float view = Mathf.Clamp01(Settings.View);
+            float wantDist = profile.distance * (1f + ViewDistGain * view) + extraDistance;
             float dist = wantDist;
             Vector3 back = rot * Vector3.back;
             var hits = Physics.SphereCastAll(pivotSmoothed, collisionRadius, (shoulderPt + back * wantDist - pivotSmoothed).normalized,
@@ -207,6 +221,7 @@ namespace Lulu
             }
             var pose = new CamPose(camPos, rot, profile.fov);
             if (basePoseOverride != null) pose = basePoseOverride();     // (chapter 1 only; see basePoseOverride)
+            pose.fov = Mathf.Min(pose.fov + ViewFovGain * view, 95f);
             BasePose = pose;
 
             focusW = Mathf.MoveTowards(focusW, focusTarget, dt * focusSpeed);

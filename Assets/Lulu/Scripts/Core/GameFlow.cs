@@ -13,6 +13,11 @@ namespace Lulu
     {
         Game G => Game.I;
 
+        /// <summary>(Roma 2026-11-26: "LULU" is not shown at the start, only at the end) False: no title screen (the game
+        /// goes straight from black into chapter 1's opening shot) and no LULU at the crest; the title comes up once, at the
+        /// water's edge (EndingTitle). True puts the old title screen and the crest's title back.</summary>
+        public static bool TitleAtStart = false;
+
         IEnumerator Start()
         {
             StartCoroutine(Synth.Warmup());
@@ -71,7 +76,7 @@ namespace Lulu
                 var ch1 = FindAnyObjectByType<Chapter1Wasteland>();
                 ch1.SetupStart();
                 for (float t = 0f; t < 10f && !(AlpineDirector.Current != null && AlpineDirector.Current.Ready); t += Time.unscaledDeltaTime) yield return null;
-                if (start == Chapter.Title) yield return Title(ch1);
+                if (start == Chapter.Title && TitleAtStart) yield return Title(ch1);
                 ch1.Begin();
                 yield break;
             }
