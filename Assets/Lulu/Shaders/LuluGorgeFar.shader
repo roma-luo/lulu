@@ -141,8 +141,17 @@ Shader "Lulu/GorgeFar"
                 f = 1.0 - (1.0 - f) * (1.0 - _LayerHaze);
                 // the day layers go into the air as the night comes; the night ridges come out of it
                 float vis = _Night < 0.5 ? _GorgeLayers.x : (_Night < 1.5 ? _GorgeLayers.y : 1.0);
+                // (2026-11-25, §8f) a day layer gone into the air is gone: by night (sink, mouth) it stood in the gap as a
+                // flat lilac plane in front of the night's ridges and heaps (Blender takes them out). On its way out it goes
+                // to the sky's own colour behind it, so it leaves without a step. vis 1 (every day station): unchanged.
+                if (_Night < 0.5 && vis <= 0.002) discard;
                 f = 1.0 - (1.0 - f) * vis;
                 float3 air = hc * _HazeValue;
+                if (_Night < 0.5 && vis < 0.35)
+                {
+                    float3 vd = normalize(p - _WorldSpaceCameraPos);
+                    air = lerp(air, GZSky(float3(vd.x, max(vd.y, 0.0), vd.z)), GZsmooth(0.35, 0.0, vis));
+                }
                 if (_Night > 0.5 && _Night < 1.5) air = lerp(air, GZSky(float3(0, 0.02, 1)), _Melt);
                 c = lerp(c, air, saturate(f));
                 if (_GorgeDebugId.x > 0.5) c = float3(1, 1, 0);
@@ -161,8 +170,9 @@ Shader "Lulu/GorgeFar"
             #pragma multi_compile_instancing
             struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; };
+            float4 _GorgeLayers;
             Varyings vert(Attributes v) { Varyings o; UNITY_SETUP_INSTANCE_ID(v); o.positionCS = TransformObjectToHClip(v.positionOS.xyz); return o; }
-            half4 frag(Varyings i) : SV_Target { return 0; }
+            half4 frag(Varyings i) : SV_Target { if (_Night < 0.5 && _GorgeLayers.x <= 0.002) discard; return 0; }
             ENDHLSL
         }
     }

@@ -40,6 +40,33 @@ Shader "Lulu/GorgeGround"
         _BrushFade ("SC_BRUSH_GROUND_FADE: full nearer than x, none past y", Vector) = (50, 220, 0, 0)
         _BrushWarm ("SC_BRUSH_WARM", Vector) = (1.06, 0.98, 0.9, 1)
         _BrushCool ("SC_BRUSH_COOL", Vector) = (0.92, 0.94, 1.06, 1)
+        [Header(Night sand the ending sand under the moon only at night)]
+        _NightSand ("x the whole night sand (ripples, glints, specks, rim; 0 = off); it also needs the night's weight by t (gorge.night_sand_t)", Range(0, 2)) = 1
+        _NSRipple ("SAND_RIPPLE: x height (m), y crest to crest (m), z direction they march (deg, 0 = +x, 90 = +z), w SAND_RIPPLE_CONTOUR (bend to the slopes' contours)", Vector) = (0.045, 0.55, 70, 1.6)
+        _NSRippleWavy ("x, y: SAND_RIPPLE_WAVY (m sideways, over m); z, w: SAND_RIPPLE_FADE (full until, gone by; m from the camera)", Vector) = (1.6, 7, 10, 45)
+        _NSRipple2 ("SAND_RIPPLE2, the broad ones into the distance: x height (m), y length (m), z direction (deg); w the patches' seed (moves where the bare patches lie; Blender's hash is not ours; 0 left sink's valley floor bare)", Vector) = (0.12, 2.6, 58, 5)
+        _NSRipple2Wavy ("SAND_RIPPLE2_WAVY (m, over m)", Vector) = (5, 22, 0, 0)
+        _NSRipple2Fade ("SAND_RIPPLE2_FADE (m): in from, full by, full until, gone by", Vector) = (15, 40, 150, 380)
+        _NSIrreg ("x SAND_RIPPLE_IRREG (kinks, joins, breaks), y SAND_RIPPLE_PATCH_SIZE (m), z..w SAND_RIPPLE_PATCH_CUT", Vector) = (0.45, 45, 0.43, 0.53)
+        _NSRippleK ("x SAND_RIPPLE_PATCH (they come and go in patches), y x every ripple's height, z the fewest pixels a ripple may span before it fades, w x the grain", Vector) = (0.7, 1, 4, 1)
+        _NSGrain ("SAND_GRAIN: x height (m), y per m, z..w full until, gone by (m)", Vector) = (0.012, 60, 3, 30)
+        _NSShine ("x SAND_SHINE (the moon glancing off the sand towards the eye), y its tightness, z GROUND_SHEEN (grazing brightening, x nf)", Vector) = (0.35, 40, 0.2, 0)
+        _NSShineCol ("SAND_SHINE_COLOUR", Color) = (0.42, 0.52, 1, 1)
+        _NSGlitter ("x GLITTER, y GLITTER_SPREAD, z GLITTER_POW, w GLITTER_SIZE", Vector) = (0.8, 0.7, 120, 0.3)
+        _NSGlitA ("GLITTER_LAYERS 0 and 1: (grains per m, brightness) x2", Vector) = (70, 22, 16, 16)
+        _NSGlitB ("GLITTER_LAYERS 2: (grains per m, brightness)", Vector) = (3.5, 12, 0, 0)
+        _NSGlitR0 ("layer 0, m from the camera: in from, full by, full until, gone by", Vector) = (0, 0, 8, 22)
+        _NSGlitR1 ("layer 1", Vector) = (6, 16, 45, 110)
+        _NSGlitR2 ("layer 2", Vector) = (40, 90, 260, 520)
+        _NSSpark ("the specks (SPARK_*): x per m, y share of cells, z radius (share of a cell), w brightness", Vector) = (34, 0.5, 0.22, 7)
+        _NSSparkK ("x SPARK_MOON (keep to the moonlit slopes), y SPARK_FACING, z SPARK_STRIP (m), w the moon's elevation (deg)", Vector) = (0.9, 0.06, 6.5, 16.6)
+        _NSSparkFade ("SPARK_FADE: full until, gone by (m)", Vector) = (6, 24, 0, 0)
+        _NSSpark2 ("the farther specks (SPARK2_*): per m, share, radius, brightness", Vector) = (6, 0.4, 0.2, 4)
+        _NSSpark2R ("SPARK2_RANGE: in from, full by, gone by (m)", Vector) = (14, 30, 220, 0)
+        _NSSparkCol ("SPARK_COLOUR (also the glitter's)", Color) = (0.62, 0.68, 1, 1)
+        _NSRim ("GROUND_RIM: x amount, y width, z..w none nearer than, full by (m)", Vector) = (0.6, 0.08, 8, 20)
+        _NSRimCol ("GROUND_RIM_COLOUR", Color) = (0.45, 0.52, 1, 1)
+        _NSMaster ("restraint: x the sheen + glitter, y the specks, z the rim, w the grazing sheen (1 = Blender's)", Vector) = (0.4, 0.35, 1, 1)
         [Header(Light)]
         _Wrap ("light wrap", Range(0, 1)) = 0.05
         _AO ("occlusion (colour A) on the sky light", Range(0, 1)) = 1
@@ -49,7 +76,7 @@ Shader "Lulu/GorgeGround"
         _ClipOn ("discard where s < the clip s", Float) = 1
         [NoScaleOffset] _CanyonRamp ("profiles along s: R top, G base, B half width (m)", 2D) = "black" {}
         _Canyon ("the canyon's walls hide part of the sky (0 = open sky)", Range(0, 1)) = 1
-        _Debug ("debug: 0 off, 1 wet/mossy/ripk, 2 occlusion, 3 s, 4 depth, 5 grass mask, 6 light only (white), 7 sun's shadow, 8 normal, 9 canyon sky share", Float) = 0
+        _Debug ("debug: 0 off, 1 wet/mossy/ripk, 2 occlusion, 3 s, 4 depth, 5 grass mask, 6 light only (white), 7 sun's shadow, 8 normal, 9 canyon sky share, 10 night ripples (R height, G shown, B ripk), 11 the rippled normal, 12 the moon's glints only", Float) = 0
     }
     SubShader
     {
@@ -65,6 +92,10 @@ Shader "Lulu/GorgeGround"
             float4 _GrassS, _GrassAbove, _GrassRag, _GrassDark, _GrassMid, _GrassLight, _GrassDry;
             float4 _BrushGrass, _BrushSand, _BrushFade, _BrushWarm, _BrushCool;
             float _Wrap, _AO, _ShadowK, _Bright, _Haze, _ClipOn, _Debug, _Canyon;
+            float _NightSand;
+            float4 _NSRipple, _NSRippleWavy, _NSRipple2, _NSRipple2Wavy, _NSRipple2Fade, _NSIrreg, _NSRippleK, _NSGrain, _NSShine, _NSShineCol;
+            float4 _NSGlitter, _NSGlitA, _NSGlitB, _NSGlitR0, _NSGlitR1, _NSGlitR2, _NSSpark, _NSSparkK, _NSSparkFade, _NSSpark2, _NSSpark2R, _NSSparkCol;
+            float4 _NSRim, _NSRimCol, _NSMaster;
         CBUFFER_END
         #define GORGE_LAYERS_DECLARED
         float4 _GorgeLayers;
@@ -82,6 +113,7 @@ Shader "Lulu/GorgeGround"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_instancing
             #include "Gorge.hlsl"
+            #include "NightSand.hlsl"
             TEXTURE2D(_SandRamp); SAMPLER(sampler_SandRamp);
             TEXTURE2D(_CanyonRamp); SAMPLER(sampler_CanyonRamp);
 
@@ -170,8 +202,29 @@ Shader "Lulu/GorgeGround"
                 float ao = lerp(1.0, saturate(i.color.a), _AO);
                 float4 cpro = SAMPLE_TEXTURE2D_LOD(_CanyonRamp, sampler_CanyonRamp, float2(saturate(u), 0.5), 0);
                 float canyon = lerp(1.0, GZCanyon(n, hf, cpro.r - cpro.g, cpro.b, i.a.y), _Canyon);
-                float3 light = GZDirect(n, p, _Wrap, _ShadowK) + GZSkyLightK(n, canyon) * ao;
-                float3 c = col * light;
+                // (2026-11-25, §8f) the night sand: the ending's wind ripples and grain turn the normal the moon and the sky
+                // light (so every ripple has a lit and a shaded flank), then the moon's sheen, glitter, specks and the crests'
+                // rim on top. Only at night: _GorgeNight.x is 0 by day (gorge.night_sand_t), so pool / shallows / dry are
+                // untouched; where: the export's ripk (colour B) and glitk (UV3.y), Blender's RIPPLE_S_KEYS / GLITTER_S_KEYS.
+                float nsW = _GorgeNight.x * _NightSand;
+                float3 nb = n;
+                float3 em = 0;
+                float graze = 0.0;
+                NS_FROM_PROPS(NS)
+                NSOut nso = (NSOut)0;
+                if (nsW > 1e-4)
+                {
+                    float3 nOS = normalize(TransformWorldToObjectDir(n, false));
+                    nso = NSRipples(i.localPos, nOS, dist, saturate(i.color.b) * nsW, NS);
+                    nb = normalize(TransformObjectToWorldDir(nso.n, true));
+                    float3 V = normalize(_WorldSpaceCameraPos - p);
+                    float pixM = max(length(fwidth(p)), 1e-5);
+                    float nfW = _GorgeNight.w * nsW;
+                    em = NSMoonGlints(p, nb, n, V, _GorgeSunDir.xyz, dist, saturate(i.b.y) * nsW, nfW, pixM, NS);
+                    graze = NSGrazing(nb, V, nfW, NS);
+                }
+                float3 light = GZDirect(nb, p, _Wrap, _ShadowK) + GZSkyLightK(nb, canyon) * ao;
+                float3 c = col * light * (1.0 + graze) + em;
                 // (2026-11-25, §8c) with the real blades on: under and between them the ground is the blades' feet
                 // (their colour, lit as they are), and as the tufts sink away with distance it turns into the stand seen
                 // as a whole, so one cannot see where the blades stop
@@ -195,6 +248,9 @@ Shader "Lulu/GorgeGround"
                     else if (dbg == 7) c = GZShadow(p, n).xxx;
                     else if (dbg == 8) c = n * 0.5 + 0.5;
                     else if (dbg == 9) c = canyon.xxx;
+                    else if (dbg == 10) c = float3(saturate(nso.height / 0.1), nso.ripple, saturate(i.color.b));
+                    else if (dbg == 11) c = nb * 0.5 + 0.5;
+                    else if (dbg == 12) c = em;
                 }
                 if (_GorgeDebugId.x > 0.5) c = float3(0, 1, 0);
                 return half4(c, 1);

@@ -102,6 +102,9 @@ Shader "Lulu/GorgeRock"
         _StrataLine ("the thin lines along each layer's top: x amount, y width (m), z major lines x wider", Vector) = (0.45, 0.12, 2, 0)
         _StrataLineTint ("their colour (x)", Vector) = (0.55, 0.55, 0.78, 1)
         _StrataLead ("how far the slab colours and the strokes give way to the strata (0 = not at all, 1 = slab x 0.35, strokes x 0.4)", Range(0, 1)) = 0.7
+        [Header(Night the walls as big deep blue violet planes by the night weight)]
+        _NightStrata ("at full night, what is kept of: x the layers' colour bands, y the lines along their tops, z the carved bump (lit lips), w the sand on the ledges (1 = as by day)", Vector) = (0.4, 0.1, 0.35, 0.1)
+        _NightLift ("at full night: x the faces turned down see the sky as a vertical face does (0 = as by day: black under the overhangs and past the shoulder), y the smoothed band along the creases kept (1 = as by day)", Vector) = (0.8, 0.3, 0, 0)
         [Header(Light)]
         _Wrap ("light wrap (0 = Lambert)", Range(0, 1)) = 0.02
         _AO ("the cavity occlusion (colour A) on the sky light", Range(0, 1)) = 1
@@ -142,6 +145,7 @@ Shader "Lulu/GorgeRock"
             float _Strata, _StrataLipMin, _StrataBump, _StrataCav, _StrataColour, _StrataGullyDark, _StrataLead;
             float4 _StrataTilt, _StrataWarp, _StrataStep, _StrataAmp, _StrataShape, _StrataGully, _StrataButtress, _StrataSteep, _StrataShadow;
             float4 _StrataCavTint, _StrataTintA, _StrataTintB, _StrataTintC, _StrataLight, _StrataHard, _StrataGullyTint, _StrataLine, _StrataLineTint;
+            float4 _NightStrata, _NightLift;
         CBUFFER_END
         #define GORGE_LAYERS_DECLARED
         float4 _GorgeLayers;
@@ -208,13 +212,16 @@ Shader "Lulu/GorgeRock"
                 if (!front) n0 = -n0;
                 // the crease: near the true crease (edge -> 0.5) the light turns with the smoothed normal, so the turn from
                 // one plane to the next follows the edge field's straight iso-line, not the triangles' 1 m stairs
+                // (2026-11-25, §8f) the night's weight on the walls (0 by day): nt = what is kept of each night-thinned layer
+                float nw = _GorgeNight.y;
+                float4 nt = lerp(float4(1, 1, 1, 1), _NightStrata, nw);
                 float3 nsm = i.ns;
                 float creaseK = 0.0;
                 if (dot(nsm, nsm) > 0.25 && _Crease.z > 0.0)
                 {
                     nsm = normalize(nsm);
                     if (dot(nsm, n0) < 0.0) nsm = -nsm;
-                    creaseK = GZsmooth(_Crease.x - _Crease.y, _Crease.x + _Crease.y, edge) * _Crease.z;
+                    creaseK = GZsmooth(_Crease.x - _Crease.y, _Crease.x + _Crease.y, edge) * _Crease.z * lerp(1.0, _NightLift.y, nw);
                 }
                 float3 n = normalize(lerp(n0, nsm, creaseK));
                 float3 p = i.positionWS;
@@ -234,7 +241,7 @@ Shader "Lulu/GorgeRock"
                     float3 nOS = normalize(TransformWorldToObjectDir(n, false));
                     float3 lOS = normalize(TransformWorldToObjectDir(_GorgeSunDir.xyz, false));
                     float pix = length(fwidth(i.pOS));
-                    so = GZStrataEval(i.pOS, nOS, lOS, S, _StrataBump * _Strata, pix, _StrataShadow.xyz * float3(_Strata, 1, 1));
+                    so = GZStrataEval(i.pOS, nOS, lOS, S, _StrataBump * _Strata * nt.z, pix, _StrataShadow.xyz * float3(_Strata * nt.z, 1, 1));
                     nb = normalize(lerp(n, TransformObjectToWorldDir(so.n, true), _Strata));
                     lead = _StrataLead * _Strata * saturate(so.steep * 1.5);
                 }
@@ -253,8 +260,8 @@ Shader "Lulu/GorgeRock"
                 if (_Strata > 0.0 && _StrataColour > 0.0)
                 {
                     stTint = GZStrataTint(so, S, _StrataTintA.rgb, _StrataTintB.rgb, _StrataTintC.rgb, _StrataLight.rgb, _StrataHard.xy,
-                                          _StrataGullyTint.rgb, _StrataGullyDark, _StrataLine.xyz, _StrataLineTint.rgb, length(fwidth(i.pOS)));
-                    stTint = lerp(float3(1, 1, 1), stTint, _StrataColour * _Strata);
+                                          _StrataGullyTint.rgb, _StrataGullyDark, _StrataLine.xyz * float3(nt.y, 1, 1), _StrataLineTint.rgb, length(fwidth(i.pOS)));
+                    stTint = lerp(float3(1, 1, 1), stTint, _StrataColour * _Strata * nt.x);
                     col *= stTint;
                 }
                 // 3 · strokes along the slab's dip, three tones, warmer light / cooler dark
@@ -315,7 +322,7 @@ Shader "Lulu/GorgeRock"
                     col = lerp(col, lerp(_MossColour.rgb, _MossDark.rgb, mt), moss);
                 }
                 // 7 · sand fallen on the ledges towards the desert
-                float sand = GZramp(nb.y, _SandNZ.x, _SandNZ.y) * GZramp(s, _SandS.x, _SandS.y) * _Sand;     // (nb: the ledges' tops catch it)
+                float sand = GZramp(nb.y, _SandNZ.x, _SandNZ.y) * GZramp(s, _SandS.x, _SandS.y) * _Sand * nt.w;     // (nb: the ledges' tops catch it; by night it drew every lip as a pale line)
                 col = lerp(col, Ramp(TEXTURE2D_ARGS(_SandRamp, sampler_SandRamp), s), sand);
                 col *= _Bright;
 
@@ -329,7 +336,11 @@ Shader "Lulu/GorgeRock"
                 float cav = _Strata > 0.0 ? saturate(-so.form / max(abs(_StrataAmp.x) * so.steep, 0.1)) * _StrataCav * _Strata : 0.0;
                 float3 cavT = lerp(float3(1, 1, 1), _StrataCavTint.rgb, cav);
                 float3 light = GZDirectS(nb, p, _Wrap, _ShadowK, so.shadow);
-                light += GZSkyLightK(nb, canyon) * ao * cavT;
+                // (by night the faces turned down -- overhangs, and the wall past the shoulder at the mouth, whose triangles face
+                // down and away from the moon -- see the sky as a vertical face does instead of going black)
+                float3 nsk = nb;
+                if (nb.y < 0.0 && nw > 0.0) nsk =normalize(float3(nb.x, nb.y * (1.0 - _NightLift.x * nw), nb.z));
+                light += GZSkyLightK(nsk, canyon) * ao * cavT;
                 light += _GorgeBounce.rgb * _GorgeAmbientK.z * _Bounce * exp(-max(hf, 0.0) / max(_GorgeBounce.w, 0.5)) * saturate(0.6 - 0.4 * nb.y) * ao * cavT;
                 light += _GorgeNightKeyCol.rgb * _NightKey * saturate(dot(nb, _GorgeNightKeyDir.xyz));
                 float3 c = col * light;

@@ -181,13 +181,18 @@ namespace Lulu.EditorTools
 
         /// <summary>(2026-11-25) Every _Strata* property back to its shader default (the shader's Properties block is where
         /// the strata's values live; a material made before keeps old numbers otherwise).</summary>
-        static void StrataDefaults(Material m)
+        static void StrataDefaults(Material m) => PropDefaults(m, "_Strata");
+        /// <summary>(2026-11-25) every property starting with one of the prefixes back to the shader's default (so the
+        /// defaults live in the shader's Properties: the night's _NS*, _Night*, _Heap*, _NMist*)</summary>
+        static void PropDefaults(Material m, params string[] prefixes)
         {
             var sh = m.shader;
             for (int i = 0; i < sh.GetPropertyCount(); i++)
             {
                 string n = sh.GetPropertyName(i);
-                if (!n.StartsWith("_Strata")) continue;
+                bool hit = false;
+                foreach (var pf in prefixes) if (n.StartsWith(pf)) { hit = true; break; }
+                if (!hit) continue;
                 switch (sh.GetPropertyType(i))
                 {
                     case UnityEngine.Rendering.ShaderPropertyType.Vector: m.SetVector(n, sh.GetPropertyDefaultVectorValue(i)); break;
@@ -289,6 +294,7 @@ namespace Lulu.EditorTools
                 // (2026-11-25) the strata (chapter 1's wall_rock.py; Gorge.hlsl GZStrataEval): the walls at the shader's
                 // defaults; the back walls (0.5-1 km) and the peak ranks coarser, as chapter 1's farther walls read
                 StrataDefaults(m);
+                PropDefaults(m, "_NightStrata", "_NightLift");
                 m.SetFloat("_Strata", 1f);
                 if (kind > 0.5f)
                 {
@@ -313,6 +319,7 @@ namespace Lulu.EditorTools
             var g = d["ground"] = GorgeMaterial("gorge_ground", "Lulu/GorgeGround");
             g.SetTexture("_SandRamp", sandRamp); g.SetVector("_RampS", rampS);
             g.SetTexture("_CanyonRamp", canyonRamp); g.SetFloat("_Canyon", 1f);
+            PropDefaults(g, "_NS", "_NightSand");       // (2026-11-25 §8f: the night sand at the shader's defaults, Blender's values)
             g.SetFloat("_Patch", p.F(G + "GROUND_VARIATION", 0.6f)); g.SetFloat("_PatchScale", p.F(G + "SAND_PATCH_SCALE", 0.09f)); g.SetFloat("_SandDark", p.F(G + "SAND_DARK", 0.74f));
             g.SetFloat("_WetDark", p.F(G + "WET_DARK", 0.2f));
             g.SetColor("_FloorMossColour", Srgb3(p, G + "FLOOR_MOSS_COLOUR", new Color(0.3f, 0.38f, 0.17f))); g.SetFloat("_FloorMossCut", p.F(G + "FLOOR_MOSS_CUT", 0.42f));
@@ -414,6 +421,13 @@ namespace Lulu.EditorTools
             cd.SetFloat("_SkyDuskK", p.F(FC + "SC_SKYC_DUSK_K", 0.9f));
             cd.SetFloat("_BankSoft", p.F(FC + "SC_CLOUD_SOFT", 0.05f)); cd.SetFloat("_BankBillow", p.F(FC + "SC_CLOUD_BILLOW", 0.24f));
             cd.SetFloat("_BankLump", p.F(FC + "SC_CLOUD_LUMP", 0.3f)); cd.SetFloat("_BankDepth", p.F(FC + "SC_CLOUD_DEPTH", 0.55f));
+            // (2026-11-25, §8f) the night: the saddle's mist, the heaps (Blender's own colours; the strengths are the shader's)
+            PropDefaults(cd, "_Heap", "_NMist");
+            cd.SetColor("_NMistCol", Srgb3(p, FC + "SC_NMIST_COLOUR", new Color(0.48f, 0.58f, 1f)));
+            cd.SetFloat("_NMistK", p.F(FC + "SC_NMIST_K", 0.14f));
+            cd.SetColor("_HeapLit", Srgb3(p, L + "SC_VCLOUD_LIT", new Color(0.55f, 0.65f, 1f)));
+            cd.SetColor("_HeapBody", Srgb3(p, FC + "SC_NCLOUD_BODY", new Color(0.12f, 0.15f, 0.38f)));
+            cd.SetColor("_HeapRim", Srgb3(p, FC + "SC_NCLOUD_RIM", new Color(0.48f, 0.58f, 0.92f)));
             EditorUtility.SetDirty(cd);
             // (2026-11-25) the painting filter (GorgePaint): a material so Hidden/Lulu/GorgePaint is in the build
             d["paint"] = GorgeMaterial("gorge_paint", "Hidden/Lulu/GorgePaint");
@@ -912,6 +926,33 @@ namespace Lulu.EditorTools
                 c.seed = p.F(k + "seed", i); c.opacity = p.F(k + "opacity", 1f); c.aspect = wdt / Mathf.Max(hgt, 0.01f);
                 if (p.Has(k + "fade.out")) c.fadeOut = p.V2(k + "fade.out", c.fadeOut);
                 if (p.Has(k + "fade.in")) c.fadeIn = p.V2(k + "fade.in", c.fadeIn);
+            }
+            // (2026-11-25, §8f) the night heaps: Blender's volume clouds (look.SC_VCLOUD_HEAPS: azimuth from the sink camera,
+            // distance, base height, width, depth, height, seed, density) as painted cards (Lulu/GorgeCard kind 6), coming in
+            // with the night (SC_NIGHT_T). Blender builds them only for the sink shot; here they stay to the end of the gorge.
+            int nh = (int)p.F("look.SC_VCLOUD_HEAPS.count", 0f);
+            if (p.F("look.SC_VCLOUD_AMOUNT", 1f) > 0f && nh > 0 && p.Has("shots.sink.pos"))
+            {
+                Vector3 cam = p.V3("shots.sink.pos", Vector3.zero);
+                var nt = p.Arr("look.SC_NIGHT_T", new[] { 0.66f, 0.74f });
+                for (int i = 0; i < nh; i++)
+                {
+                    var h = p.Arr("look.SC_VCLOUD_HEAPS." + i, new[] { 0f, 6000f, 1300f, 3000f, 1500f, 1500f, i + 1f, 0.02f });
+                    if (h.Length < 7) continue;
+                    float a = h[0] * Mathf.Deg2Rad, dist = h[1], baseY = h[2], wdt = h[3], hgt = h[5];
+                    var go = new GameObject("sc_vheap_" + i);
+                    go.transform.SetParent(group, false);
+                    go.transform.localPosition = new Vector3(cam.x + dist * Mathf.Sin(a), baseY, cam.z + dist * Mathf.Cos(a));
+                    go.transform.localScale = new Vector3(wdt, hgt, 1f);
+                    go.AddComponent<MeshFilter>().sharedMesh = quad;
+                    var mr = go.AddComponent<MeshRenderer>();
+                    mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = false;
+                    mr.lightProbeUsage = LightProbeUsage.Off; mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                    var c = go.AddComponent<GorgeCard>();
+                    c.kind = 6; c.seed = h[6]; c.opacity = 1f; c.aspect = wdt / Mathf.Max(hgt, 0.01f);
+                    c.fadeIn = new Vector2(nt[0], nt.Length > 1 ? nt[1] : nt[0] + 0.08f);
+                }
+                Debug.Log($"[Gorge] {nh} night heaps");
             }
             Debug.Log($"[Gorge] {n} cloud / mist cards");
             return group;

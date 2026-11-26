@@ -47,6 +47,7 @@ Material:
     - _GrassSlope: 0.15
     - _GrassToneSize: 9
     - _Haze: 1
+    - _NightSand: 1
     - _Patch: 0.6
     - _PatchScale: 0.09
     - _SandDark: 0.74
@@ -68,6 +69,31 @@ Material:
     - _GrassMid: {r: 0.4, g: 0.54, b: 0.18, a: 1}
     - _GrassRag: {r: 0.3, g: 1.6, b: 0, a: 0}
     - _GrassS: {r: 150, g: 165, b: 268, a: 298}
+    - _NSGlitA: {r: 70, g: 22, b: 16, a: 16}
+    - _NSGlitB: {r: 3.5, g: 12, b: 0, a: 0}
+    - _NSGlitR0: {r: 0, g: 0, b: 8, a: 22}
+    - _NSGlitR1: {r: 6, g: 16, b: 45, a: 110}
+    - _NSGlitR2: {r: 40, g: 90, b: 260, a: 520}
+    - _NSGlitter: {r: 0.8, g: 0.7, b: 120, a: 0.3}
+    - _NSGrain: {r: 0.012, g: 60, b: 3, a: 30}
+    - _NSIrreg: {r: 0.45, g: 45, b: 0.43, a: 0.53}
+    - _NSMaster: {r: 0.4, g: 0.35, b: 1, a: 1}
+    - _NSRim: {r: 0.6, g: 0.08, b: 8, a: 20}
+    - _NSRimCol: {r: 0.45, g: 0.52, b: 1, a: 1}
+    - _NSRipple: {r: 0.045, g: 0.55, b: 70, a: 1.6}
+    - _NSRipple2: {r: 0.12, g: 2.6, b: 58, a: 5}
+    - _NSRipple2Fade: {r: 15, g: 40, b: 150, a: 380}
+    - _NSRipple2Wavy: {r: 5, g: 22, b: 0, a: 0}
+    - _NSRippleK: {r: 0.7, g: 1, b: 4, a: 1}
+    - _NSRippleWavy: {r: 1.6, g: 7, b: 10, a: 45}
+    - _NSShine: {r: 0.35, g: 40, b: 0.2, a: 0}
+    - _NSShineCol: {r: 0.42, g: 0.52, b: 1, a: 1}
+    - _NSSpark: {r: 34, g: 0.5, b: 0.22, a: 7}
+    - _NSSpark2: {r: 6, g: 0.4, b: 0.2, a: 4}
+    - _NSSpark2R: {r: 14, g: 30, b: 220, a: 0}
+    - _NSSparkCol: {r: 0.62, g: 0.68, b: 1, a: 1}
+    - _NSSparkFade: {r: 6, g: 24, b: 0, a: 0}
+    - _NSSparkK: {r: 0.9, g: 0.06, b: 6.5, a: 16.6}
     - _RampS: {r: -330, g: 2, b: 1166, a: 0}
     - _WetTint: {r: 0.86, g: 0.9, b: 0.95, a: 1}
   m_BuildTextureStacks: []

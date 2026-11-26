@@ -55,6 +55,12 @@ Shader "Lulu/GorgeSky"
                     float moon = disc * (1.0 - bite);
                     float halo = pow(max(a1, 0.0), 4000.0) * 0.03;
                     c += _GorgeMoonCol.rgb * (moon * _GorgeMoonK.y + halo) * vis * _MoonK;
+                    // (2026-11-25, §8f) the soft cold glow round it (SC_MOON_GLOW: Blender's halo card, added light), by night
+                    if (_GorgeMoonGlow.w > 0.0)
+                    {
+                        float ang = acos(clamp(a1, -1.0, 1.0)) / _GorgeMoonGlow.w;
+                        c += _GorgeMoonGlow.rgb * exp(-4.0 * ang * ang) * vis;
+                    }
                 }
                 return half4(c, 1);
             }

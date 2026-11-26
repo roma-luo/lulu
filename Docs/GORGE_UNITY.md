@@ -367,6 +367,65 @@ t ≥ HAZE_NIGHT_T:  f = 1 − exp(−max(d − start, 0)/dist);  colour = 视�
 
 **修后**：pool 10.7（第一站热身窗口 25.6，第二段 10.7；第二次跑 10.7/10.6）、lane30 12.2、lane60 11.2、lane100 11.6、lane140 13.5、lane180 14.6、shallows 14.5、dry 6.5。画面：dry 平均像素差 0.07/255，shallows 0.47（草叶），道具放大对比 `Logs/crop103_shallows.png`。
 
+## 8f. 夜里的两站：沙纹、夜岩壁、云和月晕（2026-11-25，Roma 第二次试玩：「沙漠这里沙子感觉做的很粗糙，完全没有之前 Blender 的那种感觉」；只在仓库这份里）
+
+**原则**：夜里的东西全部按 t 淡入，白天的三站（pool t 0、shallows 0.25、dry 0.45）每一项的权重都是 0，代码路径和以前一样。新的全局量 `_GorgeNight` = (夜沙权重 `gorge.night_sand_t`, 夜岩壁权重 `gorge.night_rock_t`, `night_layers_k`, nf)。
+
+**1. 夜沙（`Assets/Lulu/Shaders/NightSand.hlsl`，独立的一段，下一步夜沙漠场景直接 include）**
+- 照搬结尾的沙（`scene_night_lake.py` 的 SAND_* / GLITTER* / SPARK* / GROUND_SHEEN / GROUND_RIM，经 `scene_gorge.py` `sand_surface()`、`floor_material()`），参数同名同义。不读任何全局量，全部经 `NSand` 结构体（`NS_FROM_PROPS` 从材质属性填）。坐标：y 朝上的帧，Blender (X, Y, Z) = (p.x, p.z, p.y)，方向角和 Blender 脚本里的意思一样。
+- 沙纹：两种尺度（细纹 0.55 m，近处 10–45 m；宽纹 2.6 m，15–380 m），沿等高线弯（CONTOUR），波浪、不规则（断开、合并），按 45 m 的大片出现和消失，再加 60/m 的细颗粒。**不动顶点**：把沙纹的相位 u 的屏幕导数换成表面梯度（Mikkelsen 2010），乘 sin 的解析导数，转法线；月光和天光用转过的法线算，所以每道纹都有受光和背光的一面。一道纹窄于 `_NSRippleK.z`（4）像素就淡掉（不闪，滤镜反正会抹掉）。
+- 月光在上面加的：朝眼睛反射的光泽（SAND_SHINE），三层闪粒（GLITTER_LAYERS，2D Voronoi，格子小于约 2 像素就淡掉），朝月的坡和画面下沿的冷色小点（SPARK / SPARK2），脊线轮廓上的淡线（GROUND_RIM），掠射角的提亮（GROUND_SHEEN）。
+- 用在哪：`Lulu/GorgeGround`，权重 = `_GorgeNight.x` × 导出的 ripk（顶点色 B）/ glitk（UV3.y）× `_NightSand`。
+- 材质属性（`mat.gorge_ground.*`，默认值在着色器 Properties，重建时 `PropDefaults` 回到默认）：
+
+| 属性 | 默认 | 管什么 |
+| --- | --- | --- |
+| `_NightSand` | 1 | 整个夜沙的总开关 / 倍数 |
+| `_NSRipple` | (0.045, 0.55, 70, 1.6) | 细纹：高（m）、波长（m）、行进方向（度，0 = +x，90 = +z）、沿等高线弯 |
+| `_NSRippleWavy` | (1.6, 7, 10, 45) | 细纹的横向摆动（m、尺度 m）；全强到 z m、到 w m 消失 |
+| `_NSRipple2` | (0.12, 2.6, 58, **5**) | 宽纹：高、波长、方向；**w 是大片的种子**（0 时 sink 的谷底正好是一片没有纹的空地，5 把空地挪开） |
+| `_NSRipple2Wavy` / `_NSRipple2Fade` | (5, 22) / (15, 40, 150, 380) | 宽纹的摆动；距离：x 起、y 全、z 起淡、w 消失 |
+| `_NSIrreg` | (0.45, 45, 0.43, 0.53) | 不规则程度、大片的尺度（m）、大片的阈值 |
+| `_NSRippleK` | (0.7, 1, 4, 1) | x 大片的份额（Blender 1；0.7 = 空地里也留三成纹），y 所有纹高度的倍数，z 最少几像素一道纹，w 颗粒倍数 |
+| `_NSGrain` | (0.012, 60, 3, 30) | 颗粒：高、每米几粒、全强到 / 消失 |
+| `_NSShine`, `_NSShineCol` | (0.35, 40, 0.2), sRGB (0.42, 0.52, 1) | 光泽强度、集中度、掠射提亮（GROUND_SHEEN） |
+| `_NSGlitter`, `_NSGlitA/B`, `_NSGlitR0..2` | Blender 原值 | 闪粒：强度、朝向散布、集中度、粒径；三层的密度、亮度和距离段 |
+| `_NSSpark`, `_NSSparkK`, `_NSSparkFade`, `_NSSpark2`, `_NSSpark2R`, `_NSSparkCol` | Blender 原值（`_NSSparkK.w` = 月亮仰角 16.6） | 小点 |
+| `_NSRim`, `_NSRimCol` | (0.6, 0.08, 8, 20) | 脊线淡线 |
+| `_NSMaster` | **(0.4, 0.35, 1, 1)** | **克制的总闸**：x 光泽 + 闪粒，y 小点，z 脊线，w 掠射提亮（1 = Blender 原样）。光泽在 mouth 是月亮下面的一道竖亮带，1 时太硬 |
+| `_Debug` | 10 / 11 / 12 | 沙纹（R 高度、G 显示份额、B ripk）/ 转过的法线 / 只看月光加的那些 |
+
+**2. 主光在日落时交给月亮（`gorge.moon_key_el` [3, 0.5]）**
+- 原来：只要太阳仰角 > 0 且强度 > 0.05 就用太阳当唯一的主光。sink（t 0.76）太阳仰角 0.67°、强度 1.0、颜色橙，所以 sink 左边的沙坡是暖棕红色（差距 4 的原因，不是曝光或色彩键，也不是材质）。
+- 现在：太阳仰角低于 3° 时开始交接，先把太阳淡到 0，再把月亮从 0 拉上来（中间不转向，影子不甩）；低于 0.5° 全是月亮。只影响 t ≥ 0.70（仰角 3.2°）以后。
+
+**3. 夜岩壁（`Lulu/GorgeRock`，按 `_GorgeNight.y`）**
+- 白线是什么：**是「岩台上的落沙」**（`_Sand`，按地层凸起处转过的法线 nb.y 判断「朝上」），每一层的唇都朝上，于是每层画一条沙色的线，夜里沙色比岩面亮，就是一道道白线（`_Sand` 0 时白线全没了，`Logs/gorgeshot_105`）。
+- `_NightStrata` (0.4, 0.1, 0.35, 0.1)：全夜时保留多少 x 地层色带、y 层顶的线、z 凸起（唇受光）、w 岩台落沙。
+- `_NightLift` (0.8, 0.3)：x 朝下的面像竖直面一样看天（见下），y 折线处的平滑法线带保留多少。
+- **mouth 左边的黑色破面**：不是法线错，也不是遮蔽、峡谷遮天或地层凸起（`_Debug` 2 / 13 / 14、`_StrataBump` 0 一一排除，`Logs/gorgeshot_107`–`111`）。那是绕过山肩以后的墙，三角形真的朝下、背着月亮（逐角法线约 (0.78, −0.36, −0.1)），白天有暖反弹和天光，夜里天光只给朝上的面，就成了黑块；上面的白斜线是折线带用了朝上的平滑法线。现在夜里朝下的面按竖直面取天光（`_NightLift.x`），折线带减到 0.3：成了深蓝的大块面，比周围还暗一档。
+
+**4. 远景、云、月晕**
+- **白天的远峰退场就退场**（`Lulu/GorgeFar`）：原来 day_layers_k 到 0 时远峰被「推进空气」，画成一块空气色的平面，sink 缺口里那块灰紫的三角平面就是它，挡住了后面的夜沙脊和云。现在退到 0.35 以下时颜色转向它背后天空的颜色，到 0 时不画（ForwardLit 和 DepthOnly 都 discard）。白天各站 vis = 1，不变。
+- **月晕**在天空着色器里（`gorge.moon_glow` [0.6, 7, 0.9] = SC_MOON_GLOW 的不透明度、半径度数、亮度；`gorge.moon_glow_colour` sRGB (0.62, 0.72, 1)），exp(−4 (角/半径)²)，× night_layers_k。旧的暖色 halo 卡片默认藏起（`gorge.night_halo_card` 0）。
+- **鞍部的月光雾**（nbank 卡片）：原来是旧的软云堆、用太阳（sink 是暖色）照，是缺口里一块紫色板；现在用 Blender 的形（和 gbank 一样薄、羽化）和颜色 `_NMistCol` × `_NMistK`（SC_NMIST_COLOUR × SC_NMIST_K 0.14）。
+- **夜里的云堆**（`sc_vheap_0..2`，卡片 kind 6「vheap」）：Blender 的体积云 SC_VCLOUD_HEAPS（方位、距离、底高、宽、高，相对 sink 机位）画成卡片。形：一个宽的半椭圆底堆加 6 个圆顶（`GorgeCard.MakeMass` 的 kind 6 分支），每点有深度和法线（各圆顶之间软最大，没有接缝）；光：云自己的主光 `gorge.heap_key` [-70, 40, 1]（SC_VCLOUD_KEY，左上受光、右下背光）；朝月一侧的边缘一圈银边（月亮在云后）；里面软的团块；边缘薄、透出天空。随 SC_NIGHT_T 淡入。
+  - 卡片材质 `mat.gorge_card.*`：`_HeapLit`（SC_VCLOUD_LIT）× `_HeapLitK` 0.55，`_HeapBody`（SC_NCLOUD_BODY）× `_HeapBodyK` 1.6，`_HeapRim`（SC_NCLOUD_RIM）、`_HeapRimK` (1.2, 0.18, 0.35, 0.5)：银边强度、宽、绕多远、最边缘剩多少不透明，`_HeapShape` (0.07, 0.25, 0.09, 0.06)：边的软、团块的明暗、团块大小、轮廓的起伏，`_HeapForm` (0.5, 0.75, 0.6, 0.12)：底堆高、圆顶扁度、光的包裹、轮廓的扭，`_HeapAir` 0.3。
+  - 位置和大小不重建就能调：`gorge.heap_size` [1, 1]（宽、高倍数）、`gorge.heap_lift` [0, 0]（抬高米数、绕 sink 机位转的度数）、`gorge.night_heaps` 1。
+- `gorge.night_cards_hold` 1：夜里的卡片（雾、云堆）从 sink 一直留到 mouth（Blender 只在 sink 有，mouth 什么都没有）。
+
+**检查**（2026-11-25，1376×768）
+- 出包 0 错；EditMode 35/35。
+- 帧时间（`-gorgeperf Logs/perf_night.txt`，第二段稳态）：sink 6.4 ms（关夜沙 5.0，关云堆 6.4），mouth 4.7（关夜沙 4.0）。
+- 白天三站：同一个包前后两次（`gorgeshot_117`、`_119`）shallows 平均差 0.05/255、dry 0.004/255（pool 每次跑本来就动，0.97）。和 `gorgeshot_103` 比：pool 0.11/255，**shallows 5.4、dry 10.9/255**：差在墙上的投影和 dry 左边沙丘上的雾，不是这次的改动（夜里的每一项权重在这三站的 t 都是 0；重建后的 `40_Gorge.unity` 和 HEAD 除了 3 张云堆卡片完全一样，材质只多了新属性）。103 是 17:24 拍的，比 HEAD 的 f201665（17:27）早，推断是那一次提交前后的差别，没有用 HEAD 的包重拍验证。
+- 截图：`Logs/gorgeshot_118/sink.png`、`mouth.png`（最后一版）；调参文件 `Tools/gorge/gorge_tune_night.json`（`gorge_tune.json` 的拷贝加夜里的几行）。
+
+**没做的 / 还差的**
+- 夜沙脊（`night_ridge_*`）的形和颜色没动（mouth 的那道近沙脊顶上有一条亮线，是 `GROUND_RIM` 以外的东西，没查）。
+- 云堆是卡片，不是体积：形是程序的圆顶，不是 Blender 那几团；sink 里它们大半被两侧的墙挡住，比 Blender 小，要靠 `gorge.heap_size` / `heap_lift` 调。
+- 光泽（SAND_SHINE）在 mouth 是月亮正下方的一道竖带，边比 Blender 硬；`_NSMaster.x` 压到了 0.4。
+- 走路时 t 0.70–0.76 主光从太阳交给月亮，中间几秒没有主光（只有天光和补光），没在连续走的时候看过。
+
 ## 9. 重新导出
 
 改了 `scene_gorge.py` / `scenery_kit.py` / `lotus_kit.py` 的 LOOK 以后，按开头的命令重跑导出（会覆盖同名文件），再跑一次检查脚本，看 `_readback.json` 的 `_compare_with_export` 是否全 ok。导出不改场景，也不影响默认的渲染路径（不带 `--export` 时 `scene_gorge.py` 和以前完全一样）。

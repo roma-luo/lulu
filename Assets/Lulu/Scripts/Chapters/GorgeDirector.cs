@@ -183,6 +183,19 @@ namespace Lulu
             ("gorge.grass_col_ground2", new[] { 0.41f, 0.47f, 0.21f }, "sRGB: the same, deep patches"),
             ("gorge.grass_col_dry_trans", new[] { 0.8f, 0.7f, 0.42f }, "sRGB: dried, light through"),
             ("gorge.grass_col_dry_ground", new[] { 0.58f, 0.5f, 0.32f }, "sRGB: dried, the ground and faces"),
+            // ---- (2026-11-25, GORGE_UNITY §8f) the night: sink and mouth. Every weight below is 0 at the day stations' t
+            // (pool 0, shallows 0.25, dry 0.45), so they are untouched
+            ("gorge.moon_key_el", new[] { 3f, 0.5f }, "the key light goes over from the sun to the moon as the sun sinks: the sun in full above x deg of elevation, the moon in full under y; between, one fades out to nothing before the other comes in (no swing of the shadows). Blender lights sink (sun 0.7 deg, x 1.0) with the moon only to the eye; the sun as the one key made the sand on the left warm brown-red"),
+            ("gorge.night_sand_t", new[] { 0.6f, 0.72f }, "t over which the night sand comes in (NightSand.hlsl on the floor: ripples, sheen, glitter, specks, rim; where: the export's ripk / glitk by s). Before x: none"),
+            ("gorge.night_rock_t", new[] { 0.6f, 0.74f }, "t over which the walls go over to night (mat._NightStrata: the layers' bands, lines, lips and ledge sand thinned; mat._NightLift: the turned-down faces lifted, the crease band thinned)"),
+            ("gorge.moon_glow", new[] { 0.6f, 7f, 0.9f }, "SC_MOON_GLOW: x opacity, y radius (deg), z brightness of the soft glow round the moon (in the sky shader; x night_layers_k). 0 = none"),
+            ("gorge.moon_glow_colour", new[] { 0.62f, 0.72f, 1f }, "sRGB: its colour (SC_MOON_GLOW[3]; cold, not the old warm halo card)"),
+            ("gorge.night_cards_hold", new[] { 1f }, "1 = the night's cards (the saddle's mist, the heaps) stay on from their station (sink) to the end (Blender: sink only; mouth had none)"),
+            ("gorge.night_halo_card", new[] { 0f }, "the old halo card round the moon (warm, flat): 0 = hidden (the sky's moon glow replaces it), 1 = shown"),
+            ("gorge.night_heaps", new[] { 1f }, "the night heaps (sc_vheap_*: Blender's volume clouds SC_VCLOUD_HEAPS as painted cards) shown"),
+            ("gorge.heap_size", new[] { 1f, 1f }, "x the night heaps' width, height (each about its base middle; their domes are made anew)"),
+            ("gorge.heap_lift", new[] { 0f, 0f }, "x: metres the night heaps' bases are raised; y: degrees they are all turned about the sink camera (+ = to the right)"),
+            ("gorge.heap_key", new[] { -70f, 40f, 1f },"SC_VCLOUD_KEY: the heaps' own key (azimuth, elevation deg; z x their lit colour): lit top-left, shaded right and under"),
         };
 
         /// <summary>The groups under the root that the *_on keys switch.</summary>
@@ -303,6 +316,28 @@ namespace Lulu
             ApplyOverrides();
             ShowGroups();
             ConfigureGrass();
+            ConfigureHeaps();
+        }
+
+        // ---------------------------------------------------------------- (2026-11-25, §8f) the night heaps' size and place
+        readonly Dictionary<GorgeCard, (Vector3 pos, Vector3 scale)> heapBase = new Dictionary<GorgeCard, (Vector3, Vector3)>();
+        void ConfigureHeaps()
+        {
+            if (cards.Count == 0) return;
+            var sz = V2("gorge.heap_size"); var lift = V2("gorge.heap_lift");
+            Vector3 cam = P.V3("shots.sink.pos", Vector3.zero);
+            foreach (var c in cards)
+            {
+                if (c == null || c.kind != 6) continue;
+                if (!heapBase.ContainsKey(c)) heapBase[c] = (c.transform.localPosition, c.transform.localScale);
+                var (bp, bsc) = heapBase[c];
+                Vector3 off = bp - new Vector3(cam.x, bp.y, cam.z);
+                off = Quaternion.Euler(0f, lift.y, 0f) * off;
+                c.transform.localPosition = new Vector3(cam.x + off.x, bp.y + lift.x, cam.z + off.z);
+                c.transform.localScale = new Vector3(bsc.x * Mathf.Max(sz.x, 0.05f), bsc.y * Mathf.Max(sz.y, 0.05f), 1f);
+                c.aspect = c.transform.localScale.x / Mathf.Max(c.transform.localScale.y, 0.01f);
+                c.MakeMass();
+            }
         }
 
         // ---------------------------------------------------------------- the grass (gorge.grass_*)
@@ -413,6 +448,7 @@ namespace Lulu
                 c.MakeMass();
                 cards.Add(c);
             }
+            ConfigureHeaps();
             // the painting filter (enqueued on the main camera while owning) and the mirror
             if (paintMaterial == null) { var sh = Shader.Find("Hidden/Lulu/GorgePaint"); if (sh != null) paintMaterial = new Material(sh); }
             paintPass = new GorgePaintPass { material = paintMaterial };
@@ -651,6 +687,15 @@ namespace Lulu
             float sunS = r.sunStr * sunK;
             float moonS = r.moonStr * F("gorge.moon_k");
             bool useSun = sunS >= moonS || r.sunEl > 0f && sunS > 0.05f;
+            // (2026-11-25, §8f) as the sun sinks the key goes over to the moon (gorge.moon_key_el): the sun fades to nothing,
+            // then the moon comes up from nothing, so the shadows never swing while they are seen
+            var mke = V2("gorge.moon_key_el");
+            if (r.sunEl < mke.x && mke.x > mke.y)
+            {
+                float ws = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(mke.y, mke.x, r.sunEl));
+                if (ws >= 0.5f) { useSun = true; sunS *= (ws - 0.5f) * 2f; }
+                else { useSun = false; moonS *= (0.5f - ws) * 2f; sunS = 0f; }
+            }
             Vector3 toKey = DirToWorld(useSun ? r.toSun : r.toMoon).normalized;
             // (light colours are linear in the export: FORMAT §0)
             Vector3 moonCol = P.V3("time.MOON_LIGHT_COLOUR", new Vector3(0.6f, 0.74f, 1f));
@@ -741,6 +786,18 @@ namespace Lulu
             Shader.SetGlobalVector("_GorgeNightAir", new Vector4(r.aStart, r.aDist, r.aBright, 0f));
             Shader.SetGlobalVector("_GorgeLayers", new Vector4(r.dayK, r.nightK, t, F("gorge.clip_s")));
             Shader.SetGlobalVector("_GorgeNightWater", new Vector4(r.nf, 0f, 0f, 0f));
+            // (2026-11-25, §8f) the night's weights (0 at the day stations), the moon's glow, the night heaps' own key
+            var nst = V2("gorge.night_sand_t"); var nrt = V2("gorge.night_rock_t");
+            float nsw = nst.y > nst.x ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(nst.x, nst.y, t)) : (t >= nst.x ? 1f : 0f);
+            float nrw = nrt.y > nrt.x ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(nrt.x, nrt.y, t)) : (t >= nrt.x ? 1f : 0f);
+            Shader.SetGlobalVector("_GorgeNight", new Vector4(nsw, nrw, r.nightK, r.nf));
+            var mg = V4("gorge.moon_glow");
+            Vector4 mgc = Lin(Srgb("gorge.moon_glow_colour")) * (mg.x * mg.z * r.nightK);
+            mgc.w = mg.x > 0f && r.nightK > 0f ? Mathf.Max(mg.y, 0.1f) * Mathf.Deg2Rad : 0f;
+            Shader.SetGlobalVector("_GorgeMoonGlow", mgc);
+            var hk = V4("gorge.heap_key");
+            Vector3 hkd = DirToWorld(SkyDir(hk.x, hk.y)).normalized;
+            Shader.SetGlobalVector("_GorgeHeapKey", new Vector4(hkd.x, hkd.y, hkd.z, hk.z));
 
             if (state != State.Active) return;
 
@@ -817,10 +874,17 @@ namespace Lulu
             var cam = Camera.main;
             bool on = F("gorge.cards_on") > 0.5f;
             float ak = F("gorge.cards_alpha");
+            bool hold = F("gorge.night_cards_hold") > 0.5f, haloOn = F("gorge.night_halo_card") > 0.5f, heapsOn = F("gorge.night_heaps") > 0.5f;
             foreach (var c in cards)
             {
                 if (c == null) continue;
-                float f = c.Fade(t) * ShotOnlyWeight(cardTs.TryGetValue(c, out var cts) ? cts : null, t, "gorge.cards_shots_only");
+                cardTs.TryGetValue(c, out var cts);
+                float so = ShotOnlyWeight(cts, t, "gorge.cards_shots_only");
+                // (2026-11-25, §8f) the night's cards stay on from their station to the end of the gorge
+                if (hold && c.IsNight && cts != null) { float st0 = 1f; foreach (float st in cts) st0 = Mathf.Min(st0, st); if (t >= st0) so = 1f; }
+                float f = c.Fade(t) * so;
+                if (c.kind == 5 && !haloOn) f = 0f;
+                if (c.kind == 6 && !heapsOn) f = 0f;
                 bool show = on && f > 0.003f;
                 if (c.gameObject.activeSelf != show) c.gameObject.SetActive(show);
                 if (!show) continue;

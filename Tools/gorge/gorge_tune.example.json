@@ -208,6 +208,28 @@
   "gorge.grass_col_dry_trans": [0.8, 0.7, 0.42],
   // sRGB: dried, the ground and faces
   "gorge.grass_col_dry_ground": [0.58, 0.5, 0.32],
+  // the key light goes over from the sun to the moon as the sun sinks: the sun in full above x deg of elevation, the moon in full under y; between, one fades out to nothing before the other comes in (no swing of the shadows). Blender lights sink (sun 0.7 deg, x 1.0) with the moon only to the eye; the sun as the one key made the sand on the left warm brown-red
+  "gorge.moon_key_el": [3, 0.5],
+  // t over which the night sand comes in (NightSand.hlsl on the floor: ripples, sheen, glitter, specks, rim; where: the export's ripk / glitk by s). Before x: none
+  "gorge.night_sand_t": [0.6, 0.72],
+  // t over which the walls go over to night (mat._NightStrata: the layers' bands, lines, lips and ledge sand thinned; mat._NightLift: the turned-down faces lifted, the crease band thinned)
+  "gorge.night_rock_t": [0.6, 0.74],
+  // SC_MOON_GLOW: x opacity, y radius (deg), z brightness of the soft glow round the moon (in the sky shader; x night_layers_k). 0 = none
+  "gorge.moon_glow": [0.6, 7, 0.9],
+  // sRGB: its colour (SC_MOON_GLOW[3]; cold, not the old warm halo card)
+  "gorge.moon_glow_colour": [0.62, 0.72, 1],
+  // 1 = the night's cards (the saddle's mist, the heaps) stay on from their station (sink) to the end (Blender: sink only; mouth had none)
+  "gorge.night_cards_hold": 1,
+  // the old halo card round the moon (warm, flat): 0 = hidden (the sky's moon glow replaces it), 1 = shown
+  "gorge.night_halo_card": 0,
+  // the night heaps (sc_vheap_*: Blender's volume clouds SC_VCLOUD_HEAPS as painted cards) shown
+  "gorge.night_heaps": 1,
+  // x the night heaps' width, height (each about its base middle; their domes are made anew)
+  "gorge.heap_size": [1, 1],
+  // x: metres the night heaps' bases are raised; y: degrees they are all turned about the sink camera (+ = to the right)
+  "gorge.heap_lift": [0, 0],
+  // SC_VCLOUD_KEY: the heaps' own key (azimuth, elevation deg; z x their lit colour): lit top-left, shaded right and under
+  "gorge.heap_key": [-70, 40, 1],
   // ======== material gorge_rock (Lulu/GorgeRock)
   // x: s of the ramp's first texel, y: metres per texel, z: texels
   "mat.gorge_rock._RampS": [-330, 2, 1166, 0],
@@ -373,6 +395,10 @@
   "mat.gorge_rock._StrataLineTint": [0.55, 0.55, 0.78, 1],
   // how far the slab colours and the strokes give way to the strata (0 = not at all, 1 = slab x 0.35, strokes x 0.4)
   "mat.gorge_rock._StrataLead": 0.7,
+  // at full night, what is kept of: x the layers' colour bands, y the lines along their tops, z the carved bump (lit lips), w the sand on the ledges (1 = as by day)
+  "mat.gorge_rock._NightStrata": [0.4, 0.1, 0.35, 0.1],
+  // at full night: x the faces turned down see the sky as a vertical face does (0 = as by day: black under the overhangs and past the shoulder), y the smoothed band along the creases kept (1 = as by day)
+  "mat.gorge_rock._NightLift": [0.8, 0.3, 0, 0],
   // light wrap (0 = Lambert)
   "mat.gorge_rock._Wrap": 0.02,
   // the cavity occlusion (colour A) on the sky light
@@ -566,6 +592,10 @@
   "mat.gorge_rock_back._StrataLineTint": [0.55, 0.55, 0.78, 1],
   // how far the slab colours and the strokes give way to the strata (0 = not at all, 1 = slab x 0.35, strokes x 0.4)
   "mat.gorge_rock_back._StrataLead": 0.7,
+  // at full night, what is kept of: x the layers' colour bands, y the lines along their tops, z the carved bump (lit lips), w the sand on the ledges (1 = as by day)
+  "mat.gorge_rock_back._NightStrata": [0.4, 0.1, 0.35, 0.1],
+  // at full night: x the faces turned down see the sky as a vertical face does (0 = as by day: black under the overhangs and past the shoulder), y the smoothed band along the creases kept (1 = as by day)
+  "mat.gorge_rock_back._NightLift": [0.8, 0.3, 0, 0],
   // light wrap (0 = Lambert)
   "mat.gorge_rock_back._Wrap": 0.02,
   // the cavity occlusion (colour A) on the sky light
@@ -759,6 +789,10 @@
   "mat.gorge_rock_peak._StrataLineTint": [0.55, 0.55, 0.78, 1],
   // how far the slab colours and the strokes give way to the strata (0 = not at all, 1 = slab x 0.35, strokes x 0.4)
   "mat.gorge_rock_peak._StrataLead": 0.7,
+  // at full night, what is kept of: x the layers' colour bands, y the lines along their tops, z the carved bump (lit lips), w the sand on the ledges (1 = as by day)
+  "mat.gorge_rock_peak._NightStrata": [0.4, 0.1, 0.35, 0.1],
+  // at full night: x the faces turned down see the sky as a vertical face does (0 = as by day: black under the overhangs and past the shoulder), y the smoothed band along the creases kept (1 = as by day)
+  "mat.gorge_rock_peak._NightLift": [0.8, 0.3, 0, 0],
   // light wrap (0 = Lambert)
   "mat.gorge_rock_peak._Wrap": 0.02,
   // the cavity occlusion (colour A) on the sky light
@@ -844,6 +878,58 @@
   "mat.gorge_ground._BrushWarm": [1.06, 0.98, 0.9, 1],
   // SC_BRUSH_COOL
   "mat.gorge_ground._BrushCool": [0.92, 0.94, 1.06, 1],
+  // x the whole night sand (ripples, glints, specks, rim; 0 = off); it also needs the night's weight by t (gorge.night_sand_t)
+  "mat.gorge_ground._NightSand": 1,
+  // SAND_RIPPLE: x height (m), y crest to crest (m), z direction they march (deg, 0 = +x, 90 = +z), w SAND_RIPPLE_CONTOUR (bend to the slopes' contours)
+  "mat.gorge_ground._NSRipple": [0.045, 0.55, 70, 1.6],
+  // x, y: SAND_RIPPLE_WAVY (m sideways, over m); z, w: SAND_RIPPLE_FADE (full until, gone by; m from the camera)
+  "mat.gorge_ground._NSRippleWavy": [1.6, 7, 10, 45],
+  // SAND_RIPPLE2, the broad ones into the distance: x height (m), y length (m), z direction (deg); w the patches' seed (moves where the bare patches lie; Blender's hash is not ours; 0 left sink's valley floor bare)
+  "mat.gorge_ground._NSRipple2": [0.12, 2.6, 58, 5],
+  // SAND_RIPPLE2_WAVY (m, over m)
+  "mat.gorge_ground._NSRipple2Wavy": [5, 22, 0, 0],
+  // SAND_RIPPLE2_FADE (m): in from, full by, full until, gone by
+  "mat.gorge_ground._NSRipple2Fade": [15, 40, 150, 380],
+  // x SAND_RIPPLE_IRREG (kinks, joins, breaks), y SAND_RIPPLE_PATCH_SIZE (m), z..w SAND_RIPPLE_PATCH_CUT
+  "mat.gorge_ground._NSIrreg": [0.45, 45, 0.43, 0.53],
+  // x SAND_RIPPLE_PATCH (they come and go in patches), y x every ripple's height, z the fewest pixels a ripple may span before it fades, w x the grain
+  "mat.gorge_ground._NSRippleK": [0.7, 1, 4, 1],
+  // SAND_GRAIN: x height (m), y per m, z..w full until, gone by (m)
+  "mat.gorge_ground._NSGrain": [0.012, 60, 3, 30],
+  // x SAND_SHINE (the moon glancing off the sand towards the eye), y its tightness, z GROUND_SHEEN (grazing brightening, x nf)
+  "mat.gorge_ground._NSShine": [0.35, 40, 0.2, 0],
+  // SAND_SHINE_COLOUR
+  "mat.gorge_ground._NSShineCol": [0.42, 0.52, 1, 1],
+  // x GLITTER, y GLITTER_SPREAD, z GLITTER_POW, w GLITTER_SIZE
+  "mat.gorge_ground._NSGlitter": [0.8, 0.7, 120, 0.3],
+  // GLITTER_LAYERS 0 and 1: (grains per m, brightness) x2
+  "mat.gorge_ground._NSGlitA": [70, 22, 16, 16],
+  // GLITTER_LAYERS 2: (grains per m, brightness)
+  "mat.gorge_ground._NSGlitB": [3.5, 12, 0, 0],
+  // layer 0, m from the camera: in from, full by, full until, gone by
+  "mat.gorge_ground._NSGlitR0": [0, 0, 8, 22],
+  // layer 1
+  "mat.gorge_ground._NSGlitR1": [6, 16, 45, 110],
+  // layer 2
+  "mat.gorge_ground._NSGlitR2": [40, 90, 260, 520],
+  // the specks (SPARK_*): x per m, y share of cells, z radius (share of a cell), w brightness
+  "mat.gorge_ground._NSSpark": [34, 0.5, 0.22, 7],
+  // x SPARK_MOON (keep to the moonlit slopes), y SPARK_FACING, z SPARK_STRIP (m), w the moon's elevation (deg)
+  "mat.gorge_ground._NSSparkK": [0.9, 0.06, 6.5, 16.6],
+  // SPARK_FADE: full until, gone by (m)
+  "mat.gorge_ground._NSSparkFade": [6, 24, 0, 0],
+  // the farther specks (SPARK2_*): per m, share, radius, brightness
+  "mat.gorge_ground._NSSpark2": [6, 0.4, 0.2, 4],
+  // SPARK2_RANGE: in from, full by, gone by (m)
+  "mat.gorge_ground._NSSpark2R": [14, 30, 220, 0],
+  // SPARK_COLOUR (also the glitter's)
+  "mat.gorge_ground._NSSparkCol": [0.62, 0.68, 1, 1],
+  // GROUND_RIM: x amount, y width, z..w none nearer than, full by (m)
+  "mat.gorge_ground._NSRim": [0.6, 0.08, 8, 20],
+  // GROUND_RIM_COLOUR
+  "mat.gorge_ground._NSRimCol": [0.45, 0.52, 1, 1],
+  // restraint: x the sheen + glitter, y the specks, z the rim, w the grazing sheen (1 = Blender's)
+  "mat.gorge_ground._NSMaster": [0.4, 0.35, 1, 1],
   // light wrap
   "mat.gorge_ground._Wrap": 0.05,
   // occlusion (colour A) on the sky light
@@ -858,7 +944,7 @@
   "mat.gorge_ground._ClipOn": 1,
   // the canyon's walls hide part of the sky (0 = open sky)
   "mat.gorge_ground._Canyon": 1,
-  // debug: 0 off, 1 wet/mossy/ripk, 2 occlusion, 3 s, 4 depth, 5 grass mask, 6 light only (white), 7 sun's shadow, 8 normal, 9 canyon sky share
+  // debug: 0 off, 1 wet/mossy/ripk, 2 occlusion, 3 s, 4 depth, 5 grass mask, 6 light only (white), 7 sun's shadow, 8 normal, 9 canyon sky share, 10 night ripples (R height, G shown, B ripk), 11 the rippled normal, 12 the moon's glints only
   "mat.gorge_ground._Debug": 0,
   // ======== material gorge_water (Lulu/GorgeWater)
   // WATER_TINT: what is seen through it
@@ -2160,5 +2246,27 @@
   // SC_CLOUD_LUMP
   "mat.gorge_card._BankLump": 0.3,
   // SC_CLOUD_DEPTH
-  "mat.gorge_card._BankDepth": 0.55
+  "mat.gorge_card._BankDepth": 0.55,
+  // SC_NMIST_COLOUR (its moonlit colour)
+  "mat.gorge_card._NMistCol": [0.48, 0.58, 1, 1],
+  // SC_NMIST_K: x the colour (emission)
+  "mat.gorge_card._NMistK": 0.14,
+  // SC_VCLOUD_LIT: the side lit by the clouds' own key (gorge.heap_key)
+  "mat.gorge_card._HeapLit": [0.55, 0.65, 1, 1],
+  // x that colour (emission)
+  "mat.gorge_card._HeapLitK": 0.55,
+  // SC_NCLOUD_BODY: the shaded sides and the core
+  "mat.gorge_card._HeapBody": [0.12, 0.15, 0.38, 1],
+  // x that colour
+  "mat.gorge_card._HeapBodyK": 1.6,
+  // SC_NCLOUD_RIM: the silver edge towards the moon (backlit)
+  "mat.gorge_card._HeapRim": [0.48, 0.58, 0.92, 1],
+  // x amount, y width (share of a dome's depth), z how far round from the moon's side it reaches (0 = only the edge facing it), w the opacity left at the very edge (thin, the sky through it)
+  "mat.gorge_card._HeapRimK": [1.2, 0.18, 0.35, 0.5],
+  // x the edge's softness (card heights), y the inner lumps' light, z their size (card heights), w the outline's scallops
+  "mat.gorge_card._HeapShape": [0.07, 0.25, 0.09, 0.06],
+  // x the mound's height (card heights), y a dome's depth as a share of its radius (SC_VCLOUD_ROUND), z light wrap, w the outline's warp
+  "mat.gorge_card._HeapForm": [0.5, 0.75, 0.6, 0.12],
+  // x the night air on them
+  "mat.gorge_card._HeapAir": 0.3
 }

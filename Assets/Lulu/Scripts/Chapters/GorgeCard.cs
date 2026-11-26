@@ -18,7 +18,9 @@ namespace Lulu
         /// <summary>the bumps (x, y, radius, 0), card heights; the first is the big one</summary>
         [System.NonSerialized] public Vector4[] bumps = new Vector4[6];
 
-        public static int KindOf(string k) => k switch { "bank" => 0, "wisp" => 1, "sky" => 2, "gbank" => 3, "nbank" => 4, "halo" => 5, _ => 0 };
+        public static int KindOf(string k) => k switch { "bank" => 0, "wisp" => 1, "sky" => 2, "gbank" => 3, "nbank" => 4, "halo" => 5, "vheap" => 6, _ => 0 };
+        /// <summary>(2026-11-25) a night card (comes in by t: the saddle's mist, the moon's halo, the night heaps)</summary>
+        public bool IsNight => fadeIn.x > -1.5f;
 
         public float Fade(float t) =>
             (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(fadeOut.x, fadeOut.y, t))) * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(fadeIn.x, fadeIn.y, t));
@@ -30,6 +32,29 @@ namespace Lulu
         {
             var rnd = new System.Random(Mathf.RoundToInt(seed) * 13 + 5);
             float U(float a, float b) => a + (b - a) * (float)rnd.NextDouble();
+            if (kind == 6)
+            {
+                // (2026-11-25) a night heap (SC_VCLOUD_HEAPS; card heights = the heap's height): a broad mound on the base
+                // (half width hw, height _HeapForm.x in the shader) with domes along its top -- 3 big ones (SC_VCLOUD_SIZE
+                // 0.2 of the width, as radius ~0.3-0.42 card heights) and smaller ones (x 0.38, SC_VCLOUD_SMALL) between,
+                // their tops under the card's top
+                float hwH = aspect * 0.5f * U(0.78f, 0.9f);
+                float mound = 0.5f;
+                for (int j = 0; j < 6; j++) bumps[j] = Vector4.zero;
+                int nh = 6;
+                for (int j = 0; j < nh; j++)
+                {
+                    bool big = j < 3;
+                    float bx = big ? (j - 1) * hwH * U(0.42f, 0.58f) + U(-0.08f, 0.08f) * hwH : U(-0.8f, 0.8f) * hwH;
+                    float br = big ? U(0.3f, 0.42f) : U(0.3f, 0.42f) * U(0.38f, 0.6f) * 1.6f;
+                    float ex = bx / hwH;
+                    float my = mound * Mathf.Sqrt(Mathf.Max(1f - ex * ex, 0f));   // the mound's top here
+                    float by = Mathf.Min(my * U(0.75f, 0.95f), 0.97f - br * 0.75f);
+                    bumps[j] = new Vector4(bx, Mathf.Max(by, 0.05f), br * (1f - 0.35f * Mathf.Abs(ex)), 0f);
+                }
+                mass = new Vector4(hwH, 0.02f, nh, 0f);
+                return;
+            }
             float hw = aspect * 0.5f * U(0.62f, 0.82f);
             float vb = U(0.08f, 0.14f);
             int nb = rnd.Next(3, 6);

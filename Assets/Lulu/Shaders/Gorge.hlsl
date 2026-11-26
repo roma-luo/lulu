@@ -43,6 +43,14 @@ float4 _GorgeMoonCol;
 #define GORGE_LAYERS_DECLARED
 float4 _GorgeLayers;
 #endif
+// ---- (2026-11-25, §8f) the night's weights by t (GorgeDirector; 0 at every day station, so pool / shallows / dry are
+//      untouched): x the night sand (NightSand.hlsl on the floor; gorge.night_sand_t), y the walls at night (strata, lines,
+//      the sand on the ledges and the turned-down faces; gorge.night_rock_t), z the night layers (night_layers_k:
+//      moon glow, night clouds), w nf (the night share of the sky)
+float4 _GorgeNight;
+// ---- the soft glow round the moon (SC_MOON_GLOW, Blender's halo card): rgb colour x brightness x opacity x z above,
+//      w its radius (rad; the glow is exp(-4 (angle / radius)^2) as the card's)
+float4 _GorgeMoonGlow;
 float4 _GorgeBounce;        // rgb: warm light bounced up off the sand and the lit walls, w: metres over the floor it fades in (63 %)
 float4 _GorgeAmbientK;      // x: sky light master, y: sun master, z: bounce master, w: fill master
 
