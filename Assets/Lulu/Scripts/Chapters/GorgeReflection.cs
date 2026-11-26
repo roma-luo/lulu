@@ -27,6 +27,13 @@ namespace Lulu
         public float strength = 1f;
         public bool shadows = true;
         public bool on;
+        /// <summary>(2026-11-25) cut what is under the water with an oblique near plane (the gorge: the bed). The night desert's
+        /// lake turns it off: nothing stands under its water but the bed (seen from below, culled), and the oblique plane
+        /// wrecks the depth precision for its far shore 500 m off (the reflection came out in horizontal stair-steps).</summary>
+        public bool oblique = true;
+        /// <summary>(2026-11-25) hardware MSAA samples of the mirror's texture (1 = none, the gorge's). The lake's far shore is
+        /// seen at a grazing angle: its near-horizontal silhouettes alias into long horizontal stair-steps without it.</summary>
+        public int msaa = 1;
 
         Camera cam;
         RenderTexture rt;
@@ -92,12 +99,14 @@ namespace Lulu
                 return;
             }
             int w = Mathf.Max(64, Mathf.RoundToInt(main.pixelWidth * resolution)), h = Mathf.Max(64, Mathf.RoundToInt(main.pixelHeight * resolution));
-            if (rt == null || rt.width != w || rt.height != h)
+            int aa = Mathf.ClosestPowerOfTwo(Mathf.Clamp(msaa, 1, 8));
+            if (rt == null || rt.width != w || rt.height != h || rt.antiAliasing != aa)
             {
                 if (rt != null) { rt.Release(); Destroy(rt); }
-                rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear) { name = "gorge_reflection", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+                rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear) { name = "gorge_reflection", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, antiAliasing = aa };
                 rt.Create();
                 cam.targetTexture = rt;
+                cam.allowMSAA = aa > 1;
             }
             data.renderShadows = shadows;
             Shader.SetGlobalTexture(TexId, rt);
@@ -116,10 +125,13 @@ namespace Lulu
             cam.ResetProjectionMatrix();
             cam.ResetWorldToCameraMatrix();
             Matrix4x4 view = cam.worldToCameraMatrix, proj = cam.projectionMatrix;
-            Vector3 n = Vector3.up, q = new Vector3(0f, waterY + clipAbove, 0f);
-            Vector3 cn = view.MultiplyVector(n).normalized, cp = view.MultiplyPoint(q);
-            var plane = new Vector4(cn.x, cn.y, cn.z, -Vector3.Dot(cp, cn));
-            cam.projectionMatrix = cam.CalculateObliqueMatrix(plane);
+            if (oblique)
+            {
+                Vector3 n = Vector3.up, q = new Vector3(0f, waterY + clipAbove, 0f);
+                Vector3 cn = view.MultiplyVector(n).normalized, cp = view.MultiplyPoint(q);
+                var plane = new Vector4(cn.x, cn.y, cn.z, -Vector3.Dot(cp, cn));
+                cam.projectionMatrix = cam.CalculateObliqueMatrix(plane);
+            }
             cam.cullingMatrix = proj * view;
         }
     }

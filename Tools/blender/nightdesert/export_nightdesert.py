@@ -526,7 +526,15 @@ tops_arr[behind, 3] = 0.0
 log(f"clouds behind the seam removed: {behind.mean() * 100:.1f}% of the map")
 L.save_exr(os.path.join(OUT_ART, "cloud_tops.exr"), tops_arr)
 clear = L.sstep(NL["CLOUD_CLEAR"], NL["CLOUD_CLEAR"] + 30.0, CM[..., 2])
-cm_out = np.stack([CM[..., 0], CM[..., 1], CM[..., 2], clear], -1).astype(np.float32)
+# (2026-11-25) R: the FINAL ground (the seam's blend in), -100 behind the seam (the gorge's ground there casts nothing on
+# the desert): the ground shader marches it towards the moon for the dunes' soft shadows (MOON_LIGHT_ANGLE 14 deg)
+NM = CM.shape[0]
+mc = cx0 + (np.arange(NM) + 0.5) / NM * cw
+MX, MZ = np.meshgrid(mc, cy0 + (np.arange(NM) + 0.5) / NM * cw)
+HF = L.bilinear(H, xs, ys, MX, MZ)
+_, _, mgz = A.d2g(MX, np.zeros_like(MX), MZ)
+HF[(mgz - L.SEAM_GORGE_Z) < 0.0] = -100.0
+cm_out = np.stack([HF, CM[..., 1], CM[..., 2], clear], -1).astype(np.float32)
 L.save_exr(os.path.join(OUT_ART, "cloud_map.exr"), cm_out)
 back = L.load_exr(os.path.join(OUT_ART, "cloud_tops.exr"))
 EXR_ERR = float(np.abs(back - tops_arr).max())
@@ -750,7 +758,7 @@ data = {
                                            "HEAP_SIZE x 0.2); streak d = a x exp(-((y - STREAK_Z)/STREAK_T)^2) x STREAK_DENS (its noise is baked at "
                                            "STREAK_Z); total = max over bands x inner(CLOUD_INNER, CLOUD_INNER_SIZE) x clear x CLOUD_AMOUNT"},
                "map_texture": {"file": "cloud_map.exr", "size": int(CM.shape[0]), "rect_desert_xz": [EG.r4(cx0), EG.r4(cy0), EG.r4(cw)],
-                               "channels": {"r": "ground height", "g": f"ground blurred over {NL['CLOUD_GROUND_BLUR']} m",
+                               "channels": {"r": "the FINAL ground height (seam blend in), -100 behind the seam (the ground shader marches it for the dunes soft moon shadows)", "g": f"ground blurred over {NL['CLOUD_GROUND_BLUR']} m",
                                             "b": "distance from the route (m)", "a": "clear: sstep(CLOUD_CLEAR, +30, b)"}},
                "box": {"bottom": -6.0, "top": NL["CLOUD_TOP"]}},
     "handover": {"gorge_t1": GJ["time"]["sampled"][-1],

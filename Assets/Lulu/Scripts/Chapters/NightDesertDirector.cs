@@ -77,6 +77,9 @@ namespace Lulu
             ("nd.refl_res", new[] { 0.6f }, "its texture's size, share of the screen each way"),
             ("nd.refl_shadows", new[] { 0f }, "cast shadows in the mirror"),
             ("nd.refl_clip", new[] { 0.03f }, "m over the water under which nothing is mirrored"),
+            ("nd.refl_oblique", new[] { 0f }, "the mirror's oblique near plane at the water (1 = as the gorge; 0 = off: the oblique plane ruins the depth precision for the far shore, horizontal stair-steps)"),
+            ("nd.refl_msaa", new[] { 1f }, "MSAA samples of the mirror (1, 2, 4, 8). (The stair-steps in the reflection were the clouds' last march step, not aliasing: 1 is enough; 4 costs ~1 ms)"),
+            ("nd.refl_blur", new[] { 1f }, "the water's roughness on the mirror: texels the 6-tap sampling spreads over (WATER_ROUGH 0.03 is a touch of blur; 0 = sharp)"),
             ("nd.mirror_from_s", new[] { 300f }, "desert s from which the mirror renders (the lake is behind the ridge before)"),
             ("nd.air_k", new[] { 1f }, "x the air on the ground and the water (FOG_*)"),
             ("nd.clouds", new[] { 1f }, "the cloud volume shown (0 = off)"),
@@ -433,6 +436,9 @@ namespace Lulu
                 mirror.shadows = F("nd.refl_shadows") > 0.5f;
                 mirror.clipAbove = F("nd.refl_clip");
                 mirror.waterY = waterY;
+                mirror.oblique = F("nd.refl_oblique") > 0.5f;
+                mirror.msaa = Mathf.RoundToInt(F("nd.refl_msaa"));
+                Shader.SetGlobalFloat("_NightReflBlur", F("nd.refl_blur"));
             }
         }
 

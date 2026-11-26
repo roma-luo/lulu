@@ -1,6 +1,6 @@
 {
  "format": "lulu-nightdesert-1",
- "made": "2026-11-25 20:51",
+ "made": "2026-11-25 21:08",
  "by": "Tools/blender/nightdesert/export_nightdesert.py (reads Tools/blender/ending/scene_night_lake.py + desert_terrain.py)",
  "trial": false,
  "coords": "desert-local Unity: (x, y, z) = the ending's Blender (x, z, y), metres; the lake's water at y 0. gorge-local = RotY(anchor.yaw_deg) . desert-local + anchor.t (Unity's yaw: +z turns to +x); world = GorgeAnchor.Matrix(gorge_scene.json) . that. Angles in degrees unless named _rad.",
@@ -10862,7 +10862,7 @@
     5200.0
    ],
    "channels": {
-    "r": "ground height",
+    "r": "the FINAL ground height (seam blend in), -100 behind the seam (the ground shader marches it for the dunes soft moon shadows)",
     "g": "ground blurred over 120.0 m",
     "b": "distance from the route (m)",
     "a": "clear: sstep(CLOUD_CLEAR, +30, b)"
@@ -12921,7 +12921,7 @@
    "size": 2048
   },
   "cloud_map.exr": {
-   "bytes": 1214523,
+   "bytes": 967751,
    "size": 768
   }
  },

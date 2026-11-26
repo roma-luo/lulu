@@ -1,2 +1,4 @@
 {
+  "mat.nd_ground._NSMaster": [0.55, 0.7, 1, 1],
+  "mat.nd_ground._NSAgg": [1, 3, 0.25, 1]
 }

@@ -46,6 +46,8 @@
   "nd.refl_shadows": 0,
   // m over the water under which nothing is mirrored
   "nd.refl_clip": 0.03,
+  // the mirror's oblique near plane at the water (1 = as the gorge; 0 = off: the oblique plane ruins the depth precision for the far shore, horizontal stair-steps)
+  "nd.refl_oblique": 0,
   // desert s from which the mirror renders (the lake is behind the ridge before)
   "nd.mirror_from_s": 300,
   // x the air on the ground and the water (FOG_*)
@@ -81,7 +83,7 @@
   // x SAND_RIPPLE_IRREG, y SAND_RIPPLE_PATCH_SIZE (m), z..w SAND_RIPPLE_PATCH_CUT
   "mat.nd_ground._NSIrreg": [0.45, 45, 0.43, 0.53],
   // x SAND_RIPPLE_PATCH, y x every ripple's height, z fewest pixels a ripple may span, w x the grain
-  "mat.nd_ground._NSRippleK": [1, 1, 4, 1],
+  "mat.nd_ground._NSRippleK": [0.55, 1, 4, 1],
   // SAND_GRAIN: x height (m), y per m, z..w full until, gone by (m)
   "mat.nd_ground._NSGrain": [0.012, 60, 3, 30],
   // x SAND_SHINE, y SAND_SHINE_POW, z GROUND_SHEEN
@@ -118,10 +120,18 @@
   "mat.nd_ground._NSRimCol": [0.45, 0.52, 1],
   // restraint: x the sheen + glitter, y the specks, z the rim, w the grazing sheen (1 = Blender's)
   "mat.nd_ground._NSMaster": [1, 1, 1, 1],
+  // NightSand NSMoonGlintsAgg: x 1 = keep the sub-pixel glints as a fine shimmer (0 = the gorge's fade-out), y the fewest pixels a cell may span before it is coarsened, z the sheen's tip per facet, w how broken the sheen is (0 smooth .. 1)
+  "mat.nd_ground._NSAgg": [1, 2, 0.25, 1],
   // light wrap
   "mat.nd_ground._Wrap": 0.05,
-  // cast shadows received
+  // cast shadows received (the URP shadow map: Lulu, the gorge's rock; only near the camera, _ShadowNear)
   "mat.nd_ground._ShadowK": 1,
+  // the URP shadow map counts fully nearer than y m, not at all past x m (beyond: the dunes' soft shadows alone)
+  "mat.nd_ground._ShadowNear": [30, 15, 0, 0],
+  // the map's rectangle: x0, z0 (desert-local), size (m); w the height bias (m)
+  "mat.nd_ground._Rect": [-2600.977, -2630, 5200, 0.6],
+  // the dunes' moon shadows marched on the height map: x 1 = on, y half the moon lamp's angle (deg; MOON_LIGHT_ANGLE 14 / 2), z first step (m), w steps
+  "mat.nd_ground._TerrainShadow": [1, 7, 6, 24],
   // x all
   "mat.nd_ground._Bright": 1,
   // x the air (FOG_*)

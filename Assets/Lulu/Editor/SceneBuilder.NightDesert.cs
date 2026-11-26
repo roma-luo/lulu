@@ -162,7 +162,16 @@ namespace Lulu.EditorTools
             g.SetVector("_NSRipple2Fade", NDV(p, S + "SAND_RIPPLE2_FADE", new Vector4(15, 40, 150, 380)));
             var cut = NDV2(p, S + "SAND_RIPPLE_PATCH_CUT", new Vector2(0.43f, 0.53f));
             g.SetVector("_NSIrreg", new Vector4(p.F(S + "SAND_RIPPLE_IRREG", 0.45f), p.F(S + "SAND_RIPPLE_PATCH_SIZE", 45f), cut.x, cut.y));
-            g.SetVector("_NSRippleK", new Vector4(p.F(S + "SAND_RIPPLE_PATCH", 1f), 1f, 4f, 1f));
+            // (2026-11-25) the ripples' patches at 0.55 of Blender's SAND_RIPPLE_PATCH: our patch noise is not Blender's, and a
+            // bare patch fell right in front of the start camera; ripples now everywhere, fuller in the patches
+            g.SetVector("_NSRippleK", new Vector4(p.F(S + "SAND_RIPPLE_PATCH", 1f) * 0.55f, 1f, 4f, 1f));
+            g.SetVector("_NSAgg", new Vector4(1f, 2f, 0.25f, 1f));
+            // (2026-11-25) the dunes' soft moon shadows, marched on the final ground's height map (cloud_map.exr R)
+            g.SetTexture("_Map", AssetDatabase.LoadAssetAtPath<Texture2D>(NDArt + "/cloud_map.exr"));
+            var grect = p.Arr("clouds.map_texture.rect_desert_xz", new[] { -2600f, -2600f, 5200f });
+            g.SetVector("_Rect", new Vector4(grect[0], grect[1], grect[2], 0.6f));
+            g.SetVector("_TerrainShadow", new Vector4(1f, p.F("night.moon.angle_deg", 14f) * 0.5f, 6f, 24f));
+            g.SetVector("_ShadowNear", new Vector4(30f, 15f, 0f, 0f));
             var gf = NDV2(p, S + "SAND_GRAIN_FADE", new Vector2(3f, 30f));
             g.SetVector("_NSGrain", new Vector4(p.F(S + "SAND_GRAIN", 0.012f), p.F(S + "SAND_GRAIN_SCALE", 60f), gf.x, gf.y));
             g.SetVector("_NSShine", new Vector4(p.F(S + "SAND_SHINE", 0.35f), p.F(S + "SAND_SHINE_POW", 40f), p.F(S + "GROUND_SHEEN", 0.2f), 0f));

@@ -41,6 +41,7 @@ Shader "Lulu/NightDesertWater"
             #include "NightSky.hlsl"
             #include "NightDesert.hlsl"
             TEXTURE2D(_NightReflTex); SAMPLER(sampler_NightReflTex);
+            float _NightReflBlur;
 
             struct Attributes { float4 positionOS : POSITION; };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 localPos : TEXCOORD1; float4 screen : TEXCOORD2; };
@@ -92,7 +93,16 @@ Shader "Lulu/NightDesertWater"
                 if (kp > 0.0)
                 {
                     float2 su = i.screen.xy / i.screen.w;
-                    float3 mirror = SAMPLE_TEXTURE2D_LOD(_NightReflTex, sampler_NightReflTex, float2(1.0 - su.x, su.y), 0).rgb;
+                    float2 ruv = float2(1.0 - su.x, su.y);
+                    // a touch of the water's roughness (WATER_ROUGH): six taps over _NightReflBlur texels, wider sideways
+                    float2 tx = _NightReflBlur / max(_ScreenParams.xy, 1.0);
+                    float3 mirror = SAMPLE_TEXTURE2D_LOD(_NightReflTex, sampler_NightReflTex, ruv, 0).rgb * 0.25;
+                    mirror += SAMPLE_TEXTURE2D_LOD(_NightReflTex, sampler_NightReflTex, ruv + tx * float2(1.6, 0.4), 0).rgb * 0.15;
+                    mirror += SAMPLE_TEXTURE2D_LOD(_NightReflTex, sampler_NightReflTex, ruv + tx * float2(-1.6, -0.4), 0).rgb * 0.15;
+                    mirror += SAMPLE_TEXTURE2D_LOD(_NightReflTex, sampler_NightReflTex, ruv + tx * float2(0.6, -0.9), 0).rgb * 0.15;
+                    mirror += SAMPLE_TEXTURE2D_LOD(_NightReflTex, sampler_NightReflTex, ruv + tx * float2(-0.6, 0.9), 0).rgb * 0.15;
+                    mirror += SAMPLE_TEXTURE2D_LOD(_NightReflTex, sampler_NightReflTex, ruv + tx * float2(3.0, 0.0), 0).rgb * 0.075;
+                    mirror += SAMPLE_TEXTURE2D_LOD(_NightReflTex, sampler_NightReflTex, ruv + tx * float2(-3.0, 0.0), 0).rgb * 0.075;
                     refl = lerp(refl, mirror, saturate(kp));
                 }
                 float3 c = (1.0 - F) * body + F * _Reflect * refl;

@@ -193,6 +193,12 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
   - **（已修）pool 一站 50 ms/帧**（换资产之前 16 ms）。我猜是新模型每个两万多面、七百多块石头、没有 LOD，pool 机位顺着峡谷看过去全在视野里，再乘阴影级联和镜面相机；没验证。下一步给这五个资产做远处用的低面版本或按距离剔除。
   - 没验证：sink、mouth；走动时草格子填充卡不卡；自动通关没重跑（出包 0 错，测试 27/27）。
   - **Roma 第二次试玩（11-25，`f201665`）**：走到峡谷口「过不去了……有个空气墙」，「沙子感觉做的很粗糙，完全没有之前 Blender 的那种感觉」（TASTE 11-25 最后一行）。原因：第五章夜沙漠没搬进游戏，`Chapter4Gorge` 到峡谷口就结束（TODO〔R01〕）；sink、mouth 两站的沙和夜里的岩壁从没在游戏里拍过调过。**下一阶段就是这两件：先把 sink、mouth 调到 Blender 的样子，再把夜沙漠搬进 `50_NightDesert`（跟峡谷口 x≈241、z≈1557 接上）。** 卡顿和模型远近切换他没有再提。
+  - **同一天做了这两件（`a5ff621` 峡谷的夜、`6133071` 夜沙漠，加这一轮的修补）。Roma：「就是按照图中的这样来」（照 Blender 图做）。** 决定在 DECISIONS_LOG 83，做法在 `Docs/NIGHTDESERT_UNITY_PLAN.md`（第 7 节是实际做成的样子）和 `GORGE_UNITY.md` §8f。
+    - 现状：`50_NightDesert` 在游戏里，`Chapter5NightDesert` 在峡谷 s 640 自己接棒，空气墙没了，自动通关 `-chapter 4` 走到水边 `route complete`（`Logs/run_20261125_nightdesert2`，在沙和阴影的修补之前跑的）。到水边只打一行日志，之后的收尾没做。测试 39/39。
+    - 拍图：`Lulu.exe -ndshot "<绝对路径>" [-ndshot-only start,mid1,mid2,crest,descent,lake,back,handover] -ndshot-size 960x576 -nd-tune "<绝对路径>/Tools/nightdesert/nd_tune.json"`；峡谷的夜用 `-gorge-tune .../Tools/gorge/gorge_tune_night.json`（= 我的 tune 加夜里的几行）。最后用的编号：ndshot_08、gorgeshot_120。
+    - 我的调参（没写进默认值）：`nd_tune.json` 里闪粒收到 0.55、聚合格子 3 像素。
+    - 截图：`Docs/shots/ending/current_game_*.png`、`Docs/shots/gorge/current_game_{sink,mouth}.png`。**等 Roma 试玩验收。**
+    - 没验证／没做：走动时闪粒会不会爬和闪（只看了静帧）；36° 下坡真人走稳不稳；沙丘的月影不落在 Lulu 身上；crest 倒影里还有淡的横纹；对岸云带偏亮偏硬；峡谷的云堆偏卡通、mouth 左壁一整块暗；走出峡谷口星星会跳一下（`NightSky.hlsl` 的 `NKStarField` 可以接进 `LuluGorgeSky`）；crest、descent、lake 帧时间 10.5–11.6 ms 贴着 12；第五章 5.5 分钟比叙事多；水边之后怎么收没定；修补之后自动通关没重跑。
 - **2026-11-25 · 会话 E · 峡谷地上的资产重新生成了五个（Roma：「重新生成」；子 agent 做，我挑图、看图）**
   - 设定图第 2 轮：`Tools/concepts/gorge_props_round2.json`，24 张在 `01_source\generated\assets\<ID>\round_2\`，用的是便宜的 `gemini-2.5-flash-image`（约 0.94 美元，估）。我挑的：shrub_low r2_2、shrub_round r2_1、cliff_tree r2_4、reeds r2_3、dead_bush r2_1、river_rock r2_4。
   - Tripo（API，`--face-limit 25000`，不再减面）：六个各 30 点，共 **180 点，余额 1130**。五个换成 v2（`ReplaceFromArgs`，Prefab 原地换）；**dead_bush 又出成一片扇面，跳过，留 v1**。后处理脚本是新的 `Tools/blender/gorge/clean_assets_r2.py`（旧的会覆盖第 1 轮的文件）。`GorgePropImport` 版本 2，灌丛和树的平滑角 100。

@@ -26,6 +26,7 @@ Shader "Lulu/NightDesertCloud"
         _March ("x steps, y first step (m), z each step x this, w the farthest (m)", Vector) = (64, 4, 1.06, 4500)
         _LightMarch ("x steps towards the moon, y step (m), z x the moon in them, w x the glow", Vector) = (4, 30, 1, 1)
         _StepSoft ("a band top is never softer than this share of the step (no stair-stepped slices)", Range(0, 2)) = 0.7
+        _Jitter ("how much each pixel's first step is jittered (0 = none: with _StepSoft the slices are already soft; jitter reads as a dotted pattern, and as streaks in the lake's mirror)", Range(0, 1)) = 0
         _On ("shown (NightDesertDirector: nd.clouds)", Float) = 1
     }
     SubShader
@@ -46,7 +47,7 @@ Shader "Lulu/NightDesertCloud"
             #include "Gorge.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 float4 _Rect, _Box, _Low, _Shore, _Heap, _Streak, _Inner, _Lit, _Glow, _K, _March, _LightMarch;
-                float _On, _StepSoft;
+                float _On, _StepSoft, _Jitter;
             CBUFFER_END
             #include "NightSky.hlsl"
             #include "NightDesert.hlsl"
@@ -92,6 +93,14 @@ Shader "Lulu/NightDesertCloud"
                 return d * inner * clear * _Inner.z;
             }
 
+            // the final ground's height (cloud_map.exr R; -100 behind the seam), outside the map: none
+            float GroundH(float2 xz)
+            {
+                float2 uv = (xz - _Rect.xy) / max(_Rect.z, 1.0);
+                if (any(uv < 0.0) || any(uv > 1.0)) return -1000.0;
+                return SAMPLE_TEXTURE2D_LOD(_Map, sampler_Map, uv, 0).r;
+            }
+
             float HG(float c, float g) { float g2 = g * g; return (1.0 - g2) / (12.566371 * pow(max(1.0 + g2 - 2.0 * g * c, 1e-4), 1.5)); }
 
             half4 frag(Varyings i) : SV_Target
@@ -105,6 +114,10 @@ Shader "Lulu/NightDesertCloud"
                 float eye = LinearEyeDepth(raw, _ZBufferParams);
                 float3 fwd = -UNITY_MATRIX_V[2].xyz;
                 float tScene = eye / max(dot(rdW, fwd), 1e-3);
+                // (2026-11-25) the lake's mirror camera: its depth texture is not this view's (the reflection came out in
+                // horizontal streaks cut along the main view's depth); it stops on the ground's height map instead (below)
+                bool mirror = NDMirrorCamera();
+                if (mirror) tScene = 1e7;
                 // into desert-local (a rotation and a translation: lengths keep)
                 float3 o = mul(_NDWorldToLocal, float4(ro, 1.0)).xyz;
                 float3 rd = normalize(mul((float3x3)_NDWorldToLocal, rdW));
@@ -116,6 +129,8 @@ Shader "Lulu/NightDesertCloud"
                     t0 = max(t0, min(ta, tb)); t1 = min(t1, max(ta, tb));
                 }
                 else if (o.y < _Box.x || o.y > _Box.y) return 0;
+                // the mirror camera sits under the water: what it reflects starts where its ray comes up through the water
+                if (mirror) { if (rd.y <= 1e-5) return 0; t0 = max(t0, (0.0 - o.y) / rd.y); }
                 if (t1 <= t0) return 0;
                 float3 L = normalize(mul((float3x3)_NDWorldToLocal, _GorgeSunDir.xyz));
                 float3 Lf = normalize(mul((float3x3)_NDWorldToLocal, _GorgeFillDir.xyz));
@@ -132,13 +147,29 @@ Shader "Lulu/NightDesertCloud"
                 float dt = _March.y, t = t0;
                 // (a far start: begin with a step in proportion)
                 dt = max(dt, t0 * (_March.z - 1.0));
-                t += dt * jit;
+                t += dt * jit * _Jitter;
                 float T = 1.0;
                 float3 C = 0;
                 [loop] for (int k = 0; k < 128; k++)
                 {
                     if (k >= N || t > t1 || T < 0.01) break;
-                    float3 q = o + rd * t;
+                    // the last step ends exactly where the scene (or the slab) does: a thin layer in front of the water (the shore
+                    // band over the far water) is no longer cut a whole step short on one pixel row and not on the next
+                    float seg = min(dt, t1 - t);
+                    float3 q = o + rd * (t + 0.5 * seg);          // (the step's middle)
+                    // the mirror: the ground hides what is behind it. The step is cut where the ray goes into the ground
+                    // (the clearance interpolated between the step's two ends), so the edge does not jump a whole step
+                    // from one pixel row to the next (that was the stair-steps in the reflection)
+                    float w = 1.0;
+                    if (mirror)
+                    {
+                        float3 q0 = o + rd * t;
+                        float c0 = q0.y - GroundH(q0.xz) + 1.0;
+                        if (c0 < 0.0) break;
+                        float3 q1 = q0 + rd * seg;
+                        float c1 = q1.y - GroundH(q1.xz) + 1.0;
+                        if (c1 < 0.0) w = saturate(c0 / max(c0 - c1, 1e-4));
+                    }
                     gSoftByStep = dt * _StepSoft;
                     float d = Density(q);
                     if (d > 1e-5)
@@ -152,10 +183,11 @@ Shader "Lulu/NightDesertCloud"
                             tau += Density(q + L * (_LightMarch.y * (j - 0.5))) * (1.0 + _K.y) * _LightMarch.y;
                         }
                         float3 inS = lit * (moon * phase * exp(-tau) + fill + skyL) * d + glow * d;
-                        float a = exp(-st * dt);
+                        float a = exp(-st * seg * w);
                         C += T * inS * (1.0 - a) / max(st, 1e-6);
                         T *= a;
                     }
+                    if (w < 1.0 || seg < dt) break;
                     t += dt;
                     dt *= _March.z;
                 }

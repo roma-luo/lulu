@@ -39,10 +39,15 @@ Shader "Lulu/NightDesertGround"
         _NSSparkCol ("SPARK_COLOUR (also the glitter's)", Color) = (0.62, 0.68, 1, 1)
         _NSRim ("GROUND_RIM: x amount, y width, z..w none nearer than, full by (m)", Vector) = (0.6, 0.08, 8, 20)
         _NSRimCol ("GROUND_RIM_COLOUR", Color) = (0.45, 0.52, 1, 1)
-        _NSMaster ("restraint: x the sheen + glitter, y the specks, z the rim, w the grazing sheen (1 = Blender's)", Vector) = (0.4, 0.35, 1, 1)
+        _NSMaster ("restraint: x the sheen + glitter, y the specks, z the rim, w the grazing sheen (1 = Blender's)", Vector) = (1, 1, 1, 1)
+        _NSAgg ("NightSand NSMoonGlintsAgg: x 1 = keep the sub-pixel glints as a fine shimmer (0 = the gorge's fade-out), y the fewest pixels a cell may span before it is coarsened, z the sheen's tip per facet, w how broken the sheen is (0 smooth .. 1)", Vector) = (1, 2, 0.25, 1)
         [Header(Light)]
         _Wrap ("light wrap", Range(0, 1)) = 0.05
-        _ShadowK ("cast shadows received", Range(0, 1)) = 1
+        _ShadowK ("cast shadows received (the URP shadow map: Lulu, the gorge's rock; only near the camera, _ShadowNear)", Range(0, 1)) = 1
+        _ShadowNear ("the URP shadow map counts fully nearer than y m, not at all past x m (beyond: the dunes' soft shadows alone)", Vector) = (30, 15, 0, 0)
+        [NoScaleOffset] _Map ("cloud_map.exr: R = the final ground height (-100 behind the seam)", 2D) = "black" {}
+        _Rect ("the map's rectangle: x0, z0 (desert-local), size (m); w the height bias (m)", Vector) = (-2600, -2600, 5200, 0.6)
+        _TerrainShadow ("the dunes' moon shadows marched on the height map: x 1 = on, y half the moon lamp's angle (deg; MOON_LIGHT_ANGLE 14 / 2), z first step (m), w steps", Vector) = (1, 7, 6, 24)
         _Bright ("x all", Range(0, 3)) = 1
         _Air ("x the air (FOG_*)", Range(0, 2)) = 1
         _Debug ("debug: 0 off, 1 vertex colour, 2 light only, 3 the moon's shadow, 4 normal, 5 rippled normal, 6 the moon's glints only, 7 no air", Float) = 0
@@ -56,9 +61,10 @@ Shader "Lulu/NightDesertGround"
         CBUFFER_START(UnityPerMaterial)
             float4 _Ground1, _Ground2;
             float _Patch, _PatchScale, _ShoreDark, _Wrap, _ShadowK, _Bright, _Air, _Debug;
+            float4 _ShadowNear, _Rect, _TerrainShadow;
             float4 _NSRipple, _NSRippleWavy, _NSRipple2, _NSRipple2Wavy, _NSRipple2Fade, _NSIrreg, _NSRippleK, _NSGrain, _NSShine, _NSShineCol;
             float4 _NSGlitter, _NSGlitA, _NSGlitB, _NSGlitR0, _NSGlitR1, _NSGlitR2, _NSSpark, _NSSparkK, _NSSparkFade, _NSSpark2, _NSSpark2R, _NSSparkCol;
-            float4 _NSRim, _NSRimCol, _NSMaster;
+            float4 _NSRim, _NSRimCol, _NSMaster, _NSAgg;
         CBUFFER_END
         ENDHLSL
 
@@ -77,6 +83,30 @@ Shader "Lulu/NightDesertGround"
             #include "NightSand.hlsl"
             #include "NightSky.hlsl"
             #include "NightDesert.hlsl"
+            TEXTURE2D(_Map); SAMPLER(sampler_Map);
+
+            // The dunes' shadows from the moon, soft as Blender's 14 deg lamp: a march towards it over the ground's height map
+            // (the classic soft height-field shadow: the narrowest clearance over the distance, k = 1 / tan(half angle), so the
+            // penumbra widens with the distance to what casts it). lp, L: desert-local. 1 lit .. 0 shaded.
+            float TerrainShadow(float3 lp, float3 L)
+            {
+                if (_TerrainShadow.x < 0.5 || L.y <= 0.0) return 1.0;
+                float k = 1.0 / tan(radians(max(_TerrainShadow.y, 0.1)));
+                float t = max(_TerrainShadow.z, 0.5), res = 1.0;
+                int n = (int)clamp(_TerrainShadow.w, 1.0, 48.0);
+                [loop] for (int i = 0; i < 48; i++)
+                {
+                    if (i >= n) break;
+                    float3 q = lp + L * t;
+                    float2 uv = (q.xz - _Rect.xy) / max(_Rect.z, 1.0);
+                    if (any(uv < 0.0) || any(uv > 1.0)) break;
+                    float h = SAMPLE_TEXTURE2D_LOD(_Map, sampler_Map, uv, 0).r;
+                    res = min(res, 0.5 + 0.5 * k * (q.y - h + _Rect.w) / t);
+                    t *= 1.28;
+                }
+                float s = saturate(res);
+                return s * s * (3.0 - 2.0 * s);
+            }
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings
@@ -119,9 +149,14 @@ Shader "Lulu/NightDesertGround"
                 float3 V = normalize(_WorldSpaceCameraPos - p);
                 float pixM = max(length(fwidth(p)), 1e-5);
                 float3 em = 0;
-                if (!NDMirrorCamera()) em = NSMoonGlints(lp, nb, n, V, _GorgeSunDir.xyz, dist, 1.0, 1.0, pixM, NS);
+                float2 dlx = ddx(lp.xz), dly = ddy(lp.xz);
+                float4 jac = float4(dlx.x, dlx.y, dly.x, dly.y);
+                if (!NDMirrorCamera()) em = NSMoonGlintsAgg(lp, nb, n, V, _GorgeSunDir.xyz, dist, 1.0, 1.0, pixM, NS, _NSAgg, jac);
                 float graze = NSGrazing(nb, V, 1.0, NS);
-                float3 light = GZDirect(nb, p, _Wrap, _ShadowK) + GZSkyLight(nb);
+                float3 Ll = normalize(TransformWorldToObjectDir(_GorgeSunDir.xyz, false));
+                float terrain = TerrainShadow(lp, Ll);
+                float nearK = NKr(dist, _ShadowNear.x, _ShadowNear.y);
+                float3 light = GZDirectS(nb, p, _Wrap, _ShadowK * nearK, terrain) + GZSkyLight(nb);
                 float3 c = col * light * (1.0 + graze) + em;
                 NK_SKY_FROM_ND_GLOBALS(SKY)
                 if (_Debug < 6.5) c = NDAir(c, p, lp.y, SKY, _Air);
@@ -130,7 +165,7 @@ Shader "Lulu/NightDesertGround"
                     int dbg = (int)round(_Debug);
                     if (dbg == 1) c = i.color.rgb;
                     else if (dbg == 2) c = light * 0.5;
-                    else if (dbg == 3) c = GZShadow(p, n).xxx;
+                    else if (dbg == 3) c = (lerp(1.0, GZShadow(p, n), _ShadowK * nearK) * terrain).xxx;
                     else if (dbg == 4) c = n * 0.5 + 0.5;
                     else if (dbg == 5) c = nb * 0.5 + 0.5;
                     else if (dbg == 6) c = em;
