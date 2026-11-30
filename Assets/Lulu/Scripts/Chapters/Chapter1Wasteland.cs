@@ -200,7 +200,9 @@ namespace Lulu
             orangeSource.available = true;
             float idle = 0f;
             bool came = false;
-            while (!orangeSource.collected && !Game.Has("orangeHeld"))
+            // (Eva 2026-11-30) walked on past it without holding it: the story goes on (it waited here for ever before, and
+            // the big flower at the end never came up)
+            while (!orangeSource.collected && !Game.Has("orangeHeld") && LuluS(out _) < tune.orangeS + 30f)
             {
                 orangeSource.transform.position = first.pos;
                 if (!Cal.Busy) idle += Time.deltaTime;
@@ -212,11 +214,15 @@ namespace Lulu
                 yield return null;
             }
             orangeSource.available = false;
-            // the error: no text (G01)
-            Story.PlayError(Body.PalmPoint);
-            first.pos = Body.PalmPoint;
-            first.mode = OrangeMode.Trail;                         // out between his fingers, to the end of the queue
-            yield return Wait(2.5f);
+            if (orangeSource.collected || Game.Has("orangeHeld"))
+            {
+                // the error: no text (G01)
+                Story.PlayError(Body.PalmPoint);
+                first.pos = Body.PalmPoint;
+                first.mode = OrangeMode.Trail;                     // out between his fingers, to the end of the queue
+                yield return Wait(2.5f);
+            }
+            else first.mode = OrangeMode.Trail;
 
             // ---- the first wind of the game; the fluff ball ----
             if (windStill != null) LuluAudio.SetVolume(windStill, 0.15f);
@@ -227,7 +233,7 @@ namespace Lulu
             StartCoroutine(Tween(tune.windRise, u => Wind.Strength = u));     // the grass and the flowers move for the first time
             yield return SendFluff();
             float lostTimer = 0f;
-            while (!tumbleweed.collected)
+            while (!tumbleweed.collected && LuluS(out _) < tune.crestS - 40f)     // (2026-11-30: or walked on far past it)
             {
                 // lost it? another rolls back in ahead (H04)
                 float d = tumbleweed.FlatDistance(Lulu.transform.position);
@@ -248,7 +254,7 @@ namespace Lulu
             Lulu.Footstep += PianoStep;
 
             // ---- the flower road to the crest ----
-            yield return new WaitUntil(() => crest.Entered);
+            yield return new WaitUntil(() => crest.Entered || LuluS(out _) >= tune.crestS + 5f);
             StartCoroutine(CrestShot());
 
             // ---- on to the cliff tip: the jump (Roma 2026-11-21) ----
@@ -601,12 +607,20 @@ namespace Lulu
             var prompt = ClickPrompt.Create(parasol, head);
             prompt.label = "LMB · Pick the Flower";
             prompt.maxAlpha = 0.8f;
+            prompt.lockText = "Collect every sound here to fly on";      // (all the UI in English: Eva 2026-11-30)
             float shown = 0f;
             float autoS = Route != null ? Route.Length - tune.endBefore - 6f : float.MaxValue;
             while (true)
             {
                 Vector3 d = parasol.position - Lulu.transform.position; d.y = 0f;
                 bool near = d.magnitude < tune.clickReach && !Cal.Busy && LuluInput.Live;
+                // (Eva 2026-11-30) the meadow's sounds first: until all of them are collected the key is faint and still, with a
+                // line and a dot for each (filled = collected); then the key as before, and a click jumps
+                var garden = SoundGarden.I;
+                int have = 0, need = 0;
+                if (garden != null) have = garden.CollectedIn("s1", out need);
+                bool open = need == 0 || have >= need;
+                prompt.locked = !open; prompt.have = have; prompt.need = need;
                 // (2026-11-24) the autopilot cannot click (as at the boat): in the end zone, or by the flower, is enough for it
                 if (Autopilot.I != null && !Cal.Busy && (near || LuluS(out _) >= autoS)) break;
                 prompt.show = near;
@@ -614,7 +628,7 @@ namespace Lulu
                 if (shown < 0.4f) { yield return null; continue; }      // (a click only once the dot has been seen: not the one that started Play)
                 // (the left button straight from the mouse as well: LuluInput's frame can miss a quick click)
                 var mouse = UnityEngine.InputSystem.Mouse.current;
-                if (near && (LuluInput.LmbDown || (mouse != null && mouse.leftButton.wasPressedThisFrame))) break;
+                if (near && open && (LuluInput.LmbDown || (mouse != null && mouse.leftButton.wasPressedThisFrame))) break;
                 yield return null;
             }
             prompt.show = false;

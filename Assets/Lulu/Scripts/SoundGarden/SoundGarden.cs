@@ -142,8 +142,22 @@ namespace Lulu
             return t;
         }
 
+        /// <summary>Sounds collected this game (any): the tutorial's key caps show until the first one.</summary>
+        public static int CollectedCount;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetCount() { CollectedCount = 0; }
+
+        /// <summary>Testing (Lulu/Sound Garden/Collect nearest): collect a sound as if its rhythm had been tapped back.</summary>
+        public void CollectForTest(SoundSource s)
+        {
+            if (s == null || s.collected) return;
+            s.MarkCalibrated();
+            OnSession(s, CalResult.Success, 0f);
+        }
+
         void OnSession(SoundSource s, CalResult r, float held)
         {
+            if (r == CalResult.Success) CollectedCount++;
             if (r != CalResult.Success || s == null) return;
             var e = RhythmBook.For(s);
             if (e == null) return;
@@ -295,6 +309,8 @@ namespace Lulu
             if (harmony != null) harmony.gardenMute = Mathf.MoveTowards(harmony.gardenMute, gardenOwns ? 0f : 1f, dt / 3f);
 
             CallFromUncollected();
+            UpdateTestOrbs();
+            FadeBed(dt);
 
             // the plants: x meadow sway (m), y phase (rad), z how much of the wind is held back, w leaf sway (deg)
             bool garden = !string.IsNullOrEmpty(scene);
@@ -312,6 +328,36 @@ namespace Lulu
         // short one-shot cut from the element's recording (Resources/Audio/garden_hits/<id>/), on the same dsp time
         [Tooltip("Volume of the real one-shot on each beat while listening and tapping")] public float hitVolume = 0.85f;
         readonly Dictionary<string, AudioClip[]> hitClips = new Dictionary<string, AudioClip[]>();
+        AudioSource bedSrc; AudioClip bedClip; string bedId; float bedLevel;
+
+        /// <summary>Is the listening bed still ours and sounding (a pooled source may have been given to another sound).</summary>
+        bool BedPlaying()
+        {
+            if (bedSrc != null && (!bedSrc.isPlaying || bedSrc.clip != bedClip)) bedSrc = null;
+            return bedSrc != null;
+        }
+
+        /// <summary>The listening bed fades out when the hold ends.</summary>
+        void FadeBed(float dt)
+        {
+            if (!BedPlaying()) return;
+            var cal = CalibrationManager.I;
+            if (cal != null && cal.Busy) return;
+            bedLevel = Mathf.MoveTowards(bedLevel, 0f, dt * 1.5f);
+            LuluAudio.SetVolume(bedSrc, bedLevel);
+            if (bedLevel <= 0.001f) { bedSrc.Stop(); bedSrc = null; }
+        }
+
+        /// <summary>How many of a scene's elements are collected, and how many it has.</summary>
+        public int CollectedIn(string scene, out int total)
+        {
+            int n = 0; total = 0;
+            foreach (var e in RhythmBook.All) if (e.scene == scene) { total++; if (Collected(e)) n++; }
+            return n;
+        }
+
+        /// <summary>Every element of the scene collected.</summary>
+        public bool SceneComplete(string scene) { int n = CollectedIn(scene, out int t); return t > 0 && n >= t; }
 
         /// <summary>Plays one of the element's real one-shots at a dsp time (sample-accurate, beside the woodblock).
         /// False when it has none (then the woodblock is the sound alone).</summary>
@@ -326,8 +372,19 @@ namespace Lulu
                 g.hitClips[e.id] = clips;
             }
             if (clips.Length == 0) return false;
+            if (e.hitBed)
+            {
+                // one long stretch of the real sound under the whole demonstration and the taps (wind, geese: Eva 2026-11-30,
+                // cut into beats they popped out one by one); a new one only when the last has run out
+                if (g.BedPlaying() && g.bedId == e.id) return true;
+                g.bedClip = clips[Random.Range(0, clips.Length)];
+                g.bedSrc = LuluAudio.PlayScheduled(g.bedClip, System.Math.Max(dsp, AudioSettings.dspTime + 0.005), g.hitVolume, Bus.Sfx);
+                g.bedId = e.id; g.bedLevel = g.hitVolume;
+                return true;
+            }
             float v = g.hitVolume * Mathf.Clamp01(vel / 0.85f);
-            LuluAudio.PlayScheduled(clips[Random.Range(0, clips.Length)], System.Math.Max(dsp, AudioSettings.dspTime + 0.005), v, Bus.World);
+            // (on the Sfx bus: the world's bus is pressed down while listening, and this is the sound being listened to)
+            LuluAudio.PlayScheduled(clips[Random.Range(0, clips.Length)], System.Math.Max(dsp, AudioSettings.dspTime + 0.005), v, Bus.Sfx);
             return true;
         }
         readonly Dictionary<string, double> fullAt = new Dictionary<string, double>();
@@ -445,7 +502,7 @@ namespace Lulu
                 // the light: from beaconFar in to beaconNear, gone inside its own glow's reach and while holding anything
                 if (c.beacon == null) MakeBeacon(s, c, e);
                 float a = beaconAlpha * (1f - Mathf.SmoothStep(beaconNear, beaconFar, d));
-                if (d <= s.radius + 0.5f || busy) a = 0f;
+                if (d <= s.radius + 0.5f || busy || TestOrbs) a = 0f;     // (with the big test orbs on, one light a sound)
                 float since = now - c.callStart;
                 float beat = 0f;
                 if (since >= 0f && since < (e.LastBeat + 1f) * e.BeatLen)
@@ -486,10 +543,72 @@ namespace Lulu
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
             c.mat = new Material(Mats.AdditiveBase) { mainTexture = Mats.Glow };
-            c.mat.color = new Color(e.color.r, e.color.g, e.color.b, 0f);
+            c.mat.color = new Color(1f, 1f, 1f, 0f);       // (Eva 2026-11-30) every waiting sound's light is white
             r.sharedMaterial = c.mat;
             c.beacon = go.transform;
             go.SetActive(false);
+        }
+
+        // ------------------------------------------------------------------ testing aid: big blinking orbs
+
+        /// <summary>
+        /// (Eva 2026-11-30, for checking the sounds; the real guidance UI comes later) Every uncollected garden sound shows a big
+        /// white orb above it, blinking, and a faint pillar of light, seen from any distance, until it is collected.
+        /// Off: Lulu/Sound Garden/Big test orbs, or set this false. Turn it off before a build that players see.
+        /// </summary>
+        public static bool TestOrbs = true;
+        [Tooltip("Test orbs: metres above the sound, size (m), blinks per second")] public float orbHeight = 2.5f, orbSize = 1.6f, orbBlink = 1.2f;
+
+        class Orb { public Transform orb, beam; public Material om, bm; }
+        readonly Dictionary<SoundSource, Orb> orbs = new Dictionary<SoundSource, Orb>();
+        readonly List<SoundSource> orbGone = new List<SoundSource>();
+
+        void UpdateTestOrbs()
+        {
+            bool busy = Game.I != null && Game.I.calibration != null && Game.I.calibration.Busy;
+            float blink = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * orbBlink * Mathf.PI * 2f);
+            foreach (var s in CalibrationManager.Sources)
+            {
+                if (s == null) continue;
+                var e = RhythmBook.For(s);
+                if (e == null) continue;
+                bool show = TestOrbs && !busy && !s.collected && s.isActiveAndEnabled && !Collected(e);
+                orbs.TryGetValue(s, out var o);
+                if (!show) { if (o != null) { o.orb.gameObject.SetActive(false); o.beam.gameObject.SetActive(false); } continue; }
+                if (o == null) { o = MakeOrb(s, e); orbs[s] = o; }
+                o.orb.gameObject.SetActive(true); o.beam.gameObject.SetActive(true);
+                o.orb.localScale = Vector3.one * orbSize * (0.85f + 0.3f * blink);
+                o.om.color = new Color(1f, 1f, 1f, 0.35f + 0.65f * blink);     // white, like every waiting sound's light
+                o.bm.color = new Color(1f, 1f, 1f, 0.10f + 0.15f * blink);
+            }
+            orbGone.Clear();
+            foreach (var kv in orbs) if (kv.Key == null) orbGone.Add(kv.Key);
+            foreach (var k in orbGone) orbs.Remove(k);
+        }
+
+        Orb MakeOrb(SoundSource s, GardenElement e)
+        {
+            var o = new Orb();
+            GameObject Part(PrimitiveType t, string name, out Material m)
+            {
+                var go = GameObject.CreatePrimitive(t);
+                go.name = name;
+                Destroy(go.GetComponent<Collider>());
+                go.transform.SetParent(s.transform, false);
+                var r = go.GetComponent<Renderer>();
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                m = new Material(Mats.AdditiveBase) { mainTexture = Mats.Glow };
+                r.sharedMaterial = m;
+                return go;
+            }
+            var orb = Part(PrimitiveType.Sphere, "GardenTestOrb (" + e.id + ")", out o.om);
+            orb.transform.localPosition = Vector3.up * orbHeight;
+            var beam = Part(PrimitiveType.Cylinder, "GardenTestBeam (" + e.id + ")", out o.bm);
+            beam.transform.localPosition = Vector3.up * (orbHeight + 20f);     // from the orb 40 m up (a cylinder is 2 m tall)
+            beam.transform.localScale = new Vector3(0.25f, 20f, 0.25f);
+            o.orb = orb.transform; o.beam = beam.transform;
+            return o;
         }
 
         /// <summary>The woodblock playing the element's rhythm once, from where the sound is (3D, the world's bus).</summary>
@@ -527,11 +646,49 @@ namespace Lulu
             return clip;
         }
 
+        // ------------------------------------------------------------------ the collecting tutorial (Eva 2026-11-30)
+
+        /// <summary>
+        /// Until the first sound is collected (in the meadow that is the underground hum, which the story waits for), the
+        /// close-up shows how it is played, with the same glass key caps as every other prompt and no words: while the
+        /// woodblock plays, the right button held (keep holding) and the left button pressing on each woodblock (this is
+        /// the rhythm); on the player's turn, the left button invites, and lights on each tap.
+        /// </summary>
+        public static bool Tutorial = true;
+        public static bool TutorialShowing { get; private set; }
+        float tutorialAlpha;
+
+        void DrawTutorial(CalibrationManager cal, MethodRhythm m)
+        {
+            bool want = Tutorial && CollectedCount == 0 && cal.Ctx != null && cal.Ctx.special != CalSpecial.Summit && !m.Solved;
+            if (Event.current.type == EventType.Repaint) tutorialAlpha = Mathf.MoveTowards(tutorialAlpha, want ? 1f : 0f, Time.unscaledDeltaTime * 3f);
+            TutorialShowing = tutorialAlpha > 0.01f;
+            if (!TutorialShowing) return;
+            float t = cal.Ctx.time;
+            float S = UiStyle.Scale;
+            Vector2 mid = new Vector2(Screen.width * 0.5f, Screen.height * 0.84f);
+            float gap = 70f * S;
+            // the right button: held all the while
+            KeyCaps.DrawMouse(mid + new Vector2(-gap, 0f), false, tutorialAlpha * 0.9f, 1f);
+            // the left button: with the woodblock while listening, then the player's
+            float press = 0f;
+            if (m.Listening)
+                foreach (var b in m.DemoTimes) { float dt = t - b; if (dt >= 0f && dt < 0.4f) press = Mathf.Max(press, Mathf.Exp(-dt * 9f)); }
+            else if (m.PlayersTurn || m.TryingAgain)
+            {
+                foreach (var b in m.TapTimes) { float dt = t - b; if (dt >= 0f && dt < 0.4f) press = Mathf.Max(press, Mathf.Exp(-dt * 9f)); }
+                if (m.PlayersTurn && m.Taps == 0) press = Mathf.Max(press, 0.35f * (0.5f + 0.5f * Mathf.Sin(t * 6f)));   // your turn: it calls
+            }
+            KeyCaps.DrawMouse(mid + new Vector2(gap, 0f), true, tutorialAlpha, press);
+        }
+
         void OnGUI()
         {
-            if (Game.Paused || !MethodRhythm.ShowName) return;
+            if (Game.Paused) return;
             var cal = CalibrationManager.I;
-            if (cal == null || !cal.Busy || !(cal.Current is MethodRhythm m) || string.IsNullOrEmpty(m.Title)) return;
+            if (cal == null || !cal.Busy || !(cal.Current is MethodRhythm m)) { TutorialShowing = false; tutorialAlpha = 0f; return; }
+            DrawTutorial(cal, m);
+            if (!MethodRhythm.ShowName || string.IsNullOrEmpty(m.Title)) return;
             if (cal.Ctx != null && cal.Ctx.special == CalSpecial.Summit) return;
             var st = UiStyle.Big;
             var c = GUI.color;

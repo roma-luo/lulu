@@ -171,6 +171,19 @@ namespace Lulu
             return (i >= 0 ? label.Substring(0, i) : label).Trim();
         }
 
+        /// <summary>(2026-11-30, the collecting tutorial) One mouse cap, "LMB" or "RMB", pressed as much as the caller says
+        /// (0 up … 1 down and lit), so it can move with a rhythm. Call from OnGUI.</summary>
+        public static void DrawMouse(Vector2 centre, bool left, float alpha, float press)
+        {
+            if (alpha <= 0.001f || Event.current.type != EventType.Repaint) return;
+            Build();
+            if (Look.blur) KeyCapsBlur.Want();
+            float S = Screen.height / 1080f, size = Look.size * S;
+            var keep = GUI.color;
+            One(centre, size * 1.12f, "", left ? -1 : 1, alpha, Mathf.Clamp01(press));
+            GUI.color = keep;
+        }
+
         /// <summary>Draws the key(s) centred on a screen point (GUI pixels, y down). Call from OnGUI.</summary>
         public static void Draw(Vector2 centre, string spec, float alpha)
         {

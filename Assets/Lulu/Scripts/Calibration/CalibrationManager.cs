@@ -50,6 +50,12 @@ namespace Lulu
         public CalContext Ctx { get; private set; }
         public CalibrationMethod Current { get; private set; }
         public bool Busy => Active != null;
+
+        /// <summary>
+        /// (Eva 2026-11-30) Lulu's hands stay at his sides near a sound and while holding it: no raising, cupping or closing
+        /// (the arms bent out of shape and went through the body). False brings the old gestures back.
+        /// </summary>
+        public static bool HandsStayDown = true;
         float sessionStart;
         bool hintVisible;
         float hintAlpha;
@@ -91,7 +97,8 @@ namespace Lulu
                 if (inRange && d < bestD) { best = s; bestD = d; }
             }
             Near = allowSessions ? best : null;
-            if (lulu.mode == MoveMode.Walk || lulu.mode == MoveMode.Boat)
+            if (HandsStayDown) { if (lulu.body.pose == HandPose.Raised || lulu.body.pose == HandPose.Cupped || lulu.body.pose == HandPose.Closed) lulu.body.pose = HandPose.Down; }
+            else if (lulu.mode == MoveMode.Walk || lulu.mode == MoveMode.Boat)
                 lulu.body.pose = Near != null ? HandPose.Raised : (lulu.body.pose == HandPose.Raised ? HandPose.Down : lulu.body.pose);
             hintVisible = Near != null && !HintShown;
 
@@ -124,7 +131,7 @@ namespace Lulu
             bool ground = s.transform.position.y < lulu.transform.position.y + 0.45f;
             if (!s.moving) { lulu.holdStill = true; lulu.FaceTowards(s.transform.position); }
             lulu.body.crouch = (!s.moving && ground) ? 1f : 0f;
-            lulu.body.pose = HandPose.Closed;
+            lulu.body.pose = HandsStayDown ? HandPose.Down : HandPose.Closed;
             if (cam != null) cam.SetFocus(FocusPose, Tuning.I.focusBlendIn);
             if (PostFX.I != null) PostFX.I.focus = 1f;
             LuluAudio.WorldDuckTarget = Tuning.I.worldDuck;

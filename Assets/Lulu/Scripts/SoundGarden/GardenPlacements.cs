@@ -210,9 +210,32 @@ namespace Lulu
             for (int i = 0; i < SceneManager.sceneCount; i++) Place(SceneManager.GetSceneAt(i));
         }
 
+        /// <summary>
+        /// (Eva 2026-11-30) In the meadow the older sounds' synth loops are off (the orange's squeaky "glass", the cracking
+        /// stone, the seed pods, the fluff ball: heard as a 叽咕叽咕 while walking). The underground hum keeps its own: it is
+        /// the tutorial, the first sound found by ear. The story beats themselves are untouched.
+        /// </summary>
+        public static readonly string[] QuietOlder = { SpaceStreamer.Wasteland };
+
+        static void QuietOlderSounds(Scene scene)
+        {
+            if (System.Array.IndexOf(QuietOlder, scene.name) < 0) return;
+            int n = 0;
+            foreach (var root in scene.GetRootGameObjects())
+                foreach (var s in root.GetComponentsInChildren<SoundSource>(true))
+                {
+                    if (!string.IsNullOrEmpty(s.gardenId) || s.kind == SoundKind.Hum) continue;
+                    s.rawVolume = 0f;
+                    s.SetRawVolume(0f);
+                    n++;
+                }
+            Debug.Log($"[Lulu] garden: {scene.name}: {n} older sounds' synth loops off (the hum kept)");
+        }
+
         public static void Place(Scene scene)
         {
             if (!scene.isLoaded || done.Contains(scene.handle)) return;
+            QuietOlderSounds(scene);
             bool any = false;
             foreach (var p in All) if (p.scene == scene.name) { any = true; break; }
             if (!any) return;
