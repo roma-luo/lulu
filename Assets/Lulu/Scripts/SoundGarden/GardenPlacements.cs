@@ -9,18 +9,19 @@ namespace Lulu
     /// loads, so the scene files (SceneBuilder's) stay untouched: one table, numbers "to test", move them here.
     /// The river's fish and lapping water are the stream's own sounds already (RhythmBook.For maps them); a space's
     /// placement is skipped when a SoundSource with that gardenId is already in it (placed by hand with
-    /// Lulu/Sound Garden/Place sound). 岩壁沙漠 (s3) and 环形湖 (s4) have no space yet.
+    /// Lulu/Sound Garden/Place sound). (2026-11-30) 岩壁日落 (s3) is the gorge (40_Gorge), on its way on foot from the
+    /// sandbar to the mouth; 沙漠湖夜 (s4) is the night desert (50_NightDesert), on its way down to the lake.
     /// </summary>
     public static class GardenPlacements
     {
-        public enum Frame { RiverBank, MeadowRoute, RiverLane }
+        public enum Frame { RiverBank, MeadowRoute, RiverLane, GorgeWalk, DesertWalk }
 
         public struct Spot
         {
             public string scene, id;
             public Frame frame;
-            public float along;      // river: z (m); meadow: route s (m)
-            public float side;       // river: bank (-1 left, +1 right); meadow: metres right of the route (negative = left)
+            public float along;      // river: z (m); meadow: route s (m); gorge / desert walk: share of the walk 0..1, or (negative) metres before its end
+            public float side;       // river: bank (-1 left, +1 right); meadow, walks: metres right of the way (negative = left)
             public float inset;      // river bank: metres in from the water's edge; river lane: metres out from the middle
             public float up;         // metres above the ground
             public float radius;
@@ -36,7 +37,17 @@ namespace Lulu
             // 云上红花山: along the way down the meadow, after the hum (s 45) and the fluff ball (s ~55), before the cliff tip
             new Spot { scene = SpaceStreamer.Wasteland, id = "s1_grass", frame = Frame.MeadowRoute, along = 85f, side = 4f, up = 0.4f, radius = 3f },
             new Spot { scene = SpaceStreamer.Wasteland, id = "s1_wind", frame = Frame.MeadowRoute, along = 150f, side = -5f, up = 1.2f, radius = 3f },
-            new Spot { scene = SpaceStreamer.Wasteland, id = "s1_skylark", frame = Frame.MeadowRoute, along = 230f, side = 3f, up = 2.0f, radius = 3f },
+            new Spot { scene = SpaceStreamer.Wasteland, id = "s1_geese", frame = Frame.MeadowRoute, along = 230f, side = 3f, up = 2.0f, radius = 3f },
+            // 岩壁日落 (2026-11-30): on foot up the gorge (Chapter4Gorge.laneData.walk, sandbar to mouth, about 460 m), in the
+            // order the music grows: the sand in the wind, a tumbleweed, footsteps in the sand. Beside the way, on the ground.
+            new Spot { scene = SpaceStreamer.Gorge, id = "s3_sandwind", frame = Frame.GorgeWalk, along = 0.18f, side = 2.5f, up = 0.6f, radius = 3f },
+            new Spot { scene = SpaceStreamer.Gorge, id = "s3_tumbleweed", frame = Frame.GorgeWalk, along = 0.48f, side = -2.5f, up = 0.4f, radius = 3f },
+            new Spot { scene = SpaceStreamer.Gorge, id = "s3_footsteps", frame = Frame.GorgeWalk, along = 0.78f, side = 2f, up = 0.3f, radius = 3f },
+            // 沙漠湖夜: down through the dunes to the lake (Chapter5NightDesert.walk, about 410 m): insects among the dunes, the
+            // night bird past the crest, the ripples at the water just before the walk ends (〔R04〕 stops her 1.5 m from its end)
+            new Spot { scene = SpaceStreamer.NightDesert, id = "s4_insects", frame = Frame.DesertWalk, along = 0.30f, side = 2.5f, up = 0.4f, radius = 3f },
+            new Spot { scene = SpaceStreamer.NightDesert, id = "s4_nightbird", frame = Frame.DesertWalk, along = 0.62f, side = -2.5f, up = 1.5f, radius = 3f },
+            new Spot { scene = SpaceStreamer.NightDesert, id = "s4_ripples", frame = Frame.DesertWalk, along = -7f, side = 2f, up = 0.3f, radius = 3f },
         };
 
         /// <summary>A point on the water at z, `offset` metres from the middle toward a bank (kept 1.5 m off that bank).</summary>
@@ -47,10 +58,52 @@ namespace Lulu
             return RiverCourse.Center(z) + right * side * Mathf.Max(0f, o);
         }
 
-        public static Vector3 Position(Spot p)
+        /// <summary>The way on foot of the gorge (its chapter's lane data) or of the night desert, in a loaded scene; null if none.</summary>
+        public static Vector3[] WalkIn(Scene scene, Frame f)
+        {
+            if (!scene.IsValid() || !scene.isLoaded) return null;
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                if (f == Frame.GorgeWalk)
+                {
+                    var c = root.GetComponentInChildren<Chapter4Gorge>(true);
+                    if (c != null && c.laneData != null && c.laneData.walk != null && c.laneData.walk.Length > 1) return c.laneData.walk;
+                }
+                else if (f == Frame.DesertWalk)
+                {
+                    var c = root.GetComponentInChildren<Chapter5NightDesert>(true);
+                    if (c != null && c.walk != null && c.walk.Length > 1) return c.walk;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>A point beside a way on foot: `along` its share of it (0..1), or negative = metres before its end; `side` metres
+        /// to the right (negative = left); on the ground found under it (else the way's own height, which is the ground's).</summary>
+        public static Vector3 OnWalk(Vector3[] walk, float along, float side)
+        {
+            var line = new Polyline(walk);
+            float s = along < 0f ? line.Length + along : Mathf.Clamp01(along) * line.Length;
+            s = Mathf.Clamp(s, 0f, line.Length);
+            Vector3 c = line.At(s), d = line.Direction(s);
+            Vector3 right = new Vector3(d.z, 0f, -d.x).normalized;
+            Vector3 at = c + right * side;
+            if (Physics.Raycast(at + Vector3.up * 3f, Vector3.down, out var hit, 8f, ~0, QueryTriggerInteraction.Ignore)) at = hit.point;
+            return at;
+        }
+
+        public static Vector3 Position(Spot p) => Position(p, default);
+
+        public static Vector3 Position(Spot p, Scene scene)
         {
             Vector3 at;
-            if (p.frame == Frame.RiverBank)
+            if (p.frame == Frame.GorgeWalk || p.frame == Frame.DesertWalk)
+            {
+                var walk = WalkIn(scene, p.frame);
+                if (walk == null) return Vector3.positiveInfinity;
+                at = OnWalk(walk, p.along, p.side);
+            }
+            else if (p.frame == Frame.RiverBank)
                 at = RiverCourse.Edge(p.along, p.side < 0f ? -1 : 1, p.inset);
             else if (p.frame == Frame.RiverLane)
                 at = Lane(p.along, p.side < 0f ? -1 : 1, p.inset);
@@ -175,8 +228,8 @@ namespace Lulu
             {
                 if (p.scene != scene.name || have.Contains(p.id)) continue;
                 var e = RhythmBook.Get(p.id);
-                Vector3 at = Position(p);
-                if (e == null || float.IsInfinity(at.x)) continue;
+                Vector3 at = Position(p, scene);
+                if (e == null || float.IsInfinity(at.x)) { Debug.LogWarning($"[Lulu] garden: no place for {p.id} in {scene.name} (its way on foot not found)"); continue; }
                 if (group == null)
                 {
                     group = new GameObject("SoundGarden_Placed");

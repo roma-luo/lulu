@@ -51,6 +51,8 @@ namespace Lulu
     ///   Resources/Music/&lt;id&gt;), its real recording plays once, then returns now and then on its rule.
     /// - Before it is collected, its real recording sounds from where it is every few seconds, so it can be found.
     /// - The scene's base layer (Resources/Music/garden_base_&lt;scene&gt;) is up while that scene's sounds are around.
+    /// - (2026-11-30) Every scene grows the same way, from its ambience (garden_amb_sN) through its three element layers
+    ///   (Resources/Music/sN_*) to its full part (garden_full_sN): 1 花海山, 2 荷花河, 3 岩壁日落 (the gorge), 4 沙漠湖夜.
     /// - Groove: the beat and the scene's growth, and the shader global _LuluGroove.
     /// - While listening (MethodRhythm) the element's name, if MethodRhythm.ShowName.
     /// Real recordings: Resources/Audio/garden/&lt;id&gt;/*.wav (any names; the first one alphabetically is the moment of collecting).
@@ -269,6 +271,8 @@ namespace Lulu
                         if (e.scene == scene && live.TryGetValue(e.id, out var back) && back.collected && back.level > 0f) music.Set(e.Layer, 1f, 4f);
                     if (fullStarted.Contains(scene)) music.Set("garden_full_" + scene, 1f, 4f);
                 }
+                // its stems start together now (MusicDirector keeps a scene's stems stopped while it is far away)
+                music.StartScene(scene);
                 bool has = !string.IsNullOrEmpty(scene) && music.HasStem("garden_base_" + scene);
                 if (has) music.Set("garden_base_" + scene, 1f, 4f);
                 if (!string.IsNullOrEmpty(scene) && music.HasStem("garden_amb_" + scene)) music.Set("garden_amb_" + scene, 1f, 4f);
@@ -364,8 +368,23 @@ namespace Lulu
                 float d = s.FlatDistance(p);
                 if (d < bestD) { bestD = d; best = e.scene; }
             }
+            // (2026-11-30) between a scene's sounds, further than that from all of them (the gorge's and the night desert's
+            // walks are long), the chapter says which scene it is, as long as that scene has garden sounds loaded: its
+            // music does not drop out half way
+            if (best == "" && SceneOfChapter.TryGetValue(g.chapter, out var bych))
+                foreach (var s in CalibrationManager.Sources)
+                {
+                    var e = s != null ? RhythmBook.For(s) : null;
+                    if (e != null && e.scene == bych) return bych;
+                }
             return best;
         }
+
+        /// <summary>The Sound Garden scene of each chapter: 1 花海山, 3 荷花河, 4 岩壁日落 (the gorge), 5 沙漠湖夜.</summary>
+        public static readonly Dictionary<Chapter, string> SceneOfChapter = new Dictionary<Chapter, string>
+        {
+            { Chapter.Wasteland, "s1" }, { Chapter.River, "s2" }, { Chapter.Gorge, "s3" }, { Chapter.NightDesert, "s4" },
+        };
 
         // ------------------------------------------------------------------ finding an uncollected sound
 

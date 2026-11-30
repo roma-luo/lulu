@@ -172,6 +172,10 @@ namespace Lulu
                 case CalSpecial.Wind:
                     c.progress = fraction;
                     res = WindTick(c, n > 1 ? hits / (float)(n - 1) : 0f);
+                    // (2026-11-30) a tap attempt under way when the wind would let go finishes first (up to 3 s), so her laugh
+                    // still comes: with the slower scene songs (花海山 65.7 BPM) the second tap fell just after windAutoRelease
+                    if (res == CalResult.Done && !c.laughed && phase == Phase.Turn && taps.Count > 0 && c.time < WindAutoRelease + 3f)
+                        res = CalResult.Running;
                     if (c.laughed && phase == Phase.Solved) phase = Phase.Again;   // her laugh scatters it: it never completes
                     break;
                 default:

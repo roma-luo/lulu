@@ -27,27 +27,27 @@ Material:
     m_Ints: []
     m_Floats:
     - _AtmosphereThickness: 0.8
-    - _CloudSoft: 0.04
-    - _Clouds: 0.35
+    - _CloudSoft: 0.16
+    - _Clouds: 0
     - _Curve: 1.2
     - _Exposure: 1.1
-    - _Halo: 0
-    - _Hills: 0
-    - _Paint: 0
+    - _Halo: 1
+    - _Hills: 1
+    - _Paint: 1
     - _Streaks: 0
-    - _SunBoost: 1.6
+    - _SunBoost: 7
     - _SunDisk: 2
     - _SunGlow: 0.6
     - _SunSize: 0.035
     - _SunSizeConvergence: 5
     m_Colors:
-    - _CloudColor: {r: 1, g: 0.99300003, b: 0.965, a: 1}
-    - _CloudShade: {r: 0.54586, g: 0.66216004, b: 0.66766, a: 0.829}
+    - _CloudColor: {r: 0.946, g: 0.9622, b: 0.9802, a: 1}
+    - _CloudShade: {r: 0.3, g: 0.412, b: 0.592, a: 1}
     - _GroundColor: {r: 0.36899996, g: 0.34899998, b: 0.34099993, a: 1}
-    - _HillColor: {r: 0.5154, g: 0.63240004, b: 0.63740003, a: 0.81}
-    - _Horizon: {r: 0.8, g: 0.9, b: 0.95, a: 1}
+    - _HillColor: {r: 0.216, g: 0.3148, b: 0.4588, a: 1}
+    - _Horizon: {r: 0.7, g: 0.79, b: 0.89, a: 1}
     - _SkyTint: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-    - _SunColor: {r: 1, g: 0.98, b: 0.9, a: 1}
-    - _Zenith: {r: 0.5, g: 0.72, b: 0.95, a: 1}
+    - _SunColor: {r: 1, g: 0.7, b: 0.5, a: 1}
+    - _Zenith: {r: 0.4, g: 0.52, b: 0.72, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

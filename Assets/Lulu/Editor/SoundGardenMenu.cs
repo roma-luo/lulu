@@ -12,18 +12,18 @@ namespace Lulu.EditorTools
     {
         const string Root = "Lulu/Sound Garden/";
 
-        [MenuItem(Root + "Place sound/1 云上红花山/草丛的沙沙声")] static void P1a() => Place("s1_grass");
-        [MenuItem(Root + "Place sound/1 云上红花山/山顶的风")] static void P1b() => Place("s1_wind");
-        [MenuItem(Root + "Place sound/1 云上红花山/云雀的歌")] static void P1c() => Place("s1_skylark");
+        [MenuItem(Root + "Place sound/1 花海山/草丛的沙沙声")] static void P1a() => Place("s1_grass");
+        [MenuItem(Root + "Place sound/1 花海山/山顶的风")] static void P1b() => Place("s1_wind");
+        [MenuItem(Root + "Place sound/1 花海山/天上的大雁")] static void P1c() => Place("s1_geese");
         [MenuItem(Root + "Place sound/2 荷花河/跃出水面的鱼")] static void P2a() => Place("s2_fish");
         [MenuItem(Root + "Place sound/2 荷花河/拍岸的水波")] static void P2b() => Place("s2_waves");
         [MenuItem(Root + "Place sound/2 荷花河/荷叶间的蛙鸣")] static void P2c() => Place("s2_frog");
-        [MenuItem(Root + "Place sound/3 岩壁沙漠/风吹起黄沙")] static void P3a() => Place("s3_sandwind");
-        [MenuItem(Root + "Place sound/3 岩壁沙漠/风滚草滚过地面")] static void P3b() => Place("s3_tumbleweed");
-        [MenuItem(Root + "Place sound/3 岩壁沙漠/踩在沙上的脚步")] static void P3c() => Place("s3_footsteps");
-        [MenuItem(Root + "Place sound/4 环形湖/水波轻推岸边")] static void P4a() => Place("s4_ripples");
-        [MenuItem(Root + "Place sound/4 环形湖/夜晚的虫鸣")] static void P4b() => Place("s4_insects");
-        [MenuItem(Root + "Place sound/4 环形湖/远处夜鸟的呼唤")] static void P4c() => Place("s4_owl");
+        [MenuItem(Root + "Place sound/3 岩壁日落/风吹起黄沙")] static void P3a() => Place("s3_sandwind");
+        [MenuItem(Root + "Place sound/3 岩壁日落/风滚草滚过地面")] static void P3b() => Place("s3_tumbleweed");
+        [MenuItem(Root + "Place sound/3 岩壁日落/踩在沙上的脚步")] static void P3c() => Place("s3_footsteps");
+        [MenuItem(Root + "Place sound/4 沙漠湖夜/水波轻推岸边")] static void P4a() => Place("s4_ripples");
+        [MenuItem(Root + "Place sound/4 沙漠湖夜/夜晚的虫鸣")] static void P4b() => Place("s4_insects");
+        [MenuItem(Root + "Place sound/4 沙漠湖夜/夜鸟的呼唤")] static void P4c() => Place("s4_nightbird");
 
         /// <summary>A SoundSource for the element, on the ground under the Scene view's pivot, in the active scene.</summary>
         public static SoundSource Place(string id)

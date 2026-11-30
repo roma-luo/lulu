@@ -252,7 +252,7 @@ namespace Lulu.Tests
         [Test]
         public void Placements_AreKnownElements_InSpacesThatExist()
         {
-            var spaces = new[] { SpaceStreamer.Wasteland, SpaceStreamer.River, SpaceStreamer.Library, SpaceStreamer.HallTower };
+            var spaces = new[] { SpaceStreamer.Wasteland, SpaceStreamer.River, SpaceStreamer.Library, SpaceStreamer.Gorge, SpaceStreamer.NightDesert };
             var seen = new HashSet<string>();
             foreach (var p in GardenPlacements.All)
             {
@@ -291,6 +291,34 @@ namespace Lulu.Tests
                 }
                 finally { Object.DestroyImmediate(host); }
             }
+        }
+
+        [Test]
+        public void Music_EveryScene_HasItsAmbienceOrLayersAndOneLoopLength()
+        {
+            // (2026-11-30) each scene grows from its ambience through its three element layers to its full part, all cut from one
+            // song: the layers and the full part must be the same length, or they drift apart as they loop
+            foreach (var sc in RhythmBook.Scenes)
+            {
+                var full = Resources.Load<AudioClip>("Music/garden_full_" + sc);
+                Assert.IsNotNull(full, "Music/garden_full_" + sc);
+                foreach (var e in RhythmBook.All)
+                {
+                    if (e.scene != sc) continue;
+                    var c = Resources.Load<AudioClip>("Music/" + e.Layer);
+                    Assert.IsNotNull(c, "Music/" + e.Layer);
+                    Assert.AreEqual(full.samples, c.samples, e.id + " and garden_full_" + sc + " loop together");
+                    Assert.AreEqual(sc, MusicDirector.GardenScene(e.Layer));
+                }
+                Assert.AreEqual(sc, MusicDirector.GardenScene("garden_full_" + sc));
+                Assert.AreEqual(sc, MusicDirector.GardenScene("garden_amb_" + sc));
+                Assert.AreEqual(4, RhythmBook.SceneInfo[sc].bar, sc + " is cut in 4/4 bars");
+                // whole bars: the loop is a whole number of bars at the scene's tempo (to a few ms)
+                double bars = full.samples / (double)full.frequency / (240.0 / RhythmBook.SceneInfo[sc].bpm);
+                Assert.Less(System.Math.Abs(bars - System.Math.Round(bars)) * 240.0 / RhythmBook.SceneInfo[sc].bpm, 0.02, sc + ": " + bars + " bars");
+            }
+            Assert.IsNull(MusicDirector.GardenScene("bed_e"));
+            Assert.IsNull(MusicDirector.GardenScene("ch3_strings"));
         }
     }
 }

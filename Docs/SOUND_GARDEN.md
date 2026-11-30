@@ -51,7 +51,7 @@
 | 元素的拟声旋律层（Suno 拆出来的那一轨） | `Assets/Lulu/Resources/Music/<元素 id>.wav` |
 | 场景的底乐 | `Assets/Lulu/Resources/Music/garden_base_s1.wav` … `s4` |
 
-元素 id：`s1_grass s1_wind s1_skylark s2_fish s2_waves s2_frog s3_sandwind s3_tumbleweed s3_footsteps s4_ripples s4_insects s4_owl`。
+元素 id：`s1_grass s1_wind s1_geese s2_fish s2_waves s2_frog s3_sandwind s3_tumbleweed s3_footsteps s4_ripples s4_insects s4_nightbird`（2026-11-30：云雀换成大雁 `s1_geese`，`s4_owl` 改名 `s4_nightbird`）。
 同一个场景的底乐和三条旋律层要一样长（同样的采样数），MusicDirector 让所有 stem 在同一个 dsp 时刻开始循环。
 
 ## 和现有规则冲突的地方（要 Roma 同意才能进 main）
@@ -92,3 +92,23 @@
 ### 注意
 - 近景时右边那团很大的绿光，是声音自己原有的发光球（所有声音都一样，镜头离得近才显得大），不是这次加的。要不要在聆听时把它调暗，由你和 Roma 决定。
 - 实验室场景开着读数面板（左上角和左下角的文字），所以截图里有这些字，游戏里没有。
+
+
+## 2026-11-30（夜）四个场景都“从环境声长成一首歌”
+
+荷花河的结构照搬到另外三个场景：进场只有环境声 → 每收集一个，下一小节它那组乐器淡入、真实录音之后按规则出现 → 三个都收集，收齐层两小节后涨起来。
+
+| 场景 | 空间 / 章节 | 音乐（循环） | 环境声 | 收集顺序 → 加入的乐器 | 收齐层 |
+|---|---|---|---|---|---|
+| s1 花海山 | 10_Wasteland，第一章 | S1 花海山 B-inspo 第 8–48 小节，40 小节 146.2 s，65.68 BPM（原曲有渐慢，逐小节拉齐到一个速度） | 花海山环境音 48 s | 草丛 = 吉他 + 键盘 → 山顶的风 = 弦乐 + 合成器 → 天上的大雁 = 木管 + 低音 | 铜管 + 鼓 + 打击乐 + 其他 |
+| s2 荷花河 | 30_River，第三章 | 不变（E_01 分轨，第 14–46 小节） | **换成**荷花池环境音 48 s | 水波 = 键盘 → 鱼 = 木管 + 合成器 → 蛙 = 低音 + 吉他 | 不变 |
+| s3 岩壁日落 | 40_Gorge，第四章（下船后步行） | S3 岩壁日落 B-inspo 第 18–34 小节，16 小节 67.4 s，57.0 BPM | **还没有**（素材缺） | 黄沙风 = 合成器 + 木管 → 风滚草 = 打击乐 + 吉他 → 脚步 = 低音 + 键盘 | 弦乐 + 铜管 + 鼓 + 其他 |
+| s4 沙漠湖夜 | 50_NightDesert，第五章 | S4 沙漠湖夜 D-sparse 第 8–32 小节，24 小节 101.8 s，56.6 BPM，4/4（不是 3/4；逐小节拉齐） | 沙漠湖夜环境音 48 s | 虫鸣 = 吉他 + 合成器 → 夜鸟 = 木管 + 低音 → 水波轻推 = 键盘 | 弦乐 + 铜管 |
+
+- 每一步的响度：单独第一组约 −23 LUFS，加第二组 −20.5，第三组 −18，收齐 −15（花海山的收齐层鼓点峰值高，做了限幅，整体约 −16）；环境声 −33 LUFS
+- 真实录音（`Resources/Audio/garden/<id>/`，5 段）和敲击切片（`Resources/Audio/garden_hits/<id>/`，5 段，峰值 −6 dBFS）都从 `lulu/Sound/<场景> sound effect/` 切出。蛙鸣每段调到 D 大调最近的音（B6 / A6 / C#6 附近）。荷花河的鱼第一次有了录音
+- 岩壁日落的风滚草、脚步还没有录音：收集时只有木鱼，收集后没有录音回来（音乐层照常加入）
+- 摆放（`GardenPlacements`，运行时放，不改场景）：峡谷按 `Chapter4Gorge.laneData.walk` 的 18% / 48% / 78%；夜沙漠按 `Chapter5NightDesert.walk` 的 30% / 62% / 终点前 7 m。都离路 2–2.5 m，optional
+- `MusicDirector`：花园分轨不再从开机就全部播放（20 条音量为 0 的循环会挤占 Unity 的 32 个真实声部），而是某个场景到了才一起 `PlayScheduled`（`StartScene`），离开且淡到 0 后停掉。节拍按该场景循环的开始时刻计
+- `SoundGarden.NearestScene`：离所有声音都超过 220 m 时，按章节判断场景（第一章 s1、第三章 s2、第四章 s3、第五章 s4），长长的步行路中间音乐不会断
+- 注意：Roma 的峡谷章节注释写着“No sounds, no calibration”，这次在峡谷和夜沙漠加了可收集的声音，需要和 Roma 对齐

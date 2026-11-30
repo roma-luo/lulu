@@ -21,6 +21,8 @@ namespace Lulu
             public string name; public float level, target, fade = 2f;
             public Action<long, double, float> play;
             public AudioSource stem;     // a real stem replaces the synth layer
+            public double start = -1;    // dspTime the stem was scheduled to start (its loop counts from here)
+            public string scene;         // a Sound Garden stem: the scene it belongs to ("s1".."s4"), else null
         }
 
         readonly Dictionary<string, Layer> layers = new Dictionary<string, Layer>();
@@ -63,7 +65,6 @@ namespace Lulu
         void LoadStems()
         {
             double start = AudioSettings.dspTime + 0.5;
-            stemStart = start;
             int n = 0;
             foreach (var l in layers.Values)
             {
@@ -74,8 +75,12 @@ namespace Lulu
                 var src = go.AddComponent<AudioSource>();
                 src.clip = clip; src.loop = true; src.spatialBlend = 0f; src.playOnAwake = false; src.ignoreListenerPause = true;
                 LuluAudio.I.Register(src, Bus.Music, 0f);
-                src.PlayScheduled(start);
                 l.stem = src; n++;
+                // (2026-11-30) a Sound Garden scene's stems start together when Lulu comes near that scene (StartScene) and
+                // stop once it is behind her and they are silent: 4 scenes x 5 stems all looping from the start would be
+                // 20 voices at volume 0 next to Unity's 32 real ones. The beds and the rest start now, as before.
+                l.scene = GardenScene(l.name);
+                if (l.scene == null) { src.PlayScheduled(start); l.start = start; }
             }
             if (n > 0) Debug.Log($"[Lulu] {n} music stems loaded");
             beds = layers["bed_d"].stem != null || layers["bed_e"].stem != null || layers["bed_f"].stem != null;
@@ -110,7 +115,6 @@ namespace Lulu
         // The beat grid (Beat, LastBeatDsp, what the garden puts "on the bar") follows the scene's real music:
         // - one of Roma's beds (the lotus river keeps bed_e): its measured tempo and bar lines; the bed plays as before;
         // - or a scene's own garden base stem (a Suno song made for the garden): the beds then step aside.
-        double stemStart = -1;
         Layer follow;
         double followOffset;
         bool resync;
@@ -165,13 +169,50 @@ namespace Lulu
         /// <summary>Beat count into the followed stem's loop at a dspTime (fractional), or -1.</summary>
         public double StemBeatAt(double dsp)
         {
-            if (follow == null || stemStart < 0 || follow.stem.clip == null) return -1;
+            if (follow == null || follow.start < 0 || follow.stem.clip == null) return -1;
             double len = (double)follow.stem.clip.samples / follow.stem.clip.frequency;
-            double pos = (dsp - stemStart) % len; if (pos < 0) pos += len;
+            double pos = (dsp - follow.start) % len; if (pos < 0) pos += len;
             // beats from the bar line at followOffset, moved back by whole bars so the count is never negative
             double barLen = 4.0 * BeatLen;
             double from = followOffset - System.Math.Ceiling(followOffset / barLen) * barLen;
             return (pos - from) / BeatLen;
+        }
+
+        /// <summary>The Sound Garden scene a layer belongs to: "s2" for s2_frog, garden_amb_s2, garden_full_s2 ...; else null.</summary>
+        public static string GardenScene(string layer)
+        {
+            if (string.IsNullOrEmpty(layer)) return null;
+            if (layer.StartsWith("garden_") && layer.Length >= 3)
+            {
+                string sc = layer.Substring(layer.Length - 2);
+                return sc[0] == 's' && sc[1] >= '1' && sc[1] <= '4' ? sc : null;
+            }
+            return layer.Length > 3 && layer[0] == 's' && layer[1] >= '1' && layer[1] <= '4' && layer[2] == '_' ? layer.Substring(0, 2) : null;
+        }
+
+        string activeScene;
+
+        /// <summary>
+        /// (2026-11-30) Starts every stem of a Sound Garden scene together, on one dsp tick, so its loops stay sample-locked
+        /// (a scene's element layers and its full part are cut from one song, the same length). Called by SoundGarden when
+        /// that scene is around; does nothing while they play. The other scenes' stems stop once they are silent.
+        /// </summary>
+        public void StartScene(string scene)
+        {
+            activeScene = scene;
+            if (string.IsNullOrEmpty(scene)) return;
+            bool any = false, all = true;
+            foreach (var l in layers.Values)
+                if (l.stem != null && l.scene == scene) { if (l.stem.isPlaying) any = true; else all = false; }
+            if (all) return;
+            double t = AudioSettings.dspTime + 0.2;
+            foreach (var l in layers.Values)
+                if (l.stem != null && l.scene == scene)
+                {
+                    if (any) l.stem.Stop();       // (only if some had stopped: start them all again, together)
+                    l.stem.PlayScheduled(t); l.start = t;
+                }
+            if (follow != null && follow.scene == scene) resync = true;
         }
 
         void Define()
@@ -234,6 +275,21 @@ namespace Lulu
             Add("epilogue", (s, t, l) => { if (s % 3 == 0) engine.Schedule(t + rng.NextDouble() * 0.2 * BeatLen, Inst.Piano, Theme.Note(1000 - (int)(s / 3)) + 12, 0.35f * l); });
         }
 
+        readonly HashSet<string> silent = new HashSet<string>();
+
+        /// <summary>A Sound Garden scene that is not around and whose stems are all silent (and staying so) stops playing them.</summary>
+        void StopSilentScenes()
+        {
+            silent.Clear();
+            foreach (var l in layers.Values)
+                if (l.stem != null && l.scene != null && l.scene != activeScene && l.stem.isPlaying) silent.Add(l.scene);
+            if (silent.Count == 0) return;
+            foreach (var l in layers.Values)
+                if (l.stem != null && l.scene != null && silent.Contains(l.scene) && (l.level > 0.001f || l.target > 0.001f)) silent.Remove(l.scene);
+            foreach (var l in layers.Values)
+                if (l.stem != null && l.scene != null && silent.Contains(l.scene) && l.stem.isPlaying && l != follow) { l.stem.Stop(); l.start = -1; }
+        }
+
         void Add(string name, Action<long, double, float> play) { layers[name] = new Layer { name = name, play = play }; }
 
         /// <summary>Fade a layer towards a level (0..1) over `fade` seconds.</summary>
@@ -289,6 +345,7 @@ namespace Lulu
                 l.level = Mathf.MoveTowards(l.level, l.target, dt / l.fade);
                 if (l.stem != null) LuluAudio.SetVolume(l.stem, GardenCurve(l));
             }
+            StopSilentScenes();
 
             double now = AudioSettings.dspTime;
             if (follow != null && (resync || nextStep < 0 || nextStep < now - 1.0))
