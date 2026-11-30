@@ -31,7 +31,7 @@ Material:
     - _FormPull: 0.15
     - _HazeNear: 0.28
     - _HazeValue: 0.76
-    - _LayerHaze: 0
+    - _LayerHaze: 1
     - _Melt: 0
     - _Night: 0
     - _SkyK: 1

@@ -19,7 +19,10 @@ namespace Lulu
 
         /// <summary>The element's name while listening (SoundGarden draws it). Off = only `Hold RMB · Listen` on screen (§4).</summary>
         public static bool ShowName = true;
-        /// <summary>How many times the rhythm is played before the player's turn.</summary>
+        /// <summary>
+        /// How many times the rhythm is played before the player's turn. Once it has been played through once the player
+        /// may start tapping at any moment (2026-11-24: at 60 BPM two plays took 9 s and the first playtest let go at 4.6 s).
+        /// </summary>
         public static int DemoRepeats = 2;
         /// <summary>The player may be this much faster or slower overall and still be right.</summary>
         public static float TempoFreedom = 0.15f;
@@ -30,6 +33,17 @@ namespace Lulu
         /// goes back to CalibrationManager (ding-dong, the shape draws in to a firefly). Until then his hands stay cupped, open.
         /// </summary>
         public static float CloseSeconds = 0.7f;
+        /// <summary>
+        /// Off (Eva 2026-11-25): every sound is played to you and judged, including the river's sounds that have no
+        /// garden rhythm (petal, sphere, reed, flower: they get one from their own pulse, RhythmBook.Fallback). On = the
+        /// older join: no demonstration, tap along freely, it completes after joinSeconds whatever you tap.
+        /// </summary>
+        public static bool TapAlongUnknown = false;
+
+        // the feedback (Eva 2026-11-25: sound and light only, no words on screen)
+        static readonly Color Wrong = new Color(1f, 0.25f, 0.2f, 1f);
+        /// <summary>How long the row shakes red after a wrong attempt.</summary>
+        const float WrongSeconds = 0.7f;
 
         enum Phase { Intro, Demo, Turn, Again, Solved }
         enum Dot { Off, Demo, Hit, Miss }
@@ -48,6 +62,7 @@ namespace Lulu
         float punch;
         int hits;
         float solvedAt;
+        float wrongAt = -99f;
         int botIndex;
         float botStart;
         System.Random shiftRng;
@@ -57,21 +72,26 @@ namespace Lulu
         public Color Colour => el != null ? el.color : Color.white;
         public bool Listening => phase == Phase.Demo || phase == Phase.Intro;
         public bool PlayersTurn => phase == Phase.Turn;
+        public bool Solved => phase == Phase.Solved;
+        public bool TryingAgain => phase == Phase.Again;
+        /// <summary>When each woodblock of the demonstration falls (CalContext.time), for tests and the play check.</summary>
+        public IReadOnlyList<float> DemoTimes => demoTimes;
         public int Taps => taps.Count;
 
         public override void Begin(CalContext c)
         {
             var known = RhythmBook.For(c.source);
             el = known ?? RhythmBook.Fallback(c.source);
-            freeJoin = c.special == CalSpecial.Join && known == null;
+            freeJoin = TapAlongUnknown && c.special == CalSpecial.Join && known == null;
             beats = (float[])el.beats.Clone();
             dots = new Dot[beats.Length];
             flash = new float[beats.Length];
             taps.Clear(); demoTimes.Clear();
-            hits = 0; punch = 0f; botIndex = 0;
+            hits = 0; punch = 0f; botIndex = 0; wrongAt = -99f;
             shiftRng = new System.Random(c.rng != null ? c.rng.Next() : 1);
             Set(Phase.Intro, c);
             if (freeJoin) Set(Phase.Turn, c);     // join has no standard: tap along freely
+            if (c.voice != null) { c.voice.level = 0f; c.voice.humLevel = 0f; }
         }
 
         void Set(Phase p, CalContext c) { phase = p; phaseStart = c.time; }
@@ -106,7 +126,13 @@ namespace Lulu
                         dots[i] = Dot.Demo; flash[i] = 1f; punch = 1f;
                         demoLit++;
                     }
-                    if (c.time >= demoEnd) StartTurn(c);
+                    // heard it once: tapping now starts the turn (the rest of the demonstration is not scheduled yet).
+                    // Not on the first play's last beat itself: someone tapping along lands just after it, and that tap
+                    // would start the attempt a beat early (play check 2026-11-24). From a third of a beat on it counts (the lapping
+                    // water's second play begins half a beat after its first ends).
+                    if (c.lmbDown && demoLit >= beats.Length && c.time >= demoTimes[beats.Length - 1] + 0.35f * (float)Spb)
+                    { StartTurn(c); Tap(c); }
+                    else if (c.time >= demoEnd) { StartTurn(c); YourTurnCue(); }
                     break;
                 case Phase.Turn:
                     if (c.lmbDown) Tap(c);
@@ -153,11 +179,10 @@ namespace Lulu
                     break;
             }
 
-            if (c.voice != null)
-            {
-                c.voice.level = Listening ? 0.25f : 0.5f;
-                c.voice.error = 1f - c.purity;
-            }
+            // (Eva 2026-11-30) no calibration voice here: the old methods' hum at the sound's pitch (ToneVoice, "PalmVoice"),
+            // buzzing harder the further from solved, was heard under the woodblock as a steady noise. The sounds are the
+            // woodblock and the element's own recording (SoundGarden.ScheduleHit).
+            if (c.voice != null) { c.voice.level = 0f; c.voice.humLevel = 0f; }
             Draw(c);
             return res;
         }
@@ -219,8 +244,15 @@ namespace Lulu
                 phase = Phase.Solved; solvedAt = c.time;
                 hits = beats.Length;
                 for (int i = 0; i < dots.Length; i++) { dots[i] = Dot.Hit; flash[i] = 1f; }
+                RightCue();
             }
-            else Set(Phase.Again, c);
+            else
+            {
+                Set(Phase.Again, c);
+                wrongAt = c.time;
+                for (int i = 0; i < dots.Length; i++) { if (dots[i] != Dot.Hit) dots[i] = Dot.Miss; flash[i] = 1f; }
+                WrongCue();
+            }
         }
 
         /// <summary>Impossible (ch1's orange): every time it is played, its rhythm has moved.</summary>
@@ -289,7 +321,46 @@ namespace Lulu
         {
             var m = Game.I != null ? Game.I.music : null;
             if (m == null || m.engine == null) return;
-            m.engine.Schedule(AudioSettings.dspTime + Mathf.Max(0f, delay), Inst.Woodblock, el.midi + (accent ? 2 : 0), vel);
+            double at = AudioSettings.dspTime + Mathf.Max(0f, delay);
+            // the element's real sound on the same beat (Eva 2026-11-30); the woodblock steps back a little beside it
+            bool real = SoundGarden.ScheduleHit(el, at, vel);
+            m.engine.Schedule(at, Inst.Woodblock, el.midi + (accent ? 2 : 0), real ? vel * 0.6f : vel);
+        }
+
+        // ------------------------------------------------------------------ the feedback sounds
+
+        /// <summary>Your turn: two soft music-box notes, falling (heard after the demonstration's last woodblock).</summary>
+        void YourTurnCue()
+        {
+            var m = Game.I != null ? Game.I.music : null;
+            if (m == null || m.engine == null) return;
+            double t = AudioSettings.dspTime + 0.05;
+            m.engine.Schedule(t, Inst.MusicBox, 88, 0.35f);
+            m.engine.Schedule(t + 0.14, Inst.MusicBox, 83, 0.3f);
+        }
+
+        /// <summary>Right: a quick bright marimba run up (before the hands close and the ding-dong of the manager).</summary>
+        void RightCue()
+        {
+            var m = Game.I != null ? Game.I.music : null;
+            if (m == null || m.engine == null) return;
+            double t = AudioSettings.dspTime + 0.03;
+            int[] up = { 0, 4, 7, 12 };
+            for (int k = 0; k < up.Length; k++) m.engine.Schedule(t + k * 0.075, Inst.Marimba, 72 + up[k], 0.75f);
+        }
+
+        /// <summary>
+        /// Not right: a low, dull double knock, falling (the woodblock far down, so it is heard on small speakers too,
+        /// with the soft thump under it); nothing breaks (§10), it is simply played again.
+        /// </summary>
+        void WrongCue()
+        {
+            var m = Game.I != null ? Game.I.music : null;
+            if (m == null || m.engine == null) return;
+            double t = AudioSettings.dspTime + 0.03;
+            m.engine.Schedule(t, Inst.Woodblock, 57, 0.7f);
+            m.engine.Schedule(t + 0.16, Inst.Woodblock, 52, 0.6f);
+            LuluAudio.Play(Synth.Thump, null, 0.5f, Bus.Sfx);
         }
 
         // ------------------------------------------------------------------ testing
@@ -314,6 +385,9 @@ namespace Lulu
 
         // ------------------------------------------------------------------ drawing in the palms
 
+        /// <summary>The row of lights: above the ring, where his arms do not cover it in the close-up (was -0.55, under it).</summary>
+        const float RowY = 0.95f;
+
         void Draw(CalContext c)
         {
             var d = c.draw;
@@ -321,32 +395,45 @@ namespace Lulu
             Color col = Colour;
             int n = beats.Length;
             float span = Mathf.Max(0.01f, beats[n - 1] - beats[0]);
-            float width = Mathf.Min(1.7f, 0.45f * span + 0.4f);
+            float width = Mathf.Min(2.0f, 0.55f * span + 0.5f);
 
-            // the sound itself: a ring that beats with every tap, the element's colour once it is right
             bool solved = phase == Phase.Solved;
-            Color ringCol = Color.Lerp(Cold * 0.6f, col * 1.3f, solved ? 1f : c.purity * 0.7f);
-            d.Ring(new Vector2(0f, 0.25f), 0.32f + 0.12f * punch, 0.035f + 0.03f * punch, ringCol * (0.7f + 0.6f * punch), solved ? 0f : 0.08f * (1f - c.purity), c.time * 3f);
+            bool turn = phase == Phase.Turn && !freeJoin;
+            float wrong = Mathf.Clamp01(1f - (c.time - wrongAt) / WrongSeconds);       // 1 just after a wrong attempt, then 0
+            float bloom = solved ? Mathf.Clamp01((c.time - solvedAt) / Mathf.Max(0.1f, CloseSeconds)) : 0f;
+            // your turn: the row breathes in the sound's colour until the first tap
+            float wait = turn && taps.Count == 0 ? 0.5f + 0.5f * Mathf.Sin((c.time - phaseStart) * 6f) : 0f;
+            float shake = wrong * 0.06f * Mathf.Sin(c.time * 55f);
+
+            // the sound itself: a ring that beats with every tap; red a moment when it was not right; once right, the
+            // element's colour, and it opens out with a second ring
+            Color ringCol = Color.Lerp(Cold * 0.6f, col * 1.3f, solved ? 1f : turn ? 0.45f + c.purity * 0.4f : c.purity * 0.7f);
+            ringCol = Color.Lerp(ringCol, Wrong, wrong * 0.85f);
+            float ringR = 0.32f + 0.12f * punch + (solved ? 0.25f * bloom : 0f) - 0.06f * wrong;
+            d.Ring(new Vector2(shake, 0.25f), ringR, 0.035f + 0.03f * punch + (solved ? 0.03f : 0f), ringCol * (0.7f + 0.6f * punch + (solved ? 0.6f : 0f)), solved ? 0f : 0.08f * (1f - c.purity) + 0.1f * wrong, c.time * 3f);
+            if (solved)
+                d.Ring(new Vector2(0f, 0.25f), 0.35f + 1.1f * bloom, 0.05f * (1f - bloom) + 0.005f, col * 1.6f * (1f - bloom));
 
             // the rhythm: one light per tap, spaced like the taps
             for (int i = 0; i < n; i++)
             {
                 float x = n == 1 ? 0f : ((beats[i] - beats[0]) / span - 0.5f) * width;
-                var p = new Vector2(x, -0.55f);
+                var p = new Vector2(x + shake, RowY);
                 Color dc;
                 switch (dots[i])
                 {
                     case Dot.Demo: dc = Color.Lerp(Dim, Cold * 1.3f, 0.35f + 0.65f * flash[i]); break;
-                    case Dot.Hit: dc = col * (1f + 0.6f * flash[i]); break;
-                    case Dot.Miss: dc = Warm * 0.7f; break;
-                    default: dc = Dim; break;
+                    case Dot.Hit: dc = col * (1.2f + 0.8f * flash[i]); break;
+                    case Dot.Miss: dc = Wrong * (0.8f + 0.5f * flash[i]); break;
+                    default: dc = turn ? Color.Lerp(Dim, col * 0.9f, 0.25f + 0.45f * wait) : Dim; break;
                 }
-                float r = 0.07f + 0.05f * flash[i];
+                float r = 0.1f + 0.06f * flash[i] + (solved ? 0.05f * Mathf.Sin(bloom * Mathf.PI) : 0f);
+                if (dots[i] == Dot.Miss) r *= 0.85f;
                 d.Dot(p, r, dc);
             }
             // the player's turn: a faint line under the row says "now you"
             if (phase == Phase.Turn && !freeJoin)
-                d.Segment(new Vector2(-width * 0.5f - 0.1f, -0.75f), new Vector2(width * 0.5f + 0.1f, -0.75f), 0.02f, col * 0.45f);
+                d.Segment(new Vector2(-width * 0.5f - 0.12f, RowY - 0.2f), new Vector2(width * 0.5f + 0.12f, RowY - 0.2f), 0.025f, col * 0.5f);
         }
 
         void DrawSummit(CalContext c)

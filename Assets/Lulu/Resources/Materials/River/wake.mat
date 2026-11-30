@@ -34,7 +34,7 @@ Material:
     - _Mode: 1
     - _Period: 3.2
     - _Rings: 3
-    - _WakeAlpha: 0.45
+    - _WakeAlpha: 3.320415e-14
     - _WakeAngle: 17
     - _WakeSpeed: 1.2
     - _Width: 0.028

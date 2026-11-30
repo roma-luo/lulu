@@ -39,6 +39,11 @@ namespace Lulu
         public float endZ = RiverCourse.EndZ;
         public float slowNear;           // 0..1, set by the chapter when a sound is within reach
         public bool steerable = true;    // false in the last rush at the tower: only the camera is the player's (3-17)
+        /// <summary>
+        /// Set by the chapter while a sound is being held (Eva 2026-11-25): rowing or riding, the boat comes to a stop
+        /// so the rhythm can be heard and tapped back, then goes on. Not while the wind holds it (State.Held).
+        /// </summary>
+        public bool hold;
 
         /// <summary>(2026-11-25) The water it stays in. Null = the river (RiverLane: RiverCourse, as before); Chapter4Gorge sets
         /// the gorge's lane when it takes the boat over (J11).</summary>
@@ -261,8 +266,10 @@ namespace Lulu
                     want = heldSpeed;
                     break;
             }
+            bool stopping = hold && (state == State.Rowing || state == State.Riding);
+            if (stopping) { want = 0f; yawVel = Mathf.Lerp(yawVel, 0f, dt * 4f); }
             if (speedLimit >= 0f) want = Mathf.Min(want, speedLimit);
-            Speed = Mathf.MoveTowards(Speed, want, dt * (state == State.Riding ? 2f : 1.5f));
+            Speed = Mathf.MoveTowards(Speed, want, dt * (stopping ? 6f : state == State.Riding ? 2f : 1.5f));
             if (speedLimit >= 0f) Speed = Mathf.Min(Speed, speedLimit);
             if (state == State.Aground || state == State.Docked) { Speed = 0f; yawVel = 0f; }
 

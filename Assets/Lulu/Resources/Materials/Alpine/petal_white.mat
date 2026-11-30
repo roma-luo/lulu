@@ -25,9 +25,9 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Bright: 1
+    - _Bright: 1.12
     - _CrimsonPale: 0.7
-    - _Mix: 0.82
+    - _Mix: 0.62
     - _RimAmt: 0.45
     - _RimBoost: 0
     - _RimGlow: 0.5
@@ -39,23 +39,23 @@ Material:
     - _TipFrom: 0.6
     - _UnderA: 0.15
     - _UnderB: 0.6
-    - _UnderK: 1
-    - _UnderPass: 0.38
+    - _UnderK: 0.45
+    - _UnderPass: 0.55
     - _UnderSoft: 0.08
     - _VarJitter: 0.25
     - _VarOffset: 0
     m_Colors:
-    - _BaseCoral: {r: 0.86, g: 0.45999992, b: 0.5, a: 1}
-    - _BaseCrimson: {r: 0.62, g: 0.11999995, b: 0.21999997, a: 1}
-    - _BaseRose: {r: 0.74, g: 0.21999997, b: 0.33999997, a: 1}
-    - _Rim: {r: 0.97999996, g: 0.86, b: 0.8399999, a: 1}
-    - _RimCrimson: {r: 0.95, g: 0.45, b: 0.54999995, a: 1}
-    - _Root: {r: 0.62, g: 0.15999997, b: 0.29999998, a: 1}
-    - _ShadowTint: {r: 0.94, g: 0.68, b: 0.74, a: 1}
-    - _ThickCol: {r: 0.54999995, g: 0.11999995, b: 0.21999997, a: 1}
-    - _Tip: {r: 0.95, g: 0.8399999, b: 0.8399999, a: 1}
-    - _TransCoral: {r: 0.95, g: 0.52, b: 0.56, a: 1}
-    - _TransCrimson: {r: 0.8, g: 0.11999995, b: 0.27999997, a: 1}
-    - _TransRose: {r: 0.93, g: 0.27999997, b: 0.43999997, a: 1}
+    - _BaseCoral: {r: 0.9, g: 0.88, b: 0.84, a: 1}
+    - _BaseCrimson: {r: 0.84, g: 0.76, b: 0.76, a: 1}
+    - _BaseRose: {r: 0.88, g: 0.82, b: 0.8, a: 1}
+    - _Rim: {r: 1, g: 0.98, b: 0.94, a: 1}
+    - _RimCrimson: {r: 1, g: 0.92, b: 0.9, a: 1}
+    - _Root: {r: 0.88, g: 0.72, b: 0.4, a: 1}
+    - _ShadowTint: {r: 0.96, g: 0.94, b: 0.86, a: 1}
+    - _ThickCol: {r: 0.8, g: 0.7, b: 0.6, a: 1}
+    - _Tip: {r: 1, g: 0.98, b: 0.95, a: 1}
+    - _TransCoral: {r: 0.99, g: 0.95, b: 0.88, a: 1}
+    - _TransCrimson: {r: 0.95, g: 0.84, b: 0.82, a: 1}
+    - _TransRose: {r: 0.98, g: 0.9, b: 0.86, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

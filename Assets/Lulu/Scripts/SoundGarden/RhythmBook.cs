@@ -47,9 +47,20 @@ namespace Lulu
         public static readonly Dictionary<string, (float bpm, int bar, string title)> SceneInfo = new Dictionary<string, (float, int, string)>
         {
             { "s1", (72f, 4, "云上红花山") },
-            { "s2", (60f, 4, "荷花河") },
+            { "s2", (56.82f, 4, "荷花河") },     // = bed_e, measured (Roma's bed, kept as the river's music)
             { "s3", (66f, 4, "岩壁沙漠") },
             { "s4", (56f, 3, "环形湖") },
+        };
+
+        /// <summary>
+        /// A scene whose music is one of Roma's beds rather than its own garden base: the bed, its measured tempo and
+        /// the first bar line in seconds. The beat grid follows it, so collecting rhythms and the real sounds sit on it.
+        /// bed_e (2026-11-30): 56.82 BPM steady over 200 s, 4/4, D major (bass D-A-B-G, from its stems); the one at 2.257 s.
+        /// Used only while a scene has no stems of its own (the lotus river now has bed_e's stems as Resources/Music/s2_*).
+        /// </summary>
+        public static readonly Dictionary<string, (string bed, float bpm, float firstBar)> SceneBed = new Dictionary<string, (string, float, float)>
+        {
+            { "s2", ("bed_e", 56.82f, 2.257f) },
         };
 
         static GardenElement E(string id, string name, float[] beats, float cycle, int midi, float tol, Color c,

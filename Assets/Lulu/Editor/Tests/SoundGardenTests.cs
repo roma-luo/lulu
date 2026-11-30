@@ -138,10 +138,52 @@ namespace Lulu.Tests
         }
 
         [Test]
-        public void Rhythm_Join_AnOlderSound_CompletesByFollowing()
+        public void Rhythm_Join_AnOlderSound_IsPlayedAndCopiedToo()
         {
+            // (Eva 2026-11-25) the river's petal, sphere, reed and flower used to complete by themselves while held
             var host = Host("");
-            try { Assert.AreEqual(CalResult.Success, Play(new MethodRhythm(), Ctx(CalSpecial.Join, host), 60f)); }
+            try { Assert.AreEqual(CalResult.Running, Play(new MethodRhythm(), Ctx(CalSpecial.Join, host), 40f, tap: false), "no taps: it is not collected"); }
+            finally { Object.DestroyImmediate(host); }
+            host = Host("");
+            try
+            {
+                var m = new MethodRhythm();
+                var c = Ctx(CalSpecial.Join, host);
+                m.Begin(c);
+                Assert.IsTrue(m.Listening, "it is played first");
+                Assert.AreEqual(CalResult.Success, Play(new MethodRhythm(), Ctx(CalSpecial.Join, host), 60f), "its rhythm tapped back collects it");
+            }
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [Test]
+        public void Rhythm_WrongThenRight_ShowsTryingAgainThenSolved()
+        {
+            var host = Host("s2_frog");
+            try
+            {
+                var m = new MethodRhythm();
+                var c = Ctx(CalSpecial.Normal, host);
+                m.Begin(c);
+                bool sawTurn = false, sawAgain = false;
+                int wrongTaps = 0; float lastTap = -9f;
+                for (float t = 0; t < 30f && !m.Solved; t += Dt)
+                {
+                    c.time += Dt;
+                    c.lmbDown = false;
+                    if (m.PlayersTurn) sawTurn = true;
+                    if (m.TryingAgain) sawAgain = true;
+                    if (!sawAgain && m.PlayersTurn && wrongTaps < 4 && c.time - lastTap > 0.25f) { c.lmbDown = true; wrongTaps++; lastTap = c.time; }   // four even, too-fast taps
+                    else if (sawAgain && m.PlayersTurn) { m.BotAim(c, Dt, out bool l); c.lmbDown = l; }
+                    c.lmbHeld = c.lmbDown;
+                    c.draw.Begin();
+                    m.Tick(c, Dt);
+                    c.draw.End();
+                }
+                Assert.IsTrue(sawTurn, "it became the player's turn");
+                Assert.IsTrue(sawAgain, "the wrong rhythm is shown as wrong and played again");
+                Assert.IsTrue(m.Solved, "then the right rhythm is solved");
+            }
             finally { Object.DestroyImmediate(host); }
         }
 
@@ -154,6 +196,101 @@ namespace Lulu.Tests
             host = Host("s2_waves");
             try { Assert.AreEqual(CalResult.Success, Play(new MethodRhythm(), Ctx(CalSpecial.Join, host), 60f)); }
             finally { Object.DestroyImmediate(host); }
+        }
+
+        [Test]
+        public void Rhythm_TappedEarly_AfterHearingItOnce_IsCollectedBeforeTheSecondPlayEnds()
+        {
+            var e = RhythmBook.Get("s2_waves");                  // 60 BPM: two plays take about 9 s
+            var host = Host(e.id);
+            try
+            {
+                var m = new MethodRhythm();
+                var c = Ctx(CalSpecial.Normal, host);
+                m.Begin(c);
+                float spb = (float)e.BeatLen;
+                float start = 0.45f + 0.4f + (e.LastBeat + 0.6f) * spb;   // intro, lead, the first play heard
+                float fullDemo = 0.45f + 0.4f + ((MethodRhythm.DemoRepeats - 1) * e.cycle + e.LastBeat + 1f) * spb;
+                int next = 0;
+                var r = CalResult.Running;
+                for (float t = 0; t < 30f && r == CalResult.Running; t += Dt)
+                {
+                    c.time += Dt;
+                    bool tap = next < e.beats.Length && c.time >= start + e.beats[next] * spb;
+                    if (tap) next++;
+                    c.lmbDown = tap; c.lmbHeld = tap;
+                    c.draw.Begin(); r = m.Tick(c, Dt); c.draw.End();
+                }
+                Assert.AreEqual(CalResult.Success, r);
+                Assert.Less(c.time, fullDemo + 1f, "collected while the second play would still have been going");
+            }
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [Test]
+        public void Rhythm_TapsDuringTheFirstPlay_AreIgnored()
+        {
+            var e = RhythmBook.Get("s2_frog");
+            var host = Host(e.id);
+            try
+            {
+                var m = new MethodRhythm();
+                var c = Ctx(CalSpecial.Normal, host);
+                m.Begin(c);
+                for (float t = 0; t < 1.2f; t += Dt)              // inside the first play: tapping now must not start the turn
+                {
+                    c.time += Dt;
+                    c.lmbDown = Mathf.Repeat(c.time, 0.3f) < Dt;
+                    c.draw.Begin(); m.Tick(c, Dt); c.draw.End();
+                }
+                Assert.IsFalse(m.PlayersTurn);
+                Assert.AreEqual(0, m.Taps);
+            }
+            finally { Object.DestroyImmediate(host); }
+        }
+
+        [Test]
+        public void Placements_AreKnownElements_InSpacesThatExist()
+        {
+            var spaces = new[] { SpaceStreamer.Wasteland, SpaceStreamer.River, SpaceStreamer.Library, SpaceStreamer.HallTower };
+            var seen = new HashSet<string>();
+            foreach (var p in GardenPlacements.All)
+            {
+                Assert.IsNotNull(RhythmBook.Get(p.id), p.id);
+                Assert.Contains(p.scene, spaces, p.id);
+                Assert.IsTrue(seen.Add(p.scene + p.id), "placed twice: " + p.id);
+                Assert.Greater(p.radius, 0f, p.id);
+            }
+        }
+
+        [Test]
+        public void Rhythm_TappingAlongFromTheFirstBeat_IsCollectedWithTheSecondPlay()
+        {
+            foreach (var e in RhythmBook.All)
+            {
+                var host = Host(e.id);
+                try
+                {
+                    var m = new MethodRhythm();
+                    var c = Ctx(CalSpecial.Normal, host);
+                    m.Begin(c);
+                    var r = CalResult.Running;
+                    int k = 0;
+                    for (float t = 0; t < 40f && r == CalResult.Running; t += Dt)
+                    {
+                        c.time += Dt;
+                        var times = m.DemoTimes;
+                        bool tap = k < times.Count && c.time >= times[k] + 0.08f;     // a little late, as people are
+                        if (tap) k++;
+                        c.lmbDown = tap; c.lmbHeld = tap;
+                        c.draw.Begin(); r = m.Tick(c, Dt); c.draw.End();
+                    }
+                    Assert.AreEqual(CalResult.Success, r, e.id);
+                    float secondPlayEnd = m.DemoTimes.Count > 0 ? m.DemoTimes[m.DemoTimes.Count - 1] : 0f;
+                    Assert.Less(c.time, secondPlayEnd + 1.5f, e.id + ": collected with the second play, not after another round");
+                }
+                finally { Object.DestroyImmediate(host); }
+            }
         }
     }
 }

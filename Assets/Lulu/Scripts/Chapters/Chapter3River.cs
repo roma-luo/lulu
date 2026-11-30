@@ -53,7 +53,16 @@ namespace Lulu
             Music.Set("ch3_strings", 1f, 2f); Music.Set("ch3_guitar", 0.8f, 3f);
             G.timeOfDay.goal = 0.45f;
             G.streamer.Unload(SpaceStreamer.Wasteland);
-            water = LuluAudio.Loop(Synth.WaterLoop, boat.transform, 0.4f, Bus.World, true, 2f, 30f);
+            // (Eva 2026-11-30) the lotus river's water is the Sound Garden's real recording now (Resources/Music/garden_amb_s2,
+            // SoundGarden turns it on): the synth water under the boat (brown noise, almost all below 100 Hz) was a steady
+            // low hum once the scene starts from its ambience alone. Kept for when that recording is not there.
+            if (Resources.Load<AudioClip>("Music/garden_amb_s2") == null)
+                water = LuluAudio.Loop(Synth.WaterLoop, boat.transform, 0.4f, Bus.World, true, 2f, 30f);
+            // (Eva 2026-11-30) and the library's sounds left behind fall silent as the river begins: their synth loops (the
+            // conversation by the back door, a steady buzzing "deng" 10 m from where the river starts) were heard over the
+            // river's ambience. Collected ones are silent already; the library unloads 150 m on anyway.
+            foreach (var ls in FindObjectsByType<SoundSource>(FindObjectsSortMode.None))
+                if (ls.gameObject.scene.name == SpaceStreamer.Library) { ls.rawVolume = 0f; ls.SetRawVolume(0f); }
             foreach (var s in sources) s.special = CalSpecial.Join;
             boat.rowSpeed = Tuning.I.rowSpeed; boat.bonusPerSound = Tuning.I.rowBonusPerSound; boat.rideSpeed = Tuning.I.rideSpeed;
             Cal.overrideSuccess = OnJoined;
@@ -131,7 +140,9 @@ namespace Lulu
         {
             // the ribbon: oranges push the boat, it rides by itself; only A/D and the camera
             riding = true;
-            Cal.allowSessions = false;                // riding: holding RMB past a sound joins it by itself
+            // riding: a sound is held like any other (Eva 2026-11-25): its rhythm is played and tapped back, and the
+            // boat stops for it (boat.hold). Was: holding RMB past a sound joined it by itself
+            Cal.allowSessions = true;
             boat.state = Boat.State.Riding;
             boat.targetRide = Tuning.I.rideSpeed;
             Swarm.SetCloudCount(Swarm.cloudCount + 250);
@@ -426,12 +437,9 @@ namespace Lulu
             // slow down beside a sound so it can be held (J01)
             var s = NearestUncollected(boat.transform.position, 3.5f);
             boat.slowNear = s != null && s.special == CalSpecial.Join ? 1f : 0f;
-            // riding: holding RMB past a sound joins it by itself
-            if (riding && s != null && s.special == CalSpecial.Join && LuluInput.RmbHeld && !Cal.Busy)
-            {
-                Body.pose = HandPose.Cupped;
-                Join(s, s.transform.position);
-            }
+            // holding a sound, rowing or riding: the boat stops until it is done (Eva 2026-11-25; the old riding join,
+            // RMB held past a sound joined it by itself with no rhythm, is gone: CalibrationManager holds it instead)
+            boat.hold = Cal.Busy && (riding || boat.state == Boat.State.Rowing);
             G.timeOfDay.goal = Mathf.Max(G.timeOfDay.goal, Mathf.Lerp(0.42f, 0.5f, Mathf.InverseLerp(470f, endZ, boat.transform.position.z)));
         }
     }

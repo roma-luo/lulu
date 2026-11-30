@@ -63,6 +63,7 @@ namespace Lulu
         void LoadStems()
         {
             double start = AudioSettings.dspTime + 0.5;
+            stemStart = start;
             int n = 0;
             foreach (var l in layers.Values)
             {
@@ -102,7 +103,75 @@ namespace Lulu
             float level = n == 0 ? 0f : Mathf.Clamp01(0.55f + 0.09f * n);
             if (layers.TryGetValue(bed, out var l)) { l.target = level; l.fade = Mathf.Max(0.01f, fade); }
             // the rhythm layers follow the bed's tempo (the climb sets its own 50 bpm afterwards)
-            if (n > 0 && bedBpm.TryGetValue(bed, out var b)) bpm = b;
+            if (n > 0 && follow == null && bedBpm.TryGetValue(bed, out var b)) bpm = b;
+        }
+
+        // ---- the Sound Garden's scene music (Docs/SOUND_GARDEN.md) ----
+        // The beat grid (Beat, LastBeatDsp, what the garden puts "on the bar") follows the scene's real music:
+        // - one of Roma's beds (the lotus river keeps bed_e): its measured tempo and bar lines; the bed plays as before;
+        // - or a scene's own garden base stem (a Suno song made for the garden): the beds then step aside.
+        double stemStart = -1;
+        Layer follow;
+        double followOffset;
+        bool resync;
+
+        bool IsBed(Layer l) => l != null && bedBpm.ContainsKey(l.name);
+
+        /// <summary>
+        /// Make the beat grid follow a looping stem, or null to let go. firstBar: seconds into the clip of a bar line
+        /// (beat 0); bars repeat every 4 beats from there, also backwards, and the count starts again at each loop.
+        /// </summary>
+        public void FollowStem(string name, float stemBpm, float firstBar = 0f, float fade = 4f)
+        {
+            Layer l = null;
+            if (!string.IsNullOrEmpty(name) && (!layers.TryGetValue(name, out l) || l.stem == null)) l = null;
+            if (l == follow && (l == null || System.Math.Abs(followOffset - firstBar) < 1e-4)) return;
+            bool wasGardenBase = follow != null && !IsBed(follow);
+            follow = l; followOffset = firstBar;
+            if (follow != null) { bpm = stemBpm; resync = true; }
+            if (follow != null && !IsBed(follow))
+            {
+                foreach (var bed in new[] { "bed_d", "bed_e", "bed_f" })
+                    if (layers.TryGetValue(bed, out var b)) { b.target = 0f; b.fade = Mathf.Max(0.01f, fade); }
+            }
+            else if (wasGardenBase && beds)
+                foreach (var bed in new[] { "bed_d", "bed_e", "bed_f" }) UpdateBed(bed, fade);
+        }
+
+        /// <summary>Diagnostics (Lulu/Sound Garden/What is playing): every layer that is up or coming up, and how it sounds.</summary>
+        public string Report()
+        {
+            var sb = new System.Text.StringBuilder($"bpm {bpm:F2}, beat grid follows {(follow != null ? follow.name : "-")}, beds {beds}\n");
+            foreach (var l in layers.Values)
+                if (l.level > 0.01f || l.target > 0.01f)
+                    sb.Append($"  layer {l.name}: {l.level:F2} -> {l.target:F2} ({(l.stem != null ? "stem " + (l.stem.clip != null ? l.stem.clip.name : "?") : "SYNTH notes")})\n");
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// (Eva 2026-11-30) A Sound Garden layer coming in (an element's instruments, a scene's full part) rises along a
+        /// squared curve: quiet for most of the first half, then fuller, instead of most of the change in the first
+        /// moments (a straight line in amplitude reads as a jump: the lone piano "came in suddenly"). Others: as they were.
+        /// </summary>
+        static float GardenCurve(Layer l)
+        {
+            bool garden = l.name.StartsWith("garden_full_") || (l.name.Length > 3 && l.name[0] == 's' && l.name[2] == '_' && l.name[1] >= '1' && l.name[1] <= '4');
+            return garden ? l.level * l.level : l.level;
+        }
+
+        /// <summary>The stem the beat grid follows, or null.</summary>
+        public string Following => follow != null ? follow.name : null;
+
+        /// <summary>Beat count into the followed stem's loop at a dspTime (fractional), or -1.</summary>
+        public double StemBeatAt(double dsp)
+        {
+            if (follow == null || stemStart < 0 || follow.stem.clip == null) return -1;
+            double len = (double)follow.stem.clip.samples / follow.stem.clip.frequency;
+            double pos = (dsp - stemStart) % len; if (pos < 0) pos += len;
+            // beats from the bar line at followOffset, moved back by whole bars so the count is never negative
+            double barLen = 4.0 * BeatLen;
+            double from = followOffset - System.Math.Ceiling(followOffset / barLen) * barLen;
+            return (pos - from) / BeatLen;
         }
 
         void Define()
@@ -158,6 +227,9 @@ namespace Lulu
             // Suno stem of the same name is in Resources/Music/ (the rhythm a player taps is not music: see MethodRhythm)
             foreach (var g in RhythmBook.All) Add(g.Layer, (s, t, l) => { });
             foreach (var sc in RhythmBook.Scenes) Add("garden_base_" + sc, (s, t, l) => { });
+            // (Eva 2026-11-30) a scene starts with its ambience only; the "full" layer comes in once all its sounds are collected
+            foreach (var sc in RhythmBook.Scenes) Add("garden_amb_" + sc, (s, t, l) => { });
+            foreach (var sc in RhythmBook.Scenes) Add("garden_full_" + sc, (s, t, l) => { });
             // epilogue: solo piano, the journey backwards
             Add("epilogue", (s, t, l) => { if (s % 3 == 0) engine.Schedule(t + rng.NextDouble() * 0.2 * BeatLen, Inst.Piano, Theme.Note(1000 - (int)(s / 3)) + 12, 0.35f * l); });
         }
@@ -170,7 +242,7 @@ namespace Lulu
             if (beds && bedFor.TryGetValue(name, out var bed) && layers[bed].stem != null)
             {
                 feeders[name] = level;
-                UpdateBed(bed, fade);
+                if (follow == null || IsBed(follow)) UpdateBed(bed, fade);
                 return;
             }
             if (layers.TryGetValue(name, out var l)) { l.target = level; l.fade = Mathf.Max(0.01f, fade); }
@@ -208,15 +280,28 @@ namespace Lulu
             if (layers.TryGetValue("far_box", out var fb))
             {
                 fb.target = far ? Mathf.Lerp(0.12f, 0.6f, Mathf.InverseLerp(0f, 1680f, g.lulu.transform.position.z)) : 0f;
+                // a Sound Garden scene with its own music starts from its ambience alone: the far music box waits outside it
+                if (follow != null && !IsBed(follow)) fb.target = 0f;
                 fb.fade = 3f;
             }
             foreach (var l in layers.Values)
             {
                 l.level = Mathf.MoveTowards(l.level, l.target, dt / l.fade);
-                if (l.stem != null) LuluAudio.SetVolume(l.stem, l.level);
+                if (l.stem != null) LuluAudio.SetVolume(l.stem, GardenCurve(l));
             }
 
             double now = AudioSettings.dspTime;
+            if (follow != null && (resync || nextStep < 0 || nextStep < now - 1.0))
+            {
+                // put the next beat on the stem's own next beat, numbered as the stem counts (beat % 4 == 0 is its bar line)
+                double sb = StemBeatAt(now + 0.1);
+                if (sb >= 0)
+                {
+                    long nb = (long)System.Math.Ceiling(sb);
+                    nextStep = now + 0.1 + (nb - sb) * BeatLen;
+                    step = nb * 2; beatQueue.Clear(); resync = false;
+                }
+            }
             if (nextStep < 0 || nextStep < now - 1.0) nextStep = now + 0.1;
             while (running && nextStep < now + 0.2)
             {

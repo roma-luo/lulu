@@ -66,3 +66,29 @@
 - 岩壁沙漠在游戏里还没有对应的空间。
 - 真实录音、旋律层 stem 都还没有：没有的时候，敲击和律动照常工作，只是收集后听不到新的音乐层。
 - Autopilot：默认模式下声音被自动判定成功（原来就这样）；`-autopilot-human` 模式下机器人会按节奏敲。
+
+## 2026-11-24 夜间（Claude，未提交，在 `eva/river-fall-swim` 的工作区里）
+
+### 改了什么
+1. **听一遍就可以开始敲。** 第一遍示范结束后（最后一拍之后过 1/3 拍），玩家左键的第一下就算开始，不用等第二遍。原因：60 BPM 下两遍要 9 秒，第一次试玩在 4.6 秒时松手了（日志 "Lapping Water -> Cancel after 4.6s"）。第一遍里的敲击不算；跟着木鱼从头一路打拍子的玩家，会在第二遍时被判对。
+2. **掌心那排节奏光点**挪到圆环上方，放大。实跑截图里原位置被 Lulu 的手臂挡住。
+3. **补齐场景里的声音**（`GardenPlacements.cs`，运行时放进去，不改场景文件）：荷花河的蛙鸣（芦苇下游 10 米，左岸）；第一章花海的草丛（路线 s 85，右 4 米）、山顶的风（s 150，左 5 米）、云雀（s 230，右 3 米，离地 2 米）。都是 optional，不挡剧情和 Autopilot。位置都在表里，可以直接改。手动用 `Place sound` 放过的不会重复放。岩壁沙漠和环形湖还没有对应的空间。
+4. **找声音：** 没收集的花园声音从 40 米外就有一团淡光，25 米内最亮，按它自己的节奏一下一下地亮。每隔几秒在原地放一次真实录音；还没有录音的，就用 3D 木鱼声敲一遍它的节奏。收集后（任何一处）都停。
+5. **Play Check：** 菜单 `Lulu/Sound Garden/Play Check (lab, pictures)` 会在实验室场景里像玩家一样走一遍（靠近 → 按住右键 → 名字和木鱼 → 敲错 → 敲对 → 双手合拢 → 萤火虫 → 跟着打拍子），截图和 report.txt 放在 `Logs/sound_garden_check/`，跑完自动停止并回到原来的场景。
+6. **测试：** 新加 4 个（提前敲、第一遍里的敲击不算、跟着打拍子、放置表），一共 32 个。
+
+### 验证到哪一步
+- 第 1–5 项的第一版：编译 0 错误，测试 31/31，Play Check 跑通，0 个错误。名字、示范、轮到玩家（两遍 9.3 秒）、敲错重来、敲对、Lulu 合拢双手、成功、场景生长和音乐层淡入都对。
+- Play Check 发现的问题已经修了：跟着打拍子时第一遍最后一拍被当成开始，判错；光点被手臂挡住；远处的光太弱。
+- **修完之后还没重新编译、没跑测试和 Play Check。** 凌晨 2:30 左右一个 Windows 弹窗（shellhost）挡在 Unity 前面，无法关掉。
+
+### 早上要做
+1. Unity 切到前台（会自动编译），Test Runner 里 Run All，应该是 32/32。
+2. `Lulu/Sound Garden/Play Check (lab, pictures)`，看 `Logs/sound_garden_check/` 里的 report.txt 和 01–09 号截图。第 9 步现在是"跟着打拍子"，应该是 `solved = True`。
+3. 用 GitHub Desktop 提交：只勾 Sound Garden 的文件（见下），新建分支 `eva/sound-garden-night`。
+
+本次改动的文件：`Scripts/Calibration/MethodRhythm.cs`、`Scripts/SoundGarden/SoundGarden.cs`、`Scripts/SoundGarden/GardenPlacements.cs`（新）、`Scripts/SoundGarden/GardenPlayCheck.cs`（新）、`Editor/SoundGardenPlayCheck.cs`（新）、`Editor/Tests/SoundGardenTests.cs`、本文件，以及 Unity 为新文件生成的 `.meta`。
+
+### 注意
+- 近景时右边那团很大的绿光，是声音自己原有的发光球（所有声音都一样，镜头离得近才显得大），不是这次加的。要不要在聆听时把它调暗，由你和 Roma 决定。
+- 实验室场景开着读数面板（左上角和左下角的文字），所以截图里有这些字，游戏里没有。
