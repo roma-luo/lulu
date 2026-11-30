@@ -1,0 +1,33 @@
+{
+  // The director's working overrides (2026-11-25). Pass with -gorge-tune. Once a value is settled it moves into
+  // SceneBuilder.Gorge's defaults and leaves this file.
+  // moss: the right-hand wall at the shallows is one flat yellow-green sheet; less of it, deeper, less yellow
+  "mat.*._MossCover": 0.41,
+  "mat.*._MossColour": [0.36, 0.46, 0.14, 1],
+  "mat.*._MossDark": [0.16, 0.3, 0.14, 1],
+  // the mirror was brighter than the things it mirrors
+  "mat.gorge_water._ReflK": 0.8,
+  // ---- Roma 2026-11-25: "很糊". Hard edges back:
+  // the smoothed band along the folds: a hair's width only (it was melting the planes into each other)
+  "mat.*._Crease": [0.485, 0.008, 1, 0],
+  // strokes: hard edges, more value between the two tones
+  "mat.*._BrushEdge": 0.004,
+  "mat.*._BrushValue": 0.2,
+  "mat.*._MossEdgeSoft": 0.004,
+  // shadows: hard
+  "gorge.shadow_soft": 0.03,
+  "gorge.shadow_taps": 4,
+  "mat.gorge_water._Ripple": 0.0015,
+  // the pool as the Blender pool: the filter from the start, the dry station's stepped peak and the cards not there
+  "gorge.kuwahara_in": [-2, -1],
+  "gorge.far_shots_only": [1, 0.08, -1],
+  // strata (Roma 2026-11-25: the mountains as chapter 1's): the drawn line under each lip lighter, it read as ruled stripes
+  "mat.*._StrataLine": [0.28, 0.12, 2, 0],
+  // the brush at half its Blender size: at 4 the leaves, reeds and grass on the ground were smeared into lumps
+  "gorge.kuwahara_size": 2,
+  // grass: brighter (it read grey), and the green in fewer, larger pieces (it was crumbs on the sand)
+  "gorge.grass_bright": 1.3,
+  "mat.gorge_ground._GrassCut": 0.52,
+  "mat.gorge_ground._GrassPatch": 40,
+  "mat.gorge_ground._GrassRag": [0.15, 1.6, 0, 0]
+}

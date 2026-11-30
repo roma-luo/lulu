@@ -1,0 +1,140 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: gorge_rock
+  m_Shader: {fileID: 4800000, guid: 5f4821c75dc3e79419664412ef6df76b, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _CanyonRamp:
+        m_Texture: {fileID: 2800000, guid: d46224906de509346941da94a9cafa29, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RockRamp:
+        m_Texture: {fileID: 2800000, guid: 9c17cc49d2470684fa7bb2cc0eed2d12, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SandRamp:
+        m_Texture: {fileID: 2800000, guid: de7a314a7fa5fe546ad20cc00dbce665, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AO: 1
+    - _AOPow: 1.5
+    - _Bounce: 1
+    - _Bright: 1
+    - _Brush: 1
+    - _BrushDetail: 1.5
+    - _BrushEdge: 0.03
+    - _BrushHi: 0.56
+    - _BrushHue: 0.6
+    - _BrushLen: 16
+    - _BrushLo: 0.44
+    - _BrushNoise: 1
+    - _BrushValue: 0.14
+    - _BrushW: 2.2
+    - _Canyon: 1
+    - _ClipOn: 1
+    - _Cull: 2
+    - _Debug: 0
+    - _Haze: 1
+    - _Joint: 1
+    - _JointDark: 0.38
+    - _JointFree: 0.3
+    - _JointSeed: 3
+    - _JointWarp: 0.05
+    - _JointWidth: 0.6
+    - _Kind: 0
+    - _Moss: 1
+    - _MossCleft: 0.9
+    - _MossCover: 0.34
+    - _MossEdge: 0.6
+    - _MossEdgeSoft: 0.03
+    - _MossTone: 4
+    - _NightKey: 1
+    - _PatchDark: 0.78
+    - _PatchSize: 70
+    - _PatchVar: 0.7
+    - _Recess: 0.65
+    - _RecessUnder: 0.5
+    - _Sand: 1
+    - _ShadowK: 1
+    - _Slab: 1
+    - _Strata: 1
+    - _StrataBump: 1
+    - _StrataCav: 0.6
+    - _StrataColour: 1
+    - _StrataGullyDark: 0.35
+    - _StrataLead: 0.7
+    - _StrataLipMin: 0.5
+    - _Streak: 0.35
+    - _StreakDark: 0.85
+    - _StreakSize: 18
+    - _Wrap: 0.02
+    m_Colors:
+    - _BrushCool: {r: 0.92, g: 0.94, b: 1.06, a: 1}
+    - _BrushFade: {r: 60, g: 260, b: 0, a: 0}
+    - _BrushWarm: {r: 1.06, g: 0.98, b: 0.9, a: 1}
+    - _Crease: {r: 0.42, g: 0.03, b: 1, a: 0}
+    - _Joint0: {r: 58, g: 46, b: 1, a: 0}
+    - _Joint1: {r: -70, g: 70, b: 0.6, a: 0}
+    - _Joint2: {r: 8, g: 60, b: 0.3, a: 0}
+    - _JointFade: {r: 80, g: 450, b: 0, a: 0}
+    - _JointS: {r: 300, g: 600, b: 0.6, a: 0}
+    - _JointSeg: {r: 45, g: 0.42, b: 0, a: 0}
+    - _JointSteep: {r: 0.7, g: 0.4, b: 0, a: 0}
+    - _JointTint: {r: 0.86, g: 0.88, b: 1, a: 1}
+    - _MossCleftRange: {r: 2.5, g: 6, b: 0, a: 0}
+    - _MossColour: {r: 0.56, g: 0.6, b: 0.14, a: 1}
+    - _MossDark: {r: 0.3, g: 0.46, b: 0.18, a: 1}
+    - _MossH: {r: 45, g: 105, b: 0, a: 0}
+    - _MossMass: {r: 15, g: 0.45, b: 0.42, a: 0}
+    - _MossNZ: {r: 0.12, g: 0.45, b: 0, a: 0}
+    - _MossRag: {r: 0.2, g: 2.5, b: 0, a: 0}
+    - _MossS: {r: 285, g: 338, b: 0, a: 0}
+    - _NightLift: {r: 0.8, g: 0.3, b: 0, a: 0}
+    - _NightStrata: {r: 0.4, g: 0.1, b: 0.35, a: 0.1}
+    - _RampS: {r: -330, g: 2, b: 1166, a: 0}
+    - _RecessRange: {r: 0, g: 7, b: 0, a: 0}
+    - _RecessTint: {r: 0.8, g: 0.82, b: 0.95, a: 1}
+    - _SandNZ: {r: 0.55, g: 0.85, b: 0, a: 0}
+    - _SandS: {r: 280, g: 480, b: 0, a: 0}
+    - _StrataAmp: {r: 2.6, g: 0.7, b: 0, a: 0}
+    - _StrataButtress: {r: 70, g: 260, b: 2.5, a: 0}
+    - _StrataCavTint: {r: 0.55, g: 0.58, b: 0.9, a: 1}
+    - _StrataGully: {r: 24, g: 220, b: 0.86, a: 1.8}
+    - _StrataGullyTint: {r: 0.68, g: 0.68, b: 0.84, a: 1}
+    - _StrataHard: {r: 0.45, g: 0.12, b: 0, a: 0}
+    - _StrataLight: {r: 1.3, g: 1.18, b: 1, a: 1}
+    - _StrataLine: {r: 0.45, g: 0.12, b: 2, a: 0}
+    - _StrataLineTint: {r: 0.55, g: 0.55, b: 0.78, a: 1}
+    - _StrataShadow: {r: 1, g: 6, b: 0.25, a: 0}
+    - _StrataShape: {r: 0.45, g: 0.35, b: 0.12, a: 0.03}
+    - _StrataSteep: {r: 0.6, g: 0.88, b: 0.2, a: 0}
+    - _StrataStep: {r: 13, g: 3.2, b: 0, a: 0}
+    - _StrataTilt: {r: 0.07, g: 1, b: 0.03, a: 0}
+    - _StrataTintA: {r: 1.08, g: 1, b: 0.88, a: 1}
+    - _StrataTintB: {r: 0.92, g: 0.76, b: 0.7, a: 1}
+    - _StrataTintC: {r: 0.97, g: 0.98, b: 1.08, a: 1}
+    - _StrataWarp: {r: 4, g: 70, b: 0.35, a: 0}
+    - _Tint: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

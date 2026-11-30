@@ -17,13 +17,19 @@ namespace Lulu
     /// land behind it rolls.
     /// The scene builder (banks, water), the boat (staying in the channel), the river's life (leaves, flowers, fish)
     /// and the automated run-through all read the course from here, so they cannot disagree.
+    ///
+    /// (2026-11-25, 〔J11〕, TECH_PLAN §3 "Changed 2026-11-25") The river now ends at EndZ 1000: the rowing stretch (to RowEndZ
+    /// 970, where the gorge, chapter 4, takes the boat over) and 30 m more, which lie under the gorge's first leaves. The garden
+    /// and the pool are out of the flow: nothing past EndZ is built. The curves themselves are unchanged, number for number,
+    /// over z 468–970 (LuluTests.River_RowingStretch_IsUnchanged): that is why OpenEndZ and PoolZ keep their old values though
+    /// both now lie past the end. The functions still answer there, and RiverLife (session D's) still reads PoolZ.
     /// </summary>
     public static class RiverCourse
     {
-        public const float StartZ = 468f, EndZ = 1672f;
-        public const float RowEndZ = 970f;          // the end of the rowing stretch (Chapter3River.slowEndZ)
-        public const float OpenEndZ = 1150f;        // by here the roof has mostly gone
-        public const float PoolZ = 1620f;           // from here it straightens and widens into the pool
+        public const float StartZ = 468f, EndZ = 1000f;        // (EndZ was 1672, into the white disc)
+        public const float RowEndZ = 970f;          // the end of the rowing stretch (Chapter3River.slowEndZ); chapter 4 starts here (J11)
+        public const float OpenEndZ = 1150f;        // by here the roof has mostly gone (past EndZ since 2026-11-25; the curves before it use it)
+        public const float PoolZ = 1620f;           // from here it straightened and widened into the pool (gone since 2026-11-25; kept, see above)
         public const float WaterY = 4.95f, BankY = 6f, BedY = 3.6f;
 
         // Rowing stretch: about 5.5 m of water where both banks keep to their line (Roma, 2026-11-14: "可以", the Blender
@@ -153,16 +159,35 @@ namespace Lulu
             float n = Mathf.Sin(x / s + 0.7f * Mathf.Sin(z / (s * 1.3f))) * Mathf.Sin(z / (s * 0.8f) + 1.9f)
                       + 0.5f * Mathf.Sin(x / (s * 0.45f) + z / (s * 0.6f) + 0.4f);
             float hump = Mathf.Max(-0.2f, n / 1.5f);
-            return RollAmp * hump * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(RollFrom, RollFrom + 2.5f, d)) * (1f + 0.04f * Mathf.Min(d, 12f)) * Wild(z);
+            // (2026-11-25) gone past the rowing stretch with the sinking land (EndSinkZ, linear: as the shader's LRramp)
+            float end = 1f - Mathf.Clamp01((z - EndSinkZ.x) / Mathf.Max(EndSinkZ.y - EndSinkZ.x, 0.01f));
+            return RollAmp * hump * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(RollFrom, RollFrom + 2.5f, d)) * (1f + 0.04f * Mathf.Min(d, 12f)) * Wild(z) * end;
         }
-        /// <summary>Where the humps are along the river (Wild's z ramps: in, out), for the shader.</summary>
-        public static Vector4 RollZ => new Vector4(500f, 530f, PoolZ - 40f, PoolZ);
+        /// <summary>Where the humps are along the river (Wild's z ramps: in, out), for the shader. (2026-11-25: out over
+        /// EndSinkZ, was PoolZ − 40 .. PoolZ, both past the river's end now; nothing at or before z 970 changes.)</summary>
+        public static Vector4 RollZ => new Vector4(500f, 530f, EndSinkZ.x, EndSinkZ.y);
 
         /// <summary>Ground height of the valley at (x, z): the bed under the water, banks to each side (and the humps, §11.7).</summary>
         public static float GroundHeight(float x, float z) => GroundHeightFlat(x, z) + BankRoll(x, z);
 
+        /// <summary>(2026-11-25, the seam with the gorge) Past the rowing stretch the river's land goes down under the water:
+        /// from EndSinkZ.x (> RowEndZ: nothing at or before 970 moves, LuluTests.River_RowingStretch_IsUnchanged) to EndSinkZ.y
+        /// every point of the valley (banks and bed) is lowered toward EndSinkDepth m under the water's top (never raised).
+        /// The valley mesh ends at EndZ 1000 with a straight edge; sunk, that edge lies under the gorge's water, whose own
+        /// colour hides the bed there (SceneBuilder.Gorge GorgeSeamVeilS), and the gorge's banks take over the shore.</summary>
+        public static Vector2 EndSinkZ = new Vector2(972f, 996f);
+        public static float EndSinkDepth = 1.2f;
+
         /// <summary>The valley without the humps (as it is baked into the valley mesh).</summary>
         public static float GroundHeightFlat(float x, float z)
+        {
+            float h = GroundHeightFlatRow(x, z);
+            if (z <= EndSinkZ.x) return h;
+            float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(EndSinkZ.x, EndSinkZ.y, z));
+            return Mathf.Lerp(h, Mathf.Min(h, WaterTop - EndSinkDepth), k);
+        }
+
+        static float GroundHeightFlatRow(float x, float z)
         {
             float across = (x - CenterX(z)) * Tangent(z).z;               // distance from the middle, across the stream
             float d = Mathf.Abs(across);

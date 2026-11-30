@@ -1,0 +1,12950 @@
+{
+ "format": "lulu-nightdesert-1",
+ "made": "2026-11-25 21:08",
+ "by": "Tools/blender/nightdesert/export_nightdesert.py (reads Tools/blender/ending/scene_night_lake.py + desert_terrain.py)",
+ "trial": false,
+ "coords": "desert-local Unity: (x, y, z) = the ending's Blender (x, z, y), metres; the lake's water at y 0. gorge-local = RotY(anchor.yaw_deg) . desert-local + anchor.t (Unity's yaw: +z turns to +x); world = GorgeAnchor.Matrix(gorge_scene.json) . that. Angles in degrees unless named _rad.",
+ "colours": "{srgb, linear} pairs; Blender writes screen colours (sRGB) through lin()/S(); light colours are linear.",
+ "anchor": {
+  "frame": "gorge_local",
+  "yaw_deg": -14.0,
+  "t": [
+   -15.668,
+   1.288,
+   957.1196
+  ],
+  "join_gorge_s": 760.0,
+  "join_gorge_pos": [
+   0.205,
+   9.6048,
+   744.6483
+  ],
+  "start_height_desert": 7.355,
+  "gorge_ground_y_at_700": 8.643,
+  "seam_gorge_z": 680.84,
+  "band_m": 80.0,
+  "gorge_moon_az": 8.0,
+  "desert_moon_az": 22.0,
+  "moon_mismatch_deg": 0.0016,
+  "gorge_json": "../blender_gorge/unity_export/gorge_scene.json",
+  "note": "yaw so the moon is the same world direction in the gorge (t 1) and here; t so the route's start (desert s 0) is on the gorge's line at join_gorge_s, at the gorge's ground height at s 700"
+ },
+ "seam": {
+  "gorge_rows_to_hide": [
+   "floor_07c",
+   "floor_07e",
+   "floor_07w",
+   "floor_08c",
+   "floor_08e",
+   "floor_08w",
+   "floor_09c",
+   "floor_09e",
+   "floor_09w",
+   "floor_10c",
+   "floor_10e",
+   "floor_10w",
+   "floor_11c",
+   "floor_11e",
+   "floor_11w",
+   "floor_12c",
+   "floor_12e",
+   "floor_12w",
+   "floor_13c",
+   "floor_13e",
+   "floor_13w"
+  ],
+  "gorge_far_to_hide": [
+   "night_ridge_100",
+   "night_ridge_101",
+   "night_ridge_102"
+  ],
+  "gorge_collider_to_disable": "Gorge/Bounds/end_front",
+  "blend": "per ground vertex: zl = gorge-local z - seam_gorge_z; quads with every corner zl < -2 dropped; zl < -2: gorge floor - 0.5; -2..0: gorge floor - 0.05; 0..band: lerp(gorge floor, desert, sstep(0, band, zl)); beyond the gorge's floor (|x| > 980 gorge-local) the desert's own. Vertex colour G = 1 - weight",
+  "gorge_floor_source": "gorge_ground.fbx"
+ },
+ "route": {
+  "length": 412.526,
+  "step_m": 1.0,
+  "samples": [
+   {
+    "s": 0.0,
+    "pos": [
+     -36.0,
+     7.4576,
+     -210.0
+    ],
+    "tangent": [
+     0.5761,
+     0.0,
+     0.8173
+    ],
+    "ground_y": 7.458,
+    "ground_y_blender": 7.355,
+    "half_width": 22.0,
+    "steep_left": 27.0,
+    "steep_right": null
+   },
+   {
+    "s": 1.0,
+    "pos": [
+     -35.4245,
+     7.4721,
+     -209.1836
+    ],
+    "tangent": [
+     0.5696,
+     0.0,
+     0.8219
+    ],
+    "ground_y": 7.472,
+    "ground_y_blender": 7.378,
+    "half_width": 21.93,
+    "steep_left": 27.0,
+    "steep_right": null
+   },
+   {
+    "s": 2.0,
+    "pos": [
+     -34.8622,
+     7.4828,
+     -208.3581
+    ],
+    "tangent": [
+     0.557,
+     0.0,
+     0.8305
+    ],
+    "ground_y": 7.483,
+    "ground_y_blender": 7.395,
+    "half_width": 21.73,
+    "steep_left": 27.0,
+    "steep_right": null
+   },
+   {
+    "s": 3.0,
+    "pos": [
+     -34.3118,
+     7.4957,
+     -207.5246
+    ],
+    "tangent": [
+     0.5448,
+     0.0,
+     0.8386
+    ],
+    "ground_y": 7.496,
+    "ground_y_blender": 7.415,
+    "half_width": 21.42,
+    "steep_left": 27.0,
+    "steep_right": null
+   },
+   {
+    "s": 4.0,
+    "pos": [
+     -33.7739,
+     7.5096,
+     -206.6829
+    ],
+    "tangent": [
+     0.5336,
+     0.0,
+     0.8457
+    ],
+    "ground_y": 7.51,
+    "ground_y_blender": 7.439,
+    "half_width": 21.02,
+    "steep_left": 26.0,
+    "steep_right": null
+   },
+   {
+    "s": 4.99,
+    "pos": [
+     -33.2458,
+     7.5238,
+     -205.8351
+    ],
+    "tangent": [
+     0.5247,
+     0.0,
+     0.8513
+    ],
+    "ground_y": 7.524,
+    "ground_y_blender": 7.461,
+    "half_width": 20.54,
+    "steep_left": 26.0,
+    "steep_right": null
+   },
+   {
+    "s": 5.99,
+    "pos": [
+     -32.7258,
+     7.5367,
+     -204.9823
+    ],
+    "tangent": [
+     0.5169,
+     0.0,
+     0.856
+    ],
+    "ground_y": 7.537,
+    "ground_y_blender": 7.48,
+    "half_width": 20.0,
+    "steep_left": 26.0,
+    "steep_right": null
+   },
+   {
+    "s": 6.99,
+    "pos": [
+     -32.2132,
+     7.5542,
+     -204.125
+    ],
+    "tangent": [
+     0.5106,
+     0.0,
+     0.8598
+    ],
+    "ground_y": 7.554,
+    "ground_y_blender": 7.503,
+    "half_width": 19.42,
+    "steep_left": 26.0,
+    "steep_right": null
+   },
+   {
+    "s": 7.99,
+    "pos": [
+     -31.7058,
+     7.5794,
+     -203.2646
+    ],
+    "tangent": [
+     0.5063,
+     0.0,
+     0.8624
+    ],
+    "ground_y": 7.579,
+    "ground_y_blender": 7.538,
+    "half_width": 18.81,
+    "steep_left": 26.0,
+    "steep_right": null
+   },
+   {
+    "s": 8.99,
+    "pos": [
+     -31.2019,
+     7.6064,
+     -202.4023
+    ],
+    "tangent": [
+     0.5036,
+     0.0,
+     0.864
+    ],
+    "ground_y": 7.606,
+    "ground_y_blender": 7.571,
+    "half_width": 18.2,
+    "steep_left": 26.0,
+    "steep_right": null
+   },
+   {
+    "s": 9.99,
+    "pos": [
+     -30.6999,
+     7.6345,
+     -201.5387
+    ],
+    "tangent": [
+     0.5025,
+     0.0,
+     0.8646
+    ],
+    "ground_y": 7.635,
+    "ground_y_blender": 7.604,
+    "half_width": 17.59,
+    "steep_left": 25.0,
+    "steep_right": null
+   },
+   {
+    "s": 10.99,
+    "pos": [
+     -30.198,
+     7.6667,
+     -200.6751
+    ],
+    "tangent": [
+     0.5032,
+     0.0,
+     0.8642
+    ],
+    "ground_y": 7.667,
+    "ground_y_blender": 7.641,
+    "half_width": 17.01,
+    "steep_left": 25.0,
+    "steep_right": null
+   },
+   {
+    "s": 11.99,
+    "pos": [
+     -29.6946,
+     7.706,
+     -199.8124
+    ],
+    "tangent": [
+     0.5058,
+     0.0,
+     0.8627
+    ],
+    "ground_y": 7.706,
+    "ground_y_blender": 7.69,
+    "half_width": 16.47,
+    "steep_left": 25.0,
+    "steep_right": null
+   },
+   {
+    "s": 12.99,
+    "pos": [
+     -29.1876,
+     7.7485,
+     -198.9518
+    ],
+    "tangent": [
+     0.5101,
+     0.0,
+     0.8601
+    ],
+    "ground_y": 7.749,
+    "ground_y_blender": 7.738,
+    "half_width": 15.99,
+    "steep_left": 25.0,
+    "steep_right": 31.0
+   },
+   {
+    "s": 13.98,
+    "pos": [
+     -28.6755,
+     7.7933,
+     -198.0941
+    ],
+    "tangent": [
+     0.5158,
+     0.0,
+     0.8567
+    ],
+    "ground_y": 7.793,
+    "ground_y_blender": 7.783,
+    "half_width": 15.58,
+    "steep_left": 25.0,
+    "steep_right": 30.0
+   },
+   {
+    "s": 14.98,
+    "pos": [
+     -28.1572,
+     7.843,
+     -197.2403
+    ],
+    "tangent": [
+     0.5234,
+     0.0,
+     0.8521
+    ],
+    "ground_y": 7.843,
+    "ground_y_blender": 7.837,
+    "half_width": 15.27,
+    "steep_left": 24.0,
+    "steep_right": 29.0
+   },
+   {
+    "s": 15.98,
+    "pos": [
+     -27.6299,
+     7.8967,
+     -196.392
+    ],
+    "tangent": [
+     0.5328,
+     0.0,
+     0.8462
+    ],
+    "ground_y": 7.897,
+    "ground_y_blender": 7.894,
+    "half_width": 15.07,
+    "steep_left": 24.0,
+    "steep_right": 28.0
+   },
+   {
+    "s": 16.98,
+    "pos": [
+     -27.0929,
+     7.948,
+     -195.5498
+    ],
+    "tangent": [
+     0.543,
+     0.0,
+     0.8397
+    ],
+    "ground_y": 7.948,
+    "ground_y_blender": 7.948,
+    "half_width": 15.0,
+    "steep_left": 24.0,
+    "steep_right": 28.0
+   },
+   {
+    "s": 17.98,
+    "pos": [
+     -26.5452,
+     7.9979,
+     -194.7145
+    ],
+    "tangent": [
+     0.5549,
+     0.0,
+     0.8319
+    ],
+    "ground_y": 7.998,
+    "ground_y_blender": 7.993,
+    "half_width": 14.95,
+    "steep_left": 23.0,
+    "steep_right": 27.0
+   },
+   {
+    "s": 18.98,
+    "pos": [
+     -25.9843,
+     8.0466,
+     -193.888
+    ],
+    "tangent": [
+     0.5686,
+     0.0,
+     0.8226
+    ],
+    "ground_y": 8.047,
+    "ground_y_blender": 8.046,
+    "half_width": 14.81,
+    "steep_left": 23.0,
+    "steep_right": 27.0
+   },
+   {
+    "s": 19.98,
+    "pos": [
+     -25.4094,
+     8.0985,
+     -193.0712
+    ],
+    "tangent": [
+     0.5826,
+     0.0,
+     0.8128
+    ],
+    "ground_y": 8.098,
+    "ground_y_blender": 8.099,
+    "half_width": 14.59,
+    "steep_left": 23.0,
+    "steep_right": 27.0
+   },
+   {
+    "s": 20.98,
+    "pos": [
+     -24.8205,
+     8.1398,
+     -192.2645
+    ],
+    "tangent": [
+     0.5974,
+     0.0,
+     0.8019
+    ],
+    "ground_y": 8.14,
+    "ground_y_blender": 8.136,
+    "half_width": 14.31,
+    "steep_left": 23.0,
+    "steep_right": 27.0
+   },
+   {
+    "s": 21.97,
+    "pos": [
+     -24.216,
+     8.1764,
+     -191.4694
+    ],
+    "tangent": [
+     0.6141,
+     0.0,
+     0.7892
+    ],
+    "ground_y": 8.176,
+    "ground_y_blender": 8.174,
+    "half_width": 13.97,
+    "steep_left": 23.0,
+    "steep_right": 27.0
+   },
+   {
+    "s": 22.97,
+    "pos": [
+     -23.5937,
+     8.2076,
+     -190.688
+    ],
+    "tangent": [
+     0.6312,
+     0.0,
+     0.7757
+    ],
+    "ground_y": 8.208,
+    "ground_y_blender": 8.207,
+    "half_width": 13.58,
+    "steep_left": 23.0,
+    "steep_right": 27.0
+   },
+   {
+    "s": 23.97,
+    "pos": [
+     -22.9552,
+     8.2283,
+     -189.92
+    ],
+    "tangent": [
+     0.6476,
+     0.0,
+     0.7619
+    ],
+    "ground_y": 8.228,
+    "ground_y_blender": 8.228,
+    "half_width": 13.17,
+    "steep_left": 23.0,
+    "steep_right": 27.0
+   },
+   {
+    "s": 24.97,
+    "pos": [
+     -22.3001,
+     8.2426,
+     -189.166
+    ],
+    "tangent": [
+     0.665,
+     0.0,
+     0.7469
+    ],
+    "ground_y": 8.243,
+    "ground_y_blender": 8.239,
+    "half_width": 12.73,
+    "steep_left": 22.0,
+    "steep_right": 27.0
+   },
+   {
+    "s": 25.97,
+    "pos": [
+     -21.6269,
+     8.2493,
+     -188.4281
+    ],
+    "tangent": [
+     0.6834,
+     0.0,
+     0.7301
+    ],
+    "ground_y": 8.249,
+    "ground_y_blender": 8.246,
+    "half_width": 12.29,
+    "steep_left": 22.0,
+    "steep_right": 27.0
+   },
+   {
+    "s": 26.97,
+    "pos": [
+     -20.9351,
+     8.2483,
+     -187.7077
+    ],
+    "tangent": [
+     0.7012,
+     0.0,
+     0.7129
+    ],
+    "ground_y": 8.248,
+    "ground_y_blender": 8.248,
+    "half_width": 11.86,
+    "steep_left": 22.0,
+    "steep_right": 27.0
+   },
+   {
+    "s": 27.97,
+    "pos": [
+     -20.2262,
+     8.2393,
+     -187.0041
+    ],
+    "tangent": [
+     0.7182,
+     0.0,
+     0.6958
+    ],
+    "ground_y": 8.239,
+    "ground_y_blender": 8.236,
+    "half_width": 11.44,
+    "steep_left": 22.0,
+    "steep_right": 27.0
+   },
+   {
+    "s": 28.97,
+    "pos": [
+     -19.5005,
+     8.2263,
+     -186.3178
+    ],
+    "tangent": [
+     0.7349,
+     0.0,
+     0.6781
+    ],
+    "ground_y": 8.226,
+    "ground_y_blender": 8.222,
+    "half_width": 11.06,
+    "steep_left": 23.0,
+    "steep_right": 27.0
+   },
+   {
+    "s": 29.97,
+    "pos": [
+     -18.7582,
+     8.2083,
+     -185.6495
+    ],
+    "tangent": [
+     0.7514,
+     0.0,
+     0.6599
+    ],
+    "ground_y": 8.208,
+    "ground_y_blender": 8.207,
+    "half_width": 10.71,
+    "steep_left": 23.0,
+    "steep_right": 28.0
+   },
+   {
+    "s": 30.96,
+    "pos": [
+     -17.9997,
+     8.1821,
+     -184.9997
+    ],
+    "tangent": [
+     0.7707,
+     0.0,
+     0.6372
+    ],
+    "ground_y": 8.182,
+    "ground_y_blender": 8.182,
+    "half_width": 10.42,
+    "steep_left": 23.0,
+    "steep_right": 28.0
+   },
+   {
+    "s": 31.96,
+    "pos": [
+     -17.2189,
+     8.1554,
+     -184.3769
+    ],
+    "tangent": [
+     0.7927,
+     0.0,
+     0.6096
+    ],
+    "ground_y": 8.155,
+    "ground_y_blender": 8.148,
+    "half_width": 10.2,
+    "steep_left": 23.0,
+    "steep_right": 29.0
+   },
+   {
+    "s": 32.96,
+    "pos": [
+     -16.4165,
+     8.1244,
+     -183.7821
+    ],
+    "tangent": [
+     0.8126,
+     0.0,
+     0.5828
+    ],
+    "ground_y": 8.124,
+    "ground_y_blender": 8.12,
+    "half_width": 10.05,
+    "steep_left": 23.0,
+    "steep_right": 149.0
+   },
+   {
+    "s": 33.96,
+    "pos": [
+     -15.5958,
+     8.0911,
+     -183.2128
+    ],
+    "tangent": [
+     0.8295,
+     0.0,
+     0.5586
+    ],
+    "ground_y": 8.091,
+    "ground_y_blender": 8.09,
+    "half_width": 10.0,
+    "steep_left": 23.0,
+    "steep_right": 146.0
+   },
+   {
+    "s": 34.96,
+    "pos": [
+     -14.7597,
+     8.0517,
+     -182.6665
+    ],
+    "tangent": [
+     0.8437,
+     0.0,
+     0.5368
+    ],
+    "ground_y": 8.052,
+    "ground_y_blender": 8.044,
+    "half_width": 9.99,
+    "steep_left": 23.0,
+    "steep_right": 142.0
+   },
+   {
+    "s": 35.96,
+    "pos": [
+     -13.9106,
+     8.015,
+     -182.1406
+    ],
+    "tangent": [
+     0.8558,
+     0.0,
+     0.5173
+    ],
+    "ground_y": 8.015,
+    "ground_y_blender": 8.011,
+    "half_width": 9.96,
+    "steep_left": 24.0,
+    "steep_right": 140.0
+   },
+   {
+    "s": 36.96,
+    "pos": [
+     -13.0503,
+     7.9934,
+     -181.6332
+    ],
+    "tangent": [
+     0.8661,
+     0.0,
+     0.4999
+    ],
+    "ground_y": 7.993,
+    "ground_y_blender": 7.993,
+    "half_width": 9.91,
+    "steep_left": 24.0,
+    "steep_right": 139.0
+   },
+   {
+    "s": 37.96,
+    "pos": [
+     -12.1806,
+     7.9663,
+     -181.142
+    ],
+    "tangent": [
+     0.8748,
+     0.0,
+     0.4845
+    ],
+    "ground_y": 7.966,
+    "ground_y_blender": 7.965,
+    "half_width": 9.84,
+    "steep_left": 24.0,
+    "steep_right": 137.0
+   },
+   {
+    "s": 38.96,
+    "pos": [
+     -11.3028,
+     7.937,
+     -180.6654
+    ],
+    "tangent": [
+     0.8822,
+     0.0,
+     0.4708
+    ],
+    "ground_y": 7.937,
+    "ground_y_blender": 7.929,
+    "half_width": 9.75,
+    "steep_left": 24.0,
+    "steep_right": 136.0
+   },
+   {
+    "s": 39.95,
+    "pos": [
+     -10.4182,
+     7.9116,
+     -180.2015
+    ],
+    "tangent": [
+     0.8885,
+     0.0,
+     0.4588
+    ],
+    "ground_y": 7.912,
+    "ground_y_blender": 7.901,
+    "half_width": 9.65,
+    "steep_left": 25.0,
+    "steep_right": 134.0
+   },
+   {
+    "s": 40.95,
+    "pos": [
+     -9.5278,
+     7.9008,
+     -179.7489
+    ],
+    "tangent": [
+     0.8939,
+     0.0,
+     0.4483
+    ],
+    "ground_y": 7.901,
+    "ground_y_blender": 7.899,
+    "half_width": 9.54,
+    "steep_left": 24.0,
+    "steep_right": 134.0
+   },
+   {
+    "s": 41.95,
+    "pos": [
+     -8.6325,
+     7.8931,
+     -179.306
+    ],
+    "tangent": [
+     0.8984,
+     0.0,
+     0.4391
+    ],
+    "ground_y": 7.893,
+    "ground_y_blender": 7.892,
+    "half_width": 9.41,
+    "steep_left": 23.0,
+    "steep_right": 134.0
+   },
+   {
+    "s": 42.95,
+    "pos": [
+     -7.733,
+     7.8779,
+     -178.8717
+    ],
+    "tangent": [
+     0.9023,
+     0.0,
+     0.4312
+    ],
+    "ground_y": 7.878,
+    "ground_y_blender": 7.874,
+    "half_width": 9.28,
+    "steep_left": 22.0,
+    "steep_right": 27.0
+   },
+   {
+    "s": 43.95,
+    "pos": [
+     -6.8301,
+     7.866,
+     -178.4446
+    ],
+    "tangent": [
+     0.9054,
+     0.0,
+     0.4245
+    ],
+    "ground_y": 7.866,
+    "ground_y_blender": 7.854,
+    "half_width": 9.13,
+    "steep_left": 21.0,
+    "steep_right": 26.0
+   },
+   {
+    "s": 44.95,
+    "pos": [
+     -5.9243,
+     7.8588,
+     -178.0237
+    ],
+    "tangent": [
+     0.9081,
+     0.0,
+     0.4187
+    ],
+    "ground_y": 7.859,
+    "ground_y_blender": 7.858,
+    "half_width": 8.98,
+    "steep_left": 20.0,
+    "steep_right": 25.0
+   },
+   {
+    "s": 45.95,
+    "pos": [
+     -5.0159,
+     7.8723,
+     -177.6082
+    ],
+    "tangent": [
+     0.9103,
+     0.0,
+     0.414
+    ],
+    "ground_y": 7.872,
+    "ground_y_blender": 7.872,
+    "half_width": 8.83,
+    "steep_left": 20.0,
+    "steep_right": 24.0
+   },
+   {
+    "s": 46.95,
+    "pos": [
+     -4.1058,
+     7.8739,
+     -177.1967
+    ],
+    "tangent": [
+     0.9118,
+     0.0,
+     0.4105
+    ],
+    "ground_y": 7.874,
+    "ground_y_blender": 7.874,
+    "half_width": 8.67,
+    "steep_left": 19.0,
+    "steep_right": 24.0
+   },
+   {
+    "s": 47.94,
+    "pos": [
+     -3.1944,
+     7.866,
+     -176.7881
+    ],
+    "tangent": [
+     0.9129,
+     0.0,
+     0.4081
+    ],
+    "ground_y": 7.866,
+    "ground_y_blender": 7.86,
+    "half_width": 8.51,
+    "steep_left": 18.0,
+    "steep_right": 23.0
+   },
+   {
+    "s": 48.94,
+    "pos": [
+     -2.282,
+     7.8634,
+     -176.3815
+    ],
+    "tangent": [
+     0.9136,
+     0.0,
+     0.4065
+    ],
+    "ground_y": 7.863,
+    "ground_y_blender": 7.85,
+    "half_width": 8.35,
+    "steep_left": 18.0,
+    "steep_right": 22.0
+   },
+   {
+    "s": 49.94,
+    "pos": [
+     -1.3692,
+     7.8681,
+     -175.9759
+    ],
+    "tangent": [
+     0.9139,
+     0.0,
+     0.4059
+    ],
+    "ground_y": 7.868,
+    "ground_y_blender": 7.867,
+    "half_width": 8.19,
+    "steep_left": 18.0,
+    "steep_right": 21.0
+   },
+   {
+    "s": 50.94,
+    "pos": [
+     -0.4563,
+     7.884,
+     -175.5706
+    ],
+    "tangent": [
+     0.9138,
+     0.0,
+     0.4061
+    ],
+    "ground_y": 7.884,
+    "ground_y_blender": 7.883,
+    "half_width": 8.03,
+    "steep_left": 17.0,
+    "steep_right": 21.0
+   },
+   {
+    "s": 51.94,
+    "pos": [
+     0.4564,
+     7.883,
+     -175.1647
+    ],
+    "tangent": [
+     0.9134,
+     0.0,
+     0.4071
+    ],
+    "ground_y": 7.883,
+    "ground_y_blender": 7.883,
+    "half_width": 7.88,
+    "steep_left": 17.0,
+    "steep_right": 20.0
+   },
+   {
+    "s": 52.94,
+    "pos": [
+     1.3684,
+     7.8748,
+     -174.7573
+    ],
+    "tangent": [
+     0.9125,
+     0.0,
+     0.4091
+    ],
+    "ground_y": 7.875,
+    "ground_y_blender": 7.865,
+    "half_width": 7.74,
+    "steep_left": 17.0,
+    "steep_right": 19.0
+   },
+   {
+    "s": 53.94,
+    "pos": [
+     2.2793,
+     7.8707,
+     -174.3475
+    ],
+    "tangent": [
+     0.9112,
+     0.0,
+     0.4119
+    ],
+    "ground_y": 7.871,
+    "ground_y_blender": 7.857,
+    "half_width": 7.6,
+    "steep_left": 17.0,
+    "steep_right": 19.0
+   },
+   {
+    "s": 54.94,
+    "pos": [
+     3.1888,
+     7.87,
+     -173.9345
+    ],
+    "tangent": [
+     0.9094,
+     0.0,
+     0.4158
+    ],
+    "ground_y": 7.87,
+    "ground_y_blender": 7.869,
+    "half_width": 7.48,
+    "steep_left": 17.0,
+    "steep_right": 18.0
+   },
+   {
+    "s": 55.94,
+    "pos": [
+     4.0961,
+     7.8746,
+     -173.5168
+    ],
+    "tangent": [
+     0.9071,
+     0.0,
+     0.4209
+    ],
+    "ground_y": 7.875,
+    "ground_y_blender": 7.875,
+    "half_width": 7.36,
+    "steep_left": 17.0,
+    "steep_right": 18.0
+   },
+   {
+    "s": 56.93,
+    "pos": [
+     5.0009,
+     7.8628,
+     -173.0937
+    ],
+    "tangent": [
+     0.9044,
+     0.0,
+     0.4267
+    ],
+    "ground_y": 7.863,
+    "ground_y_blender": 7.863,
+    "half_width": 7.26,
+    "steep_left": 17.0,
+    "steep_right": 18.0
+   },
+   {
+    "s": 57.93,
+    "pos": [
+     5.9027,
+     7.8503,
+     -172.6643
+    ],
+    "tangent": [
+     0.9011,
+     0.0,
+     0.4335
+    ],
+    "ground_y": 7.85,
+    "ground_y_blender": 7.839,
+    "half_width": 7.17,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 58.93,
+    "pos": [
+     6.8011,
+     7.8394,
+     -172.2276
+    ],
+    "tangent": [
+     0.8973,
+     0.0,
+     0.4414
+    ],
+    "ground_y": 7.839,
+    "ground_y_blender": 7.83,
+    "half_width": 7.1,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 59.93,
+    "pos": [
+     7.6953,
+     7.8331,
+     -171.7825
+    ],
+    "tangent": [
+     0.8928,
+     0.0,
+     0.4504
+    ],
+    "ground_y": 7.833,
+    "ground_y_blender": 7.83,
+    "half_width": 7.05,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 60.93,
+    "pos": [
+     8.5846,
+     7.8252,
+     -171.3279
+    ],
+    "tangent": [
+     0.8876,
+     0.0,
+     0.4606
+    ],
+    "ground_y": 7.825,
+    "ground_y_blender": 7.825,
+    "half_width": 7.01,
+    "steep_left": 17.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 61.93,
+    "pos": [
+     9.4684,
+     7.8051,
+     -170.8625
+    ],
+    "tangent": [
+     0.8816,
+     0.0,
+     0.472
+    ],
+    "ground_y": 7.805,
+    "ground_y_blender": 7.796,
+    "half_width": 7.0,
+    "steep_left": 17.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 62.93,
+    "pos": [
+     10.3457,
+     7.7909,
+     -170.385
+    ],
+    "tangent": [
+     0.8746,
+     0.0,
+     0.4849
+    ],
+    "ground_y": 7.791,
+    "ground_y_blender": 7.776,
+    "half_width": 7.01,
+    "steep_left": 17.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 63.93,
+    "pos": [
+     11.2155,
+     7.7795,
+     -169.8939
+    ],
+    "tangent": [
+     0.8665,
+     0.0,
+     0.4992
+    ],
+    "ground_y": 7.78,
+    "ground_y_blender": 7.778,
+    "half_width": 7.06,
+    "steep_left": 17.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 64.93,
+    "pos": [
+     12.0765,
+     7.7719,
+     -169.3878
+    ],
+    "tangent": [
+     0.8571,
+     0.0,
+     0.5152
+    ],
+    "ground_y": 7.772,
+    "ground_y_blender": 7.772,
+    "half_width": 7.13,
+    "steep_left": 17.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 65.92,
+    "pos": [
+     12.9275,
+     7.7502,
+     -168.8649
+    ],
+    "tangent": [
+     0.8462,
+     0.0,
+     0.5328
+    ],
+    "ground_y": 7.75,
+    "ground_y_blender": 7.746,
+    "half_width": 7.23,
+    "steep_left": 17.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 66.92,
+    "pos": [
+     13.7668,
+     7.7375,
+     -168.3235
+    ],
+    "tangent": [
+     0.8336,
+     0.0,
+     0.5524
+    ],
+    "ground_y": 7.737,
+    "ground_y_blender": 7.725,
+    "half_width": 7.35,
+    "steep_left": 17.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 67.92,
+    "pos": [
+     14.5926,
+     7.7363,
+     -167.7616
+    ],
+    "tangent": [
+     0.8189,
+     0.0,
+     0.5739
+    ],
+    "ground_y": 7.736,
+    "ground_y_blender": 7.735,
+    "half_width": 7.49,
+    "steep_left": 17.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 68.92,
+    "pos": [
+     15.4026,
+     7.7326,
+     -167.1772
+    ],
+    "tangent": [
+     0.8019,
+     0.0,
+     0.5974
+    ],
+    "ground_y": 7.733,
+    "ground_y_blender": 7.728,
+    "half_width": 7.66,
+    "steep_left": 17.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 69.92,
+    "pos": [
+     16.1942,
+     7.7218,
+     -166.5683
+    ],
+    "tangent": [
+     0.7821,
+     0.0,
+     0.6232
+    ],
+    "ground_y": 7.722,
+    "ground_y_blender": 7.713,
+    "half_width": 7.85,
+    "steep_left": 17.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 70.92,
+    "pos": [
+     16.9645,
+     7.7088,
+     -165.9327
+    ],
+    "tangent": [
+     0.759,
+     0.0,
+     0.6511
+    ],
+    "ground_y": 7.709,
+    "ground_y_blender": 7.709,
+    "half_width": 8.05,
+    "steep_left": 17.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 71.92,
+    "pos": [
+     17.71,
+     7.6993,
+     -165.2681
+    ],
+    "tangent": [
+     0.7348,
+     0.0,
+     0.6783
+    ],
+    "ground_y": 7.699,
+    "ground_y_blender": 7.693,
+    "half_width": 8.27,
+    "steep_left": 17.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 72.92,
+    "pos": [
+     18.432,
+     7.6821,
+     -164.578
+    ],
+    "tangent": [
+     0.7154,
+     0.0,
+     0.6988
+    ],
+    "ground_y": 7.682,
+    "ground_y_blender": 7.676,
+    "half_width": 8.5,
+    "steep_left": 17.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 73.92,
+    "pos": [
+     19.1389,
+     7.6592,
+     -163.8724
+    ],
+    "tangent": [
+     0.7017,
+     0.0,
+     0.7125
+    ],
+    "ground_y": 7.659,
+    "ground_y_blender": 7.657,
+    "half_width": 8.75,
+    "steep_left": 17.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 74.91,
+    "pos": [
+     19.8337,
+     7.6383,
+     -163.1549
+    ],
+    "tangent": [
+     0.6897,
+     0.0,
+     0.7241
+    ],
+    "ground_y": 7.638,
+    "ground_y_blender": 7.634,
+    "half_width": 9.01,
+    "steep_left": 17.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 75.91,
+    "pos": [
+     20.5165,
+     7.6155,
+     -162.4258
+    ],
+    "tangent": [
+     0.6772,
+     0.0,
+     0.7358
+    ],
+    "ground_y": 7.616,
+    "ground_y_blender": 7.609,
+    "half_width": 9.28,
+    "steep_left": 17.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 76.91,
+    "pos": [
+     21.1866,
+     7.5866,
+     -161.6851
+    ],
+    "tangent": [
+     0.6646,
+     0.0,
+     0.7472
+    ],
+    "ground_y": 7.587,
+    "ground_y_blender": 7.584,
+    "half_width": 9.55,
+    "steep_left": 17.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 77.91,
+    "pos": [
+     21.8441,
+     7.5544,
+     -160.9332
+    ],
+    "tangent": [
+     0.6521,
+     0.0,
+     0.7581
+    ],
+    "ground_y": 7.554,
+    "ground_y_blender": 7.55,
+    "half_width": 9.83,
+    "steep_left": 17.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 78.91,
+    "pos": [
+     22.4893,
+     7.524,
+     -160.1707
+    ],
+    "tangent": [
+     0.6398,
+     0.0,
+     0.7686
+    ],
+    "ground_y": 7.524,
+    "ground_y_blender": 7.522,
+    "half_width": 10.12,
+    "steep_left": 17.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 79.91,
+    "pos": [
+     23.1221,
+     7.4884,
+     -159.3979
+    ],
+    "tangent": [
+     0.6272,
+     0.0,
+     0.7788
+    ],
+    "ground_y": 7.488,
+    "ground_y_blender": 7.487,
+    "half_width": 10.4,
+    "steep_left": 17.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 80.91,
+    "pos": [
+     23.7423,
+     7.4494,
+     -158.6149
+    ],
+    "tangent": [
+     0.6146,
+     0.0,
+     0.7889
+    ],
+    "ground_y": 7.449,
+    "ground_y_blender": 7.44,
+    "half_width": 10.69,
+    "steep_left": 17.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 81.91,
+    "pos": [
+     24.3497,
+     7.4132,
+     -157.8221
+    ],
+    "tangent": [
+     0.6017,
+     0.0,
+     0.7987
+    ],
+    "ground_y": 7.413,
+    "ground_y_blender": 7.413,
+    "half_width": 10.98,
+    "steep_left": 17.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 82.9,
+    "pos": [
+     24.9442,
+     7.3731,
+     -157.0194
+    ],
+    "tangent": [
+     0.5886,
+     0.0,
+     0.8084
+    ],
+    "ground_y": 7.373,
+    "ground_y_blender": 7.373,
+    "half_width": 11.26,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 83.9,
+    "pos": [
+     25.5255,
+     7.331,
+     -156.2072
+    ],
+    "tangent": [
+     0.5753,
+     0.0,
+     0.818
+    ],
+    "ground_y": 7.331,
+    "ground_y_blender": 7.322,
+    "half_width": 11.54,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 84.9,
+    "pos": [
+     26.0934,
+     7.291,
+     -155.3855
+    ],
+    "tangent": [
+     0.5617,
+     0.0,
+     0.8273
+    ],
+    "ground_y": 7.291,
+    "ground_y_blender": 7.291,
+    "half_width": 11.81,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 85.9,
+    "pos": [
+     26.6476,
+     7.2513,
+     -154.5545
+    ],
+    "tangent": [
+     0.5478,
+     0.0,
+     0.8366
+    ],
+    "ground_y": 7.251,
+    "ground_y_blender": 7.25,
+    "half_width": 12.07,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 86.9,
+    "pos": [
+     27.1876,
+     7.2006,
+     -153.7142
+    ],
+    "tangent": [
+     0.5329,
+     0.0,
+     0.8462
+    ],
+    "ground_y": 7.201,
+    "ground_y_blender": 7.198,
+    "half_width": 12.33,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 87.9,
+    "pos": [
+     27.712,
+     7.1477,
+     -152.8641
+    ],
+    "tangent": [
+     0.5176,
+     0.0,
+     0.8556
+    ],
+    "ground_y": 7.148,
+    "ground_y_blender": 7.141,
+    "half_width": 12.57,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 88.9,
+    "pos": [
+     28.2216,
+     7.095,
+     -152.0051
+    ],
+    "tangent": [
+     0.5026,
+     0.0,
+     0.8645
+    ],
+    "ground_y": 7.095,
+    "ground_y_blender": 7.095,
+    "half_width": 12.8,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 89.9,
+    "pos": [
+     28.7159,
+     7.0434,
+     -151.1371
+    ],
+    "tangent": [
+     0.487,
+     0.0,
+     0.8734
+    ],
+    "ground_y": 7.043,
+    "ground_y_blender": 7.044,
+    "half_width": 13.02,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 90.9,
+    "pos": [
+     29.1944,
+     6.9821,
+     -150.2604
+    ],
+    "tangent": [
+     0.4709,
+     0.0,
+     0.8822
+    ],
+    "ground_y": 6.982,
+    "ground_y_blender": 6.978,
+    "half_width": 13.22,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 91.89,
+    "pos": [
+     29.6567,
+     6.9206,
+     -149.375
+    ],
+    "tangent": [
+     0.4543,
+     0.0,
+     0.8908
+    ],
+    "ground_y": 6.921,
+    "ground_y_blender": 6.914,
+    "half_width": 13.4,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 92.89,
+    "pos": [
+     30.102,
+     6.8574,
+     -148.4809
+    ],
+    "tangent": [
+     0.4371,
+     0.0,
+     0.8994
+    ],
+    "ground_y": 6.857,
+    "ground_y_blender": 6.856,
+    "half_width": 13.56,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 93.89,
+    "pos": [
+     30.5299,
+     6.7968,
+     -147.5784
+    ],
+    "tangent": [
+     0.4191,
+     0.0,
+     0.9079
+    ],
+    "ground_y": 6.797,
+    "ground_y_blender": 6.797,
+    "half_width": 13.69,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 94.89,
+    "pos": [
+     30.9391,
+     6.7275,
+     -146.6672
+    ],
+    "tangent": [
+     0.3993,
+     0.0,
+     0.9168
+    ],
+    "ground_y": 6.727,
+    "ground_y_blender": 6.727,
+    "half_width": 13.81,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 95.89,
+    "pos": [
+     31.3275,
+     6.6559,
+     -145.747
+    ],
+    "tangent": [
+     0.3788,
+     0.0,
+     0.9255
+    ],
+    "ground_y": 6.656,
+    "ground_y_blender": 6.651,
+    "half_width": 13.9,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 96.89,
+    "pos": [
+     31.6959,
+     6.5838,
+     -144.8186
+    ],
+    "tangent": [
+     0.3584,
+     0.0,
+     0.9336
+    ],
+    "ground_y": 6.584,
+    "ground_y_blender": 6.577,
+    "half_width": 13.96,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 97.89,
+    "pos": [
+     32.0434,
+     6.5125,
+     -143.8822
+    ],
+    "tangent": [
+     0.337,
+     0.0,
+     0.9415
+    ],
+    "ground_y": 6.512,
+    "ground_y_blender": 6.512,
+    "half_width": 13.99,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 98.89,
+    "pos": [
+     32.369,
+     6.4497,
+     -142.938
+    ],
+    "tangent": [
+     0.3146,
+     0.0,
+     0.9492
+    ],
+    "ground_y": 6.45,
+    "ground_y_blender": 6.45,
+    "half_width": 14.0,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 99.89,
+    "pos": [
+     32.6718,
+     6.3809,
+     -141.9862
+    ],
+    "tangent": [
+     0.2896,
+     0.0,
+     0.9571
+    ],
+    "ground_y": 6.381,
+    "ground_y_blender": 6.381,
+    "half_width": 13.97,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 100.88,
+    "pos": [
+     32.9476,
+     6.3071,
+     -141.0262
+    ],
+    "tangent": [
+     0.2628,
+     0.0,
+     0.9648
+    ],
+    "ground_y": 6.307,
+    "ground_y_blender": 6.307,
+    "half_width": 13.91,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 101.88,
+    "pos": [
+     33.1967,
+     6.2342,
+     -140.059
+    ],
+    "tangent": [
+     0.236,
+     0.0,
+     0.9718
+    ],
+    "ground_y": 6.234,
+    "ground_y_blender": 6.231,
+    "half_width": 13.83,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 102.88,
+    "pos": [
+     33.4189,
+     6.1635,
+     -139.0852
+    ],
+    "tangent": [
+     0.2082,
+     0.0,
+     0.9781
+    ],
+    "ground_y": 6.164,
+    "ground_y_blender": 6.158,
+    "half_width": 13.72,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 103.88,
+    "pos": [
+     33.6125,
+     6.0964,
+     -138.1053
+    ],
+    "tangent": [
+     0.1768,
+     0.0,
+     0.9842
+    ],
+    "ground_y": 6.096,
+    "ground_y_blender": 6.09,
+    "half_width": 13.59,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 104.88,
+    "pos": [
+     33.772,
+     6.0346,
+     -137.1194
+    ],
+    "tangent": [
+     0.1427,
+     0.0,
+     0.9898
+    ],
+    "ground_y": 6.035,
+    "ground_y_blender": 6.029,
+    "half_width": 13.43,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 105.88,
+    "pos": [
+     33.8976,
+     5.9759,
+     -136.1286
+    ],
+    "tangent": [
+     0.1087,
+     0.0,
+     0.9941
+    ],
+    "ground_y": 5.976,
+    "ground_y_blender": 5.973,
+    "half_width": 13.26,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 106.88,
+    "pos": [
+     33.9891,
+     5.9206,
+     -135.134
+    ],
+    "tangent": [
+     0.0711,
+     0.0,
+     0.9975
+    ],
+    "ground_y": 5.921,
+    "ground_y_blender": 5.92,
+    "half_width": 13.06,
+    "steep_left": 17.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 107.88,
+    "pos": [
+     34.0395,
+     5.869,
+     -134.1365
+    ],
+    "tangent": [
+     0.0283,
+     0.0,
+     0.9996
+    ],
+    "ground_y": 5.869,
+    "ground_y_blender": 5.869,
+    "half_width": 12.85,
+    "steep_left": 17.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 108.87,
+    "pos": [
+     34.0457,
+     5.8195,
+     -133.1378
+    ],
+    "tangent": [
+     -0.0132,
+     0.0,
+     0.9999
+    ],
+    "ground_y": 5.819,
+    "ground_y_blender": 5.819,
+    "half_width": 12.62,
+    "steep_left": 17.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 109.87,
+    "pos": [
+     34.0133,
+     5.7712,
+     -132.1396
+    ],
+    "tangent": [
+     -0.0521,
+     0.0,
+     0.9986
+    ],
+    "ground_y": 5.771,
+    "ground_y_blender": 5.771,
+    "half_width": 12.38,
+    "steep_left": 17.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 110.87,
+    "pos": [
+     33.9417,
+     5.7248,
+     -131.1434
+    ],
+    "tangent": [
+     -0.0914,
+     0.0,
+     0.9958
+    ],
+    "ground_y": 5.725,
+    "ground_y_blender": 5.723,
+    "half_width": 12.13,
+    "steep_left": 17.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 111.87,
+    "pos": [
+     33.8306,
+     5.679,
+     -130.1508
+    ],
+    "tangent": [
+     -0.1278,
+     0.0,
+     0.9918
+    ],
+    "ground_y": 5.679,
+    "ground_y_blender": 5.675,
+    "half_width": 11.87,
+    "steep_left": 17.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 112.87,
+    "pos": [
+     33.6865,
+     5.6325,
+     -129.1625
+    ],
+    "tangent": [
+     -0.1601,
+     0.0,
+     0.9871
+    ],
+    "ground_y": 5.632,
+    "ground_y_blender": 5.626,
+    "half_width": 11.6,
+    "steep_left": 17.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 113.87,
+    "pos": [
+     33.5109,
+     5.588,
+     -128.1793
+    ],
+    "tangent": [
+     -0.1928,
+     0.0,
+     0.9812
+    ],
+    "ground_y": 5.588,
+    "ground_y_blender": 5.58,
+    "half_width": 11.32,
+    "steep_left": 17.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 114.87,
+    "pos": [
+     33.3013,
+     5.5477,
+     -127.2027
+    ],
+    "tangent": [
+     -0.224,
+     0.0,
+     0.9746
+    ],
+    "ground_y": 5.548,
+    "ground_y_blender": 5.542,
+    "half_width": 11.04,
+    "steep_left": 17.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 115.87,
+    "pos": [
+     33.0634,
+     5.5075,
+     -126.2327
+    ],
+    "tangent": [
+     -0.2512,
+     0.0,
+     0.9679
+    ],
+    "ground_y": 5.508,
+    "ground_y_blender": 5.506,
+    "half_width": 10.75,
+    "steep_left": 17.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 116.87,
+    "pos": [
+     32.7995,
+     5.4693,
+     -125.2694
+    ],
+    "tangent": [
+     -0.2766,
+     0.0,
+     0.961
+    ],
+    "ground_y": 5.469,
+    "ground_y_blender": 5.469,
+    "half_width": 10.47,
+    "steep_left": 16.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 117.86,
+    "pos": [
+     32.511,
+     5.4251,
+     -124.3132
+    ],
+    "tangent": [
+     -0.3021,
+     0.0,
+     0.9533
+    ],
+    "ground_y": 5.425,
+    "ground_y_blender": 5.425,
+    "half_width": 10.18,
+    "steep_left": 16.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 118.86,
+    "pos": [
+     32.1961,
+     5.3719,
+     -123.3653
+    ],
+    "tangent": [
+     -0.3261,
+     0.0,
+     0.9453
+    ],
+    "ground_y": 5.372,
+    "ground_y_blender": 5.372,
+    "half_width": 9.89,
+    "steep_left": 16.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 119.86,
+    "pos": [
+     31.8595,
+     5.3174,
+     -122.4249
+    ],
+    "tangent": [
+     -0.3471,
+     0.0,
+     0.9378
+    ],
+    "ground_y": 5.317,
+    "ground_y_blender": 5.31,
+    "half_width": 9.61,
+    "steep_left": 16.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 120.86,
+    "pos": [
+     31.5027,
+     5.2684,
+     -121.492
+    ],
+    "tangent": [
+     -0.3667,
+     0.0,
+     0.9303
+    ],
+    "ground_y": 5.268,
+    "ground_y_blender": 5.258,
+    "half_width": 9.34,
+    "steep_left": 16.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 121.86,
+    "pos": [
+     31.1269,
+     5.2163,
+     -120.5665
+    ],
+    "tangent": [
+     -0.3855,
+     0.0,
+     0.9227
+    ],
+    "ground_y": 5.216,
+    "ground_y_blender": 5.213,
+    "half_width": 9.07,
+    "steep_left": 16.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 122.86,
+    "pos": [
+     30.7326,
+     5.1631,
+     -119.6488
+    ],
+    "tangent": [
+     -0.4041,
+     0.0,
+     0.9147
+    ],
+    "ground_y": 5.163,
+    "ground_y_blender": 5.164,
+    "half_width": 8.81,
+    "steep_left": 16.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 123.86,
+    "pos": [
+     30.3198,
+     5.098,
+     -118.7393
+    ],
+    "tangent": [
+     -0.4211,
+     0.0,
+     0.907
+    ],
+    "ground_y": 5.098,
+    "ground_y_blender": 5.097,
+    "half_width": 8.56,
+    "steep_left": 16.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 124.86,
+    "pos": [
+     29.8913,
+     5.0245,
+     -117.837
+    ],
+    "tangent": [
+     -0.4364,
+     0.0,
+     0.8998
+    ],
+    "ground_y": 5.024,
+    "ground_y_blender": 5.02,
+    "half_width": 8.32,
+    "steep_left": 16.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 125.86,
+    "pos": [
+     29.4481,
+     4.9566,
+     -116.942
+    ],
+    "tangent": [
+     -0.4508,
+     0.0,
+     0.8926
+    ],
+    "ground_y": 4.957,
+    "ground_y_blender": 4.946,
+    "half_width": 8.1,
+    "steep_left": 15.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 126.85,
+    "pos": [
+     28.9909,
+     4.8839,
+     -116.0539
+    ],
+    "tangent": [
+     -0.4643,
+     0.0,
+     0.8857
+    ],
+    "ground_y": 4.884,
+    "ground_y_blender": 4.883,
+    "half_width": 7.89,
+    "steep_left": 15.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 127.85,
+    "pos": [
+     28.5205,
+     4.815,
+     -115.1727
+    ],
+    "tangent": [
+     -0.4776,
+     0.0,
+     0.8786
+    ],
+    "ground_y": 4.815,
+    "ground_y_blender": 4.815,
+    "half_width": 7.7,
+    "steep_left": 15.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 128.85,
+    "pos": [
+     28.0368,
+     4.7291,
+     -114.2989
+    ],
+    "tangent": [
+     -0.4904,
+     0.0,
+     0.8715
+    ],
+    "ground_y": 4.729,
+    "ground_y_blender": 4.726,
+    "half_width": 7.53,
+    "steep_left": 15.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 129.85,
+    "pos": [
+     27.5409,
+     4.6562,
+     -113.4318
+    ],
+    "tangent": [
+     -0.502,
+     0.0,
+     0.8649
+    ],
+    "ground_y": 4.656,
+    "ground_y_blender": 4.643,
+    "half_width": 7.38,
+    "steep_left": 15.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 130.85,
+    "pos": [
+     27.0341,
+     4.5781,
+     -112.5711
+    ],
+    "tangent": [
+     -0.5126,
+     0.0,
+     0.8586
+    ],
+    "ground_y": 4.578,
+    "ground_y_blender": 4.575,
+    "half_width": 7.25,
+    "steep_left": 15.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 131.85,
+    "pos": [
+     26.5168,
+     4.5032,
+     -111.7166
+    ],
+    "tangent": [
+     -0.5227,
+     0.0,
+     0.8525
+    ],
+    "ground_y": 4.503,
+    "ground_y_blender": 4.503,
+    "half_width": 7.15,
+    "steep_left": 15.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 132.85,
+    "pos": [
+     25.9898,
+     4.4115,
+     -110.8681
+    ],
+    "tangent": [
+     -0.5323,
+     0.0,
+     0.8465
+    ],
+    "ground_y": 4.411,
+    "ground_y_blender": 4.409,
+    "half_width": 7.07,
+    "steep_left": 14.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 133.85,
+    "pos": [
+     25.4535,
+     4.3366,
+     -110.0255
+    ],
+    "tangent": [
+     -0.5416,
+     0.0,
+     0.8407
+    ],
+    "ground_y": 4.337,
+    "ground_y_blender": 4.326,
+    "half_width": 7.02,
+    "steep_left": 14.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 134.85,
+    "pos": [
+     24.908,
+     4.2721,
+     -109.1888
+    ],
+    "tangent": [
+     -0.5506,
+     0.0,
+     0.8348
+    ],
+    "ground_y": 4.272,
+    "ground_y_blender": 4.272,
+    "half_width": 7.0,
+    "steep_left": 14.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 135.84,
+    "pos": [
+     24.3535,
+     4.2044,
+     -108.3579
+    ],
+    "tangent": [
+     -0.559,
+     0.0,
+     0.8292
+    ],
+    "ground_y": 4.204,
+    "ground_y_blender": 4.199,
+    "half_width": 7.01,
+    "steep_left": 14.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 136.84,
+    "pos": [
+     23.7913,
+     4.1303,
+     -107.5323
+    ],
+    "tangent": [
+     -0.5666,
+     0.0,
+     0.824
+    ],
+    "ground_y": 4.13,
+    "ground_y_blender": 4.122,
+    "half_width": 7.04,
+    "steep_left": 14.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 137.84,
+    "pos": [
+     23.2217,
+     4.0623,
+     -106.7119
+    ],
+    "tangent": [
+     -0.5738,
+     0.0,
+     0.819
+    ],
+    "ground_y": 4.062,
+    "ground_y_blender": 4.053,
+    "half_width": 7.1,
+    "steep_left": 14.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 138.84,
+    "pos": [
+     22.645,
+     3.9959,
+     -105.8963
+    ],
+    "tangent": [
+     -0.5807,
+     0.0,
+     0.8142
+    ],
+    "ground_y": 3.996,
+    "ground_y_blender": 3.996,
+    "half_width": 7.18,
+    "steep_left": 14.0,
+    "steep_right": 14.0
+   },
+   {
+    "s": 139.84,
+    "pos": [
+     22.0617,
+     3.9193,
+     -105.0855
+    ],
+    "tangent": [
+     -0.5928,
+     0.0,
+     0.8053
+    ],
+    "ground_y": 3.919,
+    "ground_y_blender": 3.919,
+    "half_width": 7.28,
+    "steep_left": 14.0,
+    "steep_right": 14.0
+   },
+   {
+    "s": 140.84,
+    "pos": [
+     21.4608,
+     3.8571,
+     -104.2876
+    ],
+    "tangent": [
+     -0.6174,
+     0.0,
+     0.7867
+    ],
+    "ground_y": 3.857,
+    "ground_y_blender": 3.843,
+    "half_width": 7.39,
+    "steep_left": 14.0,
+    "steep_right": 14.0
+   },
+   {
+    "s": 141.84,
+    "pos": [
+     20.8287,
+     3.8039,
+     -103.5143
+    ],
+    "tangent": [
+     -0.6459,
+     0.0,
+     0.7634
+    ],
+    "ground_y": 3.804,
+    "ground_y_blender": 3.803,
+    "half_width": 7.53,
+    "steep_left": 14.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 142.84,
+    "pos": [
+     20.1708,
+     3.7458,
+     -102.7629
+    ],
+    "tangent": [
+     -0.6701,
+     0.0,
+     0.7422
+    ],
+    "ground_y": 3.746,
+    "ground_y_blender": 3.741,
+    "half_width": 7.67,
+    "steep_left": 14.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 143.83,
+    "pos": [
+     19.4902,
+     3.691,
+     -102.0318
+    ],
+    "tangent": [
+     -0.6914,
+     0.0,
+     0.7225
+    ],
+    "ground_y": 3.691,
+    "ground_y_blender": 3.682,
+    "half_width": 7.84,
+    "steep_left": 14.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 144.83,
+    "pos": [
+     18.7899,
+     3.6493,
+     -101.3197
+    ],
+    "tangent": [
+     -0.7099,
+     0.0,
+     0.7043
+    ],
+    "ground_y": 3.649,
+    "ground_y_blender": 3.649,
+    "half_width": 8.01,
+    "steep_left": 14.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 145.83,
+    "pos": [
+     18.0723,
+     3.5972,
+     -100.625
+    ],
+    "tangent": [
+     -0.726,
+     0.0,
+     0.6877
+    ],
+    "ground_y": 3.597,
+    "ground_y_blender": 3.59,
+    "half_width": 8.2,
+    "steep_left": 14.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 146.83,
+    "pos": [
+     17.3396,
+     3.5526,
+     -99.9462
+    ],
+    "tangent": [
+     -0.7401,
+     0.0,
+     0.6725
+    ],
+    "ground_y": 3.553,
+    "ground_y_blender": 3.547,
+    "half_width": 8.39,
+    "steep_left": 14.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 147.83,
+    "pos": [
+     16.5939,
+     3.5176,
+     -99.2816
+    ],
+    "tangent": [
+     -0.7522,
+     0.0,
+     0.6589
+    ],
+    "ground_y": 3.518,
+    "ground_y_blender": 3.516,
+    "half_width": 8.6,
+    "steep_left": 14.0,
+    "steep_right": 15.0
+   },
+   {
+    "s": 148.83,
+    "pos": [
+     15.8369,
+     3.4724,
+     -98.63
+    ],
+    "tangent": [
+     -0.7628,
+     0.0,
+     0.6467
+    ],
+    "ground_y": 3.472,
+    "ground_y_blender": 3.462,
+    "half_width": 8.81,
+    "steep_left": 14.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 149.83,
+    "pos": [
+     15.0702,
+     3.4327,
+     -97.9898
+    ],
+    "tangent": [
+     -0.7718,
+     0.0,
+     0.6359
+    ],
+    "ground_y": 3.433,
+    "ground_y_blender": 3.432,
+    "half_width": 9.02,
+    "steep_left": 14.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 150.83,
+    "pos": [
+     14.2952,
+     3.4095,
+     -97.3598
+    ],
+    "tangent": [
+     -0.7795,
+     0.0,
+     0.6264
+    ],
+    "ground_y": 3.409,
+    "ground_y_blender": 3.408,
+    "half_width": 9.24,
+    "steep_left": 14.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 151.83,
+    "pos": [
+     13.513,
+     3.3754,
+     -96.7386
+    ],
+    "tangent": [
+     -0.786,
+     0.0,
+     0.6182
+    ],
+    "ground_y": 3.375,
+    "ground_y_blender": 3.364,
+    "half_width": 9.46,
+    "steep_left": 14.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 152.82,
+    "pos": [
+     12.7249,
+     3.3437,
+     -96.1249
+    ],
+    "tangent": [
+     -0.7915,
+     0.0,
+     0.6112
+    ],
+    "ground_y": 3.344,
+    "ground_y_blender": 3.34,
+    "half_width": 9.68,
+    "steep_left": 15.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 153.82,
+    "pos": [
+     11.9319,
+     3.3209,
+     -95.5176
+    ],
+    "tangent": [
+     -0.7959,
+     0.0,
+     0.6054
+    ],
+    "ground_y": 3.321,
+    "ground_y_blender": 3.319,
+    "half_width": 9.9,
+    "steep_left": 15.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 154.82,
+    "pos": [
+     11.1349,
+     3.2924,
+     -94.9154
+    ],
+    "tangent": [
+     -0.7994,
+     0.0,
+     0.6008
+    ],
+    "ground_y": 3.292,
+    "ground_y_blender": 3.289,
+    "half_width": 10.12,
+    "steep_left": 15.0,
+    "steep_right": 16.0
+   },
+   {
+    "s": 155.82,
+    "pos": [
+     10.3349,
+     3.2675,
+     -94.3174
+    ],
+    "tangent": [
+     -0.802,
+     0.0,
+     0.5973
+    ],
+    "ground_y": 3.267,
+    "ground_y_blender": 3.258,
+    "half_width": 10.33,
+    "steep_left": 15.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 156.82,
+    "pos": [
+     9.5327,
+     3.2464,
+     -93.7223
+    ],
+    "tangent": [
+     -0.8039,
+     0.0,
+     0.5948
+    ],
+    "ground_y": 3.246,
+    "ground_y_blender": 3.24,
+    "half_width": 10.53,
+    "steep_left": 16.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 157.82,
+    "pos": [
+     8.7291,
+     3.2244,
+     -93.1291
+    ],
+    "tangent": [
+     -0.8049,
+     0.0,
+     0.5935
+    ],
+    "ground_y": 3.224,
+    "ground_y_blender": 3.224,
+    "half_width": 10.73,
+    "steep_left": 16.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 158.82,
+    "pos": [
+     7.9248,
+     3.2007,
+     -92.5367
+    ],
+    "tangent": [
+     -0.8051,
+     0.0,
+     0.5932
+    ],
+    "ground_y": 3.201,
+    "ground_y_blender": 3.191,
+    "half_width": 10.92,
+    "steep_left": 16.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 159.82,
+    "pos": [
+     7.1208,
+     3.1839,
+     -91.9441
+    ],
+    "tangent": [
+     -0.8045,
+     0.0,
+     0.5939
+    ],
+    "ground_y": 3.184,
+    "ground_y_blender": 3.182,
+    "half_width": 11.1,
+    "steep_left": 16.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 160.82,
+    "pos": [
+     6.3177,
+     3.1813,
+     -91.3502
+    ],
+    "tangent": [
+     -0.8032,
+     0.0,
+     0.5958
+    ],
+    "ground_y": 3.181,
+    "ground_y_blender": 3.18,
+    "half_width": 11.27,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 161.81,
+    "pos": [
+     5.5163,
+     3.1719,
+     -90.7539
+    ],
+    "tangent": [
+     -0.801,
+     0.0,
+     0.5987
+    ],
+    "ground_y": 3.172,
+    "ground_y_blender": 3.161,
+    "half_width": 11.42,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 162.81,
+    "pos": [
+     4.7175,
+     3.168,
+     -90.1542
+    ],
+    "tangent": [
+     -0.798,
+     0.0,
+     0.6027
+    ],
+    "ground_y": 3.168,
+    "ground_y_blender": 3.163,
+    "half_width": 11.56,
+    "steep_left": 17.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 163.81,
+    "pos": [
+     3.9222,
+     3.1744,
+     -89.5499
+    ],
+    "tangent": [
+     -0.7941,
+     0.0,
+     0.6078
+    ],
+    "ground_y": 3.174,
+    "ground_y_blender": 3.172,
+    "half_width": 11.69,
+    "steep_left": 18.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 164.81,
+    "pos": [
+     3.1312,
+     3.1798,
+     -88.94
+    ],
+    "tangent": [
+     -0.7892,
+     0.0,
+     0.6141
+    ],
+    "ground_y": 3.18,
+    "ground_y_blender": 3.177,
+    "half_width": 11.79,
+    "steep_left": 18.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 165.81,
+    "pos": [
+     2.3456,
+     3.1926,
+     -88.3232
+    ],
+    "tangent": [
+     -0.7833,
+     0.0,
+     0.6217
+    ],
+    "ground_y": 3.193,
+    "ground_y_blender": 3.184,
+    "half_width": 11.88,
+    "steep_left": 19.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 166.81,
+    "pos": [
+     1.5665,
+     3.2123,
+     -87.6981
+    ],
+    "tangent": [
+     -0.7761,
+     0.0,
+     0.6306
+    ],
+    "ground_y": 3.212,
+    "ground_y_blender": 3.205,
+    "half_width": 11.94,
+    "steep_left": 19.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 167.81,
+    "pos": [
+     0.7952,
+     3.2351,
+     -87.0634
+    ],
+    "tangent": [
+     -0.7677,
+     0.0,
+     0.6409
+    ],
+    "ground_y": 3.235,
+    "ground_y_blender": 3.235,
+    "half_width": 11.98,
+    "steep_left": 20.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 168.81,
+    "pos": [
+     0.033,
+     3.2597,
+     -86.4179
+    ],
+    "tangent": [
+     -0.7578,
+     0.0,
+     0.6525
+    ],
+    "ground_y": 3.26,
+    "ground_y_blender": 3.251,
+    "half_width": 12.0,
+    "steep_left": 20.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 169.8,
+    "pos": [
+     -0.7187,
+     3.2964,
+     -85.76
+    ],
+    "tangent": [
+     -0.7464,
+     0.0,
+     0.6655
+    ],
+    "ground_y": 3.296,
+    "ground_y_blender": 3.292,
+    "half_width": 11.99,
+    "steep_left": 21.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 170.8,
+    "pos": [
+     -1.458,
+     3.3355,
+     -85.0885
+    ],
+    "tangent": [
+     -0.7331,
+     0.0,
+     0.6801
+    ],
+    "ground_y": 3.336,
+    "ground_y_blender": 3.335,
+    "half_width": 11.96,
+    "steep_left": 22.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 171.8,
+    "pos": [
+     -2.1831,
+     3.3738,
+     -84.4016
+    ],
+    "tangent": [
+     -0.7179,
+     0.0,
+     0.6962
+    ],
+    "ground_y": 3.374,
+    "ground_y_blender": 3.362,
+    "half_width": 11.89,
+    "steep_left": 22.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 172.8,
+    "pos": [
+     -2.8919,
+     3.4203,
+     -83.6979
+    ],
+    "tangent": [
+     -0.7003,
+     0.0,
+     0.7139
+    ],
+    "ground_y": 3.42,
+    "ground_y_blender": 3.418,
+    "half_width": 11.81,
+    "steep_left": 23.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 173.8,
+    "pos": [
+     -3.5818,
+     3.4686,
+     -82.9757
+    ],
+    "tangent": [
+     -0.68,
+     0.0,
+     0.7332
+    ],
+    "ground_y": 3.469,
+    "ground_y_blender": 3.468,
+    "half_width": 11.7,
+    "steep_left": 23.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 174.8,
+    "pos": [
+     -4.2501,
+     3.5149,
+     -82.2335
+    ],
+    "tangent": [
+     -0.6568,
+     0.0,
+     0.754
+    ],
+    "ground_y": 3.515,
+    "ground_y_blender": 3.505,
+    "half_width": 11.57,
+    "steep_left": 23.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 175.8,
+    "pos": [
+     -4.8937,
+     3.5685,
+     -81.4697
+    ],
+    "tangent": [
+     -0.6303,
+     0.0,
+     0.7763
+    ],
+    "ground_y": 3.569,
+    "ground_y_blender": 3.566,
+    "half_width": 11.43,
+    "steep_left": 23.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 176.8,
+    "pos": [
+     -5.509,
+     3.6227,
+     -80.6829
+    ],
+    "tangent": [
+     -0.5983,
+     0.0,
+     0.8013
+    ],
+    "ground_y": 3.623,
+    "ground_y_blender": 3.619,
+    "half_width": 11.26,
+    "steep_left": 23.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 177.8,
+    "pos": [
+     -6.0884,
+     3.6677,
+     -79.8694
+    ],
+    "tangent": [
+     -0.5681,
+     0.0,
+     0.823
+    ],
+    "ground_y": 3.668,
+    "ground_y_blender": 3.664,
+    "half_width": 11.09,
+    "steep_left": 22.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 178.79,
+    "pos": [
+     -6.6437,
+     3.722,
+     -79.0392
+    ],
+    "tangent": [
+     -0.5472,
+     0.0,
+     0.837
+    ],
+    "ground_y": 3.722,
+    "ground_y_blender": 3.715,
+    "half_width": 10.89,
+    "steep_left": 22.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 179.79,
+    "pos": [
+     -7.1816,
+     3.7764,
+     -78.1975
+    ],
+    "tangent": [
+     -0.53,
+     0.0,
+     0.848
+    ],
+    "ground_y": 3.776,
+    "ground_y_blender": 3.774,
+    "half_width": 10.69,
+    "steep_left": 22.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 180.79,
+    "pos": [
+     -7.7023,
+     3.8285,
+     -77.3452
+    ],
+    "tangent": [
+     -0.513,
+     0.0,
+     0.8584
+    ],
+    "ground_y": 3.828,
+    "ground_y_blender": 3.827,
+    "half_width": 10.47,
+    "steep_left": 22.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 181.79,
+    "pos": [
+     -8.2064,
+     3.8786,
+     -76.4829
+    ],
+    "tangent": [
+     -0.4958,
+     0.0,
+     0.8685
+    ],
+    "ground_y": 3.879,
+    "ground_y_blender": 3.867,
+    "half_width": 10.25,
+    "steep_left": 22.0,
+    "steep_right": 17.0
+   },
+   {
+    "s": 182.79,
+    "pos": [
+     -8.6927,
+     3.9411,
+     -75.6104
+    ],
+    "tangent": [
+     -0.4785,
+     0.0,
+     0.8781
+    ],
+    "ground_y": 3.941,
+    "ground_y_blender": 3.933,
+    "half_width": 10.02,
+    "steep_left": 21.0,
+    "steep_right": 18.0
+   },
+   {
+    "s": 183.79,
+    "pos": [
+     -9.1622,
+     4.0112,
+     -74.7288
+    ],
+    "tangent": [
+     -0.4622,
+     0.0,
+     0.8868
+    ],
+    "ground_y": 4.011,
+    "ground_y_blender": 4.01,
+    "half_width": 9.78,
+    "steep_left": 21.0,
+    "steep_right": 18.0
+   },
+   {
+    "s": 184.79,
+    "pos": [
+     -9.6159,
+     4.0784,
+     -73.839
+    ],
+    "tangent": [
+     -0.4466,
+     0.0,
+     0.8947
+    ],
+    "ground_y": 4.078,
+    "ground_y_blender": 4.078,
+    "half_width": 9.54,
+    "steep_left": 21.0,
+    "steep_right": 18.0
+   },
+   {
+    "s": 185.79,
+    "pos": [
+     -10.0543,
+     4.1397,
+     -72.9415
+    ],
+    "tangent": [
+     -0.4313,
+     0.0,
+     0.9022
+    ],
+    "ground_y": 4.14,
+    "ground_y_blender": 4.136,
+    "half_width": 9.3,
+    "steep_left": 21.0,
+    "steep_right": 18.0
+   },
+   {
+    "s": 186.79,
+    "pos": [
+     -10.4775,
+     4.2205,
+     -72.0368
+    ],
+    "tangent": [
+     -0.4162,
+     0.0,
+     0.9093
+    ],
+    "ground_y": 4.221,
+    "ground_y_blender": 4.21,
+    "half_width": 9.06,
+    "steep_left": 20.0,
+    "steep_right": 18.0
+   },
+   {
+    "s": 187.78,
+    "pos": [
+     -10.8857,
+     4.3159,
+     -71.1252
+    ],
+    "tangent": [
+     -0.4005,
+     0.0,
+     0.9163
+    ],
+    "ground_y": 4.316,
+    "ground_y_blender": 4.313,
+    "half_width": 8.82,
+    "steep_left": 20.0,
+    "steep_right": 18.0
+   },
+   {
+    "s": 188.78,
+    "pos": [
+     -11.2774,
+     4.4196,
+     -70.2064
+    ],
+    "tangent": [
+     -0.3848,
+     0.0,
+     0.923
+    ],
+    "ground_y": 4.42,
+    "ground_y_blender": 4.418,
+    "half_width": 8.58,
+    "steep_left": 20.0,
+    "steep_right": 19.0
+   },
+   {
+    "s": 189.78,
+    "pos": [
+     -11.6545,
+     4.519,
+     -69.2814
+    ],
+    "tangent": [
+     -0.3703,
+     0.0,
+     0.9289
+    ],
+    "ground_y": 4.519,
+    "ground_y_blender": 4.518,
+    "half_width": 8.35,
+    "steep_left": 19.0,
+    "steep_right": 19.0
+   },
+   {
+    "s": 190.78,
+    "pos": [
+     -12.0171,
+     4.6158,
+     -68.3508
+    ],
+    "tangent": [
+     -0.356,
+     0.0,
+     0.9345
+    ],
+    "ground_y": 4.616,
+    "ground_y_blender": 4.611,
+    "half_width": 8.12,
+    "steep_left": 19.0,
+    "steep_right": 19.0
+   },
+   {
+    "s": 191.78,
+    "pos": [
+     -12.3656,
+     4.7302,
+     -67.4147
+    ],
+    "tangent": [
+     -0.3418,
+     0.0,
+     0.9398
+    ],
+    "ground_y": 4.73,
+    "ground_y_blender": 4.715,
+    "half_width": 7.9,
+    "steep_left": 19.0,
+    "steep_right": 20.0
+   },
+   {
+    "s": 192.78,
+    "pos": [
+     -12.6999,
+     4.8496,
+     -66.4734
+    ],
+    "tangent": [
+     -0.3272,
+     0.0,
+     0.945
+    ],
+    "ground_y": 4.85,
+    "ground_y_blender": 4.837,
+    "half_width": 7.69,
+    "steep_left": 19.0,
+    "steep_right": 20.0
+   },
+   {
+    "s": 193.78,
+    "pos": [
+     -13.0191,
+     4.9763,
+     -65.527
+    ],
+    "tangent": [
+     -0.3121,
+     0.0,
+     0.9501
+    ],
+    "ground_y": 4.976,
+    "ground_y_blender": 4.975,
+    "half_width": 7.49,
+    "steep_left": 18.0,
+    "steep_right": 21.0
+   },
+   {
+    "s": 194.78,
+    "pos": [
+     -13.3233,
+     5.1109,
+     -64.5756
+    ],
+    "tangent": [
+     -0.2975,
+     0.0,
+     0.9547
+    ],
+    "ground_y": 5.111,
+    "ground_y_blender": 5.111,
+    "half_width": 7.31,
+    "steep_left": 18.0,
+    "steep_right": 21.0
+   },
+   {
+    "s": 195.77,
+    "pos": [
+     -13.6134,
+     5.2354,
+     -63.6198
+    ],
+    "tangent": [
+     -0.2834,
+     0.0,
+     0.959
+    ],
+    "ground_y": 5.235,
+    "ground_y_blender": 5.235,
+    "half_width": 7.14,
+    "steep_left": 18.0,
+    "steep_right": null
+   },
+   {
+    "s": 196.77,
+    "pos": [
+     -13.8895,
+     5.3508,
+     -62.6599
+    ],
+    "tangent": [
+     -0.2693,
+     0.0,
+     0.9631
+    ],
+    "ground_y": 5.351,
+    "ground_y_blender": 5.35,
+    "half_width": 6.99,
+    "steep_left": 18.0,
+    "steep_right": null
+   },
+   {
+    "s": 197.77,
+    "pos": [
+     -14.1514,
+     5.4701,
+     -61.696
+    ],
+    "tangent": [
+     -0.2541,
+     0.0,
+     0.9672
+    ],
+    "ground_y": 5.47,
+    "ground_y_blender": 5.462,
+    "half_width": 6.85,
+    "steep_left": 18.0,
+    "steep_right": null
+   },
+   {
+    "s": 198.77,
+    "pos": [
+     -14.3972,
+     5.5916,
+     -60.7279
+    ],
+    "tangent": [
+     -0.2386,
+     0.0,
+     0.9711
+    ],
+    "ground_y": 5.592,
+    "ground_y_blender": 5.577,
+    "half_width": 6.73,
+    "steep_left": 17.0,
+    "steep_right": null
+   },
+   {
+    "s": 199.77,
+    "pos": [
+     -14.6281,
+     5.7138,
+     -59.7561
+    ],
+    "tangent": [
+     -0.2238,
+     0.0,
+     0.9746
+    ],
+    "ground_y": 5.714,
+    "ground_y_blender": 5.703,
+    "half_width": 6.64,
+    "steep_left": 17.0,
+    "steep_right": null
+   },
+   {
+    "s": 200.77,
+    "pos": [
+     -14.8443,
+     5.8358,
+     -58.781
+    ],
+    "tangent": [
+     -0.209,
+     0.0,
+     0.9779
+    ],
+    "ground_y": 5.836,
+    "ground_y_blender": 5.831,
+    "half_width": 6.57,
+    "steep_left": 17.0,
+    "steep_right": null
+   },
+   {
+    "s": 201.77,
+    "pos": [
+     -15.0456,
+     5.9514,
+     -57.8026
+    ],
+    "tangent": [
+     -0.1925,
+     0.0,
+     0.9813
+    ],
+    "ground_y": 5.951,
+    "ground_y_blender": 5.952,
+    "half_width": 6.52,
+    "steep_left": 17.0,
+    "steep_right": null
+   },
+   {
+    "s": 202.77,
+    "pos": [
+     -15.2288,
+     6.0598,
+     -56.8207
+    ],
+    "tangent": [
+     -0.1756,
+     0.0,
+     0.9845
+    ],
+    "ground_y": 6.06,
+    "ground_y_blender": 6.06,
+    "half_width": 6.5,
+    "steep_left": 17.0,
+    "steep_right": null
+   },
+   {
+    "s": 203.77,
+    "pos": [
+     -15.3963,
+     6.1543,
+     -55.836
+    ],
+    "tangent": [
+     -0.1596,
+     0.0,
+     0.9872
+    ],
+    "ground_y": 6.154,
+    "ground_y_blender": 6.155,
+    "half_width": 6.51,
+    "steep_left": 17.0,
+    "steep_right": null
+   },
+   {
+    "s": 204.76,
+    "pos": [
+     -15.5476,
+     6.2354,
+     -54.8487
+    ],
+    "tangent": [
+     -0.1414,
+     0.0,
+     0.99
+    ],
+    "ground_y": 6.235,
+    "ground_y_blender": 6.236,
+    "half_width": 6.54,
+    "steep_left": 16.0,
+    "steep_right": null
+   },
+   {
+    "s": 205.76,
+    "pos": [
+     -15.6787,
+     6.3034,
+     -53.8585
+    ],
+    "tangent": [
+     -0.1223,
+     0.0,
+     0.9925
+    ],
+    "ground_y": 6.303,
+    "ground_y_blender": 6.304,
+    "half_width": 6.6,
+    "steep_left": 16.0,
+    "steep_right": null
+   },
+   {
+    "s": 206.76,
+    "pos": [
+     -15.792,
+     6.3588,
+     -52.8662
+    ],
+    "tangent": [
+     -0.1032,
+     0.0,
+     0.9947
+    ],
+    "ground_y": 6.359,
+    "ground_y_blender": 6.359,
+    "half_width": 6.67,
+    "steep_left": 16.0,
+    "steep_right": null
+   },
+   {
+    "s": 207.76,
+    "pos": [
+     -15.8849,
+     6.4027,
+     -51.8717
+    ],
+    "tangent": [
+     -0.082,
+     0.0,
+     0.9966
+    ],
+    "ground_y": 6.403,
+    "ground_y_blender": 6.403,
+    "half_width": 6.77,
+    "steep_left": 16.0,
+    "steep_right": null
+   },
+   {
+    "s": 208.76,
+    "pos": [
+     -15.9557,
+     6.4363,
+     -50.8754
+    ],
+    "tangent": [
+     -0.059,
+     0.0,
+     0.9983
+    ],
+    "ground_y": 6.436,
+    "ground_y_blender": 6.437,
+    "half_width": 6.88,
+    "steep_left": 16.0,
+    "steep_right": null
+   },
+   {
+    "s": 209.76,
+    "pos": [
+     -16.0026,
+     6.4635,
+     -49.8777
+    ],
+    "tangent": [
+     -0.0262,
+     0.0,
+     0.9997
+    ],
+    "ground_y": 6.464,
+    "ground_y_blender": 6.463,
+    "half_width": 7.01,
+    "steep_left": 16.0,
+    "steep_right": null
+   },
+   {
+    "s": 210.76,
+    "pos": [
+     -16.008,
+     6.4844,
+     -48.879
+    ],
+    "tangent": [
+     0.0217,
+     0.0,
+     0.9998
+    ],
+    "ground_y": 6.484,
+    "ground_y_blender": 6.483,
+    "half_width": 7.16,
+    "steep_left": 16.0,
+    "steep_right": null
+   },
+   {
+    "s": 211.76,
+    "pos": [
+     -15.9593,
+     6.4979,
+     -47.8815
+    ],
+    "tangent": [
+     0.075,
+     0.0,
+     0.9972
+    ],
+    "ground_y": 6.498,
+    "ground_y_blender": 6.499,
+    "half_width": 7.31,
+    "steep_left": 15.0,
+    "steep_right": null
+   },
+   {
+    "s": 212.76,
+    "pos": [
+     -15.8583,
+     6.4985,
+     -46.8879
+    ],
+    "tangent": [
+     0.1302,
+     0.0,
+     0.9915
+    ],
+    "ground_y": 6.498,
+    "ground_y_blender": 6.5,
+    "half_width": 7.48,
+    "steep_left": 16.0,
+    "steep_right": null
+   },
+   {
+    "s": 213.75,
+    "pos": [
+     -15.6994,
+     6.463,
+     -45.9019
+    ],
+    "tangent": [
+     0.185,
+     0.0,
+     0.9827
+    ],
+    "ground_y": 6.463,
+    "ground_y_blender": 6.464,
+    "half_width": 7.65,
+    "steep_left": 16.0,
+    "steep_right": null
+   },
+   {
+    "s": 214.75,
+    "pos": [
+     -15.489,
+     6.3889,
+     -44.9257
+    ],
+    "tangent": [
+     0.2351,
+     0.0,
+     0.972
+    ],
+    "ground_y": 6.389,
+    "ground_y_blender": 6.39,
+    "half_width": 7.83,
+    "steep_left": 16.0,
+    "steep_right": null
+   },
+   {
+    "s": 215.75,
+    "pos": [
+     -15.2301,
+     6.2754,
+     -43.9612
+    ],
+    "tangent": [
+     0.282,
+     0.0,
+     0.9594
+    ],
+    "ground_y": 6.275,
+    "ground_y_blender": 6.276,
+    "half_width": 8.02,
+    "steep_left": 16.0,
+    "steep_right": null
+   },
+   {
+    "s": 216.75,
+    "pos": [
+     -14.9259,
+     6.1259,
+     -43.0098
+    ],
+    "tangent": [
+     0.3259,
+     0.0,
+     0.9454
+    ],
+    "ground_y": 6.126,
+    "ground_y_blender": 6.124,
+    "half_width": 8.2,
+    "steep_left": 16.0,
+    "steep_right": null
+   },
+   {
+    "s": 217.75,
+    "pos": [
+     -14.5793,
+     5.9653,
+     -42.0731
+    ],
+    "tangent": [
+     0.3642,
+     0.0,
+     0.9313
+    ],
+    "ground_y": 5.965,
+    "ground_y_blender": 5.955,
+    "half_width": 8.39,
+    "steep_left": 17.0,
+    "steep_right": null
+   },
+   {
+    "s": 218.75,
+    "pos": [
+     -14.1985,
+     5.7962,
+     -41.1498
+    ],
+    "tangent": [
+     0.3956,
+     0.0,
+     0.9184
+    ],
+    "ground_y": 5.796,
+    "ground_y_blender": 5.789,
+    "half_width": 8.58,
+    "steep_left": 17.0,
+    "steep_right": null
+   },
+   {
+    "s": 219.75,
+    "pos": [
+     -13.7891,
+     5.6263,
+     -40.2387
+    ],
+    "tangent": [
+     0.4215,
+     0.0,
+     0.9068
+    ],
+    "ground_y": 5.626,
+    "ground_y_blender": 5.624,
+    "half_width": 8.76,
+    "steep_left": 18.0,
+    "steep_right": 22.0
+   },
+   {
+    "s": 220.75,
+    "pos": [
+     -13.3567,
+     5.4587,
+     -39.3384
+    ],
+    "tangent": [
+     0.4421,
+     0.0,
+     0.897
+    ],
+    "ground_y": 5.459,
+    "ground_y_blender": 5.457,
+    "half_width": 8.94,
+    "steep_left": 18.0,
+    "steep_right": 23.0
+   },
+   {
+    "s": 221.75,
+    "pos": [
+     -12.906,
+     5.289,
+     -38.447
+    ],
+    "tangent": [
+     0.4572,
+     0.0,
+     0.8894
+    ],
+    "ground_y": 5.289,
+    "ground_y_blender": 5.281,
+    "half_width": 9.11,
+    "steep_left": 18.0,
+    "steep_right": 22.0
+   },
+   {
+    "s": 222.74,
+    "pos": [
+     -12.4433,
+     5.1393,
+     -37.5618
+    ],
+    "tangent": [
+     0.4665,
+     0.0,
+     0.8845
+    ],
+    "ground_y": 5.139,
+    "ground_y_blender": 5.125,
+    "half_width": 9.27,
+    "steep_left": 19.0,
+    "steep_right": 22.0
+   },
+   {
+    "s": 223.74,
+    "pos": [
+     -11.9741,
+     5.0055,
+     -36.68
+    ],
+    "tangent": [
+     0.4708,
+     0.0,
+     0.8822
+    ],
+    "ground_y": 5.005,
+    "ground_y_blender": 5.001,
+    "half_width": 9.42,
+    "steep_left": 19.0,
+    "steep_right": 22.0
+   },
+   {
+    "s": 224.74,
+    "pos": [
+     -11.5029,
+     4.9048,
+     -35.7993
+    ],
+    "tangent": [
+     0.4703,
+     0.0,
+     0.8825
+    ],
+    "ground_y": 4.905,
+    "ground_y_blender": 4.901,
+    "half_width": 9.55,
+    "steep_left": 19.0,
+    "steep_right": null
+   },
+   {
+    "s": 225.74,
+    "pos": [
+     -11.0346,
+     4.8187,
+     -34.917
+    ],
+    "tangent": [
+     0.4651,
+     0.0,
+     0.8853
+    ],
+    "ground_y": 4.819,
+    "ground_y_blender": 4.817,
+    "half_width": 9.68,
+    "steep_left": 20.0,
+    "steep_right": null
+   },
+   {
+    "s": 226.74,
+    "pos": [
+     -10.5738,
+     4.7658,
+     -34.0308
+    ],
+    "tangent": [
+     0.4558,
+     0.0,
+     0.8901
+    ],
+    "ground_y": 4.766,
+    "ground_y_blender": 4.757,
+    "half_width": 9.78,
+    "steep_left": 20.0,
+    "steep_right": null
+   },
+   {
+    "s": 227.74,
+    "pos": [
+     -10.124,
+     4.7476,
+     -33.139
+    ],
+    "tangent": [
+     0.4422,
+     0.0,
+     0.8969
+    ],
+    "ground_y": 4.748,
+    "ground_y_blender": 4.741,
+    "half_width": 9.87,
+    "steep_left": 20.0,
+    "steep_right": null
+   },
+   {
+    "s": 228.74,
+    "pos": [
+     -9.6904,
+     4.7649,
+     -32.2392
+    ],
+    "tangent": [
+     0.4245,
+     0.0,
+     0.9054
+    ],
+    "ground_y": 4.765,
+    "ground_y_blender": 4.76,
+    "half_width": 9.94,
+    "steep_left": 20.0,
+    "steep_right": null
+   },
+   {
+    "s": 229.74,
+    "pos": [
+     -9.2761,
+     4.8094,
+     -31.3303
+    ],
+    "tangent": [
+     0.4041,
+     0.0,
+     0.9147
+    ],
+    "ground_y": 4.809,
+    "ground_y_blender": 4.805,
+    "half_width": 9.98,
+    "steep_left": 20.0,
+    "steep_right": null
+   },
+   {
+    "s": 230.73,
+    "pos": [
+     -8.8831,
+     4.8768,
+     -30.4121
+    ],
+    "tangent": [
+     0.3794,
+     0.0,
+     0.9253
+    ],
+    "ground_y": 4.877,
+    "ground_y_blender": 4.87,
+    "half_width": 10.0,
+    "steep_left": 20.0,
+    "steep_right": null
+   },
+   {
+    "s": 231.73,
+    "pos": [
+     -8.5184,
+     4.9761,
+     -29.4822
+    ],
+    "tangent": [
+     0.352,
+     0.0,
+     0.936
+    ],
+    "ground_y": 4.976,
+    "ground_y_blender": 4.965,
+    "half_width": 10.02,
+    "steep_left": 21.0,
+    "steep_right": null
+   },
+   {
+    "s": 232.73,
+    "pos": [
+     -8.1801,
+     5.1005,
+     -28.5425
+    ],
+    "tangent": [
+     0.3247,
+     0.0,
+     0.9458
+    ],
+    "ground_y": 5.1,
+    "ground_y_blender": 5.092,
+    "half_width": 10.11,
+    "steep_left": 21.0,
+    "steep_right": null
+   },
+   {
+    "s": 233.73,
+    "pos": [
+     -7.8697,
+     5.2523,
+     -27.5931
+    ],
+    "tangent": [
+     0.3078,
+     0.0,
+     0.9514
+    ],
+    "ground_y": 5.252,
+    "ground_y_blender": 5.249,
+    "half_width": 10.27,
+    "steep_left": 21.0,
+    "steep_right": null
+   },
+   {
+    "s": 234.73,
+    "pos": [
+     -7.5651,
+     5.4279,
+     -26.6418
+    ],
+    "tangent": [
+     0.3049,
+     0.0,
+     0.9524
+    ],
+    "ground_y": 5.428,
+    "ground_y_blender": 5.425,
+    "half_width": 10.49,
+    "steep_left": 21.0,
+    "steep_right": null
+   },
+   {
+    "s": 235.73,
+    "pos": [
+     -7.2606,
+     5.6149,
+     -25.6905
+    ],
+    "tangent": [
+     0.3047,
+     0.0,
+     0.9525
+    ],
+    "ground_y": 5.615,
+    "ground_y_blender": 5.612,
+    "half_width": 10.76,
+    "steep_left": 22.0,
+    "steep_right": 31.0
+   },
+   {
+    "s": 236.73,
+    "pos": [
+     -6.9565,
+     5.8125,
+     -24.7391
+    ],
+    "tangent": [
+     0.3042,
+     0.0,
+     0.9526
+    ],
+    "ground_y": 5.813,
+    "ground_y_blender": 5.811,
+    "half_width": 11.08,
+    "steep_left": 22.0,
+    "steep_right": 30.0
+   },
+   {
+    "s": 237.73,
+    "pos": [
+     -6.6529,
+     6.0279,
+     -23.7875
+    ],
+    "tangent": [
+     0.3035,
+     0.0,
+     0.9528
+    ],
+    "ground_y": 6.028,
+    "ground_y_blender": 6.022,
+    "half_width": 11.45,
+    "steep_left": 23.0,
+    "steep_right": 30.0
+   },
+   {
+    "s": 238.73,
+    "pos": [
+     -6.3502,
+     6.2548,
+     -22.8356
+    ],
+    "tangent": [
+     0.3026,
+     0.0,
+     0.9531
+    ],
+    "ground_y": 6.255,
+    "ground_y_blender": 6.248,
+    "half_width": 11.86,
+    "steep_left": 23.0,
+    "steep_right": 30.0
+   },
+   {
+    "s": 239.72,
+    "pos": [
+     -6.0483,
+     6.4934,
+     -21.8834
+    ],
+    "tangent": [
+     0.3015,
+     0.0,
+     0.9535
+    ],
+    "ground_y": 6.493,
+    "ground_y_blender": 6.492,
+    "half_width": 12.31,
+    "steep_left": 24.0,
+    "steep_right": 30.0
+   },
+   {
+    "s": 240.72,
+    "pos": [
+     -5.7478,
+     6.7482,
+     -20.9309
+    ],
+    "tangent": [
+     0.3002,
+     0.0,
+     0.9539
+    ],
+    "ground_y": 6.748,
+    "ground_y_blender": 6.747,
+    "half_width": 12.78,
+    "steep_left": 25.0,
+    "steep_right": 30.0
+   },
+   {
+    "s": 241.72,
+    "pos": [
+     -5.4486,
+     7.0111,
+     -19.9779
+    ],
+    "tangent": [
+     0.2988,
+     0.0,
+     0.9543
+    ],
+    "ground_y": 7.011,
+    "ground_y_blender": 7.01,
+    "half_width": 13.28,
+    "steep_left": 25.0,
+    "steep_right": 31.0
+   },
+   {
+    "s": 242.72,
+    "pos": [
+     -5.1508,
+     7.2803,
+     -19.0245
+    ],
+    "tangent": [
+     0.2971,
+     0.0,
+     0.9548
+    ],
+    "ground_y": 7.28,
+    "ground_y_blender": 7.28,
+    "half_width": 13.79,
+    "steep_left": 26.0,
+    "steep_right": 31.0
+   },
+   {
+    "s": 243.72,
+    "pos": [
+     -4.855,
+     7.5575,
+     -18.0704
+    ],
+    "tangent": [
+     0.2953,
+     0.0,
+     0.9554
+    ],
+    "ground_y": 7.558,
+    "ground_y_blender": 7.556,
+    "half_width": 14.32,
+    "steep_left": 27.0,
+    "steep_right": 32.0
+   },
+   {
+    "s": 244.72,
+    "pos": [
+     -4.561,
+     7.8442,
+     -17.1158
+    ],
+    "tangent": [
+     0.2933,
+     0.0,
+     0.956
+    ],
+    "ground_y": 7.844,
+    "ground_y_blender": 7.84,
+    "half_width": 14.85,
+    "steep_left": 28.0,
+    "steep_right": 32.0
+   },
+   {
+    "s": 245.72,
+    "pos": [
+     -4.269,
+     8.1386,
+     -16.1606
+    ],
+    "tangent": [
+     0.2911,
+     0.0,
+     0.9567
+    ],
+    "ground_y": 8.139,
+    "ground_y_blender": 8.135,
+    "half_width": 15.38,
+    "steep_left": 29.0,
+    "steep_right": 33.0
+   },
+   {
+    "s": 246.72,
+    "pos": [
+     -3.9794,
+     8.4406,
+     -15.2047
+    ],
+    "tangent": [
+     0.2886,
+     0.0,
+     0.9574
+    ],
+    "ground_y": 8.441,
+    "ground_y_blender": 8.44,
+    "half_width": 15.91,
+    "steep_left": 32.0,
+    "steep_right": 33.0
+   },
+   {
+    "s": 247.72,
+    "pos": [
+     -3.6924,
+     8.7521,
+     -14.2479
+    ],
+    "tangent": [
+     0.286,
+     0.0,
+     0.9582
+    ],
+    "ground_y": 8.752,
+    "ground_y_blender": 8.751,
+    "half_width": 16.44,
+    "steep_left": null,
+    "steep_right": 34.0
+   },
+   {
+    "s": 248.71,
+    "pos": [
+     -3.4081,
+     9.0663,
+     -13.2904
+    ],
+    "tangent": [
+     0.2832,
+     0.0,
+     0.9591
+    ],
+    "ground_y": 9.066,
+    "ground_y_blender": 9.065,
+    "half_width": 16.94,
+    "steep_left": null,
+    "steep_right": 34.0
+   },
+   {
+    "s": 249.71,
+    "pos": [
+     -3.1266,
+     9.3818,
+     -12.332
+    ],
+    "tangent": [
+     0.2799,
+     0.0,
+     0.96
+    ],
+    "ground_y": 9.382,
+    "ground_y_blender": 9.381,
+    "half_width": 17.43,
+    "steep_left": null,
+    "steep_right": 35.0
+   },
+   {
+    "s": 250.71,
+    "pos": [
+     -2.8489,
+     9.6997,
+     -11.3726
+    ],
+    "tangent": [
+     0.2763,
+     0.0,
+     0.9611
+    ],
+    "ground_y": 9.7,
+    "ground_y_blender": 9.698,
+    "half_width": 17.89,
+    "steep_left": null,
+    "steep_right": 35.0
+   },
+   {
+    "s": 251.71,
+    "pos": [
+     -2.5746,
+     10.021,
+     -10.4121
+    ],
+    "tangent": [
+     0.2727,
+     0.0,
+     0.9621
+    ],
+    "ground_y": 10.021,
+    "ground_y_blender": 10.018,
+    "half_width": 18.32,
+    "steep_left": null,
+    "steep_right": 36.0
+   },
+   {
+    "s": 252.71,
+    "pos": [
+     -2.3041,
+     10.3443,
+     -9.4506
+    ],
+    "tangent": [
+     0.2685,
+     0.0,
+     0.9633
+    ],
+    "ground_y": 10.344,
+    "ground_y_blender": 10.342,
+    "half_width": 18.71,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 253.71,
+    "pos": [
+     -2.0382,
+     10.6683,
+     -8.4878
+    ],
+    "tangent": [
+     0.2638,
+     0.0,
+     0.9646
+    ],
+    "ground_y": 10.668,
+    "ground_y_blender": 10.668,
+    "half_width": 19.06,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 254.71,
+    "pos": [
+     -1.7771,
+     10.9934,
+     -7.5236
+    ],
+    "tangent": [
+     0.2588,
+     0.0,
+     0.9659
+    ],
+    "ground_y": 10.993,
+    "ground_y_blender": 10.993,
+    "half_width": 19.37,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 255.71,
+    "pos": [
+     -1.5211,
+     11.3161,
+     -6.5582
+    ],
+    "tangent": [
+     0.2531,
+     0.0,
+     0.9674
+    ],
+    "ground_y": 11.316,
+    "ground_y_blender": 11.316,
+    "half_width": 19.62,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 256.7,
+    "pos": [
+     -1.2715,
+     11.6346,
+     -5.591
+    ],
+    "tangent": [
+     0.2466,
+     0.0,
+     0.9691
+    ],
+    "ground_y": 11.635,
+    "ground_y_blender": 11.635,
+    "half_width": 19.81,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 257.7,
+    "pos": [
+     -1.0284,
+     11.9486,
+     -4.6222
+    ],
+    "tangent": [
+     0.2396,
+     0.0,
+     0.9709
+    ],
+    "ground_y": 11.949,
+    "ground_y_blender": 11.949,
+    "half_width": 19.94,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 258.7,
+    "pos": [
+     -0.7928,
+     12.259,
+     -3.6515
+    ],
+    "tangent": [
+     0.2314,
+     0.0,
+     0.9729
+    ],
+    "ground_y": 12.259,
+    "ground_y_blender": 12.259,
+    "half_width": 20.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 259.7,
+    "pos": [
+     -0.5661,
+     12.5667,
+     -2.6787
+    ],
+    "tangent": [
+     0.2221,
+     0.0,
+     0.975
+    ],
+    "ground_y": 12.567,
+    "ground_y_blender": 12.566,
+    "half_width": 20.03,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 260.7,
+    "pos": [
+     -0.349,
+     12.8725,
+     -1.7038
+    ],
+    "tangent": [
+     0.2114,
+     0.0,
+     0.9774
+    ],
+    "ground_y": 12.872,
+    "ground_y_blender": 12.871,
+    "half_width": 20.16,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 261.7,
+    "pos": [
+     -0.1438,
+     13.1776,
+     -0.7262
+    ],
+    "tangent": [
+     0.1984,
+     0.0,
+     0.9801
+    ],
+    "ground_y": 13.178,
+    "ground_y_blender": 13.177,
+    "half_width": 20.4,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 262.7,
+    "pos": [
+     0.0473,
+     13.4832,
+     0.2541
+    ],
+    "tangent": [
+     0.1832,
+     0.0,
+     0.9831
+    ],
+    "ground_y": 13.483,
+    "ground_y_blender": 13.483,
+    "half_width": 20.72,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 263.7,
+    "pos": [
+     0.2222,
+     13.7903,
+     1.2375
+    ],
+    "tangent": [
+     0.1659,
+     0.0,
+     0.9861
+    ],
+    "ground_y": 13.79,
+    "ground_y_blender": 13.79,
+    "half_width": 21.13,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 264.7,
+    "pos": [
+     0.3787,
+     14.0988,
+     2.2241
+    ],
+    "tangent": [
+     0.1468,
+     0.0,
+     0.9892
+    ],
+    "ground_y": 14.099,
+    "ground_y_blender": 14.098,
+    "half_width": 21.6,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 265.69,
+    "pos": [
+     0.5155,
+     14.4107,
+     3.2135
+    ],
+    "tangent": [
+     0.1272,
+     0.0,
+     0.9919
+    ],
+    "ground_y": 14.411,
+    "ground_y_blender": 14.41,
+    "half_width": 22.13,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 266.69,
+    "pos": [
+     0.6327,
+     14.729,
+     4.2054
+    ],
+    "tangent": [
+     0.1074,
+     0.0,
+     0.9942
+    ],
+    "ground_y": 14.729,
+    "ground_y_blender": 14.728,
+    "half_width": 22.71,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 267.69,
+    "pos": [
+     0.7299,
+     15.0563,
+     5.1995
+    ],
+    "tangent": [
+     0.0874,
+     0.0,
+     0.9962
+    ],
+    "ground_y": 15.056,
+    "ground_y_blender": 15.055,
+    "half_width": 23.32,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 268.69,
+    "pos": [
+     0.8072,
+     15.3944,
+     6.1953
+    ],
+    "tangent": [
+     0.0678,
+     0.0,
+     0.9977
+    ],
+    "ground_y": 15.394,
+    "ground_y_blender": 15.393,
+    "half_width": 23.97,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 269.69,
+    "pos": [
+     0.8653,
+     15.744,
+     7.1925
+    ],
+    "tangent": [
+     0.049,
+     0.0,
+     0.9988
+    ],
+    "ground_y": 15.744,
+    "ground_y_blender": 15.743,
+    "half_width": 24.63,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 270.69,
+    "pos": [
+     0.9051,
+     16.1052,
+     8.1905
+    ],
+    "tangent": [
+     0.0317,
+     0.0,
+     0.9995
+    ],
+    "ground_y": 16.105,
+    "ground_y_blender": 16.104,
+    "half_width": 25.29,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 271.69,
+    "pos": [
+     0.9285,
+     16.4765,
+     9.1891
+    ],
+    "tangent": [
+     0.0168,
+     0.0,
+     0.9999
+    ],
+    "ground_y": 16.477,
+    "ground_y_blender": 16.476,
+    "half_width": 25.95,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 272.69,
+    "pos": [
+     0.9387,
+     16.8564,
+     10.1879
+    ],
+    "tangent": [
+     0.0051,
+     0.0,
+     1.0
+    ],
+    "ground_y": 16.856,
+    "ground_y_blender": 16.856,
+    "half_width": 26.6,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 273.69,
+    "pos": [
+     0.9387,
+     17.2435,
+     11.1867
+    ],
+    "tangent": [
+     -0.0033,
+     0.0,
+     1.0
+    ],
+    "ground_y": 17.244,
+    "ground_y_blender": 17.243,
+    "half_width": 27.22,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 274.68,
+    "pos": [
+     0.9321,
+     17.6385,
+     12.1855
+    ],
+    "tangent": [
+     -0.0079,
+     0.0,
+     1.0
+    ],
+    "ground_y": 17.638,
+    "ground_y_blender": 17.638,
+    "half_width": 27.8,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 275.68,
+    "pos": [
+     0.9228,
+     18.0428,
+     13.1844
+    ],
+    "tangent": [
+     -0.0086,
+     0.0,
+     1.0
+    ],
+    "ground_y": 18.043,
+    "ground_y_blender": 18.042,
+    "half_width": 28.34,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 276.68,
+    "pos": [
+     0.9149,
+     18.456,
+     14.1832
+    ],
+    "tangent": [
+     -0.0054,
+     0.0,
+     1.0
+    ],
+    "ground_y": 18.456,
+    "ground_y_blender": 18.455,
+    "half_width": 28.82,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 277.68,
+    "pos": [
+     0.912,
+     18.8753,
+     15.182
+    ],
+    "tangent": [
+     0.0013,
+     0.0,
+     1.0
+    ],
+    "ground_y": 18.875,
+    "ground_y_blender": 18.875,
+    "half_width": 29.23,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 278.68,
+    "pos": [
+     0.9176,
+     19.297,
+     16.1809
+    ],
+    "tangent": [
+     0.0112,
+     0.0,
+     0.9999
+    ],
+    "ground_y": 19.297,
+    "ground_y_blender": 19.297,
+    "half_width": 29.57,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 279.68,
+    "pos": [
+     0.9345,
+     19.7177,
+     17.1796
+    ],
+    "tangent": [
+     0.0235,
+     0.0,
+     0.9997
+    ],
+    "ground_y": 19.718,
+    "ground_y_blender": 19.718,
+    "half_width": 29.81,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 280.68,
+    "pos": [
+     0.9646,
+     20.135,
+     18.1779
+    ],
+    "tangent": [
+     0.0373,
+     0.0,
+     0.9993
+    ],
+    "ground_y": 20.135,
+    "ground_y_blender": 20.135,
+    "half_width": 29.96,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 281.68,
+    "pos": [
+     1.0089,
+     20.5478,
+     19.1758
+    ],
+    "tangent": [
+     0.0479,
+     0.0,
+     0.9989
+    ],
+    "ground_y": 20.548,
+    "ground_y_blender": 20.548,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 282.68,
+    "pos": [
+     1.0603,
+     20.9571,
+     20.1733
+    ],
+    "tangent": [
+     0.0525,
+     0.0,
+     0.9986
+    ],
+    "ground_y": 20.957,
+    "ground_y_blender": 20.957,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 283.67,
+    "pos": [
+     1.1138,
+     21.3649,
+     21.1707
+    ],
+    "tangent": [
+     0.0543,
+     0.0,
+     0.9985
+    ],
+    "ground_y": 21.365,
+    "ground_y_blender": 21.365,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 284.67,
+    "pos": [
+     1.1688,
+     21.7738,
+     22.1681
+    ],
+    "tangent": [
+     0.0557,
+     0.0,
+     0.9985
+    ],
+    "ground_y": 21.774,
+    "ground_y_blender": 21.773,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 285.67,
+    "pos": [
+     1.2249,
+     22.1848,
+     23.1654
+    ],
+    "tangent": [
+     0.0566,
+     0.0,
+     0.9984
+    ],
+    "ground_y": 22.185,
+    "ground_y_blender": 22.185,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 286.67,
+    "pos": [
+     1.2819,
+     22.5959,
+     24.1626
+    ],
+    "tangent": [
+     0.0572,
+     0.0,
+     0.9984
+    ],
+    "ground_y": 22.596,
+    "ground_y_blender": 22.596,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 287.67,
+    "pos": [
+     1.3391,
+     23.0041,
+     25.1598
+    ],
+    "tangent": [
+     0.0573,
+     0.0,
+     0.9984
+    ],
+    "ground_y": 23.004,
+    "ground_y_blender": 23.004,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 288.67,
+    "pos": [
+     1.3963,
+     23.4086,
+     26.157
+    ],
+    "tangent": [
+     0.057,
+     0.0,
+     0.9984
+    ],
+    "ground_y": 23.409,
+    "ground_y_blender": 23.408,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 289.67,
+    "pos": [
+     1.4531,
+     23.8108,
+     27.1542
+    ],
+    "tangent": [
+     0.0564,
+     0.0,
+     0.9984
+    ],
+    "ground_y": 23.811,
+    "ground_y_blender": 23.81,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 290.67,
+    "pos": [
+     1.509,
+     24.2127,
+     28.1515
+    ],
+    "tangent": [
+     0.0554,
+     0.0,
+     0.9985
+    ],
+    "ground_y": 24.213,
+    "ground_y_blender": 24.212,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 291.66,
+    "pos": [
+     1.5638,
+     24.6159,
+     29.1489
+    ],
+    "tangent": [
+     0.054,
+     0.0,
+     0.9985
+    ],
+    "ground_y": 24.616,
+    "ground_y_blender": 24.616,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 292.66,
+    "pos": [
+     1.617,
+     25.0207,
+     30.1463
+    ],
+    "tangent": [
+     0.0523,
+     0.0,
+     0.9986
+    ],
+    "ground_y": 25.021,
+    "ground_y_blender": 25.021,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 293.66,
+    "pos": [
+     1.6683,
+     25.4262,
+     31.1438
+    ],
+    "tangent": [
+     0.0503,
+     0.0,
+     0.9987
+    ],
+    "ground_y": 25.426,
+    "ground_y_blender": 25.427,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 294.66,
+    "pos": [
+     1.7175,
+     25.8301,
+     32.1415
+    ],
+    "tangent": [
+     0.048,
+     0.0,
+     0.9988
+    ],
+    "ground_y": 25.83,
+    "ground_y_blender": 25.831,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 295.66,
+    "pos": [
+     1.7642,
+     26.2293,
+     33.1392
+    ],
+    "tangent": [
+     0.0454,
+     0.0,
+     0.999
+    ],
+    "ground_y": 26.229,
+    "ground_y_blender": 26.23,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 296.66,
+    "pos": [
+     1.8082,
+     26.6207,
+     34.1371
+    ],
+    "tangent": [
+     0.0426,
+     0.0,
+     0.9991
+    ],
+    "ground_y": 26.621,
+    "ground_y_blender": 26.622,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 297.66,
+    "pos": [
+     1.8492,
+     27.0029,
+     35.1351
+    ],
+    "tangent": [
+     0.0395,
+     0.0,
+     0.9992
+    ],
+    "ground_y": 27.003,
+    "ground_y_blender": 27.004,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 298.66,
+    "pos": [
+     1.8871,
+     27.3778,
+     36.1333
+    ],
+    "tangent": [
+     0.0362,
+     0.0,
+     0.9993
+    ],
+    "ground_y": 27.378,
+    "ground_y_blender": 27.378,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 299.66,
+    "pos": [
+     1.9216,
+     27.7477,
+     37.1315
+    ],
+    "tangent": [
+     0.0326,
+     0.0,
+     0.9995
+    ],
+    "ground_y": 27.748,
+    "ground_y_blender": 27.748,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 300.65,
+    "pos": [
+     1.9523,
+     28.1119,
+     38.1299
+    ],
+    "tangent": [
+     0.0289,
+     0.0,
+     0.9996
+    ],
+    "ground_y": 28.112,
+    "ground_y_blender": 28.113,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 301.65,
+    "pos": [
+     1.9794,
+     28.4672,
+     39.1284
+    ],
+    "tangent": [
+     0.0252,
+     0.0,
+     0.9997
+    ],
+    "ground_y": 28.467,
+    "ground_y_blender": 28.468,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 302.65,
+    "pos": [
+     2.0026,
+     28.81,
+     40.127
+    ],
+    "tangent": [
+     0.0214,
+     0.0,
+     0.9998
+    ],
+    "ground_y": 28.81,
+    "ground_y_blender": 28.811,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 303.65,
+    "pos": [
+     2.0221,
+     29.1375,
+     41.1256
+    ],
+    "tangent": [
+     0.0177,
+     0.0,
+     0.9998
+    ],
+    "ground_y": 29.138,
+    "ground_y_blender": 29.138,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 304.65,
+    "pos": [
+     2.038,
+     29.4487,
+     42.1244
+    ],
+    "tangent": [
+     0.0143,
+     0.0,
+     0.9999
+    ],
+    "ground_y": 29.449,
+    "ground_y_blender": 29.45,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 305.65,
+    "pos": [
+     2.0507,
+     29.7445,
+     43.1231
+    ],
+    "tangent": [
+     0.0112,
+     0.0,
+     0.9999
+    ],
+    "ground_y": 29.745,
+    "ground_y_blender": 29.745,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 306.65,
+    "pos": [
+     2.0604,
+     30.0275,
+     44.1219
+    ],
+    "tangent": [
+     0.0083,
+     0.0,
+     1.0
+    ],
+    "ground_y": 30.027,
+    "ground_y_blender": 30.028,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 307.65,
+    "pos": [
+     2.0673,
+     30.3007,
+     45.1208
+    ],
+    "tangent": [
+     0.0056,
+     0.0,
+     1.0
+    ],
+    "ground_y": 30.301,
+    "ground_y_blender": 30.301,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 308.65,
+    "pos": [
+     2.0716,
+     30.5662,
+     46.1196
+    ],
+    "tangent": [
+     0.0032,
+     0.0,
+     1.0
+    ],
+    "ground_y": 30.566,
+    "ground_y_blender": 30.567,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 309.64,
+    "pos": [
+     2.0737,
+     30.8232,
+     47.1184
+    ],
+    "tangent": [
+     0.0011,
+     0.0,
+     1.0
+    ],
+    "ground_y": 30.823,
+    "ground_y_blender": 30.824,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 310.64,
+    "pos": [
+     2.0739,
+     31.067,
+     48.1173
+    ],
+    "tangent": [
+     -0.0007,
+     0.0,
+     1.0
+    ],
+    "ground_y": 31.067,
+    "ground_y_blender": 31.068,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 311.64,
+    "pos": [
+     2.0722,
+     31.2943,
+     49.1161
+    ],
+    "tangent": [
+     -0.0023,
+     0.0,
+     1.0
+    ],
+    "ground_y": 31.294,
+    "ground_y_blender": 31.295,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 312.64,
+    "pos": [
+     2.0692,
+     31.5065,
+     50.115
+    ],
+    "tangent": [
+     -0.0036,
+     0.0,
+     1.0
+    ],
+    "ground_y": 31.507,
+    "ground_y_blender": 31.507,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 313.64,
+    "pos": [
+     2.065,
+     31.707,
+     51.1138
+    ],
+    "tangent": [
+     -0.0047,
+     0.0,
+     1.0
+    ],
+    "ground_y": 31.707,
+    "ground_y_blender": 31.707,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 314.64,
+    "pos": [
+     2.0599,
+     31.8997,
+     52.1127
+    ],
+    "tangent": [
+     -0.0055,
+     0.0,
+     1.0
+    ],
+    "ground_y": 31.9,
+    "ground_y_blender": 31.9,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 315.64,
+    "pos": [
+     2.0541,
+     32.0873,
+     53.1115
+    ],
+    "tangent": [
+     -0.006,
+     0.0,
+     1.0
+    ],
+    "ground_y": 32.087,
+    "ground_y_blender": 32.087,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 316.64,
+    "pos": [
+     2.0479,
+     32.2704,
+     54.1103
+    ],
+    "tangent": [
+     -0.0064,
+     0.0,
+     1.0
+    ],
+    "ground_y": 32.27,
+    "ground_y_blender": 32.271,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 317.63,
+    "pos": [
+     2.0414,
+     32.4476,
+     55.1092
+    ],
+    "tangent": [
+     -0.0065,
+     0.0,
+     1.0
+    ],
+    "ground_y": 32.448,
+    "ground_y_blender": 32.448,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 318.63,
+    "pos": [
+     2.0349,
+     32.6151,
+     56.108
+    ],
+    "tangent": [
+     -0.0064,
+     0.0,
+     1.0
+    ],
+    "ground_y": 32.615,
+    "ground_y_blender": 32.616,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 319.63,
+    "pos": [
+     2.0286,
+     32.7683,
+     57.1068
+    ],
+    "tangent": [
+     -0.0062,
+     0.0,
+     1.0
+    ],
+    "ground_y": 32.768,
+    "ground_y_blender": 32.769,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 320.63,
+    "pos": [
+     2.0226,
+     32.9032,
+     58.1057
+    ],
+    "tangent": [
+     -0.0058,
+     0.0,
+     1.0
+    ],
+    "ground_y": 32.903,
+    "ground_y_blender": 32.904,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 321.63,
+    "pos": [
+     2.017,
+     33.0186,
+     59.1045
+    ],
+    "tangent": [
+     -0.0052,
+     0.0,
+     1.0
+    ],
+    "ground_y": 33.019,
+    "ground_y_blender": 33.02,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 322.63,
+    "pos": [
+     2.0121,
+     33.1137,
+     60.1033
+    ],
+    "tangent": [
+     -0.0046,
+     0.0,
+     1.0
+    ],
+    "ground_y": 33.114,
+    "ground_y_blender": 33.115,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 323.63,
+    "pos": [
+     2.0079,
+     33.1843,
+     61.1022
+    ],
+    "tangent": [
+     -0.0038,
+     0.0,
+     1.0
+    ],
+    "ground_y": 33.184,
+    "ground_y_blender": 33.186,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 324.63,
+    "pos": [
+     2.0044,
+     33.2257,
+     62.101
+    ],
+    "tangent": [
+     -0.0029,
+     0.0,
+     1.0
+    ],
+    "ground_y": 33.226,
+    "ground_y_blender": 33.227,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 325.63,
+    "pos": [
+     2.002,
+     33.2336,
+     63.0999
+    ],
+    "tangent": [
+     -0.002,
+     0.0,
+     1.0
+    ],
+    "ground_y": 33.234,
+    "ground_y_blender": 33.235,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 326.62,
+    "pos": [
+     2.0005,
+     33.2032,
+     64.0987
+    ],
+    "tangent": [
+     -0.001,
+     0.0,
+     1.0
+    ],
+    "ground_y": 33.203,
+    "ground_y_blender": 33.205,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 327.62,
+    "pos": [
+     2.0,
+     33.1282,
+     65.0976
+    ],
+    "tangent": [
+     -0.0002,
+     0.0,
+     1.0
+    ],
+    "ground_y": 33.128,
+    "ground_y_blender": 33.131,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 328.62,
+    "pos": [
+     2.0,
+     33.0008,
+     66.0964
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 33.001,
+    "ground_y_blender": 33.004,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 329.62,
+    "pos": [
+     2.0,
+     32.8111,
+     67.0953
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 32.811,
+    "ground_y_blender": 32.814,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 330.62,
+    "pos": [
+     2.0,
+     32.5482,
+     68.0941
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 32.548,
+    "ground_y_blender": 32.552,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 331.62,
+    "pos": [
+     2.0,
+     32.2027,
+     69.093
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 32.203,
+    "ground_y_blender": 32.206,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 332.62,
+    "pos": [
+     2.0,
+     31.7738,
+     70.0918
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 31.774,
+    "ground_y_blender": 31.777,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 333.62,
+    "pos": [
+     2.0,
+     31.2753,
+     71.0907
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 31.275,
+    "ground_y_blender": 31.278,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 334.62,
+    "pos": [
+     2.0,
+     30.7147,
+     72.0896
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 30.715,
+    "ground_y_blender": 30.717,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 335.61,
+    "pos": [
+     2.0,
+     30.1013,
+     73.0884
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 30.101,
+    "ground_y_blender": 30.103,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 336.61,
+    "pos": [
+     2.0,
+     29.4464,
+     74.0873
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 29.446,
+    "ground_y_blender": 29.447,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 337.61,
+    "pos": [
+     2.0,
+     28.7612,
+     75.0861
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 28.761,
+    "ground_y_blender": 28.762,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 338.61,
+    "pos": [
+     2.0,
+     28.0561,
+     76.085
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 28.056,
+    "ground_y_blender": 28.056,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 339.61,
+    "pos": [
+     2.0,
+     27.3402,
+     77.0838
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 27.34,
+    "ground_y_blender": 27.34,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 340.61,
+    "pos": [
+     2.0,
+     26.6214,
+     78.0827
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 26.621,
+    "ground_y_blender": 26.621,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 341.61,
+    "pos": [
+     2.0,
+     25.906,
+     79.0815
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 25.906,
+    "ground_y_blender": 25.906,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 342.61,
+    "pos": [
+     2.0,
+     25.1985,
+     80.0804
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 25.199,
+    "ground_y_blender": 25.198,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 343.61,
+    "pos": [
+     2.0,
+     24.5009,
+     81.0792
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 24.501,
+    "ground_y_blender": 24.501,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 344.6,
+    "pos": [
+     2.0,
+     23.8119,
+     82.0781
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 23.812,
+    "ground_y_blender": 23.812,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 345.6,
+    "pos": [
+     2.0,
+     23.1279,
+     83.0769
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 23.128,
+    "ground_y_blender": 23.128,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 346.6,
+    "pos": [
+     2.0,
+     22.4485,
+     84.0758
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 22.448,
+    "ground_y_blender": 22.448,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 347.6,
+    "pos": [
+     2.0,
+     21.7757,
+     85.0746
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 21.776,
+    "ground_y_blender": 21.776,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 348.6,
+    "pos": [
+     2.0,
+     21.1083,
+     86.0735
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 21.108,
+    "ground_y_blender": 21.108,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 349.6,
+    "pos": [
+     2.0,
+     20.4441,
+     87.0723
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 20.444,
+    "ground_y_blender": 20.444,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 350.6,
+    "pos": [
+     2.0,
+     19.7806,
+     88.0712
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 19.781,
+    "ground_y_blender": 19.781,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 351.6,
+    "pos": [
+     2.0,
+     19.1169,
+     89.07
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 19.117,
+    "ground_y_blender": 19.117,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 352.59,
+    "pos": [
+     2.0,
+     18.4533,
+     90.0689
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 18.453,
+    "ground_y_blender": 18.453,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 353.59,
+    "pos": [
+     2.0,
+     17.7922,
+     91.0677
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 17.792,
+    "ground_y_blender": 17.792,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 354.59,
+    "pos": [
+     2.0,
+     17.137,
+     92.0666
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 17.137,
+    "ground_y_blender": 17.137,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 355.59,
+    "pos": [
+     2.0,
+     16.4918,
+     93.0654
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 16.492,
+    "ground_y_blender": 16.491,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 356.59,
+    "pos": [
+     2.0,
+     15.8595,
+     94.0643
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 15.86,
+    "ground_y_blender": 15.859,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 357.59,
+    "pos": [
+     2.0,
+     15.2411,
+     95.0631
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 15.241,
+    "ground_y_blender": 15.241,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 358.59,
+    "pos": [
+     2.0,
+     14.6374,
+     96.062
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 14.637,
+    "ground_y_blender": 14.637,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 359.59,
+    "pos": [
+     2.0,
+     14.0499,
+     97.0608
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 14.05,
+    "ground_y_blender": 14.049,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 59.0
+   },
+   {
+    "s": 360.59,
+    "pos": [
+     2.0,
+     13.4804,
+     98.0597
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 13.48,
+    "ground_y_blender": 13.48,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 58.0
+   },
+   {
+    "s": 361.58,
+    "pos": [
+     2.0,
+     12.9297,
+     99.0586
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 12.93,
+    "ground_y_blender": 12.929,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 58.0
+   },
+   {
+    "s": 362.58,
+    "pos": [
+     2.0,
+     12.3976,
+     100.0574
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 12.398,
+    "ground_y_blender": 12.397,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 59.0
+   },
+   {
+    "s": 363.58,
+    "pos": [
+     2.0,
+     11.8833,
+     101.0563
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 11.883,
+    "ground_y_blender": 11.883,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 59.0
+   },
+   {
+    "s": 364.58,
+    "pos": [
+     2.0,
+     11.3857,
+     102.0551
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 11.386,
+    "ground_y_blender": 11.385,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 59.0
+   },
+   {
+    "s": 365.58,
+    "pos": [
+     2.0,
+     10.9035,
+     103.054
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 10.904,
+    "ground_y_blender": 10.903,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 60.0
+   },
+   {
+    "s": 366.58,
+    "pos": [
+     2.0,
+     10.4355,
+     104.0528
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 10.436,
+    "ground_y_blender": 10.435,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 60.0
+   },
+   {
+    "s": 367.58,
+    "pos": [
+     2.0,
+     9.9812,
+     105.0517
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 9.981,
+    "ground_y_blender": 9.981,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 61.0
+   },
+   {
+    "s": 368.58,
+    "pos": [
+     2.0,
+     9.5406,
+     106.0505
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 9.541,
+    "ground_y_blender": 9.54,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 62.0
+   },
+   {
+    "s": 369.58,
+    "pos": [
+     2.0,
+     9.1155,
+     107.0494
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 9.115,
+    "ground_y_blender": 9.115,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 63.0
+   },
+   {
+    "s": 370.57,
+    "pos": [
+     2.0,
+     8.7093,
+     108.0482
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 8.709,
+    "ground_y_blender": 8.709,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 63.0
+   },
+   {
+    "s": 371.57,
+    "pos": [
+     2.0,
+     8.3231,
+     109.0471
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 8.323,
+    "ground_y_blender": 8.323,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 64.0
+   },
+   {
+    "s": 372.57,
+    "pos": [
+     2.0,
+     7.9553,
+     110.0459
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 7.955,
+    "ground_y_blender": 7.955,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 64.0
+   },
+   {
+    "s": 373.57,
+    "pos": [
+     2.0,
+     7.6023,
+     111.0448
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 7.602,
+    "ground_y_blender": 7.602,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 64.0
+   },
+   {
+    "s": 374.57,
+    "pos": [
+     2.0,
+     7.2595,
+     112.0436
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 7.259,
+    "ground_y_blender": 7.259,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 65.0
+   },
+   {
+    "s": 375.57,
+    "pos": [
+     2.0,
+     6.9225,
+     113.0425
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 6.922,
+    "ground_y_blender": 6.922,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 65.0
+   },
+   {
+    "s": 376.57,
+    "pos": [
+     2.0,
+     6.5875,
+     114.0413
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 6.588,
+    "ground_y_blender": 6.587,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 65.0
+   },
+   {
+    "s": 377.57,
+    "pos": [
+     2.0,
+     6.2523,
+     115.0402
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 6.252,
+    "ground_y_blender": 6.252,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 65.0
+   },
+   {
+    "s": 378.56,
+    "pos": [
+     2.0,
+     5.9161,
+     116.039
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 5.916,
+    "ground_y_blender": 5.916,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 66.0
+   },
+   {
+    "s": 379.56,
+    "pos": [
+     2.0,
+     5.5802,
+     117.0379
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 5.58,
+    "ground_y_blender": 5.58,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 67.0
+   },
+   {
+    "s": 380.56,
+    "pos": [
+     2.0,
+     5.2477,
+     118.0367
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 5.248,
+    "ground_y_blender": 5.247,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 68.0
+   },
+   {
+    "s": 381.56,
+    "pos": [
+     2.0,
+     4.9229,
+     119.0356
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 4.923,
+    "ground_y_blender": 4.923,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 69.0
+   },
+   {
+    "s": 382.56,
+    "pos": [
+     2.0,
+     4.6086,
+     120.0344
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 4.609,
+    "ground_y_blender": 4.608,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 71.0
+   },
+   {
+    "s": 383.56,
+    "pos": [
+     2.0,
+     4.3076,
+     121.0333
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 4.308,
+    "ground_y_blender": 4.307,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 73.0
+   },
+   {
+    "s": 384.56,
+    "pos": [
+     2.0,
+     4.0201,
+     122.0321
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 4.02,
+    "ground_y_blender": 4.02,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 74.0
+   },
+   {
+    "s": 385.56,
+    "pos": [
+     2.0,
+     3.7452,
+     123.031
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 3.745,
+    "ground_y_blender": 3.745,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 76.0
+   },
+   {
+    "s": 386.56,
+    "pos": [
+     2.0,
+     3.4817,
+     124.0299
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 3.482,
+    "ground_y_blender": 3.482,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 79.0
+   },
+   {
+    "s": 387.55,
+    "pos": [
+     2.0,
+     3.2286,
+     125.0287
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 3.229,
+    "ground_y_blender": 3.228,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 82.0
+   },
+   {
+    "s": 388.55,
+    "pos": [
+     2.0,
+     2.9847,
+     126.0276
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 2.985,
+    "ground_y_blender": 2.985,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 84.0
+   },
+   {
+    "s": 389.55,
+    "pos": [
+     2.0,
+     2.7495,
+     127.0264
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 2.75,
+    "ground_y_blender": 2.749,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": 85.0
+   },
+   {
+    "s": 390.55,
+    "pos": [
+     2.0,
+     2.5228,
+     128.0253
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 2.523,
+    "ground_y_blender": 2.523,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 391.55,
+    "pos": [
+     2.0,
+     2.3051,
+     129.0241
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 2.305,
+    "ground_y_blender": 2.305,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 392.55,
+    "pos": [
+     2.0,
+     2.0981,
+     130.023
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 2.098,
+    "ground_y_blender": 2.098,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 393.55,
+    "pos": [
+     2.0,
+     1.9044,
+     131.0218
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 1.904,
+    "ground_y_blender": 1.904,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 394.55,
+    "pos": [
+     2.0,
+     1.7257,
+     132.0207
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 1.726,
+    "ground_y_blender": 1.726,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 395.55,
+    "pos": [
+     2.0,
+     1.5615,
+     133.0195
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 1.562,
+    "ground_y_blender": 1.561,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 396.54,
+    "pos": [
+     2.0,
+     1.4098,
+     134.0184
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 1.41,
+    "ground_y_blender": 1.41,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 397.54,
+    "pos": [
+     2.0,
+     1.2683,
+     135.0172
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 1.268,
+    "ground_y_blender": 1.268,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 398.54,
+    "pos": [
+     2.0,
+     1.1349,
+     136.0161
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 1.135,
+    "ground_y_blender": 1.135,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 399.54,
+    "pos": [
+     2.0,
+     1.008,
+     137.0149
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 1.008,
+    "ground_y_blender": 1.008,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 400.54,
+    "pos": [
+     2.0,
+     0.8872,
+     138.0138
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 0.887,
+    "ground_y_blender": 0.887,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 401.54,
+    "pos": [
+     2.0,
+     0.7722,
+     139.0126
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 0.772,
+    "ground_y_blender": 0.772,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 402.54,
+    "pos": [
+     2.0,
+     0.6636,
+     140.0115
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 0.664,
+    "ground_y_blender": 0.664,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 403.54,
+    "pos": [
+     2.0,
+     0.5622,
+     141.0103
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 0.562,
+    "ground_y_blender": 0.562,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 404.54,
+    "pos": [
+     2.0,
+     0.4685,
+     142.0092
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 0.469,
+    "ground_y_blender": 0.469,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 405.53,
+    "pos": [
+     2.0,
+     0.3831,
+     143.008
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 0.383,
+    "ground_y_blender": 0.383,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 406.53,
+    "pos": [
+     2.0,
+     0.3059,
+     144.0069
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 0.306,
+    "ground_y_blender": 0.306,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 407.53,
+    "pos": [
+     2.0,
+     0.2368,
+     145.0057
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 0.237,
+    "ground_y_blender": 0.237,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 408.53,
+    "pos": [
+     2.0,
+     0.1756,
+     146.0046
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 0.176,
+    "ground_y_blender": 0.176,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 409.53,
+    "pos": [
+     2.0,
+     0.1217,
+     147.0034
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 0.122,
+    "ground_y_blender": 0.122,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 410.53,
+    "pos": [
+     2.0,
+     0.0748,
+     148.0023
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 0.075,
+    "ground_y_blender": 0.075,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 411.53,
+    "pos": [
+     2.0,
+     0.0344,
+     149.0011
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": 0.034,
+    "ground_y_blender": 0.034,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   },
+   {
+    "s": 412.53,
+    "pos": [
+     2.0,
+     -0.0,
+     150.0
+    ],
+    "tangent": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "ground_y": -0.0,
+    "ground_y_blender": -0.0,
+    "half_width": 30.0,
+    "steep_left": null,
+    "steep_right": null
+   }
+  ],
+  "notes": "pos on the FINAL ground (the seam blend touches s < ~30); ground_y_blender = Blender's own; steep_left/right: first lateral step steeper than 30 deg (m), null = none within 150 m; left = left when facing along the route (-x when facing +z)"
+ },
+ "walk": {
+  "points": [
+   [
+    -65.01,
+    11.386,
+    -326.423
+   ],
+   [
+    -64.442,
+    11.233,
+    -324.506
+   ],
+   [
+    -63.878,
+    11.07,
+    -322.587
+   ],
+   [
+    -63.319,
+    10.901,
+    -320.667
+   ],
+   [
+    -62.764,
+    10.73,
+    -318.745
+   ],
+   [
+    -62.214,
+    10.562,
+    -316.822
+   ],
+   [
+    -61.669,
+    10.4,
+    -314.898
+   ],
+   [
+    -61.13,
+    10.243,
+    -312.972
+   ],
+   [
+    -60.595,
+    10.091,
+    -311.045
+   ],
+   [
+    -60.065,
+    9.943,
+    -309.116
+   ],
+   [
+    -59.541,
+    9.8,
+    -307.186
+   ],
+   [
+    -59.021,
+    9.664,
+    -305.255
+   ],
+   [
+    -58.507,
+    9.537,
+    -303.322
+   ],
+   [
+    -57.997,
+    9.414,
+    -301.388
+   ],
+   [
+    -57.492,
+    9.288,
+    -299.453
+   ],
+   [
+    -56.991,
+    9.153,
+    -297.517
+   ],
+   [
+    -56.495,
+    9.011,
+    -295.579
+   ],
+   [
+    -56.003,
+    8.872,
+    -293.641
+   ],
+   [
+    -55.514,
+    8.734,
+    -291.701
+   ],
+   [
+    -55.029,
+    8.596,
+    -289.761
+   ],
+   [
+    -54.548,
+    8.456,
+    -287.82
+   ],
+   [
+    -54.069,
+    8.312,
+    -285.878
+   ],
+   [
+    -53.594,
+    8.169,
+    -283.935
+   ],
+   [
+    -53.121,
+    8.032,
+    -281.992
+   ],
+   [
+    -52.65,
+    7.906,
+    -280.048
+   ],
+   [
+    -52.181,
+    7.796,
+    -278.104
+   ],
+   [
+    -51.714,
+    7.696,
+    -276.159
+   ],
+   [
+    -51.249,
+    7.605,
+    -274.214
+   ],
+   [
+    -50.785,
+    7.522,
+    -272.269
+   ],
+   [
+    -50.322,
+    7.44,
+    -270.323
+   ],
+   [
+    -49.86,
+    7.355,
+    -268.377
+   ],
+   [
+    -49.402,
+    7.659,
+    -266.417
+   ],
+   [
+    -48.955,
+    7.858,
+    -264.45
+   ],
+   [
+    -48.516,
+    8.118,
+    -262.476
+   ],
+   [
+    -48.085,
+    8.431,
+    -260.498
+   ],
+   [
+    -47.66,
+    8.776,
+    -258.514
+   ],
+   [
+    -47.239,
+    9.128,
+    -256.527
+   ],
+   [
+    -46.821,
+    9.462,
+    -254.536
+   ],
+   [
+    -46.405,
+    9.751,
+    -252.543
+   ],
+   [
+    -45.988,
+    9.975,
+    -250.548
+   ],
+   [
+    -45.57,
+    10.122,
+    -248.553
+   ],
+   [
+    -45.149,
+    10.182,
+    -246.558
+   ],
+   [
+    -44.723,
+    10.153,
+    -244.563
+   ],
+   [
+    -44.291,
+    10.037,
+    -242.57
+   ],
+   [
+    -43.851,
+    9.838,
+    -240.579
+   ],
+   [
+    -43.402,
+    9.583,
+    -238.592
+   ],
+   [
+    -42.942,
+    9.3,
+    -236.608
+   ],
+   [
+    -42.47,
+    9.023,
+    -234.629
+   ],
+   [
+    -41.985,
+    8.777,
+    -232.655
+   ],
+   [
+    -41.484,
+    8.597,
+    -230.688
+   ],
+   [
+    -40.967,
+    8.5,
+    -228.727
+   ],
+   [
+    -40.431,
+    8.434,
+    -226.775
+   ],
+   [
+    -39.876,
+    8.327,
+    -224.83
+   ],
+   [
+    -39.299,
+    8.191,
+    -222.896
+   ],
+   [
+    -38.699,
+    8.033,
+    -220.971
+   ],
+   [
+    -38.076,
+    7.866,
+    -219.057
+   ],
+   [
+    -37.426,
+    7.71,
+    -217.155
+   ],
+   [
+    -36.749,
+    7.578,
+    -215.266
+   ],
+   [
+    -36.044,
+    7.485,
+    -213.389
+   ],
+   [
+    -35.308,
+    7.45,
+    -211.527
+   ],
+   [
+    -34.54,
+    7.46,
+    -209.679
+   ],
+   [
+    -33.739,
+    7.485,
+    -207.847
+   ],
+   [
+    -32.903,
+    7.516,
+    -206.031
+   ],
+   [
+    -32.031,
+    7.549,
+    -204.233
+   ],
+   [
+    -31.121,
+    7.604,
+    -202.452
+   ],
+   [
+    -30.171,
+    7.666,
+    -200.69
+   ],
+   [
+    -29.181,
+    7.749,
+    -198.948
+   ],
+   [
+    -28.148,
+    7.844,
+    -197.226
+   ],
+   [
+    -27.082,
+    7.949,
+    -195.533
+   ],
+   [
+    -25.972,
+    8.048,
+    -193.87
+   ],
+   [
+    -24.806,
+    8.141,
+    -192.245
+   ],
+   [
+    -23.577,
+    8.208,
+    -190.668
+   ],
+   [
+    -22.281,
+    8.243,
+    -189.145
+   ],
+   [
+    -20.913,
+    8.248,
+    -187.686
+   ],
+   [
+    -19.476,
+    8.226,
+    -186.296
+   ],
+   [
+    -17.972,
+    8.181,
+    -184.978
+   ],
+   [
+    -16.385,
+    8.123,
+    -183.761
+   ],
+   [
+    -14.726,
+    8.05,
+    -182.645
+   ],
+   [
+    -13.013,
+    7.992,
+    -181.612
+   ],
+   [
+    -11.263,
+    7.936,
+    -180.645
+   ],
+   [
+    -9.486,
+    7.901,
+    -179.728
+   ],
+   [
+    -7.688,
+    7.877,
+    -178.851
+   ],
+   [
+    -5.877,
+    7.859,
+    -178.002
+   ],
+   [
+    -4.057,
+    7.873,
+    -177.175
+   ],
+   [
+    -2.231,
+    7.863,
+    -176.359
+   ],
+   [
+    -0.403,
+    7.884,
+    -175.547
+   ],
+   [
+    1.424,
+    7.875,
+    -174.732
+   ],
+   [
+    3.246,
+    7.871,
+    -173.908
+   ],
+   [
+    5.06,
+    7.861,
+    -173.066
+   ],
+   [
+    6.862,
+    7.838,
+    -172.197
+   ],
+   [
+    8.647,
+    7.824,
+    -171.295
+   ],
+   [
+    10.409,
+    7.79,
+    -170.349
+   ],
+   [
+    12.14,
+    7.771,
+    -169.349
+   ],
+   [
+    13.83,
+    7.736,
+    -168.28
+   ],
+   [
+    15.465,
+    7.731,
+    -167.129
+   ],
+   [
+    17.025,
+    7.708,
+    -165.878
+   ],
+   [
+    18.491,
+    7.681,
+    -164.519
+   ],
+   [
+    19.893,
+    7.635,
+    -163.092
+   ],
+   [
+    21.245,
+    7.584,
+    -161.619
+   ],
+   [
+    22.547,
+    7.521,
+    -160.101
+   ],
+   [
+    23.799,
+    7.446,
+    -158.541
+   ],
+   [
+    25.0,
+    7.369,
+    -156.942
+   ],
+   [
+    26.148,
+    7.288,
+    -155.304
+   ],
+   [
+    27.24,
+    7.196,
+    -153.629
+   ],
+   [
+    28.272,
+    7.09,
+    -151.916
+   ],
+   [
+    29.243,
+    6.976,
+    -150.168
+   ],
+   [
+    30.148,
+    6.851,
+    -148.384
+   ],
+   [
+    30.982,
+    6.719,
+    -146.567
+   ],
+   [
+    31.735,
+    6.576,
+    -144.714
+   ],
+   [
+    32.403,
+    6.442,
+    -142.83
+   ],
+   [
+    32.976,
+    6.298,
+    -140.914
+   ],
+   [
+    33.442,
+    6.155,
+    -138.969
+   ],
+   [
+    33.787,
+    6.027,
+    -137.0
+   ],
+   [
+    33.995,
+    5.914,
+    -135.011
+   ],
+   [
+    34.042,
+    5.813,
+    -133.013
+   ],
+   [
+    33.928,
+    5.719,
+    -131.017
+   ],
+   [
+    33.664,
+    5.626,
+    -129.035
+   ],
+   [
+    33.27,
+    5.542,
+    -127.075
+   ],
+   [
+    32.761,
+    5.464,
+    -125.141
+   ],
+   [
+    32.15,
+    5.364,
+    -123.237
+   ],
+   [
+    31.45,
+    5.262,
+    -121.363
+   ],
+   [
+    30.674,
+    5.155,
+    -119.52
+   ],
+   [
+    29.828,
+    5.015,
+    -117.708
+   ],
+   [
+    28.922,
+    4.875,
+    -115.925
+   ],
+   [
+    27.963,
+    4.718,
+    -114.17
+   ],
+   [
+    26.956,
+    4.568,
+    -112.442
+   ],
+   [
+    25.908,
+    4.401,
+    -110.739
+   ],
+   [
+    24.822,
+    4.262,
+    -109.06
+   ],
+   [
+    23.702,
+    4.12,
+    -107.403
+   ],
+   [
+    22.552,
+    3.986,
+    -105.767
+   ],
+   [
+    21.358,
+    3.847,
+    -104.162
+   ],
+   [
+    20.059,
+    3.735,
+    -102.643
+   ],
+   [
+    18.67,
+    3.641,
+    -101.204
+   ],
+   [
+    17.214,
+    3.548,
+    -99.834
+   ],
+   [
+    15.706,
+    3.467,
+    -98.52
+   ],
+   [
+    14.159,
+    3.403,
+    -97.252
+   ],
+   [
+    12.585,
+    3.338,
+    -96.018
+   ],
+   [
+    10.992,
+    3.288,
+    -94.809
+   ],
+   [
+    9.388,
+    3.244,
+    -93.615
+   ],
+   [
+    7.778,
+    3.198,
+    -92.428
+   ],
+   [
+    6.169,
+    3.178,
+    -91.24
+   ],
+   [
+    4.569,
+    3.167,
+    -90.041
+   ],
+   [
+    2.982,
+    3.182,
+    -88.823
+   ],
+   [
+    1.418,
+    3.218,
+    -87.576
+   ],
+   [
+    -0.113,
+    3.266,
+    -86.29
+   ],
+   [
+    -1.601,
+    3.342,
+    -84.953
+   ],
+   [
+    -3.029,
+    3.431,
+    -83.554
+   ],
+   [
+    -4.38,
+    3.524,
+    -82.08
+   ],
+   [
+    -5.627,
+    3.632,
+    -80.517
+   ],
+   [
+    -6.754,
+    3.733,
+    -78.866
+   ],
+   [
+    -7.807,
+    3.837,
+    -77.166
+   ],
+   [
+    -8.791,
+    3.955,
+    -75.425
+   ],
+   [
+    -9.709,
+    4.092,
+    -73.648
+   ],
+   [
+    -10.565,
+    4.241,
+    -71.841
+   ],
+   [
+    -11.359,
+    4.441,
+    -70.005
+   ],
+   [
+    -12.094,
+    4.64,
+    -68.145
+   ],
+   [
+    -12.771,
+    4.876,
+    -66.263
+   ],
+   [
+    -13.388,
+    5.14,
+    -64.361
+   ],
+   [
+    -13.949,
+    5.376,
+    -62.442
+   ],
+   [
+    -14.45,
+    5.62,
+    -60.506
+   ],
+   [
+    -14.891,
+    5.863,
+    -58.555
+   ],
+   [
+    -15.268,
+    6.083,
+    -56.591
+   ],
+   [
+    -15.578,
+    6.252,
+    -54.615
+   ],
+   [
+    -15.814,
+    6.37,
+    -52.63
+   ],
+   [
+    -15.967,
+    6.443,
+    -50.636
+   ],
+   [
+    -15.996,
+    6.488,
+    -48.637
+   ],
+   [
+    -15.819,
+    6.491,
+    -46.647
+   ],
+   [
+    -15.425,
+    6.362,
+    -44.687
+   ],
+   [
+    -14.839,
+    6.087,
+    -42.776
+   ],
+   [
+    -14.095,
+    5.752,
+    -40.92
+   ],
+   [
+    -13.242,
+    5.414,
+    -39.112
+   ],
+   [
+    -12.323,
+    5.103,
+    -37.336
+   ],
+   [
+    -11.382,
+    4.883,
+    -35.571
+   ],
+   [
+    -10.456,
+    4.76,
+    -33.798
+   ],
+   [
+    -9.581,
+    4.771,
+    -32.0
+   ],
+   [
+    -8.786,
+    4.899,
+    -30.165
+   ],
+   [
+    -8.097,
+    5.138,
+    -28.288
+   ],
+   [
+    -7.483,
+    5.477,
+    -26.385
+   ],
+   [
+    -6.874,
+    5.871,
+    -24.48
+   ],
+   [
+    -6.267,
+    6.32,
+    -22.574
+   ],
+   [
+    -5.665,
+    6.821,
+    -20.667
+   ],
+   [
+    -5.068,
+    7.357,
+    -18.758
+   ],
+   [
+    -4.479,
+    7.926,
+    -16.847
+   ],
+   [
+    -3.898,
+    8.528,
+    -14.933
+   ],
+   [
+    -3.328,
+    9.156,
+    -13.016
+   ],
+   [
+    -2.77,
+    9.792,
+    -11.095
+   ],
+   [
+    -2.227,
+    10.438,
+    -9.171
+   ],
+   [
+    -1.702,
+    11.088,
+    -7.241
+   ],
+   [
+    -1.2,
+    11.728,
+    -5.305
+   ],
+   [
+    -0.725,
+    12.351,
+    -3.362
+   ],
+   [
+    -0.287,
+    12.964,
+    -1.411
+   ],
+   [
+    0.1,
+    13.576,
+    0.551
+   ],
+   [
+    0.42,
+    14.194,
+    2.525
+   ],
+   [
+    0.663,
+    14.829,
+    4.51
+   ],
+   [
+    0.825,
+    15.502,
+    6.504
+   ],
+   [
+    0.912,
+    16.22,
+    8.502
+   ],
+   [
+    0.939,
+    16.977,
+    10.501
+   ],
+   [
+    0.929,
+    17.766,
+    12.501
+   ],
+   [
+    0.914,
+    18.589,
+    14.501
+   ],
+   [
+    0.923,
+    19.432,
+    16.501
+   ],
+   [
+    0.979,
+    20.269,
+    18.5
+   ],
+   [
+    1.078,
+    21.09,
+    20.498
+   ],
+   [
+    1.187,
+    21.908,
+    22.495
+   ],
+   [
+    1.301,
+    22.731,
+    24.492
+   ],
+   [
+    1.415,
+    23.542,
+    26.488
+   ],
+   [
+    1.527,
+    24.347,
+    28.485
+   ],
+   [
+    1.634,
+    25.157,
+    30.482
+   ],
+   [
+    1.733,
+    25.966,
+    32.48
+   ],
+   [
+    1.822,
+    26.752,
+    34.478
+   ],
+   [
+    1.899,
+    27.505,
+    36.476
+   ],
+   [
+    1.962,
+    28.235,
+    38.475
+   ],
+   [
+    2.009,
+    28.925,
+    40.475
+   ],
+   [
+    2.042,
+    29.553,
+    42.474
+   ],
+   [
+    2.063,
+    30.124,
+    44.474
+   ],
+   [
+    2.072,
+    30.658,
+    46.474
+   ],
+   [
+    2.073,
+    31.149,
+    48.474
+   ],
+   [
+    2.068,
+    31.579,
+    50.474
+   ],
+   [
+    2.058,
+    31.968,
+    52.474
+   ],
+   [
+    2.045,
+    32.335,
+    54.474
+   ],
+   [
+    2.033,
+    32.672,
+    56.474
+   ],
+   [
+    2.021,
+    32.947,
+    58.474
+   ],
+   [
+    2.011,
+    33.141,
+    60.474
+   ],
+   [
+    2.004,
+    33.23,
+    62.474
+   ],
+   [
+    2.0,
+    33.177,
+    64.474
+   ],
+   [
+    2.0,
+    32.932,
+    66.474
+   ],
+   [
+    2.0,
+    32.42,
+    68.474
+   ],
+   [
+    2.0,
+    31.585,
+    70.474
+   ],
+   [
+    2.0,
+    30.48,
+    72.474
+   ],
+   [
+    2.0,
+    29.182,
+    74.474
+   ],
+   [
+    2.0,
+    27.777,
+    76.474
+   ],
+   [
+    2.0,
+    26.341,
+    78.474
+   ],
+   [
+    2.0,
+    24.923,
+    80.474
+   ],
+   [
+    2.0,
+    23.541,
+    82.474
+   ],
+   [
+    2.0,
+    22.18,
+    84.474
+   ],
+   [
+    2.0,
+    20.842,
+    86.474
+   ],
+   [
+    2.0,
+    19.513,
+    88.474
+   ],
+   [
+    2.0,
+    18.185,
+    90.474
+   ],
+   [
+    2.0,
+    16.873,
+    92.474
+   ],
+   [
+    2.0,
+    15.605,
+    94.474
+   ],
+   [
+    2.0,
+    14.395,
+    96.474
+   ],
+   [
+    2.0,
+    13.251,
+    98.474
+   ],
+   [
+    2.0,
+    12.183,
+    100.474
+   ],
+   [
+    2.0,
+    11.183,
+    102.474
+   ],
+   [
+    2.0,
+    10.244,
+    104.474
+   ],
+   [
+    2.0,
+    9.36,
+    106.474
+   ],
+   [
+    2.0,
+    8.544,
+    108.474
+   ],
+   [
+    2.0,
+    7.804,
+    110.474
+   ],
+   [
+    2.0,
+    7.114,
+    112.474
+   ],
+   [
+    2.0,
+    6.442,
+    114.474
+   ],
+   [
+    2.0,
+    5.77,
+    116.474
+   ],
+   [
+    2.0,
+    5.105,
+    118.474
+   ],
+   [
+    2.0,
+    4.476,
+    120.474
+   ],
+   [
+    2.0,
+    3.898,
+    122.474
+   ],
+   [
+    2.0,
+    3.369,
+    124.474
+   ],
+   [
+    2.0,
+    2.879,
+    126.474
+   ],
+   [
+    2.0,
+    2.425,
+    128.474
+   ],
+   [
+    2.0,
+    2.01,
+    130.474
+   ],
+   [
+    2.0,
+    1.651,
+    132.474
+   ],
+   [
+    2.0,
+    1.345,
+    134.474
+   ],
+   [
+    2.0,
+    1.077,
+    136.474
+   ],
+   [
+    2.0,
+    0.834,
+    138.474
+   ],
+   [
+    2.0,
+    0.617,
+    140.474
+   ],
+   [
+    2.0,
+    0.563,
+    141.0
+   ]
+  ],
+  "source": [
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "gorge",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "join",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert",
+   "desert"
+  ],
+  "s_walk": [
+   0.0,
+   2.0,
+   4.0,
+   6.0,
+   8.0,
+   10.0,
+   12.0,
+   14.0,
+   16.0,
+   18.0,
+   20.0,
+   22.0,
+   24.0,
+   26.0,
+   28.0,
+   30.0,
+   32.0,
+   34.0,
+   36.0,
+   38.0,
+   40.0,
+   42.0,
+   44.0,
+   46.0,
+   48.0,
+   50.0,
+   52.0,
+   54.0,
+   56.0,
+   58.0,
+   60.0,
+   62.01,
+   64.03,
+   66.05,
+   68.08,
+   70.11,
+   72.14,
+   74.17,
+   76.21,
+   78.24,
+   80.28,
+   82.32,
+   84.36,
+   86.4,
+   88.44,
+   90.48,
+   92.51,
+   94.55,
+   96.58,
+   98.61,
+   100.64,
+   102.66,
+   104.69,
+   106.71,
+   108.72,
+   110.73,
+   112.74,
+   114.75,
+   116.76,
+   118.76,
+   120.76,
+   122.76,
+   124.76,
+   126.76,
+   128.76,
+   130.76,
+   132.76,
+   134.77,
+   136.77,
+   138.77,
+   140.77,
+   142.77,
+   144.77,
+   146.77,
+   148.77,
+   150.77,
+   152.77,
+   154.77,
+   156.77,
+   158.77,
+   160.77,
+   162.77,
+   164.77,
+   166.77,
+   168.77,
+   170.77,
+   172.77,
+   174.77,
+   176.77,
+   178.77,
+   180.77,
+   182.77,
+   184.77,
+   186.77,
+   188.77,
+   190.77,
+   192.76,
+   194.76,
+   196.76,
+   198.76,
+   200.76,
+   202.76,
+   204.76,
+   206.76,
+   208.76,
+   210.76,
+   212.76,
+   214.76,
+   216.76,
+   218.76,
+   220.76,
+   222.76,
+   224.76,
+   226.76,
+   228.76,
+   230.76,
+   232.76,
+   234.76,
+   236.76,
+   238.76,
+   240.76,
+   242.76,
+   244.76,
+   246.76,
+   248.76,
+   250.76,
+   252.76,
+   254.76,
+   256.76,
+   258.76,
+   260.76,
+   262.75,
+   264.75,
+   266.75,
+   268.75,
+   270.75,
+   272.75,
+   274.75,
+   276.75,
+   278.75,
+   280.75,
+   282.75,
+   284.75,
+   286.75,
+   288.75,
+   290.75,
+   292.75,
+   294.75,
+   296.75,
+   298.75,
+   300.75,
+   302.75,
+   304.75,
+   306.75,
+   308.75,
+   310.75,
+   312.75,
+   314.75,
+   316.75,
+   318.75,
+   320.75,
+   322.75,
+   324.75,
+   326.75,
+   328.75,
+   330.75,
+   332.75,
+   334.74,
+   336.74,
+   338.74,
+   340.74,
+   342.74,
+   344.74,
+   346.74,
+   348.74,
+   350.74,
+   352.74,
+   354.74,
+   356.74,
+   358.74,
+   360.74,
+   362.74,
+   364.74,
+   366.74,
+   368.74,
+   370.74,
+   372.74,
+   374.74,
+   376.74,
+   378.74,
+   380.74,
+   382.74,
+   384.74,
+   386.74,
+   388.74,
+   390.74,
+   392.74,
+   394.74,
+   396.74,
+   398.74,
+   400.74,
+   402.74,
+   404.74,
+   406.74,
+   408.74,
+   410.74,
+   412.74,
+   414.74,
+   416.74,
+   418.74,
+   420.74,
+   422.74,
+   424.74,
+   426.74,
+   428.74,
+   430.74,
+   432.74,
+   434.74,
+   436.74,
+   438.74,
+   440.74,
+   442.74,
+   444.74,
+   446.74,
+   448.74,
+   450.74,
+   452.74,
+   454.74,
+   456.74,
+   458.74,
+   460.74,
+   462.74,
+   464.74,
+   466.74,
+   468.74,
+   470.74,
+   472.74,
+   474.74,
+   476.74,
+   478.74,
+   480.74,
+   482.74,
+   484.74,
+   486.74,
+   488.74,
+   490.74,
+   492.74,
+   494.74,
+   496.74,
+   498.74,
+   500.74,
+   502.74,
+   504.74,
+   506.74,
+   508.74,
+   510.74,
+   512.74,
+   514.74,
+   516.74,
+   518.74,
+   520.74,
+   522.74,
+   523.27
+  ],
+  "length": 523.27,
+  "end_desert_s": 403.53,
+  "slope_deg": [
+   4.37,
+   4.66,
+   4.83,
+   4.89,
+   4.8,
+   4.63,
+   4.49,
+   4.35,
+   4.23,
+   4.09,
+   3.89,
+   3.63,
+   3.52,
+   3.6,
+   3.86,
+   4.06,
+   3.98,
+   3.95,
+   3.95,
+   4.0,
+   4.12,
+   4.09,
+   3.92,
+   3.6,
+   3.15,
+   2.86,
+   2.61,
+   2.38,
+   2.35,
+   2.43,
+   8.6,
+   5.63,
+   7.33,
+   8.76,
+   9.65,
+   9.85,
+   9.33,
+   8.07,
+   6.27,
+   4.11,
+   1.68,
+   0.81,
+   3.26,
+   5.57,
+   7.14,
+   7.9,
+   7.76,
+   6.89,
+   5.07,
+   2.75,
+   1.87,
+   3.01,
+   3.86,
+   4.49,
+   4.74,
+   4.43,
+   3.77,
+   2.66,
+   0.99,
+   0.29,
+   0.7,
+   0.88,
+   0.96,
+   1.57,
+   1.77,
+   2.37,
+   2.71,
+   3.01,
+   2.83,
+   2.66,
+   1.94,
+   0.99,
+   0.16,
+   0.65,
+   1.28,
+   1.66,
+   2.09,
+   1.66,
+   1.62,
+   1.0,
+   0.67,
+   0.52,
+   0.41,
+   0.29,
+   0.61,
+   0.28,
+   0.11,
+   0.27,
+   0.66,
+   0.41,
+   0.97,
+   0.54,
+   1.0,
+   0.13,
+   0.67,
+   0.79,
+   1.29,
+   1.46,
+   1.83,
+   2.15,
+   2.2,
+   2.32,
+   2.64,
+   3.01,
+   3.28,
+   3.56,
+   3.78,
+   4.1,
+   3.82,
+   4.12,
+   4.09,
+   3.67,
+   3.24,
+   2.88,
+   2.7,
+   2.65,
+   2.41,
+   2.25,
+   2.86,
+   2.93,
+   3.05,
+   4.0,
+   4.01,
+   4.5,
+   4.29,
+   4.77,
+   3.96,
+   4.07,
+   3.84,
+   3.98,
+   3.19,
+   2.69,
+   2.69,
+   2.32,
+   1.83,
+   1.86,
+   1.42,
+   1.27,
+   1.31,
+   0.57,
+   0.32,
+   0.43,
+   1.01,
+   1.39,
+   2.17,
+   2.54,
+   2.68,
+   3.1,
+   2.88,
+   2.97,
+   3.39,
+   3.92,
+   4.25,
+   5.7,
+   5.68,
+   6.75,
+   7.5,
+   6.74,
+   6.94,
+   6.93,
+   6.28,
+   4.84,
+   3.37,
+   2.09,
+   1.29,
+   0.1,
+   3.69,
+   7.85,
+   9.51,
+   9.61,
+   8.83,
+   6.28,
+   3.51,
+   0.31,
+   3.66,
+   6.8,
+   9.65,
+   11.12,
+   12.67,
+   14.07,
+   15.0,
+   15.88,
+   16.75,
+   17.43,
+   17.64,
+   17.92,
+   18.0,
+   17.73,
+   17.3,
+   17.05,
+   17.02,
+   17.16,
+   17.63,
+   18.6,
+   19.76,
+   20.74,
+   21.51,
+   22.38,
+   22.85,
+   22.7,
+   22.32,
+   22.26,
+   22.35,
+   22.08,
+   21.93,
+   22.04,
+   22.01,
+   21.45,
+   20.65,
+   20.06,
+   19.02,
+   17.44,
+   15.94,
+   14.95,
+   13.79,
+   12.14,
+   11.0,
+   10.41,
+   9.55,
+   7.82,
+   5.55,
+   2.55,
+   1.52,
+   6.99,
+   14.36,
+   22.65,
+   28.93,
+   32.99,
+   35.08,
+   35.69,
+   35.33,
+   34.66,
+   34.23,
+   33.79,
+   33.6,
+   33.58,
+   33.25,
+   32.38,
+   31.19,
+   29.75,
+   28.12,
+   26.55,
+   25.16,
+   23.84,
+   22.19,
+   20.32,
+   19.02,
+   18.57,
+   18.59,
+   18.38,
+   17.47,
+   16.11,
+   14.82,
+   13.75,
+   12.81,
+   11.71,
+   10.19,
+   8.69,
+   7.65,
+   6.91,
+   6.21,
+   5.8
+  ],
+  "over_15deg": [
+   [
+    360.7,
+    15.0
+   ],
+   [
+    362.7,
+    15.9
+   ],
+   [
+    364.7,
+    16.8
+   ],
+   [
+    366.7,
+    17.4
+   ],
+   [
+    368.7,
+    17.6
+   ],
+   [
+    370.7,
+    17.9
+   ],
+   [
+    372.7,
+    18.0
+   ],
+   [
+    374.7,
+    17.7
+   ],
+   [
+    376.7,
+    17.3
+   ],
+   [
+    378.7,
+    17.0
+   ],
+   [
+    380.7,
+    17.0
+   ],
+   [
+    382.7,
+    17.2
+   ],
+   [
+    384.7,
+    17.6
+   ],
+   [
+    386.7,
+    18.6
+   ],
+   [
+    388.7,
+    19.8
+   ],
+   [
+    390.7,
+    20.7
+   ],
+   [
+    392.7,
+    21.5
+   ],
+   [
+    394.7,
+    22.4
+   ],
+   [
+    396.7,
+    22.9
+   ],
+   [
+    398.7,
+    22.7
+   ],
+   [
+    400.7,
+    22.3
+   ],
+   [
+    402.7,
+    22.3
+   ],
+   [
+    404.7,
+    22.4
+   ],
+   [
+    406.7,
+    22.1
+   ],
+   [
+    408.7,
+    21.9
+   ],
+   [
+    410.7,
+    22.0
+   ],
+   [
+    412.7,
+    22.0
+   ],
+   [
+    414.7,
+    21.4
+   ],
+   [
+    416.7,
+    20.6
+   ],
+   [
+    418.7,
+    20.1
+   ],
+   [
+    420.7,
+    19.0
+   ],
+   [
+    422.7,
+    17.4
+   ],
+   [
+    424.7,
+    15.9
+   ],
+   [
+    450.7,
+    22.7
+   ],
+   [
+    452.7,
+    28.9
+   ],
+   [
+    454.7,
+    33.0
+   ],
+   [
+    456.7,
+    35.1
+   ],
+   [
+    458.7,
+    35.7
+   ],
+   [
+    460.7,
+    35.3
+   ],
+   [
+    462.7,
+    34.7
+   ],
+   [
+    464.7,
+    34.2
+   ],
+   [
+    466.7,
+    33.8
+   ],
+   [
+    468.7,
+    33.6
+   ],
+   [
+    470.7,
+    33.6
+   ],
+   [
+    472.7,
+    33.3
+   ],
+   [
+    474.7,
+    32.4
+   ],
+   [
+    476.7,
+    31.2
+   ],
+   [
+    478.7,
+    29.7
+   ],
+   [
+    480.7,
+    28.1
+   ],
+   [
+    482.7,
+    26.6
+   ],
+   [
+    484.7,
+    25.2
+   ],
+   [
+    486.7,
+    23.8
+   ],
+   [
+    488.7,
+    22.2
+   ],
+   [
+    490.7,
+    20.3
+   ],
+   [
+    492.7,
+    19.0
+   ],
+   [
+    494.7,
+    18.6
+   ],
+   [
+    496.7,
+    18.6
+   ],
+   [
+    498.7,
+    18.4
+   ],
+   [
+    500.7,
+    17.5
+   ],
+   [
+    502.7,
+    16.1
+   ]
+  ],
+  "notes": "chapter 5's way on foot, desert-local Unity: gorge s 640..700 on the gorge's line (its ground), a Hermite join to desert s 15, the desert route to 9 m from the water (R04). In Unity, recompute heights on the collider"
+ },
+ "lake": {
+  "centre": [
+   -38.0,
+   0.0,
+   366.3331
+  ],
+  "r": 220.0,
+  "water_y": 0.0,
+  "depth": 1.0,
+  "shore_reach": 22.0,
+  "shore_dark": 0.85,
+  "disc_radius": 223.0,
+  "arrival_dir": [
+   0.1818,
+   0.0,
+   -0.9833
+  ],
+  "route_meets_water": [
+   2.0,
+   0.0,
+   150.0
+  ]
+ },
+ "shots": {
+  "start": {
+   "pos": [
+    -34.31,
+    9.6147,
+    -207.5217
+   ],
+   "forward": [
+    0.563803,
+    0.076719,
+    0.822338
+   ],
+   "up": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rot": [
+    -0.036668,
+    0.295781,
+    0.011363,
+    0.954484
+   ],
+   "yaw_deg": 34.435,
+   "pitch_deg": 4.4,
+   "s": 3.0,
+   "lens_mm": 24.0,
+   "sensor_mm": 36.0,
+   "sensor_fit": "horizontal",
+   "aspect": 1.66667,
+   "hfov_deg": 73.74,
+   "vfov_deg": 48.455,
+   "eye_above_ground_m": 2.2,
+   "ground_final_y": 7.496
+  },
+  "mid1": {
+   "pos": [
+    30.9815,
+    8.9185,
+    -146.5668
+   ],
+   "forward": [
+    0.063412,
+    0.076719,
+    0.995034
+   ],
+   "up": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rot": [
+    -0.038368,
+    0.031792,
+    0.001221,
+    0.998757
+   ],
+   "yaw_deg": 3.646,
+   "pitch_deg": 4.4,
+   "s": 95.0,
+   "lens_mm": 24.0,
+   "sensor_mm": 36.0,
+   "sensor_fit": "horizontal",
+   "aspect": 1.66667,
+   "hfov_deg": 73.74,
+   "vfov_deg": 48.455,
+   "eye_above_ground_m": 2.2,
+   "ground_final_y": 6.719
+  },
+  "mid2": {
+   "pos": [
+    -9.7092,
+    6.2907,
+    -73.6482
+   ],
+   "forward": [
+    -0.268551,
+    0.076719,
+    0.960205
+   ],
+   "up": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rot": [
+    -0.038031,
+    -0.135834,
+    -0.005218,
+    0.989988
+   ],
+   "yaw_deg": -15.625,
+   "pitch_deg": 4.4,
+   "s": 185.0,
+   "lens_mm": 24.0,
+   "sensor_mm": 36.0,
+   "sensor_fit": "horizontal",
+   "aspect": 1.66667,
+   "hfov_deg": 73.74,
+   "vfov_deg": 48.455,
+   "eye_above_ground_m": 2.2,
+   "ground_final_y": 4.092
+  },
+  "crest": {
+   "pos": [
+    2.0,
+    32.359,
+    73.0
+   ],
+   "forward": [
+    0.0,
+    -0.121869,
+    0.992546
+   ],
+   "up": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rot": [
+    0.061049,
+    0.0,
+    0.0,
+    0.998135
+   ],
+   "yaw_deg": 0.0,
+   "pitch_deg": -7.0,
+   "s": 335.53,
+   "lens_mm": 24.0,
+   "sensor_mm": 36.0,
+   "sensor_fit": "horizontal",
+   "aspect": 1.66667,
+   "hfov_deg": 73.74,
+   "vfov_deg": 48.455,
+   "eye_above_ground_m": 2.2,
+   "ground_final_y": 30.159
+  },
+  "descent": {
+   "pos": [
+    2.0,
+    14.6271,
+    100.0
+   ],
+   "forward": [
+    0.0,
+    -0.069756,
+    0.997564
+   ],
+   "up": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rot": [
+    0.034899,
+    0.0,
+    0.0,
+    0.999391
+   ],
+   "yaw_deg": 0.0,
+   "pitch_deg": -4.0,
+   "s": 362.53,
+   "lens_mm": 24.0,
+   "sensor_mm": 36.0,
+   "sensor_fit": "horizontal",
+   "aspect": 1.66667,
+   "hfov_deg": 73.74,
+   "vfov_deg": 48.455,
+   "eye_above_ground_m": 2.2,
+   "ground_final_y": 12.427
+  },
+  "lake": {
+   "pos": [
+    2.0,
+    2.7631,
+    141.0
+   ],
+   "forward": [
+    0.0,
+    0.087156,
+    0.996195
+   ],
+   "up": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rot": [
+    -0.043619,
+    0.0,
+    0.0,
+    0.999048
+   ],
+   "yaw_deg": 0.0,
+   "pitch_deg": 5.0,
+   "s": 403.53,
+   "lens_mm": 24.0,
+   "sensor_mm": 36.0,
+   "sensor_fit": "horizontal",
+   "aspect": 1.66667,
+   "hfov_deg": 73.74,
+   "vfov_deg": 48.455,
+   "eye_above_ground_m": 2.2,
+   "ground_final_y": 0.563
+  },
+  "back": {
+   "pos": [
+    2.0,
+    3.3369,
+    136.0
+   ],
+   "forward": [
+    0.0,
+    0.156434,
+    -0.987688
+   ],
+   "up": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "rot": [
+    -0.0,
+    0.996917,
+    0.078459,
+    0.0
+   ],
+   "yaw_deg": 180.0,
+   "pitch_deg": 9.0,
+   "s": 398.53,
+   "lens_mm": 24.0,
+   "sensor_mm": 36.0,
+   "sensor_fit": "horizontal",
+   "aspect": 1.66667,
+   "hfov_deg": 73.74,
+   "vfov_deg": 48.455,
+   "eye_above_ground_m": 2.2,
+   "ground_final_y": 1.137
+  }
+ },
+ "night": {
+  "note": "the night's lights in DESERT-LOCAL directions (unit vectors towards the light). Blender: sun lamps; strengths are Blender W/m2",
+  "moon": {
+   "to_light": [
+    0.359,
+    0.2857,
+    0.8885
+   ],
+   "az_deg": 22.0,
+   "el_deg": 16.6,
+   "strength": 2.5,
+   "colour": {
+    "linear": [
+     0.6,
+     0.74,
+     1.0
+    ],
+    "srgb": [
+     0.79774,
+     0.87561,
+     1.0
+    ]
+   },
+   "angle_deg": 14.0
+  },
+  "fill": {
+   "to_light": [
+    -0.371,
+    0.1392,
+    -0.9182
+   ],
+   "strength": 0.4,
+   "colour": {
+    "linear": [
+     0.45,
+     0.52,
+     1.0
+    ],
+    "srgb": [
+     0.70141,
+     0.74838,
+     1.0
+    ]
+   },
+   "shadows": false
+  },
+  "sky_light": {
+   "strength": 1.9,
+   "colour_multiplier_linear": [
+    0.35294,
+    0.42353,
+    1.0
+   ],
+   "note": "the sky's own colour (sky.*) x this x strength, as diffuse light"
+  },
+  "exposure_stops": 0.0,
+  "view_transform": "Standard",
+  "kuwahara": 0,
+  "glow": {
+   "strength": 0.5,
+   "size": 5,
+   "threshold": 0.4,
+   "type": "Fog Glow"
+  }
+ },
+ "sky": {
+  "SKY_TOP": {
+   "srgb": [
+    0.042,
+    0.06,
+    0.305
+   ],
+   "linear": [
+    0.00325,
+    0.0049,
+    0.07574
+   ]
+  },
+  "SKY_HORIZON": {
+   "srgb": [
+    0.044,
+    0.062,
+    0.31
+   ],
+   "linear": [
+    0.00342,
+    0.0051,
+    0.07829
+   ]
+  },
+  "SKY_LEFT": {
+   "srgb": [
+    0.026,
+    0.024,
+    0.2
+   ],
+   "linear": [
+    0.00201,
+    0.00186,
+    0.0331
+   ]
+  },
+  "SKY_GLOW": {
+   "srgb": [
+    0.09,
+    0.11,
+    0.2
+   ],
+   "linear": [
+    0.00854,
+    0.01165,
+    0.0331
+   ]
+  },
+  "SKY_BAND": {
+   "srgb": [
+    0.12,
+    0.075,
+    0.25
+   ],
+   "linear": [
+    0.01341,
+    0.00657,
+    0.05088
+   ]
+  },
+  "SKY_NEBULA": {
+   "srgb": [
+    0.13,
+    0.03,
+    0.1
+   ],
+   "linear": [
+    0.01533,
+    0.00232,
+    0.01002
+   ]
+  },
+  "SKY_LOW": {
+   "srgb": [
+    0.018,
+    0.06,
+    0.085
+   ],
+   "linear": [
+    0.00139,
+    0.0049,
+    0.00785
+   ]
+  },
+  "SKY_LEFT_AMOUNT": 0.85,
+  "SKY_GLOW_SHARP": 14.0,
+  "SKY_GLOW_HEIGHT": 0.12,
+  "SKY_BAND_CLOUD": 0.6,
+  "SKY_NEBULA_SCALE": 1.7,
+  "SKY_LOW_HEIGHT": 0.35,
+  "SKY_ZENITH_DARK": 0.3,
+  "left_dir": [
+   -1.0,
+   0.0,
+   0.0
+  ],
+  "note": "sky_colour(): 'left' is desert-local -x"
+ },
+ "stars": {
+  "STAR_SCALE": 75.0,
+  "STAR_DENSITY": 0.3,
+  "STAR_SIZE": [
+   0.9,
+   2.6
+  ],
+  "STAR_SIZE_POW": 2.5,
+  "STAR_COLOUR": {
+   "srgb": [
+    0.85,
+    0.88,
+    1.0
+   ],
+   "linear": [
+    0.69207,
+    0.74841,
+    1.0
+   ]
+  },
+  "STAR_BRIGHT": 3.5,
+  "STAR_LOW_FADE": [
+   0.05,
+   0.3
+  ],
+  "WARM_AZ": -27.0,
+  "WARM_EL": 21.0,
+  "WARM_RADIUS": 26.0,
+  "WARM_SOFT": 0.45,
+  "WARM_SCALE": 52.0,
+  "WARM_DENSITY": 0.55,
+  "WARM_SIZE": [
+   1.0,
+   5.0
+  ],
+  "WARM_SIZE_POW": 3.0,
+  "WARM_COLOUR": {
+   "srgb": [
+    1.0,
+    0.8,
+    0.58
+   ],
+   "linear": [
+    1.0,
+    0.60383,
+    0.2957
+   ]
+  },
+  "WARM_BRIGHT": 5.0,
+  "WARM_REPLACE": 0.85,
+  "STAR_LAYERS": [
+   [
+    300.0,
+    0.6,
+    0.45,
+    0.85,
+    1.5,
+    1.5,
+    0.92,
+    0.0
+   ],
+   [
+    120.0,
+    0.45,
+    0.7,
+    1.5,
+    2.0,
+    2.8,
+    0.8,
+    0.1
+   ],
+   [
+    48.0,
+    0.45,
+    1.3,
+    2.8,
+    2.2,
+    4.6,
+    0.55,
+    0.22
+   ],
+   [
+    15.0,
+    0.45,
+    2.6,
+    5.2,
+    1.8,
+    6.5,
+    0.15,
+    0.35
+   ]
+  ],
+  "STAR_WARM_TINT": {
+   "srgb": [
+    1.0,
+    0.78,
+    0.55
+   ],
+   "linear": [
+    1.0,
+    0.57048,
+    0.26327
+   ]
+  },
+  "STAR_BAND_AZ": -20.0,
+  "STAR_BAND_TILT": 24.0,
+  "STAR_BAND_WIDTH": 0.26,
+  "STAR_CLUMPS": 0.75,
+  "STAR_CLUMP_SCALE": 2.6,
+  "STAR_GLOW": 0.5,
+  "STAR_GLOW_SIZE": 5,
+  "WATER_STARS": 1.0,
+  "WATER_STAR_LOW_FADE": [
+   0.0,
+   0.06
+  ]
+ },
+ "moon": {
+  "MOON_AZ": 22.0,
+  "MOON_EL": 16.6,
+  "MOON_RADIUS": 1.0,
+  "MOON_CUT_ANGLE": 15.0,
+  "MOON_CUT_OFFSET": 0.45,
+  "MOON_CUT_SIZE": 0.95,
+  "MOON_COLOUR": {
+   "srgb": [
+    1.0,
+    0.98,
+    0.92
+   ],
+   "linear": [
+    1.0,
+    0.9551,
+    0.82757
+   ]
+  },
+  "MOON_BRIGHT": 6.0,
+  "MOON_HALO": 0.03,
+  "MOON_LIGHT": 2.6,
+  "MOON_LIGHT_COLOUR": [
+   0.6,
+   0.74,
+   1.0
+  ],
+  "MOON_LIGHT_ANGLE": 14.0,
+  "MOON_IN_WATER": 0.0,
+  "MOON_MIRROR": 0.0,
+  "MOON_MIRROR_ANGLE": 1.5,
+  "MOON_MIRROR_ROUGH": 0.35,
+  "MOON_MIRROR_MIX": 0.5
+ },
+ "sand": {
+  "GROUND_Z": 0.25,
+  "GROUND_COLOUR": {
+   "srgb": [
+    0.27,
+    0.29,
+    0.47
+   ],
+   "linear": [
+    0.05925,
+    0.06838,
+    0.18732
+   ]
+  },
+  "GROUND_COLOUR2": {
+   "srgb": [
+    0.19,
+    0.21,
+    0.38
+   ],
+   "linear": [
+    0.03007,
+    0.03631,
+    0.11928
+   ]
+  },
+  "GROUND_VARIATION": 0.6,
+  "GROUND_PURPLE": 0.25,
+  "GROUND_SHEEN": 0.2,
+  "GROUND_RIM": 0.6,
+  "GROUND_RIM_WIDTH": 0.08,
+  "GROUND_RIM_COLOUR": {
+   "srgb": [
+    0.45,
+    0.52,
+    1.0
+   ],
+   "linear": [
+    0.17064,
+    0.23302,
+    1.0
+   ]
+  },
+  "GROUND_RIM_NEAR": [
+   8.0,
+   20.0
+  ],
+  "SHORE_DARK": 0.85,
+  "SPARK_SCALE": 34.0,
+  "SPARK_DENSITY": 0.5,
+  "SPARK_SIZE": 0.22,
+  "SPARK_COLOUR": {
+   "srgb": [
+    0.62,
+    0.68,
+    1.0
+   ],
+   "linear": [
+    0.34239,
+    0.42003,
+    1.0
+   ]
+  },
+  "SPARK_BRIGHT": 7.0,
+  "SPARK_MOON": 0.9,
+  "SPARK_FACING": 0.06,
+  "SPARK_STRIP": 6.5,
+  "SPARK_FADE": [
+   6.0,
+   24.0
+  ],
+  "SPARK2_SCALE": 6.0,
+  "SPARK2_DENSITY": 0.4,
+  "SPARK2_SIZE": 0.2,
+  "SPARK2_BRIGHT": 4.0,
+  "SPARK2_RANGE": [
+   14.0,
+   30.0,
+   220.0
+  ],
+  "SAND_RIPPLE": 0.045,
+  "SAND_RIPPLE_LEN": 0.55,
+  "SAND_RIPPLE_DIR": 70.0,
+  "SAND_RIPPLE_CONTOUR": 1.6,
+  "SAND_RIPPLE_WAVY": [
+   1.6,
+   7.0
+  ],
+  "SAND_RIPPLE_FADE": [
+   10.0,
+   45.0
+  ],
+  "SAND_RIPPLE2": 0.12,
+  "SAND_RIPPLE2_LEN": 2.6,
+  "SAND_RIPPLE2_DIR": 58.0,
+  "SAND_RIPPLE2_WAVY": [
+   5.0,
+   22.0
+  ],
+  "SAND_RIPPLE2_FADE": [
+   15.0,
+   40.0,
+   150.0,
+   380.0
+  ],
+  "SAND_RIPPLE_IRREG": 0.45,
+  "SAND_RIPPLE_PATCH_SIZE": 45.0,
+  "SAND_RIPPLE_PATCH_CUT": [
+   0.43,
+   0.53
+  ],
+  "SAND_RIPPLE_SIDE": 0.0,
+  "SAND_RIPPLE_WIND": 250.0,
+  "SAND_RIPPLE_SIDE_CUT": [
+   0.02,
+   0.12
+  ],
+  "SAND_RIPPLE_PATCH": 1.0,
+  "SAND_GRAIN": 0.012,
+  "SAND_GRAIN_SCALE": 60.0,
+  "SAND_GRAIN_FADE": [
+   3.0,
+   30.0
+  ],
+  "SAND_SHINE": 0.35,
+  "SAND_SHINE_POW": 40.0,
+  "SAND_SHINE_COLOUR": {
+   "srgb": [
+    0.42,
+    0.52,
+    1.0
+   ],
+   "linear": [
+    0.14732,
+    0.23302,
+    1.0
+   ]
+  },
+  "GLITTER": 0.8,
+  "GLITTER_LAYERS": [
+   [
+    70.0,
+    22.0,
+    0.0,
+    0.0,
+    8.0,
+    22.0
+   ],
+   [
+    16.0,
+    16.0,
+    6.0,
+    16.0,
+    45.0,
+    110.0
+   ],
+   [
+    3.5,
+    12.0,
+    40.0,
+    90.0,
+    260.0,
+    520.0
+   ]
+  ],
+  "GLITTER_SIZE": 0.3,
+  "GLITTER_SPREAD": 0.7,
+  "GLITTER_POW": 120.0,
+  "PEBBLE_SCALE": 2.5,
+  "PEBBLE_DENSITY": 0.3,
+  "PEBBLE_SIZE": 0.2,
+  "PEBBLE_COLOUR": {
+   "srgb": [
+    0.36,
+    0.44,
+    0.78
+   ],
+   "linear": [
+    0.10654,
+    0.16265,
+    0.57048
+   ]
+  },
+  "PEBBLE_BRIGHT": 0.6,
+  "PEBBLE_REGION": [
+   -14.0,
+   -0.6,
+   3.0,
+   9.5
+  ]
+ },
+ "air": {
+  "FOG_START": 300.0,
+  "FOG_DIST": 1100.0,
+  "FOG_BRIGHT": 1.15,
+  "WATER_FOG": 0.0,
+  "FOG_BANKS": 0.0,
+  "FOG_BANK_SIZE": 70.0,
+  "FOG_LOW": 0.5,
+  "FOG_BASE": 2.0,
+  "FOG_HEIGHT": 40.0,
+  "note": "fixed night, no time keys: the gorge's t = 1 row is handover.gorge_t1"
+ },
+ "water": {
+  "WATER_FOG": 0.0,
+  "WATER_COLOUR": {
+   "srgb": [
+    0.016,
+    0.018,
+    0.09
+   ],
+   "linear": [
+    0.00124,
+    0.00139,
+    0.00854
+   ]
+  },
+  "WATER_REFLECT": 0.38,
+  "WATER_ROUGH": 0.03,
+  "WAVE_SCALE": 0.12,
+  "WAVE_AMP": 0.0,
+  "WAVE_DISTORT": 9.0,
+  "RIPPLE_SCALE": 0.5,
+  "RIPPLE_STRETCH": 2.0,
+  "RIPPLE_AMP": 0.0,
+  "RIPPLE_DETAIL": 2.0,
+  "WATER_STARS": 1.0,
+  "WATER_STAR_LOW_FADE": [
+   0.0,
+   0.06
+  ],
+  "MOON_IN_WATER": 0.0
+ },
+ "path": {
+  "PATH_BRIGHT": 1.25,
+  "PATH_TILT": 16.0,
+  "PATH_WIDTH_MIN": 0.35,
+  "PATH_REACH": 9.0,
+  "PATH_FAR_GAIN": 1.2,
+  "PATH_FAR_DEP": 4.0,
+  "PATH_EDGE": 0.7,
+  "PATH_EDGE_BREAK": 1.0,
+  "PATH_STREAK": 0.5,
+  "PATH_STREAK_CUT": 0.56,
+  "PATH_DASH": 1.6,
+  "PATH_FILL_NEAR": 0.07,
+  "PATH_FILL_FAR": 0.6,
+  "PATH_FILL_DIST": [
+   40.0,
+   420.0
+  ],
+  "PATH_X": 0.45,
+  "PATH_W": 3.0,
+  "PATH_W_FAR": 1.7,
+  "PATH_Y0": 2.5,
+  "PATH_EDGE_NOISE": 0.28,
+  "PATH_SAND": 0.15,
+  "PATH_RISE": 0.6,
+  "GLINT_COLOUR": {
+   "srgb": [
+    0.62,
+    0.7,
+    1.0
+   ],
+   "linear": [
+    0.34239,
+    0.44799,
+    1.0
+   ]
+  },
+  "GLINT_MODE": "path",
+  "note": "the moonlight path on the water (moon_path(): view direction only)"
+ },
+ "clouds": {
+  "bands": {
+   "low": {
+    "LOW_DENS": 0.05,
+    "LOW_DIST": [
+     140.0,
+     420.0
+    ],
+    "LOW_LAKE_GAP": 150.0,
+    "LOW_THICK": 24.0,
+    "LOW_LUMP": 70.0,
+    "LOW_LUMP_H": 0.45,
+    "LOW_PATCH": 420.0,
+    "LOW_GAP": 0.42,
+    "LOW_SOFT": 6.0
+   },
+   "shore": {
+    "SHORE_DARK": 0.85,
+    "SHORE_WIDTH": 0.18,
+    "SHORE_NEAR": 0.8,
+    "SHORE_SLOPE": 0.035,
+    "SHORE_REACH": 22.0,
+    "SHORE_DENS": 0.1,
+    "SHORE_Z": 20.0,
+    "SHORE_LUMP": 45.0,
+    "SHORE_LUMP_H": 0.5,
+    "SHORE_IN": 45.0,
+    "SHORE_OUT": 140.0,
+    "SHORE_SPAN": [
+     -0.15,
+     0.35
+    ],
+    "SHORE_SOFT": 4.0,
+    "SHORE_PATCH": 260.0,
+    "SHORE_GAP": 0.34
+   },
+   "heap": {
+    "HEAP_DENS": 0.022,
+    "HEAP_DIST": [
+     350.0,
+     1300.0
+    ],
+    "HEAP_H": 170.0,
+    "HEAP_SIZE": 650.0,
+    "HEAP_ROUND": 0.6,
+    "HEAP_SMALL": 0.4,
+    "HEAP_CLUSTER": 1100.0,
+    "HEAP_GAP": 0.415,
+    "HEAP_SINK": 25.0,
+    "HEAP_SOFT": 30.0
+   },
+   "streak": {
+    "STREAK_DENS": 0.03,
+    "STREAK_Z": 200.0,
+    "STREAK_T": 25.0,
+    "STREAK_LEN": 1400.0,
+    "STREAK_W": 90.0,
+    "STREAK_CUT": 0.52,
+    "STREAK_DIST": 900.0,
+    "STREAK_PATCH": 900.0,
+    "STREAK_GAP": 0.4
+   }
+  },
+  "CLOUD_AMOUNT": 1.0,
+  "CLOUD_LIT": {
+   "srgb": [
+    0.55,
+    0.65,
+    1.0
+   ],
+   "linear": [
+    0.26327,
+    0.38006,
+    1.0
+   ]
+  },
+  "CLOUD_GLOW": {
+   "srgb": [
+    0.03,
+    0.045,
+    0.2
+   ],
+   "linear": [
+    0.00232,
+    0.0035,
+    0.0331
+   ]
+  },
+  "CLOUD_GLOW_K": 0.8,
+  "CLOUD_DARK": 0.45,
+  "CLOUD_ANISO": 0.7,
+  "CLOUD_INNER": 0.35,
+  "CLOUD_INNER_SIZE": 45.0,
+  "CLOUD_WARP": 0.5,
+  "CLOUD_WARP_SIZE": 600.0,
+  "CLOUD_CLEAR": 80.0,
+  "CLOUD_PUFF": 0.6,
+  "CLOUD_TOP": 700.0,
+  "CLOUD_MAP_RES": 768,
+  "CLOUD_GROUND_BLUR": 120.0,
+  "CLOUD_BIASED": true,
+  "CLOUD_STEP_RATE": 1.0,
+  "CLOUD_MAX_STEPS": 512,
+  "CLOUD_BOUNCES": 0,
+  "tops_texture": {
+   "file": "cloud_tops.exr",
+   "size": 2048,
+   "rect_desert_xz": [
+    -2600.9771,
+    -2630.0,
+    5200.0
+   ],
+   "channels": {
+    "r": "LOW top (desert-local y, m); -1000 = no band",
+    "g": "SHORE top",
+    "b": "HEAP top",
+    "a": "STREAK envelope 0..1 (density / STREAK_DENS at its height STREAK_Z)"
+   },
+   "row0": "smallest z (Blender y)",
+   "precision": "16-bit half float (0.25 m steps above 256 m)",
+   "behind_seam": "no cloud where gorge-local z < seam_gorge_z (the gorge's own ground)",
+   "density": "band d = smoothstep(0, *_SOFT, top + puff - y) x *_DENS; puff: 3D noise of *_LUMP x 0.4 m, amplitude CLOUD_PUFF x thickness x 0.5 (LOW: LOW_THICK, SHORE: SHORE_Z, HEAP: HEAP_SIZE x 0.12 with size HEAP_SIZE x 0.2); streak d = a x exp(-((y - STREAK_Z)/STREAK_T)^2) x STREAK_DENS (its noise is baked at STREAK_Z); total = max over bands x inner(CLOUD_INNER, CLOUD_INNER_SIZE) x clear x CLOUD_AMOUNT"
+  },
+  "map_texture": {
+   "file": "cloud_map.exr",
+   "size": 768,
+   "rect_desert_xz": [
+    -2600.9771,
+    -2630.0,
+    5200.0
+   ],
+   "channels": {
+    "r": "the FINAL ground height (seam blend in), -100 behind the seam (the ground shader marches it for the dunes soft moon shadows)",
+    "g": "ground blurred over 120.0 m",
+    "b": "distance from the route (m)",
+    "a": "clear: sstep(CLOUD_CLEAR, +30, b)"
+   }
+  },
+  "box": {
+   "bottom": -6.0,
+   "top": 700.0
+  }
+ },
+ "handover": {
+  "gorge_t1": {
+   "t": 1.0,
+   "nf": 1.0,
+   "stars": 1.0,
+   "moon_vis": 1.0,
+   "moonf": 1.0,
+   "sun": {
+    "az": 70.0,
+    "el": -10.0,
+    "strength": 0.0,
+    "colour_linear": [
+     1.0,
+     0.45,
+     0.25
+    ],
+    "to_sun": [
+     0.9254,
+     -0.1736,
+     0.3368
+    ]
+   },
+   "moon": {
+    "to_moon": [
+     0.1334,
+     0.2857,
+     0.949
+    ],
+    "strength": 2.5
+   },
+   "fill": {
+    "strength": 0.4,
+    "to_light": [
+     -0.1378,
+     0.1392,
+     -0.9806
+    ]
+   },
+   "night_key": {
+    "strength": 1.5,
+    "to_light": [
+     -0.8824,
+     0.4067,
+     0.2364
+    ],
+    "note": "Blender lights the walls with it only in the sink shot; continuous here"
+   },
+   "sky_top_srgb": [
+    0.042,
+    0.06,
+    0.305
+   ],
+   "sky_horizon_srgb": [
+    0.044,
+    0.062,
+    0.31
+   ],
+   "sky_light": 1.9,
+   "sky_light_colour": [
+    0.3,
+    0.36,
+    0.85
+   ],
+   "sky_left_amount": 0.85,
+   "sky_zenith_dark": 0.3,
+   "sky_glow_srgb": [
+    0.09,
+    0.11,
+    0.2
+   ],
+   "sky_low_srgb": [
+    0.018,
+    0.06,
+    0.085
+   ],
+   "sky_band_srgb": [
+    0.12,
+    0.075,
+    0.25
+   ],
+   "sky_nebula_srgb": [
+    0.13,
+    0.03,
+    0.1
+   ],
+   "sun_glow_srgb": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "sun_glow_az": 70.0,
+   "exposure_stops": 0.0,
+   "mist_srgb": [
+    0.55,
+    0.65,
+    1.0
+   ],
+   "haze": {
+    "start": 60.0,
+    "reach": 360.0,
+    "amount": 0.65,
+    "cool_srgb": [
+     0.3,
+     0.34,
+     0.66
+    ],
+    "warm_srgb": [
+     0.62,
+     0.56,
+     0.78
+    ],
+    "low": 0.5,
+    "height": 40.0
+   },
+   "night_air": {
+    "start": 300.0,
+    "dist": 1100.0,
+    "bright": 1.15
+   },
+   "use_night_air": true,
+   "day_layers_k": 0.0,
+   "night_layers_k": 1.0,
+   "paint": 0.0,
+   "star_glow": 0.5
+  },
+  "note": "the gorge's t = 1 row (gorge-local directions): the light at the moment chapter 5 takes over"
+ },
+ "look": {
+  "BUILD_ISLAND": false,
+  "BUILD_LAMP": false,
+  "BUILD_ARMS": false,
+  "BUILD_PATH": false,
+  "BUILD_TROUGH": false,
+  "BUILD_RIGHT_BANK": false,
+  "CAM_X": 0.0,
+  "CAM_H": 2.2,
+  "CAM_PITCH": 4.4,
+  "CAM_YAW": 0.0,
+  "CAM_LENS": 24.0,
+  "ASPECT": 1.666667,
+  "EXPOSURE": 0.0,
+  "SKY_TOP": [
+   0.042,
+   0.06,
+   0.305
+  ],
+  "SKY_HORIZON": [
+   0.044,
+   0.062,
+   0.31
+  ],
+  "SKY_LEFT": [
+   0.026,
+   0.024,
+   0.2
+  ],
+  "SKY_LEFT_AMOUNT": 0.85,
+  "SKY_GLOW": [
+   0.09,
+   0.11,
+   0.2
+  ],
+  "SKY_GLOW_SHARP": 14.0,
+  "SKY_GLOW_HEIGHT": 0.12,
+  "SKY_LIGHT": 1.9,
+  "SKY_LIGHT_COLOUR": [
+   0.3,
+   0.36,
+   0.85
+  ],
+  "STAR_SCALE": 75.0,
+  "STAR_DENSITY": 0.3,
+  "STAR_SIZE": [
+   0.9,
+   2.6
+  ],
+  "STAR_SIZE_POW": 2.5,
+  "STAR_COLOUR": [
+   0.85,
+   0.88,
+   1.0
+  ],
+  "STAR_BRIGHT": 3.5,
+  "STAR_LOW_FADE": [
+   0.05,
+   0.3
+  ],
+  "WARM_AZ": -27.0,
+  "WARM_EL": 21.0,
+  "WARM_RADIUS": 26.0,
+  "WARM_SOFT": 0.45,
+  "WARM_SCALE": 52.0,
+  "WARM_DENSITY": 0.55,
+  "WARM_SIZE": [
+   1.0,
+   5.0
+  ],
+  "WARM_SIZE_POW": 3.0,
+  "WARM_COLOUR": [
+   1.0,
+   0.8,
+   0.58
+  ],
+  "WARM_BRIGHT": 5.0,
+  "WARM_REPLACE": 0.85,
+  "STAR_LAYERS": [
+   [
+    300.0,
+    0.6,
+    0.45,
+    0.85,
+    1.5,
+    1.5,
+    0.92,
+    0.0
+   ],
+   [
+    120.0,
+    0.45,
+    0.7,
+    1.5,
+    2.0,
+    2.8,
+    0.8,
+    0.1
+   ],
+   [
+    48.0,
+    0.45,
+    1.3,
+    2.8,
+    2.2,
+    4.6,
+    0.55,
+    0.22
+   ],
+   [
+    15.0,
+    0.45,
+    2.6,
+    5.2,
+    1.8,
+    6.5,
+    0.15,
+    0.35
+   ]
+  ],
+  "STAR_WARM_TINT": [
+   1.0,
+   0.78,
+   0.55
+  ],
+  "STAR_BAND_AZ": -20.0,
+  "STAR_BAND_TILT": 24.0,
+  "STAR_BAND_WIDTH": 0.26,
+  "STAR_CLUMPS": 0.75,
+  "STAR_CLUMP_SCALE": 2.6,
+  "SKY_BAND": [
+   0.12,
+   0.075,
+   0.25
+  ],
+  "SKY_BAND_CLOUD": 0.6,
+  "SKY_NEBULA": [
+   0.13,
+   0.03,
+   0.1
+  ],
+  "SKY_NEBULA_SCALE": 1.7,
+  "SKY_LOW": [
+   0.018,
+   0.06,
+   0.085
+  ],
+  "SKY_LOW_HEIGHT": 0.35,
+  "SKY_ZENITH_DARK": 0.3,
+  "STAR_GLOW": 0.5,
+  "STAR_GLOW_SIZE": 5,
+  "MOON_AZ": 22.0,
+  "MOON_EL": 16.6,
+  "MOON_RADIUS": 1.0,
+  "MOON_CUT_ANGLE": 15.0,
+  "MOON_CUT_OFFSET": 0.45,
+  "MOON_CUT_SIZE": 0.95,
+  "MOON_COLOUR": [
+   1.0,
+   0.98,
+   0.92
+  ],
+  "MOON_BRIGHT": 6.0,
+  "MOON_HALO": 0.03,
+  "MOON_LIGHT": 2.6,
+  "MOON_LIGHT_COLOUR": [
+   0.6,
+   0.74,
+   1.0
+  ],
+  "MOON_LIGHT_ANGLE": 14.0,
+  "FILL_LIGHT": 0.4,
+  "FILL_EL": 8.0,
+  "FILL_AZ": 202.0,
+  "FILL_COLOUR": [
+   0.45,
+   0.52,
+   1.0
+  ],
+  "FILL_SHADOW": false,
+  "FILL_MOON_TRIM": 0.1,
+  "GROUND_Z": 0.25,
+  "GROUND_COLOUR": [
+   0.27,
+   0.29,
+   0.47
+  ],
+  "GROUND_COLOUR2": [
+   0.19,
+   0.21,
+   0.38
+  ],
+  "GROUND_VARIATION": 0.6,
+  "GROUND_PURPLE": 0.25,
+  "GROUND_SHEEN": 0.2,
+  "GROUND_RIM": 0.6,
+  "GROUND_RIM_WIDTH": 0.08,
+  "GROUND_RIM_COLOUR": [
+   0.45,
+   0.52,
+   1.0
+  ],
+  "GROUND_RIM_NEAR": [
+   8.0,
+   20.0
+  ],
+  "SHORE_DARK": 0.85,
+  "SHORE_WIDTH": 0.18,
+  "SHORE_NEAR": 0.8,
+  "SPARK_SCALE": 34.0,
+  "SPARK_DENSITY": 0.5,
+  "SPARK_SIZE": 0.22,
+  "SPARK_COLOUR": [
+   0.62,
+   0.68,
+   1.0
+  ],
+  "SPARK_BRIGHT": 7.0,
+  "SPARK_MOON": 0.9,
+  "SPARK_FACING": 0.06,
+  "SPARK_STRIP": 6.5,
+  "SPARK_FADE": [
+   6.0,
+   24.0
+  ],
+  "SPARK2_SCALE": 6.0,
+  "SPARK2_DENSITY": 0.4,
+  "SPARK2_SIZE": 0.2,
+  "SPARK2_BRIGHT": 4.0,
+  "SPARK2_RANGE": [
+   14.0,
+   30.0,
+   220.0
+  ],
+  "SAND_RIPPLE": 0.045,
+  "SAND_RIPPLE_LEN": 0.55,
+  "SAND_RIPPLE_DIR": 70.0,
+  "SAND_RIPPLE_CONTOUR": 1.6,
+  "SAND_RIPPLE_WAVY": [
+   1.6,
+   7.0
+  ],
+  "SAND_RIPPLE_FADE": [
+   10.0,
+   45.0
+  ],
+  "SAND_RIPPLE2": 0.12,
+  "SAND_RIPPLE2_LEN": 2.6,
+  "SAND_RIPPLE2_DIR": 58.0,
+  "SAND_RIPPLE2_WAVY": [
+   5.0,
+   22.0
+  ],
+  "SAND_RIPPLE2_FADE": [
+   15.0,
+   40.0,
+   150.0,
+   380.0
+  ],
+  "SAND_RIPPLE_IRREG": 0.45,
+  "SAND_RIPPLE_PATCH_SIZE": 45.0,
+  "SAND_RIPPLE_PATCH_CUT": [
+   0.43,
+   0.53
+  ],
+  "SAND_RIPPLE_SIDE": 0.0,
+  "SAND_RIPPLE_WIND": 250.0,
+  "SAND_RIPPLE_SIDE_CUT": [
+   0.02,
+   0.12
+  ],
+  "SAND_RIPPLE_PATCH": 1.0,
+  "SAND_GRAIN": 0.012,
+  "SAND_GRAIN_SCALE": 60.0,
+  "SAND_GRAIN_FADE": [
+   3.0,
+   30.0
+  ],
+  "SAND_SHINE": 0.35,
+  "SAND_SHINE_POW": 40.0,
+  "SAND_SHINE_COLOUR": [
+   0.42,
+   0.52,
+   1.0
+  ],
+  "GLITTER": 0.8,
+  "GLITTER_LAYERS": [
+   [
+    70.0,
+    22.0,
+    0.0,
+    0.0,
+    8.0,
+    22.0
+   ],
+   [
+    16.0,
+    16.0,
+    6.0,
+    16.0,
+    45.0,
+    110.0
+   ],
+   [
+    3.5,
+    12.0,
+    40.0,
+    90.0,
+    260.0,
+    520.0
+   ]
+  ],
+  "GLITTER_SIZE": 0.3,
+  "GLITTER_SPREAD": 0.7,
+  "GLITTER_POW": 120.0,
+  "PEBBLE_SCALE": 2.5,
+  "PEBBLE_DENSITY": 0.3,
+  "PEBBLE_SIZE": 0.2,
+  "PEBBLE_COLOUR": [
+   0.36,
+   0.44,
+   0.78
+  ],
+  "PEBBLE_BRIGHT": 0.6,
+  "PEBBLE_REGION": [
+   -14.0,
+   -0.6,
+   3.0,
+   9.5
+  ],
+  "TERRAIN_MODE": "desert",
+  "LAKE_R": 220.0,
+  "LAKE_OFFSET": -40.0,
+  "LAKE_DEPTH": 1.0,
+  "SHORE_SLOPE": 0.035,
+  "RIM_H_NEAR": 34.0,
+  "RIM_DIST_NEAR": 80.0,
+  "RIM_H_FAR": 32.0,
+  "RIM_DIST_FAR": 150.0,
+  "RIM_TURN": [
+   25.0,
+   80.0
+  ],
+  "RIM_H_VAR": 10.0,
+  "RIM_DIST_VAR": 35.0,
+  "RIM_VAR_SEED": 5,
+  "RIM_POW": 2.2,
+  "RIM_ROUND": 5.0,
+  "RIM_BACK": 70.0,
+  "BASIN_UNDULATE": 1.6,
+  "RING_DUNES": {
+   "count": 26,
+   "height": [
+    14.0,
+    36.0
+   ],
+   "long": [
+    70.0,
+    150.0
+   ],
+   "short": [
+    35.0,
+    70.0
+   ],
+   "offset": [
+    20.0,
+    280.0
+   ],
+   "clear": 40.0,
+   "seed": 4
+  },
+  "SHORE_REACH": 22.0,
+  "TREND_AT": [
+   1.0,
+   19.0
+  ],
+  "TREND_DROP": 9.0,
+  "TREND_BEHIND": -6.0,
+  "TREND_R": 170.0,
+  "FBM_SEED": 3,
+  "FBM_SCALE": 120.0,
+  "FBM_AMP": 4.5,
+  "FBM_OCTAVES": 3,
+  "FBM_GAIN": 0.42,
+  "FBM_LACUNARITY": 2.1,
+  "DUNE_SEED": 11,
+  "DUNE_RINGS": [
+   [
+    45,
+    [
+     32.0,
+     140.0
+    ],
+    [
+     10.0,
+     22.0
+    ],
+    [
+     50.0,
+     110.0
+    ],
+    [
+     22.0,
+     45.0
+    ]
+   ],
+   [
+    40,
+    [
+     140.0,
+     450.0
+    ],
+    [
+     24.0,
+     48.0
+    ],
+    [
+     80.0,
+     180.0
+    ],
+    [
+     36.0,
+     75.0
+    ]
+   ],
+   [
+    60,
+    [
+     450.0,
+     1700.0
+    ],
+    [
+     45.0,
+     90.0
+    ],
+    [
+     160.0,
+     340.0
+    ],
+    [
+     70.0,
+     140.0
+    ]
+   ]
+  ],
+  "LAKE_VIEW": null,
+  "DUNE_FRAME_ROUTE": [
+   [
+    -36.0,
+    -210.0
+   ],
+   [
+    -18.0,
+    -185.0
+   ],
+   [
+    18.0,
+    -165.0
+   ],
+   [
+    34.0,
+    -135.0
+   ],
+   [
+    22.0,
+    -105.0
+   ],
+   [
+    -6.0,
+    -80.0
+   ],
+   [
+    -16.0,
+    -50.0
+   ],
+   [
+    -8.0,
+    -28.0
+   ],
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1.0,
+    19.0
+   ]
+  ],
+  "DUNE_ALIGN": [
+   30.0,
+   35.0
+  ],
+  "DUNE_ASYM": [
+   0.15,
+   0.45
+  ],
+  "DUNE_BLEND_P": 3.0,
+  "DUNE_CLEAR": [
+   1.0,
+   19.0,
+   70.0
+  ],
+  "DUNES_FIXED": [
+   [
+    6.0,
+    -132.0,
+    20.0,
+    50.0,
+    26.0,
+    80.0,
+    0.3
+   ],
+   [
+    10.0,
+    -60.0,
+    13.0,
+    44.0,
+    22.0,
+    100.0,
+    0.3
+   ],
+   [
+    -2.0,
+    -152.0,
+    11.0,
+    38.0,
+    20.0,
+    40.0,
+    0.25
+   ],
+   [
+    70.0,
+    -128.0,
+    24.0,
+    80.0,
+    36.0,
+    75.0,
+    0.35
+   ],
+   [
+    -58.0,
+    -72.0,
+    28.0,
+    70.0,
+    34.0,
+    70.0,
+    0.3
+   ],
+   [
+    -72.0,
+    -178.0,
+    24.0,
+    70.0,
+    30.0,
+    40.0,
+    0.3
+   ],
+   [
+    40.0,
+    -205.0,
+    17.0,
+    55.0,
+    26.0,
+    30.0,
+    0.3
+   ],
+   [
+    -48.0,
+    -12.0,
+    9.0,
+    48.0,
+    22.0,
+    80.0,
+    0.3
+   ],
+   [
+    48.0,
+    -22.0,
+    9.0,
+    54.0,
+    26.0,
+    100.0,
+    0.3
+   ]
+  ],
+  "DUNES_OVER": [
+   [
+    -15.0,
+    -48.0,
+    4.0,
+    50.0,
+    18.0,
+    160.0,
+    0.3
+   ]
+  ],
+  "ROUTE": [
+   [
+    -36.0,
+    -210.0
+   ],
+   [
+    -18.0,
+    -185.0
+   ],
+   [
+    18.0,
+    -165.0
+   ],
+   [
+    34.0,
+    -135.0
+   ],
+   [
+    22.0,
+    -105.0
+   ],
+   [
+    -6.0,
+    -80.0
+   ],
+   [
+    -16.0,
+    -50.0
+   ],
+   [
+    -8.0,
+    -28.0
+   ],
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1.0,
+    19.0
+   ],
+   [
+    2.0,
+    40.0
+   ],
+   [
+    2.0,
+    65.0
+   ],
+   [
+    2.0,
+    100.0
+   ],
+   [
+    2.0,
+    150.0
+   ]
+  ],
+  "ROUTE_STEP": 1.0,
+  "VALLEY_WIDTH": [
+   [
+    0.0,
+    44.0
+   ],
+   [
+    17.0,
+    30.0
+   ],
+   [
+    34.0,
+    20.0
+   ],
+   [
+    62.0,
+    14.0
+   ],
+   [
+    98.5,
+    28.0
+   ],
+   [
+    135.0,
+    14.0
+   ],
+   [
+    169.0,
+    24.0
+   ],
+   [
+    203.0,
+    13.0
+   ],
+   [
+    231.0,
+    20.0
+   ],
+   [
+    259.0,
+    40.0
+   ],
+   [
+    281.5,
+    60.0
+   ]
+  ],
+  "VALLEY_BANK": 22.0,
+  "VALLEY_RISE": 6.0,
+  "FLOOR_NOISE": 1.0,
+  "VALLEY_DISH": 3.0,
+  "MESH_CORE": 1.0,
+  "MESH_MARGIN": 90.0,
+  "MESH_LAKE": 2.5,
+  "MESH_LAKE_MARGIN": 60.0,
+  "MESH_GROW": 0.06,
+  "MESH_MAX": 30.0,
+  "MESH_EXTENT": 2600.0,
+  "FOG_START": 300.0,
+  "FOG_DIST": 1100.0,
+  "FOG_BRIGHT": 1.15,
+  "WATER_FOG": 0.0,
+  "FOG_BANKS": 0.0,
+  "FOG_BANK_SIZE": 70.0,
+  "FOG_LOW": 0.5,
+  "FOG_BASE": 2.0,
+  "FOG_HEIGHT": 40.0,
+  "CLOUD_AMOUNT": 1.0,
+  "CLOUD_LIT": [
+   0.55,
+   0.65,
+   1.0
+  ],
+  "CLOUD_GLOW": [
+   0.03,
+   0.045,
+   0.2
+  ],
+  "CLOUD_GLOW_K": 0.8,
+  "CLOUD_DARK": 0.45,
+  "CLOUD_ANISO": 0.7,
+  "CLOUD_INNER": 0.35,
+  "CLOUD_INNER_SIZE": 45.0,
+  "CLOUD_WARP": 0.5,
+  "CLOUD_WARP_SIZE": 600.0,
+  "CLOUD_CLEAR": 80.0,
+  "CLOUD_PUFF": 0.6,
+  "LOW_DENS": 0.05,
+  "LOW_DIST": [
+   140.0,
+   420.0
+  ],
+  "LOW_LAKE_GAP": 150.0,
+  "LOW_THICK": 24.0,
+  "LOW_LUMP": 70.0,
+  "LOW_LUMP_H": 0.45,
+  "LOW_PATCH": 420.0,
+  "LOW_GAP": 0.42,
+  "LOW_SOFT": 6.0,
+  "SHORE_DENS": 0.1,
+  "SHORE_Z": 20.0,
+  "SHORE_LUMP": 45.0,
+  "SHORE_LUMP_H": 0.5,
+  "SHORE_IN": 45.0,
+  "SHORE_OUT": 140.0,
+  "SHORE_SPAN": [
+   -0.15,
+   0.35
+  ],
+  "SHORE_SOFT": 4.0,
+  "SHORE_PATCH": 260.0,
+  "SHORE_GAP": 0.34,
+  "HEAP_DENS": 0.022,
+  "HEAP_DIST": [
+   350.0,
+   1300.0
+  ],
+  "HEAP_H": 170.0,
+  "HEAP_SIZE": 650.0,
+  "HEAP_ROUND": 0.6,
+  "HEAP_SMALL": 0.4,
+  "HEAP_CLUSTER": 1100.0,
+  "HEAP_GAP": 0.415,
+  "HEAP_SINK": 25.0,
+  "HEAP_SOFT": 30.0,
+  "STREAK_DENS": 0.03,
+  "STREAK_Z": 200.0,
+  "STREAK_T": 25.0,
+  "STREAK_LEN": 1400.0,
+  "STREAK_W": 90.0,
+  "STREAK_CUT": 0.52,
+  "STREAK_DIST": 900.0,
+  "STREAK_PATCH": 900.0,
+  "STREAK_GAP": 0.4,
+  "CLOUD_TOP": 700.0,
+  "CLOUD_MAP_RES": 768,
+  "CLOUD_GROUND_BLUR": 120.0,
+  "CLOUD_BIASED": true,
+  "CLOUD_STEP_RATE": 1.0,
+  "CLOUD_MAX_STEPS": 512,
+  "CLOUD_BOUNCES": 0,
+  "CAM_ABOVE": 2.2,
+  "SHOT_LOOK_AHEAD": 25.0,
+  "SHOTS": {
+   "start": [
+    3.0,
+    0.0,
+    4.4
+   ],
+   "mid1": [
+    95.0,
+    0.0,
+    4.4
+   ],
+   "mid2": [
+    185.0,
+    0.0,
+    4.4
+   ],
+   "crest": [
+    -77.0,
+    0.0,
+    -7.0
+   ],
+   "descent": [
+    -50.0,
+    0.0,
+    -4.0
+   ],
+   "lake": [
+    -9.0,
+    0.0,
+    5.0
+   ],
+   "back": [
+    -14.0,
+    180.0,
+    9.0
+   ]
+  },
+  "POND_X": 1.0,
+  "POND_Y": 24.3,
+  "POND_RX": 9.6,
+  "POND_RY": 14.0,
+  "POND_DEPTH": 1.0,
+  "POND_SHORE": [
+   0.7,
+   1.25
+  ],
+  "POND_WOBBLE": 0.07,
+  "DUNE_X": -22.0,
+  "DUNE_Y": 34.0,
+  "DUNE_H": 2.6,
+  "DUNE_SX": 7.0,
+  "DUNE_SY": 18.0,
+  "DUNE_ROT": 124.0,
+  "RIDGE_Y": 62.0,
+  "RIDGE_W": 16.0,
+  "RIDGE_H_LEFT": 0.4,
+  "RIDGE_H_RIGHT": 6.0,
+  "RIDGE_RISE": [
+   -10.0,
+   70.0
+  ],
+  "FAR_DROP": 14.0,
+  "RIGHT_BANK_H": 0.06,
+  "RIGHT_BANK_EDGE": 0.6,
+  "RIGHT_SLOPE": 0.08,
+  "RIGHT_FACE": 0.03,
+  "UNDULATE": 0.12,
+  "WATER_COLOUR": [
+   0.016,
+   0.018,
+   0.09
+  ],
+  "WATER_REFLECT": 0.38,
+  "WATER_ROUGH": 0.03,
+  "WAVE_SCALE": 0.12,
+  "WAVE_AMP": 0.0,
+  "WAVE_DISTORT": 9.0,
+  "RIPPLE_SCALE": 0.5,
+  "RIPPLE_STRETCH": 2.0,
+  "RIPPLE_AMP": 0.0,
+  "RIPPLE_DETAIL": 2.0,
+  "GLINT_AZ": [
+   10.0,
+   27.0
+  ],
+  "GLINT_DEP": [
+   4.2,
+   11.0
+  ],
+  "GLINT_SOFT": 0.9,
+  "GLINT_PEAK": [
+   22.0,
+   8.5
+  ],
+  "GLINT_PEAK_W": 7.0,
+  "GLINT_EVEN": 0.2,
+  "GLINT_COLOUR": [
+   0.62,
+   0.7,
+   1.0
+  ],
+  "GLINT_BRIGHT": 1.9,
+  "GLINT_FILL": 0.12,
+  "GLINT_STREAK_SCALE": 0.45,
+  "GLINT_STREAK_DISTORT": 7.0,
+  "GLINT_STREAK_CUT": 0.62,
+  "GLINT_BREAK": 0.7,
+  "GLINT_MODE": "path",
+  "PATH_BRIGHT": 1.25,
+  "PATH_TILT": 16.0,
+  "PATH_WIDTH_MIN": 0.35,
+  "PATH_REACH": 9.0,
+  "PATH_FAR_GAIN": 1.2,
+  "PATH_FAR_DEP": 4.0,
+  "PATH_EDGE": 0.7,
+  "PATH_EDGE_BREAK": 1.0,
+  "PATH_STREAK": 0.5,
+  "PATH_STREAK_CUT": 0.56,
+  "PATH_DASH": 1.6,
+  "PATH_FILL_NEAR": 0.07,
+  "PATH_FILL_FAR": 0.6,
+  "PATH_FILL_DIST": [
+   40.0,
+   420.0
+  ],
+  "WATER_STARS": 1.0,
+  "WATER_STAR_LOW_FADE": [
+   0.0,
+   0.06
+  ],
+  "MOON_IN_WATER": 0.0,
+  "MOON_MIRROR": 0.0,
+  "MOON_MIRROR_ANGLE": 1.5,
+  "MOON_MIRROR_ROUGH": 0.35,
+  "MOON_MIRROR_MIX": 0.5,
+  "GLINT_T": [
+   -0.05,
+   1.0
+  ],
+  "GLINT_T_SOFT": [
+   0.27,
+   0.7
+  ],
+  "GLINT_PEAK_T": [
+   22.0,
+   0.13,
+   7.0,
+   0.45
+  ],
+  "PATH_X": 0.45,
+  "PATH_W": 3.0,
+  "PATH_W_FAR": 1.7,
+  "PATH_Y0": 2.5,
+  "PATH_EDGE_NOISE": 0.28,
+  "PATH_SAND": 0.15,
+  "TROUGH_W": 1.1,
+  "TROUGH_DEPTH": 0.1,
+  "TROUGH_DARK": 0.6,
+  "STONE_COLOUR": [
+   0.07,
+   0.13,
+   0.34
+  ],
+  "STONE_VAR": 0.25,
+  "STONE_ROW": 0.62,
+  "STONE_ACROSS": 2.4,
+  "STONE_GAP": 0.02,
+  "STONE_SEAM_DARK": 0.7,
+  "STONE_JITTER": 0.006,
+  "STONE_ABOVE_WATER": 0.07,
+  "PATH_RISE": 0.6,
+  "ISLAND_X": 0.3,
+  "ISLAND_Y": 14.8,
+  "ISLAND_R": 2.7,
+  "ISLAND_H": 0.38,
+  "ISLAND_ROUND": 0.6,
+  "ISLAND_WOBBLE": 0.12,
+  "ISLAND_LUMPS": 0.05,
+  "ISLAND_COLOUR": [
+   0.45,
+   0.45,
+   0.62
+  ],
+  "ISLAND_EDGE_DARK": 0.45,
+  "ARM_SPREAD": 1.65,
+  "ARM_LEN": 2.2,
+  "ARM_W": 0.65,
+  "ARM_H": 0.18,
+  "LAMP_POWER": 60.0,
+  "LAMP_COLOUR": [
+   1.0,
+   0.62,
+   0.3
+  ],
+  "LAMP_HEIGHT": 1.0,
+  "LAMP_GLOW": 1.5,
+  "LAMP_STICK": [
+   0.012,
+   0.26
+  ],
+  "SAMPLES": 64,
+  "KUWAHARA": 0
+ },
+ "objects": {
+  "ground_r00_c00": {
+   "verts": 6039,
+   "tris": 11682,
+   "custom_normals": true,
+   "uv": {
+    "uv0_xz": [
+     [
+      -430.50861,
+      -112.97715
+     ],
+     [
+      -259.0,
+      -180.0
+     ]
+    ],
+    "uv1_route_s_d": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      76.97715,
+      395.64764
+     ]
+    ],
+    "uv2_lake_u_theta": [
+     [
+      331.4539,
+      454.33832
+     ],
+     [
+      0.30217,
+      0.80583
+     ]
+    ]
+   },
+   "colour": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.01453,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "turned_up": 0,
+   "bbox_unity": [
+    [
+     -430.51,
+     7.57,
+     -259.0
+    ],
+    [
+     -112.98,
+     31.7,
+     -180.0
+    ]
+   ],
+   "material": "nd_ground"
+  },
+  "ground_r00_c01": {
+   "verts": 21159,
+   "tris": 41660,
+   "custom_normals": true,
+   "uv": {
+    "uv0_xz": [
+     [
+      -112.97715,
+      87.02285
+     ],
+     [
+      -309.89747,
+      -180.0
+     ]
+    ],
+    "uv1_route_s_d": [
+     [
+      0.0,
+      90.89552
+     ],
+     [
+      0.02253,
+      158.47437
+     ]
+    ],
+    "uv2_lake_u_theta": [
+     [
+      326.33308,
+      467.69067
+     ],
+     [
+      -0.04213,
+      0.31922
+     ]
+    ]
+   },
+   "colour": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "turned_up": 0,
+   "bbox_unity": [
+    [
+     -112.98,
+     6.62,
+     -309.9
+    ],
+    [
+     87.02,
+     37.9,
+     -180.0
+    ]
+   ],
+   "material": "nd_ground"
+  },
+  "ground_r00_c02": {
+   "verts": 30038,
+   "tris": 59314,
+   "custom_normals": true,
+   "uv": {
+    "uv0_xz": [
+     [
+      87.02285,
+      2599.02285
+     ],
+     [
+      -952.00772,
+      -180.0
+     ]
+    ],
+    "uv1_route_s_d": [
+     [
+      0.0,
+      107.876
+     ],
+     [
+      65.02744,
+      2691.15088
+     ]
+    ],
+    "uv2_lake_u_theta": [
+     [
+      340.45566,
+      2728.20487
+     ],
+     [
+      -1.18367,
+      2e-05
+     ]
+    ]
+   },
+   "colour": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "turned_up": 0,
+   "bbox_unity": [
+    [
+     87.02,
+     5.63,
+     -952.01
+    ],
+    [
+     2599.02,
+     99.64,
+     -180.0
+    ]
+   ],
+   "material": "nd_ground"
+  },
+  "ground_r01_c00": {
+   "verts": 34562,
+   "tris": 68324,
+   "custom_normals": true,
+   "uv": {
+    "uv0_xz": [
+     [
+      -1400.462,
+      -112.97715
+     ],
+     [
+      -180.0,
+      60.0
+     ]
+    ],
+    "uv1_route_s_d": [
+     [
+      0.0,
+      323.62801
+     ],
+     [
+      82.61647,
+      1388.69934
+     ]
+    ],
+    "uv2_lake_u_theta": [
+     [
+      95.37522,
+      1177.80351
+     ],
+     [
+      0.31922,
+      1.53247
+     ]
+    ]
+   },
+   "colour": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "turned_up": 0,
+   "bbox_unity": [
+    [
+     -1400.46,
+     6.97,
+     -180.0
+    ],
+    [
+     -112.98,
+     76.24,
+     60.0
+    ]
+   ],
+   "material": "nd_ground"
+  },
+  "ground_r01_c01": {
+   "verts": 48441,
+   "tris": 96000,
+   "custom_normals": true,
+   "uv": {
+    "uv0_xz": [
+     [
+      -112.97715,
+      87.02285
+     ],
+     [
+      -180.0,
+      60.0
+     ]
+    ],
+    "uv1_route_s_d": [
+     [
+      0.0,
+      322.62916
+     ],
+     [
+      0.04844,
+      115.05108
+     ]
+    ],
+    "uv2_lake_u_theta": [
+     [
+      86.33308,
+      340.45566
+     ],
+     [
+      -0.20466,
+      0.42287
+     ]
+    ]
+   },
+   "colour": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.01453
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "turned_up": 0,
+   "bbox_unity": [
+    [
+     -112.98,
+     3.16,
+     -180.0
+    ],
+    [
+     87.02,
+     39.9,
+     60.0
+    ]
+   ],
+   "material": "nd_ground"
+  },
+  "ground_r01_c02": {
+   "verts": 47477,
+   "tris": 94080,
+   "custom_normals": true,
+   "uv": {
+    "uv0_xz": [
+     [
+      87.02285,
+      2599.02285
+     ],
+     [
+      -180.0,
+      60.0
+     ]
+    ],
+    "uv1_route_s_d": [
+     [
+      90.89552,
+      321.63031
+     ],
+     [
+      52.97732,
+      2572.19312
+     ]
+    ],
+    "uv2_lake_u_theta": [
+     [
+      110.86352,
+      2473.02235
+     ],
+     [
+      -1.27231,
+      -0.04213
+     ]
+    ]
+   },
+   "colour": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "turned_up": 0,
+   "bbox_unity": [
+    [
+     87.02,
+     6.21,
+     -180.0
+    ],
+    [
+     2599.02,
+     100.57,
+     60.0
+    ]
+   ],
+   "material": "nd_ground"
+  },
+  "ground_r02_c00": {
+   "verts": 42769,
+   "tris": 84656,
+   "custom_normals": true,
+   "uv": {
+    "uv0_xz": [
+     [
+      -2600.97715,
+      -112.97715
+     ],
+     [
+      60.0,
+      375.67253
+     ]
+    ],
+    "uv1_route_s_d": [
+     [
+      211.7566,
+      412.52583
+     ],
+     [
+      114.97715,
+      2612.74146
+     ]
+    ],
+    "uv2_lake_u_theta": [
+     [
+      -145.01994,
+      2342.99416
+     ],
+     [
+      0.42287,
+      1.87756
+     ]
+    ]
+   },
+   "colour": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "turned_up": 0,
+   "bbox_unity": [
+    [
+     -2600.98,
+     -0.99,
+     60.0
+    ],
+    [
+     -112.98,
+     76.44,
+     375.67
+    ]
+   ],
+   "material": "nd_ground"
+  },
+  "ground_r02_c01": {
+   "verts": 48441,
+   "tris": 96000,
+   "custom_normals": true,
+   "uv": {
+    "uv0_xz": [
+     [
+      -112.97715,
+      87.02285
+     ],
+     [
+      60.0,
+      375.67253
+     ]
+    ],
+    "uv1_route_s_d": [
+     [
+      321.63031,
+      412.52583
+     ],
+     [
+      0.02285,
+      253.27422
+     ]
+    ],
+    "uv2_lake_u_theta": [
+     [
+      -219.33906,
+      110.86352
+     ],
+     [
+      -3.10067,
+      3.11581
+     ]
+    ]
+   },
+   "colour": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "turned_up": 0,
+   "bbox_unity": [
+    [
+     -112.98,
+     -1.0,
+     60.0
+    ],
+    [
+     87.02,
+     37.03,
+     375.67
+    ]
+   ],
+   "material": "nd_ground"
+  },
+  "ground_r02_c02": {
+   "verts": 47477,
+   "tris": 94080,
+   "custom_normals": true,
+   "uv": {
+    "uv0_xz": [
+     [
+      87.02285,
+      2599.02285
+     ],
+     [
+      60.0,
+      375.67253
+     ]
+    ],
+    "uv1_route_s_d": [
+     [
+      110.87256,
+      412.52583
+     ],
+     [
+      85.01054,
+      2606.80957
+     ]
+    ],
+    "uv2_lake_u_theta": [
+     [
+      -94.9754,
+      2434.75601
+     ],
+     [
+      -1.46252,
+      -0.20466
+     ]
+    ]
+   },
+   "colour": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "turned_up": 0,
+   "bbox_unity": [
+    [
+     87.02,
+     -0.96,
+     60.0
+    ],
+    [
+     2599.02,
+     83.9,
+     375.67
+    ]
+   ],
+   "material": "nd_ground"
+  },
+  "ground_r03_c00": {
+   "verts": 40401,
+   "tris": 80000,
+   "custom_normals": true,
+   "uv": {
+    "uv0_xz": [
+     [
+      -2600.97715,
+      -112.97715
+     ],
+     [
+      375.67253,
+      2570.0
+     ]
+    ],
+    "uv1_route_s_d": [
+     [
+      412.52583,
+      412.52583
+     ],
+     [
+      253.27422,
+      3554.13696
+     ]
+    ],
+    "uv2_lake_u_theta": [
+     [
+      -144.44341,
+      3160.08872
+     ],
+     [
+      -3.14159,
+      3.14158
+     ]
+    ]
+   },
+   "colour": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "turned_up": 0,
+   "bbox_unity": [
+    [
+     -2600.98,
+     -2.54,
+     375.67
+    ],
+    [
+     -112.98,
+     97.62,
+     2570.0
+    ]
+   ],
+   "material": "nd_ground"
+  },
+  "ground_r03_c01": {
+   "verts": 40401,
+   "tris": 80000,
+   "custom_normals": true,
+   "uv": {
+    "uv0_xz": [
+     [
+      -112.97715,
+      87.02285
+     ],
+     [
+      375.67253,
+      2570.0
+     ]
+    ],
+    "uv1_route_s_d": [
+     [
+      412.52583,
+      412.52583
+     ],
+     [
+      225.67252,
+      2422.72974
+     ]
+    ],
+    "uv2_lake_u_theta": [
+     [
+      -210.66052,
+      1987.2106
+     ],
+     [
+      -3.14155,
+      3.14151
+     ]
+    ]
+   },
+   "colour": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "turned_up": 0,
+   "bbox_unity": [
+    [
+     -112.98,
+     -2.36,
+     375.67
+    ],
+    [
+     87.02,
+     65.33,
+     2570.0
+    ]
+   ],
+   "material": "nd_ground"
+  },
+  "ground_r03_c02": {
+   "verts": 39597,
+   "tris": 78400,
+   "custom_normals": true,
+   "uv": {
+    "uv0_xz": [
+     [
+      87.02285,
+      2599.02285
+     ],
+     [
+      375.67253,
+      2570.0
+     ]
+    ],
+    "uv1_route_s_d": [
+     [
+      412.52583,
+      412.52583
+     ],
+     [
+      241.15756,
+      3549.77856
+     ]
+    ],
+    "uv2_lake_u_theta": [
+     [
+      -94.62879,
+      3216.5735
+     ],
+     [
+      -2.90208,
+      -1.3915
+     ]
+    ]
+   },
+   "colour": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0
+    ]
+   ],
+   "turned_up": 0,
+   "bbox_unity": [
+    [
+     87.02,
+     -2.57,
+     375.67
+    ],
+    [
+     2599.02,
+     93.09,
+     2570.0
+    ]
+   ],
+   "material": "nd_ground"
+  },
+  "lake_water": {
+   "verts": 513,
+   "tris": 512,
+   "custom_normals": true,
+   "uv": {
+    "uv0_xz": [
+     [
+      -261.0,
+      185.0
+     ],
+     [
+      143.33308,
+      589.33308
+     ]
+    ]
+   },
+   "colour": null,
+   "turned_up": 0,
+   "bbox_unity": [
+    [
+     -261.0,
+     0.0,
+     143.33
+    ],
+    [
+     185.0,
+     0.0,
+     589.33
+    ]
+   ],
+   "material": "nd_water"
+  },
+  "floor_collider": {
+   "verts": 19468,
+   "tris": 37679,
+   "custom_normals": false,
+   "uv": {},
+   "colour": null,
+   "turned_up": 0,
+   "bbox_unity": [
+    [
+     -122.37,
+     -0.9,
+     -374.94
+    ],
+    [
+     91.02,
+     39.66,
+     215.0
+    ]
+   ],
+   "material": "collider"
+  }
+ },
+ "files": {
+  "nightdesert_ground.fbx": {
+   "objects": [
+    "ground_r00_c00",
+    "ground_r00_c01",
+    "ground_r00_c02",
+    "ground_r01_c00",
+    "ground_r01_c01",
+    "ground_r01_c02",
+    "ground_r02_c00",
+    "ground_r02_c01",
+    "ground_r02_c02",
+    "ground_r03_c00",
+    "ground_r03_c01",
+    "ground_r03_c02"
+   ],
+   "bytes": 37573948,
+   "tris": 884196
+  },
+  "nightdesert_water.fbx": {
+   "objects": [
+    "lake_water"
+   ],
+   "bytes": 26140,
+   "tris": 512
+  },
+  "nightdesert_collider.fbx": {
+   "objects": [
+    "floor_collider"
+   ],
+   "bytes": 823324,
+   "tris": 37679
+  },
+  "cloud_tops.exr": {
+   "bytes": 4225227,
+   "size": 2048
+  },
+  "cloud_map.exr": {
+   "bytes": 967751,
+   "size": 768
+  }
+ },
+ "grid": {
+  "nx": 597,
+  "ny": 921,
+  "x_range": [
+   -2600.9771,
+   2599.0229
+  ],
+  "z_range": [
+   -2630.0,
+   2570.0
+  ],
+  "height_range_final": [
+   -2.5658,
+   100.5744
+  ]
+ },
+ "ground_vertex_data": {
+  "colour": "R shore (1 at the water .. 0 at SHORE_REACH), G 1 - seam weight (1 = the gorge's ground), B 1, A 1 (linear)",
+  "uv0": "(x, z) desert-local m",
+  "uv1": "(route s, distance to the route) m (nearest 1 m route point)",
+  "uv2": "(m beyond the water's edge (+ on land), angle round the lake from the arrival side, rad)"
+ }
+}

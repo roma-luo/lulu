@@ -28,6 +28,7 @@ Material:
     - _AirMax: 1
     - _Bow: 0
     - _Bow2: 0
+    - _ClipUnder: 0
     - _Cull: 0
     - _DarkK: 0.2
     - _DarkStem: 0

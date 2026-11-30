@@ -1,6 +1,8 @@
 """A prepared Tripo asset (<id>_clean.glb from prep_alpine_assets.py) as a Unity FBX (CLAUDE.md section 5, step 4).
 
     bash Tools/cli/blender.sh --python <abs>/Tools/blender/desert/export_clean_fbx.py -- --id prop_fluffball --category prop
+    (gorge assets, whose clean GLB kept Tripo's ~1-unit size: add --height <m> or --width <m>; sizes used are listed
+     in Docs/art/ASSETS.md, "用在哪里、多少、状态")
 
 In:  01_source/generated/assets/<id>/<id>_clean.glb
 Out: Assets/Art/Generated/<category>/<id>_v<N>.fbx, N the first version with neither the FBX nor its .meta present
@@ -17,6 +19,7 @@ import sys
 
 import bpy
 import numpy as np
+from mathutils import Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -27,6 +30,13 @@ ap.add_argument("--id", required=True)
 ap.add_argument("--category", required=True)
 ap.add_argument("--src", default="", help="the clean GLB's stem in the asset's folder, if not <id> (e.g. prop_fluffball_d)")
 ap.add_argument("--out-dir", default="", help="write here instead of Assets/Art/Generated/<category> (a trial to look at)")
+ap.add_argument("--height", type=float, default=0.0, help="scale uniformly to this height in m (for clean GLBs that kept "
+                "Tripo's raw ~1-unit size, e.g. Tools/blender/gorge/clean_assets.py); the pivot (bottom centre) stays")
+ap.add_argument("--width", type=float, default=0.0, help="as --height, but the larger of the x / y extents")
+ap.add_argument("--rot-z", type=float, default=0.0, help="turn about the up axis by this many degrees before export "
+                "(the gorge batch: Tripo faced the concept's front towards Blender +X; -90 brings it to -Y = Unity +Z)")
+ap.add_argument("--version", type=int, default=0, help="write exactly this vN, over a file of the same name if there "
+                "(only for redoing a version that is not in use yet); default: the first free N")
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
 
 
@@ -45,8 +55,8 @@ def stats(me):
 src = os.path.join(ASSETS_SRC, args.id, (args.src or args.id) + "_clean.glb")
 log("from", src)
 out_dir = args.out_dir or os.path.join(REPO, "Assets", "Art", "Generated", args.category)
-n = 1
-while os.path.exists(os.path.join(out_dir, f"{args.id}_v{n}.fbx")) or os.path.exists(os.path.join(out_dir, f"{args.id}_v{n}.fbx.meta")):
+n = args.version or 1
+while not args.version and os.path.exists(os.path.join(out_dir, f"{args.id}_v{n}.fbx")) or os.path.exists(os.path.join(out_dir, f"{args.id}_v{n}.fbx.meta")):
     n += 1
 out = os.path.join(out_dir, f"{args.id}_v{n}.fbx")
 
@@ -89,6 +99,21 @@ for m in list(bpy.data.materials):
         bpy.data.materials.remove(m)
 for im in list(bpy.data.images):
     bpy.data.images.remove(im)
+if args.height > 0 or args.width > 0:
+    # scale about the origin: the clean GLB's pivot is already its bottom centre, so it stays there
+    d0, _ = stats(me)
+    k = args.height / max(d0[2], 1e-6) if args.height > 0 else args.width / max(max(d0[0], d0[1]), 1e-6)
+    me.transform(Matrix.Scale(k, 4))
+    me.update()
+    log(f"scaled x{k:.4f} (raw size {d0} -> {'height' if args.height > 0 else 'width'} "
+        f"{args.height if args.height > 0 else args.width} m)")
+if args.rot_z:
+    me.transform(Matrix.Rotation(np.radians(args.rot_z), 4, "Z"))      # (about the origin = the bottom centre)
+    me.update()
+    _, c = stats(me)                                                    # re-centre x / y on the new bounding box
+    me.transform(Matrix.Translation((-c[0], -c[1], 0.0)))
+    me.update()
+    log(f"turned {args.rot_z} deg about z")
 dims, centre = stats(me)
 tris = sum(len(p.vertices) - 2 for p in me.polygons)
 log(f"{args.id}: {len(me.polygons)} faces, {tris} triangles, {len(me.vertices)} verts; size {dims} m (x, y, z up); "

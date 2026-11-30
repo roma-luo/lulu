@@ -183,9 +183,10 @@ namespace Lulu
             openingWalk = false;
             Lulu.mode = MoveMode.Walk;
             LuluInput.Blocked = false;
+            StartCoroutine(MoveHint());
             Cal.allowSessions = true;
             G.soundBookAllowed = true;
-            Music.farBox = true;                                    // 0 and 1, from here to the tower (F04)
+            Music.farBox = true;                                   // 0 and 1, from here to the tower (F04)
 
             // ---- the first calibration (tutorial). The orange waits for it. ----
             yield return new WaitUntil(() => hum.collected);
@@ -365,7 +366,7 @@ namespace Lulu
             // the camera lifts and pulls back for ~3 s, so the cliff, the cloud sea, the snow peaks and the tower are in
             // the frame and he is small (STYLE §1); LULU in the sky; control is never taken (G02)
             float d0 = Cam.extraDistance, h0 = Cam.extraHeight;
-            G.GetComponent<GameUI>().ShowTitle("LULU", 1.5f, 4f, 1.5f);
+            if (GameFlow.TitleAtStart) G.GetComponent<GameUI>().ShowTitle("LULU", 1.5f, 4f, 1.5f);     // (Roma 2026-11-26: only at the end now)
             float back = tune.crestBack, up = tune.crestUp;
             yield return Tween(tune.crestIn, u => { float e = u * u * (3f - 2f * u); Cam.extraDistance = Mathf.Lerp(d0, back, e); Cam.extraHeight = Mathf.Lerp(h0, up, e); });
             yield return Wait(tune.crestHold);
@@ -567,6 +568,24 @@ namespace Lulu
             Debug.Log($"[Lulu] chapter 1: the tip's floor, {mesh.triangles.Length / 3} triangles");
         }
 
+        /// <summary>(Roma 2026-11-25: the game shows which keys) The moment control is his: the four keys over Lulu, pressing
+        /// one after the other, until he has walked for a moment. Once.</summary>
+        IEnumerator MoveHint()
+        {
+            var hint = ClickPrompt.Create(Lulu.transform, Vector3.up * tune.moveHintUp);
+            hint.label = "WASD";
+            yield return Wait(tune.moveHintAfter);
+            hint.show = true;
+            float moved = 0f;
+            while (moved < tune.moveHintWalk)
+            {
+                if (LuluInput.Move.sqrMagnitude > 0.1f) moved += Time.deltaTime;
+                yield return null;
+            }
+            hint.show = false;
+            Destroy(hint.gameObject, 1f);
+        }
+
         /// <summary>(Eva 2026-11-23) Waits by the big flower: within reach, a small white dot on it; a left click starts the leap.</summary>
         IEnumerator WaitForFlowerClick()
         {
@@ -583,10 +602,13 @@ namespace Lulu
             prompt.label = "LMB · Pick the Flower";
             prompt.maxAlpha = 0.8f;
             float shown = 0f;
+            float autoS = Route != null ? Route.Length - tune.endBefore - 6f : float.MaxValue;
             while (true)
             {
                 Vector3 d = parasol.position - Lulu.transform.position; d.y = 0f;
                 bool near = d.magnitude < tune.clickReach && !Cal.Busy && LuluInput.Live;
+                // (2026-11-24) the autopilot cannot click (as at the boat): in the end zone, or by the flower, is enough for it
+                if (Autopilot.I != null && !Cal.Busy && (near || LuluS(out _) >= autoS)) break;
                 prompt.show = near;
                 shown = near ? shown + Time.deltaTime : 0f;
                 if (shown < 0.4f) { yield return null; continue; }      // (a click only once the dot has been seen: not the one that started Play)
@@ -813,6 +835,9 @@ namespace Lulu
         public float fallMax = 40f;
         public float flowerMeadowR = 14f;       // (Eva 2026-11-23) the meadow grows this far round the big flower
         public float clickReach = 3.5f;
+        // (2026-11-25) the WASD keys when control is first his: how high over Lulu's feet (m), how long after control (s),
+        // and how long he has to have walked before they go (s)
+        public float moveHintUp = 1.35f, moveHintAfter = 0.8f, moveHintWalk = 1.2f;
         public float tipMeadowR = 16f, tipMeadowBack = 40f;   // the meadow over the whole mound: discs this big, back along the route this far
         public float tipMeadowDown = 2.5f;     // planted grass not more than this below the mound's top there (not down the cliff)        // the white dot shows (and a left click works) within this of the flower (m)
         public float glideCamDist = 3.4f, glideCamUp = 0.6f, glideCamLookUp = 1.25f, glideCamAhead = 3f, glideCamYaw = 35f, glideCamFov = 48f, glideCamFollow = 10f;

@@ -3,7 +3,13 @@ using UnityEngine;
 
 namespace Lulu
 {
-    public enum Chapter { Title = 0, Wasteland = 1, Library = 2, River = 3, ConcertHall = 4, Tower = 5, Epilogue = 6, Explore = 98, Lab = 99 }
+    /// <summary>
+    /// The chapters (2026-11-25, TECH_PLAN §3 "Changed 2026-11-25"): 4 and 5 keep their numbers and are renamed for the new
+    /// route (ConcertHall → Gorge, Tower → NightDesert), so -chapter 4 / -chapter 5 jump to the new scenes. The concert hall,
+    /// the tower and the epilogue are out of the flow: their scripts (Chapter4Hall, Chapter5Tower, EpilogueScript) still
+    /// compile and carry OldHall / OldTower / Epilogue, but nothing starts them.
+    /// </summary>
+    public enum Chapter { Title = 0, Wasteland = 1, Library = 2, River = 3, Gorge = 4, NightDesert = 5, Epilogue = 6, OldHall = 40, OldTower = 50, Explore = 98, Lab = 99 }
 
     /// <summary>
     /// Lives in 00_Boot (or the lab scene). Holds the persistent systems so chapter scripts in the

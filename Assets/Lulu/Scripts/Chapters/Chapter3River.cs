@@ -8,6 +8,9 @@ namespace Lulu
     /// 三 · 河 · 中午 (about 8 min). Row the boat and join sounds without straightening them (no standard, no
     /// failure, a phrase instead of the ding-dong); orange fireflies multiply into a ribbon that drives the
     /// boat; the reflection memory; the wind he holds and does not calibrate; the rush to the tower.
+    /// (2026-11-25, 〔J11〕: the chapter ends at the end of the rowing stretch, slowEndZ = RiverCourse.RowEndZ 970, where
+    /// Chapter4Gorge takes the boat over. The ride, the memory on the water, the wind and the rush are out of the flow:
+    /// OldRideAndRush. windZ and endZ are that old river's; endZ still sets the day's ramp over the river, Update.)
     /// </summary>
     public partial class Chapter3River : ChapterScript
     {
@@ -84,19 +87,48 @@ namespace Lulu
             // (test only: -perf-pitch N, to measure what the lower camera costs)
             var pa = System.Environment.GetCommandLineArgs();
             for (int i = 0; i < pa.Length - 1; i++) if (pa[i] == "-perf-pitch" && float.TryParse(pa[i + 1], out float pp)) rowPitch = pp;
-            Cam.SetProfile(new CamProfile { distance = 5.4f, shoulder = 0.25f, pivotHeight = 1.35f, pitch = rowPitch, fov = 44f, minPitch = -20f, maxPitch = 70f }, 1.5f);
+            Cam.SetProfile(RowingCam(rowPitch), 1.5f);
             boat.state = Boat.State.Rowing;
             Swarm.cloudTarget = (i, t) => boat.transform.position + Quaternion.Euler(0, t * 30f + i * 13f, 0) * new Vector3(0, 1f + (i % 9) * 0.25f, 1.5f + (i % 7) * 0.6f);
             bool libraryUnloaded = false;
 
-            // rowing until the 500 m mark or six sounds, whichever first (J01)
-            while (boat.transform.position.z < slowEndZ && joined < Tuning.I.soundsForRibbon)
+            // rowing to the end of the rowing stretch (J01). (2026-11-25, J11: all the way, whatever has been joined; it was
+            // "the 500 m mark or six sounds, whichever first", and six sounds started the ride early. Joined sounds now only
+            // add rowing speed: Boat.bonusPerSound.)
+            while (boat.transform.position.z < slowEndZ)
             {
                 if (!libraryUnloaded && boat.transform.position.z > dock.z + 150f) { libraryUnloaded = true; G.streamer.Unload(SpaceStreamer.Library); }
+                if (boat.transform.position.z > slowEndZ - GorgePreloadBefore) G.streamer.Load(SpaceStreamer.Gorge);   // (skipped, with a warning, while 40_Gorge is not built)
                 yield return null;
             }
             if (!libraryUnloaded) G.streamer.Unload(SpaceStreamer.Library);
 
+            // 〔J11〕 out from under the leaves: the boat does not speed up, the oars and A/D go on working, no cut, no stop.
+            // The gorge (chapter 4) takes the boat over here: the still water between the rock walls is its first station.
+            // (The ride, the reflection memory, the wind, the rush and the white disc, J01's ribbon to J06, are out of the
+            // flow: OldRideAndRush below, kept as it was.)
+            Cal.overrideSuccess = null;
+            if (Autopilot.I != null) Autopilot.I.BeatShot("river_handoff");
+            yield return G.streamer.WaitLoaded(SpaceStreamer.Gorge);          // at once if the scene is not built yet
+            var gorge = Chapter4Gorge.FindOrMake();
+            gorge.boat = boat;
+            Done = true;
+            gorge.Begin();
+        }
+
+        /// <summary>Metres before the end of the rowing stretch at which 40_Gorge starts streaming in.</summary>
+        const float GorgePreloadBefore = 150f;
+
+        /// <summary>The rowing camera (see Run), shared with chapter 4 while she is still in the boat.</summary>
+        public static CamProfile RowingCam(float pitch) => new CamProfile { distance = 5.4f, shoulder = 0.25f, pivotHeight = 1.35f, pitch = pitch, fov = 44f, minPitch = -20f, maxPitch = 70f };
+
+        /// <summary>
+        /// (Out of the flow since 2026-11-25, J11 and DECISIONS_LOG 80/81: nothing calls it.) The river's back half as it was:
+        /// the ribbon ride (J01), the reflection memory (J04), the wind (J05), the rush and the white disc (J06), then the old
+        /// chapter 4 (Chapter4Hall in 40_HallTower). Kept whole so it can come back; it needs RiverCourse.EndZ back at 1672.
+        /// </summary>
+        IEnumerator OldRideAndRush()
+        {
             // the ribbon: oranges push the boat, it rides by itself; only A/D and the camera
             riding = true;
             Cal.allowSessions = false;                // riding: holding RMB past a sound joins it by itself
@@ -217,12 +249,7 @@ namespace Lulu
             }
             // same pose, other frame: from the spot to the seat, and from Lulu_Board's last frame to Lulu_RowIdle
             // (all in this one step, before this frame's LateUpdates: nothing moves on screen)
-            Lulu.Place(boat.seat.position, boat.seat.rotation);
-            Lulu.Attach(boat.seat, MoveMode.Boat);
-            Body.sitting = true;
-            Body.seatHeight = 0.25f;                  // (greybox only; the robot's height is in the animation)
-            if (animated) { pose.Sit(); boat.AttachGrips(model.animator, Lulu); }
-            boat.grip = animated ? 1f : 0f;
+            boat.SeatAboard(Lulu);
             boardCamRestore?.Invoke(); boardCamRestore = null;
         }
         System.Action boardCamRestore;
@@ -241,18 +268,7 @@ namespace Lulu
 
         /// <summary>(Eva 2026-11-24) At once: on the seat, the oars in her hands, Lulu_RowIdle from its first frame (no fade: the
         /// camera has just come up out of the water and sees her).</summary>
-        void SeatFromWater()
-        {
-            var model = Body.Model;
-            var pose = Body.BoatPose;
-            bool animated = model != null && model.animator != null && pose != null;
-            Lulu.Place(boat.seat.position, boat.seat.rotation);
-            Lulu.Attach(boat.seat, MoveMode.Boat);
-            Body.sitting = true;
-            Body.seatHeight = 0.25f;                  // (greybox only; the robot's height is in the animation)
-            if (animated) { pose.Sit(0f); boat.AttachGrips(model.animator, Lulu); }
-            boat.grip = animated ? 1f : 0f;
-        }
+        void SeatFromWater() => boat.SeatAboard(Lulu);
 
         Vector3 Ribbon(int i, float t)
         {
@@ -398,12 +414,7 @@ namespace Lulu
             // in the boat: any of W/A/S/D rows (Lulu_Row, over and over while held), otherwise she sits holding the oars (Lulu_RowIdle). Her hands leave the
             // oars whenever the story needs them (cupped for a sound, reaching to the water): LuluBoatPose opens her
             // fists, the oars slide out to their pegs and stay there, then her arms go; and back.
-            if (Body.sitting && Lulu.attachedTo == boat.seat)
-            {
-                Body.rowing = boat.RowingInput && Body.pose == HandPose.Down;
-                var pose = Body.BoatPose;
-                if (pose != null && pose.IsSeated) { boat.grip = pose.OarGrip; boat.slide = pose.OarSlide; }
-            }
+            boat.SyncRower(Lulu);
             // the dog rides on the bow and barks at the nearest sound
             if (Dog != null && Dog.mode == DogMode.Ride)
             {

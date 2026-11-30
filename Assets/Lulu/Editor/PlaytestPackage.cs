@@ -20,7 +20,7 @@ namespace Lulu.EditorTools
         public static void Build()
         {
             if (Directory.Exists(Root)) Directory.Delete(Root, true);
-            bool ok = Player(Root + "/Lulu/Lulu.exe", new[] { "00_Boot", "10_Wasteland", "20_Library", "30_River", "40_HallTower" })
+            bool ok = Player(Root + "/Lulu/Lulu.exe", BuildTools.Existing(BuildTools.GameScenes))
                    && Player(Root + "/LuluLab/LuluLab.exe", new[] { "90_CalibrationLab" });
             if (!ok) { if (Application.isBatchMode) EditorApplication.Exit(1); return; }
             File.WriteAllText(Root + "/试玩说明 README.txt", Instructions, new System.Text.UTF8Encoding(true));

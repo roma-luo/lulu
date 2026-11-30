@@ -22,6 +22,7 @@ def main() -> int:
     ap.add_argument("--match", default="")
     ap.add_argument("--cols", type=int, default=4)
     ap.add_argument("--width", type=int, default=480)
+    ap.add_argument("--square", action="store_true", help="square cells (asset sheets) instead of 16:9")
     a = ap.parse_args()
 
     wanted = [t for t in a.match.split(",") if t] or [""]       # "c4_,ch4,key4": any of these
@@ -31,7 +32,7 @@ def main() -> int:
         print(f"no screenshots matching '{a.match}' in {a.folder}")
         return 1
     w = a.width
-    h = round(w * 9 / 16)
+    h = w if a.square else round(w * 9 / 16)
     label = 18
     rows = (len(files) + a.cols - 1) // a.cols
     sheet = Image.new("RGB", (a.cols * w, rows * (h + label)), (20, 20, 20))

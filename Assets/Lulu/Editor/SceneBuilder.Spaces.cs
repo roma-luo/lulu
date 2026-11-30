@@ -568,7 +568,8 @@ namespace Lulu.EditorTools
             // the flat-paint materials of the Blender river (Docs/RIVER_PORT_PLAN.md): RiverLife and Thicket load them
             RiverLook.Setup();
             // The course is RiverCourse (DECISIONS 2026-11-11, LULU-river.jpg): a narrow stream winding under lotus
-            // leaves for the rowing stretch, opening into the wide straight river for the ride. Same Z range as before.
+            // leaves for the rowing stretch, opening into the wide straight river for the ride. (2026-11-25, J11: the valley and
+            // the water now end at RiverCourse.EndZ 1000, 30 m past the rowing stretch, under the gorge's first leaves.)
             float z0 = RiverCourse.StartZ, z1 = RiverCourse.EndZ, len = z1 - z0, zc = (z0 + z1) * 0.5f;
             // blue-green water (STYLE §4), painted in slow drifting ripples with thin bright crests (Lulu/Water).
             // If the shader is missing, the old flat translucent sheet.
@@ -634,7 +635,10 @@ namespace Lulu.EditorTools
                 waterMat.SetFloat("_DarkThrough", 0.35f);         // (0.6 without the reflection; the reflection carries the stems now) waterMat.SetColor("_DarkColour", new Color(0.05f, 0.24f, 0.18f)); waterMat.SetFloat("_DarkFade", 1.2f);
                 waterMat.SetFloat("_ScreenMatch", 0f);         // (PostFX switches the tonemapper off on the river instead)
                 // into the pool it goes back to the clear water, so it meets the disc's water without a line
-                waterMat.SetVector("_PaintFadeZ", new Vector4(RiverCourse.PoolZ + 5f, RiverCourse.EndZ - 2f, 0f, 0f));
+                // (2026-11-25: the river ends at RiverCourse.EndZ 1000 now and there is no pool; the old numbers are kept as
+                // they were, past the end where they do nothing, because water_river.mat is session D's. When it is theirs to
+                // change: fade over the overlap with the gorge, (RowEndZ + 10, EndZ - 2), or drop it.)
+                waterMat.SetVector("_PaintFadeZ", new Vector4(1625f, 1670f, 0f, 0f));
                 EditorUtility.SetDirty(waterMat);
             }
             // one valley floor: the bed where the stream runs, banks everywhere else, a shore that can be walked up
@@ -728,7 +732,7 @@ namespace Lulu.EditorTools
             var seat = new GameObject("Seat").transform; seat.SetParent(boatGo.transform, false); seat.position = boatGo.transform.position + new Vector3(0, 0.08f, -0.35f);
             var bow = new GameObject("Bow").transform; bow.SetParent(boatGo.transform, false); bow.position = boatGo.transform.position + new Vector3(0, 0.3f, 1.2f);
             var boat = boatGo.AddComponent<Boat>();
-            boat.seat = seat; boat.bow = bow; boat.endZ = 1670.5f;
+            boat.seat = seat; boat.bow = bow; boat.endZ = RiverCourse.EndZ;    // (2026-11-25: was 1670.5, the old river's end)
             // the two oars, resting on the gunwale either side of his bench (prop_oar; Boat turns them)
             var oarPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetTool.PrefabPath("prop_oar"));
             if (oarPrefab != null)
@@ -740,7 +744,10 @@ namespace Lulu.EditorTools
                     oar.transform.localRotation = Quaternion.LookRotation(new Vector3(side, -0.15f, -0.4f));
                     if (side < 0) boat.oarLeft = oar.transform; else boat.oarRight = oar.transform;
                 }
+            // (the old river's end: the retired ride (Chapter3River.OldRideAndRush) and the day's ramp over the river read it;
+            // kept at 1670.5 so the light over the rowing stretch is as before)
             ch.endZ = 1670.5f;
+            ch.slowEndZ = RiverCourse.RowEndZ;      // J11: chapter 4 takes the boat over here
             ch.boat = boat;
             ch.boatZone = GB.Zone(root, "boat", boatGo.transform.position + Vector3.up * 0.8f, new Vector3(2.4f, 3f, 4f));
             GB.Box(root, "Jetty", new Vector3(1.6f, 5.6f, 474.5f), new Vector3(1.2f, 0.3f, 3f), GB.Wood);
@@ -779,18 +786,22 @@ namespace Lulu.EditorTools
                     case 5: LotusOnStem(root, "plant_lotus_bud", inWater, i * 51f, 0.8f); break;
                 }
             }
+            // (2026-11-25, J11) The six sounds of the ride (z 1010–1260) and the wind (z 1330) are out of the flow: past the river's
+            // end, never offered (available false), not the chapter's (not in ch.sources, ch.wind left empty). They are still
+            // made, in the same places, only because RiverLife (session D's) keeps leaves off every SoundSource as it lays the
+            // river out from one seeded sequence: without them the light shafts, spheres and fish it lays out after the leaves
+            // would move on the rowing stretch too. Drop them together with RiverLife's own end (its z1 1670, PoolZ + 20).
+            var retired = GB.Group("RetiredRideSounds (placeholders, see BuildRiver)", root);
             for (int i = 0; i < 6; i++)
             {
                 float z = 1010f + i * 50f;
-                // on the ride: out in the water, close enough to the boat's line to be caught in passing
                 float off = Mathf.Min(6f, RiverCourse.HalfWidth(z) - 1.5f);
                 Vector3 at = RiverCourse.Center(z) + new Vector3((i % 2 == 0 ? -1 : 1) * off, 0.65f, 0f);
-                var s = GB.Source(root, names[(i + 2) % 6], at, kinds[(i + 2) % 6], new Color(1f, 0.8f, 0.6f), 2f, 0.4f, 0.5f, Synth_Hz(69 + i));
-                s.special = CalSpecial.Join;
-                ch.sources.Add(s);
+                var s = GB.Source(retired, names[(i + 2) % 6], at, kinds[(i + 2) % 6], new Color(1f, 0.8f, 0.6f), 2f, 0.4f, 0.5f, Synth_Hz(69 + i));
+                s.available = false;
             }
-            ch.wind = GB.Source(root, "Wind", new Vector3(RiverCourse.CenterX(1330f), 6f, 1330f), SoundKind.Wind, FireflySwarm.White, 1.5f, 0.15f, 0.4f, 262f);
-            ch.wind.available = false; ch.wind.special = CalSpecial.Wind; ch.wind.radius = 4f;
+            var oldWind = GB.Source(retired, "Wind", new Vector3(RiverCourse.CenterX(1330f), 6f, 1330f), SoundKind.Wind, FireflySwarm.White, 1.5f, 0.15f, 0.4f, 262f);
+            oldWind.available = false; oldWind.radius = 4f;
 
             var lifeGo = new GameObject("RiverLife");
             lifeGo.transform.SetParent(root, false);
@@ -804,10 +815,11 @@ namespace Lulu.EditorTools
             reedSway.lean = 6f; reedSway.tremble = 4f;
             var brnd = new System.Random(3);
             System.Func<float, float, float> BR = (a, b) => a + (float)brnd.NextDouble() * (b - a);
-            for (float z = 486f; z < 1662f; z += BR(4f, 9f))
+            // (2026-11-25: to the river's end, 1000; they went on to 1662, thickening again at the old river mouth)
+            for (float z = 486f; z < RiverCourse.EndZ - 4f; z += BR(4f, 9f))
             {
-                // thick under the lotus roof, thinning out on the open river, thick again at the river mouth
-                float density = Mathf.Max(RiverCourse.Canopy(z), Mathf.InverseLerp(1560f, 1640f, z));
+                // thick under the lotus roof, thinning out on the open river
+                float density = RiverCourse.Canopy(z);
                 for (int side = -1; side <= 1; side += 2)
                 {
                     if (BR(0f, 1f) > 0.35f + 0.6f * density) continue;
@@ -837,10 +849,12 @@ namespace Lulu.EditorTools
             // not a canal to the tower). Past the lotus roof the stream winds on between cypresses: single trees
             // near the water, and further back rows of them, tall and close, that hide the valley's walls and let
             // the tower show only over their tops and down the reaches that point at it.
+            // (2026-11-25, J11: out of the flow with the river's back half. The garden started at RowEndZ + 30 = the river's
+            // new end, so the loop below now places nothing; kept so the garden comes back with RiverCourse.EndZ.)
             var garden = GB.Group("GardenTrees", root);
             var grnd = new System.Random(19);
             System.Func<float, float, float> GR = (a, b) => a + (float)grnd.NextDouble() * (b - a);
-            for (float z = RiverCourse.RowEndZ + 30f; z < 1660f; z += GR(3.5f, 7f))
+            for (float z = RiverCourse.RowEndZ + 30f; z < RiverCourse.EndZ - 12f; z += GR(3.5f, 7f))
             {
                 float there = 1f - RiverCourse.Canopy(z);              // they come in as the roof goes
                 for (int side = -1; side <= 1; side += 2)
@@ -867,8 +881,10 @@ namespace Lulu.EditorTools
                 }
             }
             var bank = new Color(0.20f, 0.38f, 0.22f);
-            GB.Ridge(root, "edgeW", new Vector2(-80, 468), new Vector2(-80, 1672), 4, 16, bank);
-            GB.Ridge(root, "edgeE", new Vector2(80, 468), new Vector2(80, 1672), 4, 16, bank);
+            // (2026-11-25: to the river's end, RiverCourse.EndZ; they ran to 1672. Nothing closes the end: the gorge's scene
+            // carries on from it, and the boat stops at Boat.endZ / its lane.)
+            GB.Ridge(root, "edgeW", new Vector2(-80, 468), new Vector2(-80, RiverCourse.EndZ), 4, 16, bank);
+            GB.Ridge(root, "edgeE", new Vector2(80, 468), new Vector2(80, RiverCourse.EndZ), 4, 16, bank);
             GB.Ridge(root, "edgeSW", new Vector2(-80, 468), new Vector2(-70, 468), 4, 14, bank);
             GB.Ridge(root, "edgeSE", new Vector2(70, 468), new Vector2(80, 468), 4, 14, bank);
             GB.PreviewCamera(new Vector3(0, 12f, 490f), new Vector3(0, 8f, 700f));
