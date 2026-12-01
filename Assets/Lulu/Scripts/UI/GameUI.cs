@@ -21,7 +21,7 @@ namespace Lulu
         Texture2D white;
 
         // title / credits
-        float titleAlpha; string titleText = "LULU";
+        float titleAlpha; string titleText = "LULU"; float titleCentreY = -1f;
         float creditsAlpha; string creditsText;
         public bool quitAllowed = true;
 
@@ -163,9 +163,13 @@ namespace Lulu
         }
 
         Coroutine titleCo;
-        public void ShowTitle(string text, float fadeIn, float hold, float fadeOut)
+        public void ShowTitle(string text, float fadeIn, float hold, float fadeOut) => ShowTitle(text, fadeIn, hold, fadeOut, -1f);
+        /// <summary>(Eva 2026-12-01) centreY: where on the screen the title's middle is (0 top .. 1 bottom; below 0: the usual
+        /// place near the top). The ending's "LULU" is in the middle of the screen.</summary>
+        public void ShowTitle(string text, float fadeIn, float hold, float fadeOut, float centreY)
         {
             titleText = text;
+            titleCentreY = centreY;
             if (titleCo != null) StopCoroutine(titleCo);
             titleCo = StartCoroutine(Fade(v => titleAlpha = v, fadeIn, hold, fadeOut));
         }
@@ -191,7 +195,8 @@ namespace Lulu
             {
                 var st = UiStyle.Title; var c = GUI.color;
                 GUI.color = new Color(1, 1, 1, titleAlpha);
-                GUI.Label(new Rect(0, Screen.height * 0.12f, Screen.width, 200 * S), titleText, st);
+                float ty = titleCentreY >= 0f ? Screen.height * titleCentreY - 100 * S : Screen.height * 0.12f;
+                GUI.Label(new Rect(0, ty, Screen.width, 200 * S), titleText, st);
                 GUI.color = c;
             }
             if (creditsAlpha > 0.001f && !string.IsNullOrEmpty(creditsText) && words)
