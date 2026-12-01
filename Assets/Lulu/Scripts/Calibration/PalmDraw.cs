@@ -76,6 +76,7 @@ namespace Lulu
             lr.positionCount = tmp.Count;
             lr.SetPositions(tmp.ToArray());
             lr.widthMultiplier = width * unit;
+            lr.sharedMaterial = soft && softMat != null ? softMat : mat;      // (2026-12-01) SoftRing: a soft cross-section
             c.a *= alpha;
             lr.startColor = lr.endColor = c;
         }
@@ -96,6 +97,37 @@ namespace Lulu
         }
 
         public void Dot(Vector2 c, float r, Color col) { Ring(c, r * 0.5f, r, col, 0, 0, 12); }
+
+        // ---- (Roma 2026-12-01: the sounds' light less flat) a ring whose cross-section is soft: bright in the middle of
+        // its width, fading to nothing at both edges (a glow, not a line). Only MethodRhythm's new drawing uses it.
+        bool soft;
+        Material softMat;
+        static Texture2D softTex;
+
+        /// <summary>A ring of light with soft inner and outer edges (`width` is the whole glow's width).</summary>
+        public void SoftRing(Vector2 c, float r, float width, Color col, float fuzz = 0f, float phase = 0f, int seg = 64)
+        {
+            if (softMat == null && mat != null)      // (no Awake in the EditMode tests: then a plain ring)
+            {
+                if (softTex == null)
+                {
+                    const int h = 64;
+                    softTex = new Texture2D(4, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "palm_soft" };
+                    var px = new Color[4 * h];
+                    for (int y = 0; y < h; y++)
+                    {
+                        float v = (y + 0.5f) / h * 2f - 1f;                       // -1 .. 1 across the line
+                        float a = Mathf.Exp(-v * v * 5f) * (1f - v * v);          // a gaussian, exactly 0 at the edges
+                        for (int x = 0; x < 4; x++) px[y * 4 + x] = new Color(1f, 1f, 1f, a);
+                    }
+                    softTex.SetPixels(px); softTex.Apply();
+                }
+                softMat = new Material(mat) { name = "PalmLineSoft", mainTexture = softTex };
+            }
+            soft = true;
+            Ring(c, r, width, col, fuzz, phase, seg);
+            soft = false;
+        }
 
         public void Segment(Vector2 a, Vector2 b, float width, Color col)
         {

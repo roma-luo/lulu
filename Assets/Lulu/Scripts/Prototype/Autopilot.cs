@@ -139,6 +139,8 @@ namespace Lulu
         {
             if (G == null || G.lulu == null) return;
             if (!Game.Paused && !freezing) Time.timeScale = speed;
+            // (2026-12-01) the start page (a run from the start): one picture of it, then Start Game, as a player would
+            if (!startMenuDone && StartMenu.Current != null && StartMenu.Current.Interactive) { startMenuDone = true; StartCoroutine(StartMenuStep()); }
             // frame time per chapter (the budget: steady at the river and the summit, where fireflies peak)
             float ft = Time.unscaledDeltaTime;
             frames++; ftSum += ft; if (ft > ftMax && frames > 30) ftMax = ft;
@@ -258,7 +260,15 @@ namespace Lulu
         bool summitShot, seedShot, seedApproachShot, riverEndShot, seamShot;
         float summitSince = -1f, seedSince = -1f;
 
-        bool menusShot, bookShot;
+        bool menusShot, bookShot, startMenuDone;
+
+        IEnumerator StartMenuStep()
+        {
+            yield return new WaitForSecondsRealtime(StartMenu.Look.fadeIn + 0.3f);     // the bars all the way in
+            yield return Shot("start_menu");
+            Log("start menu: shot, pressing Start Game");
+            if (StartMenu.Current != null) StartMenu.Current.Choose(0);
+        }
 
         IEnumerator ShootScreens(bool emptyBookPage)
         {

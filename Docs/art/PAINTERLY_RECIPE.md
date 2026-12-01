@@ -734,9 +734,75 @@ Roma 的要求：收集到一个声音以后，它对应的资产跟着节奏律
 
 ---
 
+## 12. 镜头手感（2026-12-01）
+
+Roma 的要求：「整体控制我想要更丝滑，粘滞一点，现在有点晃，闪烁（鼠标移动摄像头的时候）；收集声音的时候更加是，屏幕闪烁的厉害……拖拽一个场景摄像头，它有一点点粘滞的感觉，就不太会晕 3D」。数都在 `Tuning.camFeel`（`Assets/Lulu/Scripts/Player/CamFeel.cs`），`-cam-legacy` 回到改之前，`-camfeel "<json>"` 运行时改。
+
+### 12.1 常规做法
+
+| 手段 | 是什么 | 为什么 | 出处 |
+| --- | --- | --- | --- |
+| **目标角和显示角分开** | 鼠标只改「目标」yaw / pitch；画面用另一组「显示角」，每帧朝目标追 | 原始鼠标增量直接进画面，每帧的增量大小不一（鼠标回报率和帧率不同步），画面就一抖一抖；追随一层就把这些不均匀抹平。剧情脚本照旧写目标角 | 来源 31、32 |
+| **临界阻尼弹簧（SmoothDamp）** | 显示角 = 弹簧把它拉向目标，阻尼刚好不过冲 | 指数平滑（lerp）起步是突变的（速度一下跳到最大），弹簧起步和停下速度都是连续的，读成「有质量的、粘的」；不过冲，不会回弹晃 | 来源 31、32 |
+| **和帧率无关** | 平滑系数写成 1 − e^(−dt/τ) 或用带 dt 的 SmoothDamp，不写 `Lerp(a, b, 0.1)` | 常数 lerp 在 30 帧和 144 帧下手感不一样；本项目 vsync 下帧率会掉，掉帧时更要一致 | 来源 33、34 |
+| **鼠标增量不乘 dt** | 鼠标给的已经是「这一帧动了多少」 | 再乘 dt 反而让手感随帧率变（常见错误） | 来源 31 |
+| **松手后的一点惯性** | 鼠标停了，目标角按最后的速度再滑一小段、按指数衰减；有上限 | §10「转镜头要顺滑、有一点惯性」；上限防止甩一下滑很远（那会晕） | 凭经验（Cinemachine、UE 的相机都有类似的 damping / lag 选项） |
+| **跟随点滞后，竖直比水平更慢** | 镜头绕的那个点（她的胸口）慢一点跟上她；上下再慢一点 | 走路、台阶的上下颠簸是晕 3D 的主要来源之一；水平跟得紧，人才不会在画面里漂 | 来源 35；凭经验 |
+| **防晕：少加速度、不自动转、可关晃动** | 镜头的速度变化要连续；不要自己替玩家转；晃动要能关 | Xbox 无障碍指南把自动转镜头、额外的镜头运动列为诱因；《风之旅人》的镜头设计者讲过动态镜头乱甩会让人晕 | 来源 35、36 |
+| **改距离、俯仰、视角时一起改** | 推镜头不只改一个量 | 单改 FOV 或单改距离读成「变焦」，不舒服 | 来源 35 |
+
+### 12.2 这个工程里找到的「晃」和「闪」（按影响排序）
+
+1. **鼠标原值直接进画面**（`LuluCamera.LateUpdate` 原来的 `yaw += Look.x * orbitSpeed`）：没有任何平滑。→ 改成 12.1 的目标角 / 显示角 + 弹簧 + 惯性。
+2. **第一章的低机位**（`AlpineDirector.FollowPose`）：整个机位点有 6/s 的滞后，旋转却是立刻转的。每转一下鼠标，机位还没绕过去、镜头已经转过去了，Lulu 在画面里往一边滑再滑回来。→ 滞后只放在她的位置和机位高度上，绕她转的那一圈跟（平滑过的）显示角走（`alpineOrbitFix`）。
+3. **收集那一刻的景深是硬开关**（`PostFX`：`dof.active = f > 0.01`，开的一瞬间从 30 米外整片糊掉；`focus` 又是被一帧设成 1）：每一次按住都有一下「闪」。第一章更重：草甸自己的景深是关着的，镜头特写的权重一过 0.01 就交给 PostFX，PostFX 那时已经是满的，背景在一帧里从清楚变成全糊。→ `focus` 只当目标，显示值按 `postFocusIn/Out` 缓入缓出；景深不再开关，起点从 400 米外沿对数刻度推近。
+4. **暗角也是一帧跳 0.32**（同一个 `focus`）。→ 跟着上一条一起缓。
+5. **特写的机位跟着手掌逐帧抖**：特写对着 `PalmPoint`（骨骼上的点，跟着待机动作动），焦距 42 度又放大了它。Lulu 开始按住时还会一帧转向声源（`FaceTowards(..., 1)`）。→ 特写的姿态加一层低通（`focusPoseSmoothTime`），转身改成在 `faceTurnTime` 里转过去。
+6. **镜头碰撞的拉近**（20/s）：命中和不命中来回切时距离一跳一跳。→ 拉近、退回的速度做成参数，默认稍慢。
+7. **脚本的晃动**（`shake`，第三、五章）：18 Hz 的柏林噪声，读成震动不是晃。→ `shakeFrequency` 默认 9，用镜头自己的时钟（录帧时也一致）。
+
+只是怀疑、没有改的（要真机看）：
+
+- **厚涂滤镜**（`LuluPainterly.shader`，Kuwahara）：四个象限按方差的四次方（`_Sharp` 8 → 指数 4）加权，像素级的移动就会换「赢家」，细节多的地方（草）镜头一动就沸。常规的修法是时间上的混合（上一帧的结果按运动矢量重投影后混进来）或者先做一次轻的模糊再取方差；也可以镜头转得快时把 `_Sharp` 降下来，但那会让画风随转镜头变，可能更显眼。没有把握，没改。
+- **细草的屏幕空间抖动淡出**（`AlpineBlade` 的 `ALdither(positionCS.xy)`、`LuluGorgeBlade` 的 `GZdither`）：抖动图案钉在屏幕上，草在它下面滑，镜头一动草梢就闪。MSAA 4x 对 `clip()` 不起作用（没有 alpha to coverage）。修法是把抖动图案挂在物体上（用实例 id 或世界坐标），或者 `AlphaToMask On`。会改这几个着色器的观感，没改。
+- **垂直同步掉帧**：Ultra 档 `vSyncCount 1`，场景重时帧时间会在 16 / 33 毫秒间跳，这个本身就像「晃」。镜头现在和帧率无关，掉帧时不会更差，但掉帧本身要看性能。
+- **收集时画的光圈**（`MethodRhythm.Draw`）：每一拍 `punch = 1` 一帧跳满，环的亮度 ×0.7 → ×1.3，半径 +0.12，加法混合进泛光；做错时 55 rad/s 的抖（约 9 Hz，60 帧下会混叠）；成功的第二个环一出来就是 ×1.6。还有 `PalmDraw` 是在 `CalibrationManager.Update` 里用上一帧的镜头摆的，镜头在推的时候环会比手慢一帧。这些不在这一轮能改的文件里，见交回的报告。
+
+### 12.3 每个参数管什么（默认值）
+
+| 参数 | 默认 | 管什么 | 调大 / 调小 |
+| --- | --- | --- | --- |
+| `legacy` | false | 全部回到 12-01 之前 | 录「之前」用 |
+| `lookSmoothTime` | 0.10 s | 横向的粘度：显示角追上目标的时间 | 大：更沉更稳、更滞后；0：原值 |
+| `pitchSmoothTime` | 0.12 s | 纵向的粘度 | 同上；上下比左右更容易晕，所以稍大 |
+| `maxTurnSpeed` | 600 °/s | 画面最快转多快 | 小：甩鼠标也是快摇而不是跳；0：不限 |
+| `inertia` | 0.06 s | 松手后再滑多久（衰减时间常数） | 大：更「飘」；0：停在鼠标停的地方 |
+| `inertiaMaxDeg` | 4° | 松手后最多再滑几度 | 防止甩一下滑很远 |
+| `inertiaSpeedAverage` | 0.05 s | 估惯性速度时平均多久 | 大：单帧的怪数影响小 |
+| `snapAngle` | 120° | 显示角和目标差太多时直接跳 | 安全网，脚本写的角本来就直通 |
+| `pivotSmoothTime` | 0.08 s | 跟随点横向滞后（原来 0.071） | 大：起停更软，人会在画面里漂 |
+| `pivotSmoothTimeY` | 0.16 s | 跟随点上下滞后 | 大：台阶和颠簸更平；太大下坡时人沉到画面底 |
+| `collideInRate` / `collideOutRate` | 14 / 3（原 20 / 4） | 被挡时拉近、让开后退回的速度 | 小：更平，但可能短暂穿墙 |
+| `alpineOrbitFix` | true | 第一章低机位的滞后只放在位置和高度上 | false：原来的做法 |
+| `focusPoseSmoothTime` | 0.15 s | 特写姿态的低通 | 大：更稳、更滞后 |
+| `focusSmoother` | true | 进出特写用 smootherstep（起止没有加速度突变） | false：原来的 smoothstep |
+| `faceTurnTime` | 0.35 s | 按住时转向声源的时间 | 0：一帧转过去（原来） |
+| `postFocusIn` / `postFocusOut` | 1.1 / 1.2 s | 暗角和背景虚化进来、退去的时间 | 和镜头推进的时间（1.08 / 1.2 s）对齐 |
+| `dofFarStart` | 400 m | 虚化从多远开始推进来 | 小：虚化更早被看见 |
+| `distortionAttack` | 0.12 s | 第五章波纹的畸变升起的时间 | 0：一帧（原来） |
+| `shakeFrequency` | 9 | 脚本晃动的噪声速度（原 18） | 小：慢的摇晃；大：震动 |
+
+**结论：** 第一次真机先试 `lookSmoothTime`、`inertia`、`pivotSmoothTimeY` 三个。验证用 `-camshots`（`CamShots.cs`）录同一段确定的鼠标输入，`-cam-legacy` 录一遍「之前」，比 `camshots.csv` 里的 `turn_dps`（镜头每帧转速，越平越好）和 `lulu_sx`（Lulu 在画面上的横向位置，越稳越好）。
+
+### 12.4 试验结果
+
+还没跑（这一轮只写了代码，主管统一编译出包后录）。
+
+---
+
 ## 来源
 
-（第 11 节的来源是 27 到 30，在这张表的末尾。）
+（第 11 节的来源是 27 到 30，第 12 节是 31 到 36，在这张表的末尾。）
 
 1. 水粉的特性（不透明、快干、平、哑光、硬边；用色片塑形；有限调色板）：[Introduction to Gouache](https://athanart.deviantart.com/journal/Introduction-to-Gouache-606752873)、[Gouache landscape painting](https://finearttutorials.com/?p=10133)、[How to paint with gouache](https://www.gathered.how/arts-crafts/art/how-to-paint-with-gouache)、[Getting started with watercolor and gouache](https://site.creativelive.com/class/getting-started-with-watercolor-gouache-paints-mary-jane-begin/lessons/demo-gouache-and-watercolor-ball-and-cube)。这几篇是教程级的二手资料，不是权威出处。
 2. Kyprianidis, Kang, Döllner，《Image and Video Abstraction by Anisotropic Kuwahara Filtering》，2009：[论文 PDF](https://umsl.edu/~kangh/Papers/kang_cgf09.pdf)、[Eurographics 数字图书馆](https://diglib.eg.org/items/4cdcfa3c-afe3-4fd8-acaf-dbccce2ff216)；GPU 实现的概述：[hgpu.org](https://hgpu.org/?p=3169)。
@@ -768,3 +834,9 @@ Roma 的要求：收集到一个声音以后，它对应的资产跟着节奏律
 28. （第 11 节）ABZÛ 的鱼用顶点动画：侧移、偏航、沿脊柱的滚动，一个着色器：Matt Nava 的 GDC 演讲，转述见 [Unity：Art that moves](https://unity.com/blog/engine-platform/creating-animated-materials-with-shader-graph)。只读到检索摘要。
 29. （第 11 节）沿脊柱的相位偏移让波顺着身体走；用遮罩让头不动；频率变化时波「倒带」的问题和把相位展开的修法：[Godot 文档：Animating thousands of fish](https://docs.godotengine.org/en/4.6/tutorials/performance/vertex_animation/animating_thousands_of_fish.html)。只读到检索摘要。
 30. （第 11 节）包络跟随器的起落时间分开设、落的时间至少是起的十倍：[Logic Pro 文档](https://help.apple.com/logicpro/mac/10.4/en.lproj/lgsid3b6fd41.html)、[Multiphonics CV-3 手册](https://www.applied-acoustics.com/multiphonics-cv-3/manual/envelope-follower)。音频工具的文档，用在这里是类比。
+31. （第 12 节）Unity 论坛和 Roblox 开发者论坛上关于平滑跟随镜头抖动的讨论：SmoothDamp 的速度要存成字段、跟随放在 LateUpdate、先去掉平滑看抖动是不是来自角色本身：[Lerp and SmoothDamp jittering issue](https://discussions.unity.com/t/lerp-and-smoothdamp-jittering-issue/928751)、[Camera follow player with delay without jitter](https://discussions.unity.com/t/camera-follow-player-with-delay-without-jitter/1533546)、[Cinemachine and InputSystem mouse jitter](https://discussions.unity.com/t/cinemachine-and-inputsystem-mouse-jitter/877094.md)。论坛帖，只读到检索摘要，当经验看。
+32. （第 12 节）Epic 的 Fortnite 相机修饰器用临界阻尼弹簧分别平滑每个轴的旋转：[fort_dampen_rotation_camera_modifier](https://dev.epicgames.com/documentation/fortnite/verse-api/fortnitedotcom/scenegraphcameras/fort_dampen_rotation_camera_modifier)。只读到检索摘要。
+33. （第 12 节）和帧率无关的 lerp 平滑：Scott Lembcke，[Improved Lerp Smoothing](https://howlingmoonsoftware.com/improved-lerp-smoothing/)（[Game Developer 转载](https://gamedeveloper.com/programming/improved-lerp-smoothing-)）；Freya Holmér 的演讲「Lerp smoothing is broken」的讨论见 [tildes.net](https://tildes.net/~comp/1gpy/)。只读到检索摘要。
+34. （第 12 节）指数平滑的推导：[lisyarus，Exponential smoothing](https://lisyarus.github.io/blog/posts/exponential-smoothing.html)。只读到检索摘要。
+35. （第 12 节）第三人称镜头的常见问题和防晕：[Third-person camera view in games: a record of the most common problems](https://www.gamedeveloper.com/design/third-person-camera-view-in-games-a-record-of-the-most-common-problems-in-modern-games-solutions-taken-from-new-and-retro-games)；Xbox 无障碍指南 117（自动转镜头、额外镜头运动是诱因，晃动要能关）：[Microsoft Learn](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/117)。只读到检索摘要。
+36. （第 12 节）《风之旅人》的镜头设计者 John Nesky 的 GDC 2014 演讲「50 Game Camera Mistakes」的转述（动态镜头乱甩会引起晕动）：[Vice](https://www.vice.com/en/article/lights-camera-distraction-the-problem-with-virtual-camera-systems)。演讲本身没有看到。

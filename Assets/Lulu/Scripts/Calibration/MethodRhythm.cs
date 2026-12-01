@@ -18,7 +18,10 @@ namespace Lulu
         public override string Hint => "Listen to the rhythm, then tap it back with LMB while you keep RMB held.";
 
         /// <summary>The element's name while listening (SoundGarden draws it). Off = only `Hold RMB · Listen` on screen (§4).</summary>
-        public static bool ShowName = true;
+        /// (Roma 2026-12-01: he leans to no words while collecting; it must be one value to put back.) The one switch is
+        /// Tuning.showSoundNames (default off); -sound-names on the command line turns it on for one run without a build.
+        public static bool ShowName => (Tuning.I != null && Tuning.I.showSoundNames) || NameFlag;
+        static readonly bool NameFlag = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-sound-names") >= 0;
         /// <summary>
         /// How many times the rhythm is played before the player's turn. Once it has been played through once the player
         /// may start tapping at any moment (2026-11-24: at 60 BPM two plays took 9 s and the first playtest let go at 4.6 s).
@@ -411,6 +414,8 @@ namespace Lulu
         {
             var d = c.draw;
             if (d == null) return;
+            SoundLightFx.Poll();
+            if (!SoundLightFx.Legacy) { DrawSoft(c, d); return; }
             Color col = Colour;
             int n = beats.Length;
             float span = Mathf.Max(0.01f, beats[n - 1] - beats[0]);
@@ -451,6 +456,129 @@ namespace Lulu
                 d.Dot(p, r, dc);
             }
             // the player's turn: a faint line under the row says "now you"
+            if (phase == Phase.Turn && !freeJoin)
+                d.Segment(new Vector2(-width * 0.5f - 0.12f, RowY - 0.2f), new Vector2(width * 0.5f + 0.12f, RowY - 0.2f), 0.025f, col * 0.5f);
+        }
+
+        // ---- (Roma 2026-12-01: the sounds' light less flat, alive) the same picture, soft. Drawing only: the rules, the timing,
+        // the taps and every state above are untouched; what is shown follows them with soft rises instead of one-frame jumps:
+        //   - the ring has a soft glow on both sides (PalmDraw.SoftRing);
+        //   - a beat swells it in (punchAttack) by less (punchRadius, punchBright);
+        //   - a right tap (and, fainter, each woodblock of the demonstration) sends a soft wave out from it;
+        //   - not right: the red comes in over wrongAttack and only partly (wrongTint), a slow sway instead of the 9 Hz shake;
+        //   - right: the colour comes in over solvedAttack, the opening ring is a widening soft wave that rises from nothing
+        //     (the old one started at 1.6x brightness on its first frame);
+        //   - the row's lights flash in over flashAttack, each with a soft glow round it.
+        // Numbers: Tuning.soundLight.ring (SoundLightFx.Ring). SoundLightFx.Legacy: Draw above, exactly as before.
+
+        float sPunch, sWrong, sSolved, lastDraw = -1f;
+        float[] sFlash, sPrevFlash;
+        struct PalmWave { public float at, amp; public Color col; }
+        readonly List<PalmWave> palmWaves = new List<PalmWave>();
+
+        /// <summary>Rises towards target with a time constant; falls as the state itself falls (it is already a ramp).</summary>
+        static float Rise(float cur, float target, float dt, float rise)
+        {
+            if (target <= cur) return target;
+            return cur + (target - cur) * (1f - Mathf.Exp(-dt / Mathf.Max(0.005f, rise)));
+        }
+
+        void DrawSoft(CalContext c, PalmDraw d)
+        {
+            var R = SoundLightFx.Fx.ring;
+            Color col = Colour;
+            int n = beats.Length;
+            if (sFlash == null || sFlash.Length != n || c.time < lastDraw)
+            {
+                sFlash = new float[n]; sPrevFlash = new float[n];
+                sPunch = sWrong = sSolved = 0f;
+                palmWaves.Clear();
+                lastDraw = c.time;
+            }
+            float dt = Mathf.Clamp(c.time - lastDraw, 0f, 0.1f);
+            lastDraw = c.time;
+            float span = Mathf.Max(0.01f, beats[n - 1] - beats[0]);
+            float width = Mathf.Min(2.0f, 0.55f * span + 0.5f);
+
+            bool solved = phase == Phase.Solved;
+            bool turn = phase == Phase.Turn && !freeJoin;
+            float wrongNow = Mathf.Clamp01(1f - (c.time - wrongAt) / WrongSeconds);
+            sPunch = Rise(sPunch, punch, dt, R.punchAttack);
+            sWrong = Rise(sWrong, wrongNow, dt, R.wrongAttack);
+            sSolved = Rise(sSolved, solved ? 1f : 0f, dt, R.solvedAttack);
+            float pk = Mathf.SmoothStep(0f, 1f, sPunch), wr = Mathf.SmoothStep(0f, 1f, sWrong), sv = Mathf.SmoothStep(0f, 1f, sSolved);
+            float bloom = solved ? Mathf.Clamp01((c.time - solvedAt) / Mathf.Max(0.1f, CloseSeconds)) : 0f;
+            float wait = turn && taps.Count == 0 ? 0.5f + 0.5f * Mathf.Sin((c.time - phaseStart) * 6f) : 0f;
+            float sway = wr * R.wrongSway * Mathf.Sin(c.time * R.wrongSwayHz * Mathf.PI * 2f);
+            Vector2 centre = new Vector2(sway, 0.25f);
+
+            // a new light in the row sends a wave out of the ring (a right tap; fainter, a woodblock of the demonstration)
+            float lastWave = palmWaves.Count > 0 ? palmWaves[palmWaves.Count - 1].at : -99f;
+            for (int i = 0; i < n; i++)
+            {
+                bool lit = flash[i] > sPrevFlash[i] + 0.3f;
+                sPrevFlash[i] = flash[i];
+                if (!lit || solved || c.time - lastWave < 0.06f) continue;
+                float amp = dots[i] == Dot.Hit ? R.waveHit : dots[i] == Dot.Demo ? R.waveDemo : 0f;
+                if (amp <= 0f) continue;
+                palmWaves.Add(new PalmWave { at = c.time, amp = amp, col = dots[i] == Dot.Hit ? col : Cold });
+                lastWave = c.time;
+                if (palmWaves.Count > 6) palmWaves.RemoveAt(0);
+            }
+
+            // the ring
+            float tone = Mathf.Lerp(turn ? 0.45f + c.purity * 0.4f : c.purity * 0.7f, 1f, sv);
+            Color ringCol = Color.Lerp(Cold * 0.6f, col * 1.3f, tone);
+            ringCol = Color.Lerp(ringCol, Wrong, wr * Mathf.Clamp01(R.wrongTint));
+            float ringR = 0.32f + R.punchRadius * pk + 0.25f * bloom - 0.03f * wr;
+            float lw = (0.035f + 0.015f * pk + 0.03f * sv) * R.coreWidth;
+            Color rc = ringCol * (0.7f + R.punchBright * pk + 0.4f * sv);
+            float fuzz = (0.08f * (1f - c.purity) + 0.05f * wr) * (1f - sv);
+            d.SoftRing(centre, ringR, lw * Mathf.Max(1f, R.haloWidth), rc * R.haloGain, fuzz, c.time * 3f);
+            d.Ring(centre, ringR, lw, rc, fuzz, c.time * 3f);
+
+            // the waves going out of it
+            float life = Mathf.Max(0.1f, R.waveSeconds);
+            for (int w = palmWaves.Count - 1; w >= 0; w--)
+            {
+                float age = (c.time - palmWaves[w].at) / life;
+                if (age < 0f || age >= 1f) { palmWaves.RemoveAt(w); continue; }
+                float rr = ringR + R.waveReach * (1f - (1f - age) * (1f - age));
+                float ww = Mathf.Lerp(R.waveWidth.x, R.waveWidth.y, age);
+                float a = palmWaves[w].amp * Mathf.SmoothStep(0f, 1f, age / 0.12f) * (1f - age) * (1f - age);
+                d.SoftRing(centre, rr, ww, palmWaves[w].col * a);
+            }
+            // right: the ring opens out as a soft wave, rising from nothing
+            if (solved)
+            {
+                float a = R.bloomGain * Mathf.SmoothStep(0f, 1f, bloom / 0.15f) * (1f - bloom) * (1f - bloom);
+                if (a > 0.001f) d.SoftRing(new Vector2(0f, 0.25f), 0.35f + 1.1f * bloom, Mathf.Lerp(0.1f, 0.55f, bloom), col * a);
+            }
+
+            // the rhythm: one light per tap, spaced like the taps, each with a soft glow
+            for (int i = 0; i < n; i++)
+            {
+                sFlash[i] = Rise(sFlash[i], flash[i], dt, R.flashAttack);
+                float fl = sFlash[i];
+                float x = n == 1 ? 0f : ((beats[i] - beats[0]) / span - 0.5f) * width;
+                var p = new Vector2(x + sway, RowY);
+                Color dc;
+                switch (dots[i])
+                {
+                    case Dot.Demo: dc = Color.Lerp(Dim, Cold * 1.3f, 0.35f + 0.65f * fl); break;
+                    case Dot.Hit: dc = col * (1.2f + 0.6f * fl); break;
+                    case Dot.Miss: dc = Color.Lerp(Dim, Wrong, 0.4f + 0.5f * Mathf.Clamp01(R.wrongTint + 0.3f)) * (0.7f + 0.3f * fl); break;
+                    default: dc = turn ? Color.Lerp(Dim, col * 0.9f, 0.25f + 0.45f * wait) : Dim; break;
+                }
+                float r = 0.1f + 0.05f * fl + (solved ? 0.05f * Mathf.Sin(bloom * Mathf.PI) : 0f);
+                if (dots[i] == Dot.Miss) r *= 0.85f;
+                d.Dot(p, r, dc);
+                if (R.dotHalo > 0f)
+                {
+                    float hw = r * Mathf.Max(0.2f, R.dotHaloWidth);
+                    d.SoftRing(p, r * 0.5f + hw * 0.5f, hw, dc * R.dotHalo, 0f, 0f, 24);
+                }
+            }
             if (phase == Phase.Turn && !freeJoin)
                 d.Segment(new Vector2(-width * 0.5f - 0.12f, RowY - 0.2f), new Vector2(width * 0.5f + 0.12f, RowY - 0.2f), 0.025f, col * 0.5f);
         }

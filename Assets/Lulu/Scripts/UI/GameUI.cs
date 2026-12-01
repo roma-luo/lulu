@@ -49,7 +49,7 @@ namespace Lulu
                 if (mx < -0.5f && prevMoveX >= -0.5f && n > 0) { page = (page - 1 + n) % n; PlayPage(); }
                 prevMoveX = mx;
             }
-            bool menu = screen == Screen_.Pause || screen == Screen_.Settings || screen == Screen_.Book || freeCursor;
+            bool menu = screen == Screen_.Pause || screen == Screen_.Settings || screen == Screen_.Book || freeCursor || StartMenu.Showing;
             Cursor.lockState = menu ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = menu;
         }
@@ -88,6 +88,54 @@ namespace Lulu
             KeyCapsBlur.Hold = false; backdropHeld = false;
             Game.SetPaused(false);
             Settings.Save();
+            // (2026-12-01) opened from the start page: Back / Esc go back to it, not to the pause menu
+            var done = settingsDone; settingsDone = null;
+            done?.Invoke();
+        }
+
+        System.Action settingsDone;
+
+        /// <summary>(2026-12-01) The start page's Settings: the same settings panel; its Back (and Esc) close it and call
+        /// <paramref name="done"/> instead of going to the pause menu.</summary>
+        public void OpenSettingsFromStart(System.Action done)
+        {
+            settingsDone = done;
+            OpenScreen(Screen_.Settings);
+        }
+
+        /// <summary>(2026-12-01) One of the start page's buttons (StartMenu calls this from its own OnGUI): the pause menu's
+        /// glass bar, but over the live picture, with no veil over the screen: the picture behind the bar frosted and cut to
+        /// it (as the key caps), a faint shade so the white word holds on a bright sky. Lit is exactly <paramref name="lit"/>
+        /// (StartMenu decides it from the mouse and the keys). True when clicked.</summary>
+        public bool StartButton(Rect r, string text, float size, bool lit, float alpha, float shade)
+        {
+            float keep = ua; ua = alpha;
+            if (Event.current.type == EventType.Repaint && alpha > 0.001f)
+            {
+                BuildGlass();
+                KeyCapsBlur.Want();
+                if (KeyCapsBlur.Ready && KeyCaps.Look.blur)
+                {
+                    var m = KeyCapsBlur.Mat; var bt = KeyCapsBlur.Tex;
+                    m.SetTexture("_Blur", bt);
+                    m.SetFloat("_Alpha", alpha);
+                    m.SetFloat("_Flip", KeyCapsBlur.flip);
+                    m.SetFloat("_Gamma", KeyCapsBlur.gamma);
+                    m.SetFloat("_Sat", KeyCaps.Look.blurSaturation);
+                    m.SetFloat("_Spread", KeyCaps.Look.blurSpread);
+                    m.SetVector("_Screen", new Vector4(Screen.width, Screen.height, 0f, 0f));
+                    m.SetVector("_Texel", new Vector4(1f / bt.width, 1f / bt.height, 0f, 0f));
+                    Graphics.DrawTexture(r, paneTex, 20, 20, 20, 20, m);      // nine-sliced as paneStyle (border 20)
+                }
+                GUI.color = new Color(0f, 0f, 0.03f, shade * (lit ? 0f : 1f) * alpha);
+                paneStyle.Draw(r, GUIContent.none, false, false, false, false);
+            }
+            Pane(r, lit ? 1f : 0f);
+            Text(r, text, size, lit ? Glass.inkLit : Glass.ink);
+            bool hit = alpha > 0.5f && GUI.Button(r, GUIContent.none, GUIStyle.none);
+            GUI.color = Color.white;
+            ua = keep;
+            return hit;
         }
 
         struct Page { public string name; public int count; public SoundKind kind; public bool empty; public bool orange; }
@@ -327,7 +375,12 @@ namespace Lulu
             float by = y + paneH + gap, bw = (w - gap) * 0.5f;
             if (GlassButton(new Rect(x, by, bw, btnH), "Invert Y", 22 * S, Settings.InvertY)) Settings.InvertY = !Settings.InvertY;
             LuluInput.Sensitivity = Settings.MouseSensitivity; LuluInput.InvertY = Settings.InvertY;
-            if (GlassButton(new Rect(x + bw + gap, by, bw, btnH), "Back", 22 * S)) { Settings.Save(); screen = Screen_.Pause; }
+            if (GlassButton(new Rect(x + bw + gap, by, bw, btnH), "Back", 22 * S))
+            {
+                Settings.Save();
+                if (settingsDone != null) Close();          // (opened from the start page: back to it)
+                else screen = Screen_.Pause;
+            }
         }
 
         float Slider(string label, float v, float a, float b, float x, float y, float w, float row, float S)

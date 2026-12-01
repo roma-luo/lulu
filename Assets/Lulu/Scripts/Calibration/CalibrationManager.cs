@@ -129,7 +129,16 @@ namespace Lulu
             sessionStart = Time.time;
 
             bool ground = s.transform.position.y < lulu.transform.position.y + 0.45f;
-            if (!s.moving) { lulu.holdStill = true; lulu.FaceTowards(s.transform.position); }
+            if (!s.moving)
+            {
+                lulu.holdStill = true;
+                // (2026-12-01, CamFeel.faceTurnTime) he turns to it over a moment (UpdateSession), not in one frame: the
+                // close-up is framed off his facing, so a snap jolted the push-in
+                var feel = CamFeel.Live;
+                if (feel.legacy || feel.faceTurnTime <= 1e-3f) { lulu.FaceTowards(s.transform.position); faceTurning = false; }
+                else { faceTurning = true; facePoint = s.transform.position; }
+            }
+            else faceTurning = false;
             lulu.body.crouch = (!s.moving && ground) ? 1f : 0f;
             lulu.body.pose = HandsStayDown ? HandPose.Down : HandPose.Closed;
             if (cam != null) cam.SetFocus(FocusPose, Tuning.I.focusBlendIn);
@@ -154,10 +163,20 @@ namespace Lulu
             return CamPose.LookAt(from, palm + Vector3.up * 0.08f + t.forward * 0.12f, 42f);
         }
 
+        bool faceTurning;
+        Vector3 facePoint;
+
         void UpdateSession(float dt)
         {
             var s = Active;
             if (s == null) { EndSession(CalResult.Cancel); return; }
+            if (faceTurning && dt > 0f)
+            {
+                float tt = CamFeel.Live.faceTurnTime;
+                lulu.FaceTowards(facePoint, tt > 1e-3f ? 1f - Mathf.Exp(-dt / tt) : 1f);
+                Vector3 to = facePoint - lulu.transform.position; to.y = 0f;
+                if (to.sqrMagnitude < 1e-4f || Vector3.Angle(lulu.transform.forward, to) < 0.5f) faceTurning = false;
+            }
             if (s.moving)
             {
                 float d = s.FlatDistance(lulu.transform.position);
@@ -199,6 +218,7 @@ namespace Lulu
             Debug.Log($"[Lulu] {(s != null ? s.displayName : "?")} -> {r} after {held:F1}s");
             Vector3 palm = lulu.body.PalmPoint;
             Active = null;
+            faceTurning = false;
             draw.Clear();
             LuluAudio.WorldDuckTarget = 1f;
             if (voice != null) { voice.level = 0f; voice.humLevel = 0f; }

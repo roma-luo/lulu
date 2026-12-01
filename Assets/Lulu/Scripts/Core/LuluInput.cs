@@ -79,7 +79,28 @@ namespace Lulu
                 LmbUp = mouse.leftButton.wasReleasedThisFrame;
                 if (RmbDown || LmbDown) AnyKeyDown = true;
             }
+
+            // test tools only (CamShots): a scripted mouse, applied after the devices so it wins the frame
+            if (TestLookOn) Look = TestLook;
+            if (TestRmbHeld) { RmbHeld = true; if (!testRmbWas) { RmbDown = true; AnyKeyDown = true; } }
+            else if (testRmbWas) RmbUp = true;
+            testRmbWas = TestRmbHeld;
+            if (TestLmbDown) { LmbDown = LmbHeld = true; TestLmbDown = false; }
         }
+
+        /// <summary>Test only (CamShots): while TestLookOn, Look is TestLook (in Look's units: the camera turns
+        /// TestLook x LuluCamera.orbitSpeed degrees this frame), whatever the mouse does. Set it before the poll
+        /// (DefaultExecutionOrder below -1000).</summary>
+        public static bool TestLookOn;
+        public static Vector2 TestLook;
+        /// <summary>Test only: the right button held (RmbDown on the first frame, RmbUp on the first frame after).</summary>
+        public static bool TestRmbHeld;
+        static bool testRmbWas;
+        /// <summary>Test only: one left click on the next poll.</summary>
+        public static bool TestLmbDown;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetTest() { TestLookOn = false; TestLook = Vector2.zero; TestRmbHeld = testRmbWas = TestLmbDown = false; }
 
         /// <summary>Gameplay view of the input: zero while blocked or paused.</summary>
         public static bool Live => !Blocked && !Game.Paused;

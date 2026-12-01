@@ -650,7 +650,8 @@ namespace Lulu
                 ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, name + ".png"));
                 yield return null;
             }
-            foreach (float s in new[] { 20f, 60f, 100f, 150f, 200f, 250f, 290f, 320f, 350f, 380f })
+            // (175, 225: 2026-12-01 night, the floor's skirt: where the wall moves out most, on the bend's outside)
+            foreach (float s in new[] { 20f, 60f, 100f, 150f, 175f, 200f, 225f, 250f, 290f, 320f, 350f, 380f })
             {
                 if (wallS.Count == 0) break;
                 for (int sg = -1; sg <= 1; sg += 2)
@@ -678,6 +679,47 @@ namespace Lulu
                 yield return One("end_tip", tip, te, te);
                 yield return One("end_tip_slant", tip, te, te + Route.RightAt(wallB) * 0.7f);
             }
+            // (2026-12-01 evening) the other half: the grass he can walk on is not behind the wall. From 2 m inside where the
+            // wall USED to stand (the route's half width less wallMargin) he jogs straight out for 3 s: he must get on as far as
+            // the wall now allows (70 % of the way there, or of 8 m), not stop where the old wall was.
+            int grassBad = 0, grassN = 0;
+            if (wallS.Count > 0 && tune.wallOut > 0f)
+                foreach (float s in new[] { 20f, 60f, 100f, 150f, 175f, 200f, 225f, 250f, 290f, 320f, 350f })
+                    for (int sg = -1; sg <= 1; sg += 2)
+                    {
+                        var pts = sg < 0 ? wallLeft : wallRight;
+                        int k = 0; float bd = float.MaxValue, ks = 0f;
+                        for (int i = 0; i < pts.Count; i++) { float ps = Route.Project(pts[i], out _); float d = Mathf.Abs(ps - s); if (d < bd) { bd = d; k = i; ks = ps; } }
+                        Vector3 c = Route.PointAt(ks), o = pts[k] - c; o.y = 0f;
+                        float wallD = o.magnitude;
+                        float oldD = Mathf.Max(Route.HalfWidthAt(ks) - tune.wallMargin, tune.wallMinHalf);
+                        float startD = Mathf.Min(oldD, wallD) - 2f;
+                        float room = wallD - startD - 0.6f;
+                        string name = $"grass_s{s:000}_{(sg < 0 ? "left" : "right")}";
+                        Vector3 outDir = o.normalized;
+                        Vector3 st = c + outDir * startD;
+                        if (Physics.Raycast(st + Vector3.up * 50f, Vector3.down, out var gh, 200f, 1 << 8, QueryTriggerInteraction.Ignore)) st = gh.point;
+                        Lulu.Teleport(st + Vector3.up * 0.05f, Quaternion.LookRotation(outDir).eulerAngles.y);
+                        Lulu.mode = MoveMode.Walk;
+                        Cam.yaw = Quaternion.LookRotation(outDir).eulerAngles.y; Cam.SnapBehind();
+                        yield return new WaitForSeconds(0.5f);
+                        drv.dir = outDir; drv.jog = true;
+                        float y0 = Lulu.transform.position.y, minY = y0;
+                        for (float t = 0f; t < 3f; t += Time.deltaTime) { minY = Mathf.Min(minY, Lulu.transform.position.y); yield return null; }
+                        drv.dir = Vector3.zero;
+                        float went = Vector3.Dot(Lulu.transform.position - st, outDir);
+                        float need = 0.7f * Mathf.Min(room, 8f);
+                        bool fell = minY < y0 - 8f || !InsideWalls(Lulu.transform.position);
+                        bool ok = !fell && went >= need;
+                        grassN++; if (!ok) grassBad++;
+                        string line = $"{name}: the wall {wallD:0.0} m from the axis (the old line {oldD:0.0} m), he went {went:0.0} m out of {room:0.0} m of room -> {(fell ? "FELL OR OUT" : ok ? "free" : "BLOCKED")}";
+                        sb.AppendLine(line); Debug.Log("[Lulu] walltest " + line);
+                        yield return new WaitForEndOfFrame();
+                        ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, name + ".png"));
+                        yield return null;
+                    }
+            sb.Insert(0, $"grasstest: {grassN} runs, {grassBad} blocked or fallen\n" + (wallWhy != "" ? "walls " + wallWhy + "\n" : "")
+                         + (tune.floorSkirt >= 0.5f ? "floor skirt: " + (skirtWhy != "" ? skirtWhy : "none") + "\n" : ""));
             sb.Insert(0, $"walltest: {n} runs, {bad} through\n");
             System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "walltest.txt"), sb.ToString());
             Debug.Log($"[Lulu] walltest done: {n} runs, {bad} through");
@@ -712,6 +754,8 @@ namespace Lulu
 
             float sA = Route.s[0] + tune.wallBackS;
             float sB = FindEdge() - tune.wallEndBack;
+            // (2026-12-01, night) floor under the grass past the floor collider's edge, so the walls' rays below reach it
+            BuildFloorSkirt(sA, sB, fl);
             float step = Mathf.Max(tune.wallStep, 0.5f);
             var left = wallLeft; var right = wallRight;
             left.Clear(); right.Clear(); wallS.Clear(); wallA = sA; wallB = sB;
@@ -727,9 +771,74 @@ namespace Lulu
                 }
                 if (s >= sB) break;
             }
+            // (Roma 2026-12-01, the same evening: "走在草地上都会撞到空气墙") the line above stands in the meadow, at the route's
+            // half width; from there each point is walked outward to the foot of the rock (WallReach), so the grass he can
+            // walk on is inside the wall. unity.ch1.wallOut 0 keeps the line above.
+            wallWhy = "";
+            if (tune.wallOut > 0f)
+            {
+                int[] why = new int[5];
+                float gain = 0f, gainMax = 0f; int grassIn = 0;
+                for (int sg = -1; sg <= 1; sg += 2)
+                {
+                    var pts = sg < 0 ? left : right;
+                    var reach = new float[pts.Count];
+                    for (int i = 0; i < pts.Count; i++)
+                    {
+                        float d0 = Vector3.Dot(pts[i] - Route.PointAt(wallS[i]), Route.RightAt(wallS[i])) * sg;
+                        reach[i] = WallReach(wallS[i], sg, d0, fl, out int w);
+                        why[w]++;
+                    }
+                    // a neighbour's shorter reach holds its neighbours back too (no teeth in the line, no pocket to walk into)
+                    int win = Mathf.Max(0, Mathf.RoundToInt(tune.wallOutSmooth / step));
+                    for (int i = 0; i < pts.Count; i++)
+                    {
+                        float d0 = Vector3.Dot(pts[i] - Route.PointAt(wallS[i]), Route.RightAt(wallS[i])) * sg;
+                        float m = reach[i];
+                        for (int k = Mathf.Max(0, i - win); k <= Mathf.Min(pts.Count - 1, i + win); k++)
+                        {
+                            float dk = Vector3.Dot(pts[k] - Route.PointAt(wallS[k]), Route.RightAt(wallS[k])) * sg;
+                            m = Mathf.Min(m, d0 + Mathf.Max(0f, reach[k] - dk));       // (as much further out as the neighbour got)
+                        }
+                        if (m > d0 + 0.25f) pts[i] = GroundAt(wallS[i], sg * m);
+                        gain += m - d0; gainMax = Mathf.Max(gainMax, m - d0);
+                        if (fl != null) { float e = fl.EdgeAt(pts[i].x, pts[i].z); if (!float.IsInfinity(e) && e > tune.wallGrassIn) grassIn++; }
+                    }
+                }
+                int nPts = left.Count + right.Count;
+                wallWhy = $"moved out {gain / Mathf.Max(1, nPts):0.0} m on average (most {gainMax:0.0} m); stopped by: reach {why[0]}, no floor {why[1]}, slope {why[2]}, a drop {why[3]}, past the meadow's band {why[4]}; "
+                          + $"grass check: {grassIn} of {nPts} wall points still stand more than {tune.wallGrassIn:0.#} m inside the meadow's soft edge";
+            }
             // on the inside of the route's bends the offset line (60-90 m out) folds back over itself: stray segments and pockets
             // inside the meadow (run_20261201_ch1look1/wall). Keep only points whose own place along the route moves on.
             int folded = Unfold(left) + Unfold(right);
+            // (2026-12-01 night, walltest s250_left: 2 m further out he got past the wall and fell 10 m) the floor is checked
+            // under each point only; between two kept points the line may cross a hole or a lip. Every metre of every segment
+            // must have floor under it and 0.7 m inside it, near the segment's own height; where not, its two ends step back
+            // towards the route (1 m at a time) until it has.
+            int guarded = 0;
+            if (tune.wallOut > 0f && tune.wallGuard > 0.5f)
+                for (int sg = -1; sg <= 1; sg += 2)
+                {
+                    var pts = sg < 0 ? left : right;
+                    for (int pass = 0; pass < 30; pass++)
+                    {
+                        bool moved = false;
+                        for (int i = 0; i < pts.Count - 1; i++)
+                        {
+                            if (WallSegOk(pts[i], pts[i + 1])) continue;
+                            for (int k = i; k <= i + 1; k++)
+                            {
+                                float ps = Route.Project(pts[k], out float side);
+                                if (Mathf.Abs(side) <= tune.wallMinHalf + 1f) continue;
+                                pts[k] = GroundAt(ps, side - Mathf.Sign(side) * 1f);
+                                moved = true; guarded++;
+                            }
+                        }
+                        if (!moved) break;
+                    }
+                }
+            if (guarded > 0) wallWhy += $"; guard: {guarded} steps back where a segment had no floor under it";
             float th = Mathf.Max(tune.wallThick, 0.3f);
             int made = 0;
             // the sides: the inner face on the line (the box pushed out by half its thickness)
@@ -755,6 +864,310 @@ namespace Lulu
                 made += 2;
             }
             Debug.Log($"[Lulu] chapter 1: {made} invisible walls from s {sA:0.0} to {sB:0.0} (route {Route.Length:0.0}), {folded} points dropped where the line folded back, {pulled} points pulled in for want of floor, {meadowPulled} to keep near the meadow ({(fl != null && !float.IsInfinity(fl.EdgeAt(start.x, start.z)) ? "soft edge known" : "no meadow edge")}), {(Time.realtimeSinceStartup - t0) * 1000f:0} ms");
+            if (wallWhy != "") Debug.Log("[Lulu] chapter 1: walls " + wallWhy);
+        }
+
+        string wallWhy = "";
+
+        // floor under every metre of a wall segment and 0.7 m inside it (towards the route), within 3 m of the segment's height
+        bool WallSegOk(Vector3 a, Vector3 b)
+        {
+            Vector3 d = b - a; d.y = 0f;
+            float len = d.magnitude;
+            if (len < 0.01f) return true;
+            int n = Mathf.Max(1, Mathf.CeilToInt(len));
+            for (int j = 0; j <= n; j++)
+            {
+                Vector3 p = Vector3.Lerp(a, b, j / (float)n);
+                Route.Project(p, out float side);
+                Vector3 inw = Route.PointAt(Route.Project(p, out _)) - p; inw.y = 0f;
+                Vector3 q = p + (inw.sqrMagnitude > 1e-4f ? inw.normalized * 0.7f : Vector3.zero);
+                foreach (var x in new[] { p, q })
+                {
+                    if (!Physics.Raycast(new Vector3(x.x, p.y + 60f, x.z), Vector3.down, out var hit, 200f, 1 << 8, QueryTriggerInteraction.Ignore)) return false;
+                    if (Mathf.Abs(hit.point.y - p.y) > 3f) return false;
+                }
+            }
+            return true;
+        }
+
+        // ------------------------------------------------------------------ the floor's skirt (Roma 2026-12-01, night)
+        GameObject skirt;
+        Mesh skirtMesh;
+        string skirtWhy = "";
+        float skirtSEnd = float.NegativeInfinity;
+
+        /// <summary>
+        /// (Roma 2026-12-01: "走在草地上都会撞到空气墙") The floor collider (floor_collider.fbx) ends short of where the meadow
+        /// is drawn: past it the grass and the band are placed on the height map (AlpineFlora.GroundHeight; DECISIONS_LOG 87),
+        /// so he saw grass he could not walk on, and the wall (WallReach) stopped at the collider's edge. This lays a collider
+        /// on that same height map under that grass: the floor layer (8), no renderer. A world grid of unity.ch1.floorSkirtGrid
+        /// m over both sides of the route, from floorSkirtFrom m inside its half width out to half width + wallOut +
+        /// floorSkirtPad, from the back wall to floorSkirtEndBack m short of the tip's wall (the tip and its cliff keep their
+        /// own floors and the wall stays there). A cell is laid where the old floor (a ray down on layer 8, before) does not
+        /// cover all four of its corners, plus floorSkirtSeam cells over the old floor along the seam; a corner on the old floor
+        /// takes the old floor's height (the two meet without a step), the others the height map's. Not laid: ground lower than
+        /// the route at that s by more than wallDropTol (the cliff's side), triangles steeper than floorSkirtMaxSlope (the
+        /// rock; the band's plants stop at the same slope), off the height map. A single cell left out with floor on its four
+        /// sides is filled (no pit to fall into). Made once, at the chapter's start, before the walls; the plants, placed by
+        /// rays onto layer 8, then stand on it, at the height map's height as before. unity.ch1.floorSkirt 0: none (as before).
+        /// </summary>
+        void BuildFloorSkirt(float sA, float sB, AlpineFlora fl)
+        {
+            if (skirt != null || tune.floorSkirt < 0.5f || Route == null) return;
+            skirtWhy = "";
+            if (fl == null || !fl.EnsureHeight()) { skirtWhy = "none (no meadow height map)"; Debug.LogWarning("[Lulu] chapter 1: no floor skirt (no meadow height map)"); return; }
+            float t0 = Time.realtimeSinceStartup;
+            float g = Mathf.Clamp(tune.floorSkirtGrid, 0.5f, 8f);
+            float outTo = Mathf.Max(0f, tune.wallOut) + Mathf.Max(0f, tune.floorSkirtPad);
+            float inFrom = Mathf.Max(0f, tune.floorSkirtFrom);
+            float sEnd = sB - Mathf.Max(0f, tune.floorSkirtEndBack);
+            if (sEnd <= sA) { skirtWhy = "none (no route left before the tip)"; return; }
+
+            // the box round the band (each band point lies between At(s, -w) and At(s, w)), inside the height map
+            float x0 = float.MaxValue, x1 = float.MinValue, z0 = float.MaxValue, z1 = float.MinValue;
+            for (float s = sA - g; ; s += 1f)
+            {
+                if (s > sEnd) s = sEnd;
+                float w = Route.HalfWidthAt(s) + outTo + 2f * g;
+                for (int sg = -1; sg <= 1; sg += 2)
+                {
+                    Vector3 q = Route.At(s, sg * w);
+                    x0 = Mathf.Min(x0, q.x); x1 = Mathf.Max(x1, q.x); z0 = Mathf.Min(z0, q.z); z1 = Mathf.Max(z1, q.z);
+                }
+                if (s >= sEnd) break;
+            }
+            Vector4 mb = fl.maskBounds;
+            x0 = Mathf.Max(x0, mb.x); x1 = Mathf.Min(x1, mb.y); z0 = Mathf.Max(z0, mb.z); z1 = Mathf.Min(z1, mb.w);
+            if (x1 - x0 < 2f * g || z1 - z0 < 2f * g) { skirtWhy = "none (the band is off the height map)"; return; }
+            x0 = Mathf.Ceil(x0 / g) * g; z0 = Mathf.Ceil(z0 / g) * g;          // (vertices on the grid's multiples, inside the map)
+            int nx = Mathf.FloorToInt((x1 - x0) / g) + 1, nz = Mathf.FloorToInt((z1 - z0) / g) + 1;
+            if ((long)nx * nz > 3000000L) { skirtWhy = $"none (grid {nx}x{nz} too big: raise floorSkirtGrid)"; Debug.LogWarning("[Lulu] chapter 1: floor skirt " + skirtWhy); return; }
+            int cx = nx - 1, cz = nz - 1, C = cx * cz;
+            Vector3 Pos(int vi, float vyAt) => new Vector3(x0 + (vi % nx) * g, vyAt, z0 + (vi / nx) * g);
+
+            // 1) the band, swept in the route's own terms: s from the back wall to sEnd, d (each side) from half width -
+            //    floorSkirtFrom to half width + wallOut + floorSkirtPad, points under half a cell apart; each world cell it
+            //    passes is in, with the s (and the route's height there) of the sweep nearest the axis that reached it.
+            //    (Projecting every cell of the box instead cost a full search of the route's 200 segments per cell.)
+            var routeY = new float[C];
+            var cellS = new float[C];
+            var cellD = new float[C];
+            var band = new bool[C];
+            for (int c = 0; c < C; c++) cellD[c] = float.MaxValue;
+            float sweep = g * 0.45f;
+            int nBand = 0;
+            for (int sg = -1; sg <= 1; sg += 2)
+                for (float s = sA - g; ; )
+                {
+                    float half = Route.HalfWidthAt(s);
+                    float dA = Mathf.Max(0f, half - inFrom), dB = half + outTo;
+                    Vector3 o = Route.PointAt(s), r = Route.RightAt(s) * sg;
+                    for (float d = dA; d <= dB + 1e-3f; d += sweep)
+                    {
+                        int ix = Mathf.FloorToInt((o.x + r.x * d - x0) / g), iz = Mathf.FloorToInt((o.z + r.z * d - z0) / g);
+                        if (ix < 0 || iz < 0 || ix >= cx || iz >= cz) continue;
+                        int c = iz * cx + ix;
+                        if (!band[c]) { band[c] = true; nBand++; }
+                        if (d < cellD[c]) { cellD[c] = d; cellS[c] = s; routeY[c] = o.y; }
+                    }
+                    if (s >= sEnd) break;
+                    // the next s: the outer edge moves on no more than `sweep` (on a bend's outside it runs faster than s)
+                    Vector3 e0 = o + r * dB, e1 = Route.At(s + sweep, sg * dB);
+                    float run = Mathf.Sqrt((e1.x - e0.x) * (e1.x - e0.x) + (e1.z - e0.z) * (e1.z - e0.z));
+                    float ds = run > sweep ? sweep * sweep / run : sweep;
+                    s = Mathf.Min(s + Mathf.Max(ds, 0.02f), sEnd);
+                }
+            // (a cell the sweep slipped past, with band on its four sides, is in too)
+            {
+                var add = new System.Collections.Generic.List<int>();
+                for (int c = 0; c < C; c++)
+                {
+                    if (band[c]) continue;
+                    int ix = c % cx, iz = c / cx;
+                    if (ix == 0 || iz == 0 || ix == cx - 1 || iz == cz - 1) continue;
+                    if (band[c - 1] && band[c + 1] && band[c - cx] && band[c + cx]) add.Add(c);
+                }
+                foreach (int c in add) { band[c] = true; nBand++; cellS[c] = cellS[c - 1]; routeY[c] = routeY[c - 1]; }
+            }
+            if (nBand == 0) { skirtWhy = "none (no cell in the band)"; return; }
+            var vNeed = new bool[nx * nz];
+            for (int c = 0; c < C; c++)
+            {
+                if (!band[c]) continue;
+                int v00 = (c / cx) * nx + (c % cx);
+                vNeed[v00] = vNeed[v00 + 1] = vNeed[v00 + nx] = vNeed[v00 + nx + 1] = true;
+            }
+
+            // 2) the corners: the old floor's height where a ray down on layer 8 finds one (before the skirt exists), else the
+            //    height map's (the very function the plants used there)
+            var vList = new System.Collections.Generic.List<int>(nBand + nx + nz);
+            for (int v = 0; v < vNeed.Length; v++) if (vNeed[v]) vList.Add(v);
+            int nv = vList.Count;
+            var vy = new float[nx * nz];
+            var vFlag = new byte[nx * nz];                                   // 0 no ground, 1 the height map, 2 the old floor
+            var cmds = new Unity.Collections.NativeArray<RaycastCommand>(nv, Unity.Collections.Allocator.TempJob);
+            var hits = new Unity.Collections.NativeArray<RaycastHit>(nv, Unity.Collections.Allocator.TempJob);
+            try
+            {
+                var qp = new QueryParameters(1 << 8, false, QueryTriggerInteraction.Ignore, false);
+                for (int i = 0; i < nv; i++) cmds[i] = new RaycastCommand(Pos(vList[i], 1500f), Vector3.down, qp, 3000f);
+                RaycastCommand.ScheduleBatch(cmds, hits, 256, 1).Complete();
+                for (int i = 0; i < nv; i++)
+                {
+                    int v = vList[i];
+                    var h = hits[i];
+                    if (h.collider != null) { vy[v] = h.point.y; vFlag[v] = 2; }
+                    else
+                    {
+                        Vector3 q = Pos(v, 0f);
+                        if (fl.GroundHeight(q.x, q.z, out float y)) { vy[v] = y; vFlag[v] = 1; }
+                    }
+                }
+            }
+            finally { cmds.Dispose(); hits.Dispose(); }
+
+            // 3) which cells: off the old floor (not all four corners on it), not below the route, not too steep
+            var allH = new bool[C]; var old = new bool[C]; var shapeOk = new bool[C]; var lay = new bool[C];
+            float minNy = Mathf.Cos(Mathf.Clamp(tune.floorSkirtMaxSlope, 5f, 89f) * Mathf.Deg2Rad);
+            int nLay = 0, nDrop = 0, nSteep = 0, nNoGround = 0, nOld = 0;
+            for (int c = 0; c < C; c++)
+            {
+                if (!band[c]) continue;
+                int v00 = (c / cx) * nx + (c % cx), v10 = v00 + 1, v01 = v00 + nx, v11 = v01 + 1;
+                old[c] = vFlag[v00] == 2 && vFlag[v10] == 2 && vFlag[v01] == 2 && vFlag[v11] == 2;
+                if (old[c]) nOld++;
+                if (vFlag[v00] == 0 || vFlag[v10] == 0 || vFlag[v01] == 0 || vFlag[v11] == 0) { if (!old[c]) nNoGround++; continue; }
+                allH[c] = true;
+                Vector3 a = Pos(v00, vy[v00]), b = Pos(v01, vy[v01]), cc = Pos(v11, vy[v11]), d = Pos(v10, vy[v10]);
+                bool dropOk = Mathf.Min(Mathf.Min(a.y, b.y), Mathf.Min(cc.y, d.y)) >= routeY[c] - tune.wallDropTol;
+                // (a, b, cc) and (a, cc, d): wound so their normals face up
+                bool slopeOk = Vector3.Cross(b - a, cc - a).normalized.y >= minNy && Vector3.Cross(cc - a, d - a).normalized.y >= minNy;
+                shapeOk[c] = dropOk && slopeOk;
+                if (old[c]) continue;
+                if (!dropOk) nDrop++;
+                else if (!slopeOk) nSteep++;
+                else { lay[c] = true; nLay++; }
+            }
+            // 4) a single cell left out (steep, low) with floor on all four sides: filled, so there is no pit in the floor
+            var fill = new System.Collections.Generic.List<int>();
+            for (int c = 0; c < C; c++)
+            {
+                if (!band[c] || !allH[c] || lay[c] || old[c]) continue;
+                int ix = c % cx, iz = c / cx;
+                if (ix == 0 || iz == 0 || ix == cx - 1 || iz == cz - 1) continue;
+                int l = c - 1, r = c + 1, dn = c - cx, up = c + cx;
+                if ((lay[l] || old[l]) && (lay[r] || old[r]) && (lay[dn] || old[dn]) && (lay[up] || old[up])) fill.Add(c);
+            }
+            foreach (int c in fill) lay[c] = true;
+            // 5) the seam: floorSkirtSeam cells over the old floor next to a laid cell (no gap where the old floor's ragged
+            //    edge runs between two rays); their corners are on the old floor, so the two coincide there
+            int seamR = Mathf.Clamp(Mathf.RoundToInt(tune.floorSkirtSeam), 0, 4);
+            var seam = new System.Collections.Generic.List<int>();
+            if (seamR > 0)
+                for (int c = 0; c < C; c++)
+                {
+                    if (!band[c] || !old[c] || !shapeOk[c]) continue;
+                    int ix = c % cx, iz = c / cx;
+                    bool near = false;
+                    for (int dz = -seamR; dz <= seamR && !near; dz++)
+                        for (int dx = -seamR; dx <= seamR; dx++)
+                        {
+                            int jx = ix + dx, jz = iz + dz;
+                            if (jx < 0 || jz < 0 || jx >= cx || jz >= cz) continue;
+                            int k = jz * cx + jx;
+                            if (lay[k] && !old[k]) { near = true; break; }
+                        }
+                    if (near) seam.Add(c);
+                }
+            foreach (int c in seam) lay[c] = true;
+
+            // 6) the mesh: two triangles a laid cell, corners shared
+            var vIdx = new int[nx * nz];
+            for (int i = 0; i < vIdx.Length; i++) vIdx[i] = -1;
+            var verts = new System.Collections.Generic.List<Vector3>();
+            var tris = new System.Collections.Generic.List<int>();
+            int Vert(int vi) { if (vIdx[vi] < 0) { vIdx[vi] = verts.Count; verts.Add(Pos(vi, vy[vi])); } return vIdx[vi]; }
+            float sLo = float.MaxValue, sHi = float.MinValue;
+            for (int c = 0; c < C; c++)
+            {
+                if (!lay[c]) continue;
+                int v00 = (c / cx) * nx + (c % cx);
+                int a = Vert(v00), b = Vert(v00 + nx), cc = Vert(v00 + nx + 1), d = Vert(v00 + 1);
+                tris.Add(a); tris.Add(b); tris.Add(cc);
+                tris.Add(a); tris.Add(cc); tris.Add(d);
+                if (!old[c]) { sLo = Mathf.Min(sLo, cellS[c]); sHi = Mathf.Max(sHi, cellS[c]); }
+            }
+            skirtSEnd = sEnd;
+            string counts = $"{nLay} cells beside the old floor, {seam.Count} over its edge, {fill.Count} holes filled; not laid: {nDrop} more than {tune.wallDropTol:0.#} m below the route, {nSteep} steeper than {tune.floorSkirtMaxSlope:0.#} deg, {nNoGround} off the height map; {nOld} band cells on the old floor";
+            if (tris.Count == 0)
+            {
+                skirtWhy = "none laid (" + counts + ")";
+                Debug.Log("[Lulu] chapter 1: floor skirt " + skirtWhy);
+                return;
+            }
+            skirtMesh = new Mesh { name = "floor_skirt", indexFormat = verts.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
+            skirtMesh.SetVertices(verts);
+            skirtMesh.SetTriangles(tris, 0);
+            skirtMesh.RecalculateBounds();
+            skirt = new GameObject("FloorSkirt (height map)") { layer = 8 };
+            skirt.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            if (gameObject.scene.IsValid()) UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(skirt, gameObject.scene);
+            skirt.AddComponent<MeshCollider>().sharedMesh = skirtMesh;
+            Physics.SyncTransforms();
+            skirtWhy = $"{tris.Count / 3} triangles, s {sLo:0} to {sHi:0} (asked {sA:0} to {sEnd:0}), grid {g:0.##} m: {counts}";
+            Debug.Log($"[Lulu] chapter 1: the floor's skirt, {skirtWhy}; {(Time.realtimeSinceStartup - t0) * 1000f:0} ms");
+        }
+
+        void DestroyFloorSkirt()
+        {
+            if (skirt != null) Destroy(skirt);
+            if (skirtMesh != null) Destroy(skirtMesh);
+            skirt = null; skirtMesh = null;
+        }
+
+        // (with the skirt) why there is no floor at p: off the height map or past the skirt's end 1 (no floor), lower than the
+        // route there by more than wallDropTol 3 (a drop), else 2 (too steep for the skirt: the rock). Without it always 1.
+        int NoFloorWhy(Vector3 p, float s, float routeY, AlpineFlora fl)
+        {
+            if (skirt == null || fl == null || s > skirtSEnd) return 1;
+            if (!fl.GroundHeight(p.x, p.z, out float y)) return 1;
+            return y < routeY - tune.wallDropTol ? 3 : 2;
+        }
+
+        // floor under a point: ground (layer 8) not more than wallDropTol under the route's height at that s
+        bool WallFloor(Vector3 p, float routeY, out RaycastHit hit) =>
+            Physics.Raycast(p + Vector3.up * 150f, Vector3.down, out hit, 400f, 1 << 8, QueryTriggerInteraction.Ignore) && hit.point.y >= routeY - tune.wallDropTol;
+
+        /// <summary>How far from the route's axis (m, on side sg) the wall may stand at s, walking outward from d0 (where the old
+        /// rule put it) half a metre at a time, at most to half width + wallOut. It stops before the first step where: there is
+        /// no floor (or none wallFloorSafe further out: the collider's edge is a hole), the ground is steeper than wallMaxSlope
+        /// over the last 1.5 m (the foot of the rock, or the lip of a drop), or it is more than wallMeadowOut beyond the meadow's
+        /// soft edge (the end of the plants' band). why: 0 the full reach, 1 no floor, 2 slope, 3 a drop, 4 past the band.</summary>
+        float WallReach(float s, int sg, float d0, AlpineFlora fl, out int why)
+        {
+            why = 0;
+            float routeY = Route.PointAt(s).y;
+            float max = Route.HalfWidthAt(s) + tune.wallOut;
+            float tan = Mathf.Tan(Mathf.Clamp(tune.wallMaxSlope, 5f, 80f) * Mathf.Deg2Rad);
+            float good = d0;
+            if (!WallFloor(Route.At(s, sg * d0), routeY, out var h0)) { why = 1; return d0; }
+            var ys = new System.Collections.Generic.List<float> { h0.point.y };
+            for (float d = d0 + 0.5f; d <= max; d += 0.5f)
+            {
+                Vector3 p = Route.At(s, sg * d);
+                if (!Physics.Raycast(p + Vector3.up * 150f, Vector3.down, out var hit, 400f, 1 << 8, QueryTriggerInteraction.Ignore)) { why = NoFloorWhy(p, s, routeY, fl); break; }
+                if (hit.point.y < routeY - tune.wallDropTol) { why = 3; break; }
+                Vector3 pSafe = Route.At(s, sg * (d + tune.wallFloorSafe));
+                if (!WallFloor(pSafe, routeY - 1000f, out _)) { why = NoFloorWhy(pSafe, s, routeY, fl); break; }
+                ys.Add(hit.point.y);
+                float back = ys[Mathf.Max(0, ys.Count - 4)];                    // (the ground 1.5 m nearer the route)
+                float run = 0.5f * Mathf.Min(3, ys.Count - 1);
+                if (Mathf.Abs(hit.point.y - back) > tan * run || hit.normal.y < Mathf.Cos((tune.wallMaxSlope + 15f) * Mathf.Deg2Rad)) { why = hit.point.y < back ? 3 : 2; break; }
+                if (fl != null && tune.wallMeadowOut < 999f && fl.EdgeAt(p.x, p.z) < -tune.wallMeadowOut) { why = 4; break; }
+                good = d;
+            }
+            return Mathf.Max(d0, good - tune.wallOutBack);
         }
 
         // drops the points of one side's line that go back along the route (projected s not past the last kept one's), and those
@@ -840,7 +1253,7 @@ namespace Lulu
             walls = null;
         }
 
-        void OnDestroy() { DestroyWalls(); }
+        void OnDestroy() { DestroyWalls(); DestroyFloorSkirt(); }
 
         /// <summary>(Roma 2026-11-25: the game shows which keys) The moment control is his: the four keys over Lulu, pressing
         /// one after the other, until he has walked for a moment. Once.</summary>
@@ -1153,14 +1566,30 @@ namespace Lulu
         public float wallOn = 1f;              // 0 = no wall
         public float wallMargin = 1.5f;        // in from the route's walkable half width (m)
         public float wallMinHalf = 3f;         // never nearer the route's axis than this (m)
-        public float wallDropTol = 4f;         // "floor" under the line: ground (layer 8) at most this far below the route there (m)
+        public float wallDropTol = 10f;         // "floor" under the line: ground (layer 8) at most this far below the route there (m)
         public float wallMeadowOut = 10f;      // at most this far beyond the meadow's soft edge (m; 999 = no such limit)
         public float wallStep = 2f;            // one segment per this much of the route (m)
         public float wallHeight = 40f, wallBelow = 6f, wallThick = 1.2f, wallOverlap = 1f;   // m: tall, reaching under the ground, thick, longer than its gap
         public float wallBackS = 0f;           // the back wall across the route at its first point + this (m along it)
         public float wallEndBack = 0.3f;       // the tip's wall this far short of the drop (FindEdge; the big flower is parasolRuntimeBefore short of it)
+        // (Roma 2026-12-01, evening: the wall stood in the grass) from that line each point is walked outward to the rock's foot
+        public float wallOut = 30f;            // at most this far beyond the route's half width (m); 0 = the old line, in the meadow
+        public float wallMaxSlope = 33f;       // the wall stops where the ground gets steeper than this over 1.5 m (deg): the rock's foot, a lip
+        public float wallFloorSafe = 2.5f;     // ... and where there is no floor this much further out (m): the collider's edge is a hole
+        public float wallOutBack = 1.5f;       // ... and stands this far short of where it stopped (m)
+        public float wallOutSmooth = 4f;       // a point is held back by a neighbour within this far along the route that got less far (m)
+        public float wallGuard = 1f;           // 1: a segment with a hole or a lip under it steps back towards the route until it has floor
+        public float wallGrassIn = 1f;        // (the log's grass check) a wall point this far inside the meadow's soft edge counts as "in the grass" (m)
         public float wallDebug = 0f;           // 1: drawn, faint red, wallDebugHeight m up and down from the ground line
         public float wallDebugHeight = 1.5f;
+        [Header("The floor's skirt: walkable ground under the grass past floor_collider (2026-12-01, night)")]
+        public float floorSkirt = 1f;          // 1: laid at the chapter's start (before the walls); 0: none, exactly as before
+        public float floorSkirtGrid = 2f;      // its grid's cell (m). Smaller = closer to the height map, more triangles and ms
+        public float floorSkirtFrom = 25f;     // it starts this far inside the route's half width (m): nearer the axis the old floor is left alone
+        public float floorSkirtPad = 4f;       // ... and reaches out to half width + wallOut + this (m; > wallFloorSafe, the wall's look-ahead)
+        public float floorSkirtMaxSlope = 40f; // no skirt on triangles steeper than this (deg): the rock (keep <= unity.flora.edge_slope_max, 40)
+        public float floorSkirtSeam = 1f;      // cells of skirt laid over the old floor along the seam (0..4; their corners take its height)
+        public float floorSkirtEndBack = 20f;  // none in the last this many metres of the route before the tip's wall (the tip, its cliff)
         [Header("TEMPORARY hand-over")]
         public float handoverTime = 0.22f;     // the old TimeOfDay's hour at chapter 2's door
 

@@ -423,7 +423,8 @@ namespace Lulu
         // ---------------------------------------------------------------- the follow camera (the approved Blender shots)
         LuluCamera lcam;
         float camBasePitch;
-        Vector3 camSm;
+        Vector3 camSm, camLp;
+        float camY;
         bool camInit;
 
         /// <summary>The game camera as in the approved start / follow shots: low (1.2 m over the ground under it), 7 m
@@ -462,8 +463,9 @@ namespace Lulu
             float fov = P.F("unity.cam.fov", P.F("shots.cams.start.vertical_fov", 49.43f));
             // chapter 1: the story's pull-backs (the crest) on top of it
             if (chapterMode) { dist += lcam.extraDistance; h += lcam.extraHeight; }
-            float yaw = lcam.yaw;
-            float mousePitch = lcam.pitch - camBasePitch;
+            // (2026-12-01, CamFeel) the camera's shown angles (the mouse eased; = yaw / pitch with CamFeel.legacy)
+            float yaw = lcam.ViewYaw;
+            float mousePitch = lcam.ViewPitch - camBasePitch;
             Vector3 p = lp + Quaternion.Euler(0f, yaw, 0f) * new Vector3(side, 0f, -dist);
             // h over the ground under the camera (over the cliff: over her feet)
             float gy = Physics.Raycast(new Vector3(p.x, lp.y + 60f, p.z), Vector3.down, out var hit, 200f, 1 << 8) ? hit.point.y : lp.y;
@@ -486,9 +488,25 @@ namespace Lulu
             float flat = Mathf.Atan2(h - 0.9f, dist) * Mathf.Rad2Deg;
             float now = Mathf.Atan2(y - (lp.y + 0.9f), dist) * Mathf.Rad2Deg;
             up -= Mathf.Max(0f, now - flat) * P.F("unity.cam.slope_follow", 1f);
-            float dt = Time.unscaledDeltaTime;
-            if (!camInit || (camSm - p).sqrMagnitude > 100f) { camSm = p; camInit = true; }
-            camSm = Vector3.Lerp(camSm, p, 1f - Mathf.Exp(-dt * P.F("unity.cam.smooth", 6f)));
+            // (2026-12-01) the camera's own step (0 while paused, the recording's step while frames are recorded); legacy: as before
+            float dt = CamFeel.Live.legacy ? Time.unscaledDeltaTime : lcam.FrameDt;
+            var feel = CamFeel.Live;
+            if (!camInit || (camSm - p).sqrMagnitude > 100f) { camSm = p; camLp = lp; camY = p.y; camInit = true; }
+            float kSm = 1f - Mathf.Exp(-dt * P.F("unity.cam.smooth", 6f));
+            if (!feel.legacy && feel.alpineOrbitFix)
+            {
+                // (2026-12-01) the lag is on her position and on the camera's height, not on the orbit: lagging the whole
+                // point while the rotation turned at once made her slide across the frame on every turn of the mouse
+                camLp = Vector3.Lerp(camLp, lp, kSm);
+                camY = Mathf.Lerp(camY, p.y, kSm);
+                Vector3 hp = camLp + Quaternion.Euler(0f, yaw, 0f) * new Vector3(side, 0f, -dist);
+                camSm = new Vector3(hp.x, camY, hp.z);
+            }
+            else
+            {
+                camSm = Vector3.Lerp(camSm, p, kSm);
+                camLp = lp; camY = camSm.y;
+            }
             var rot = Quaternion.Euler(-up + mousePitch, yaw, 0f);
             return new CamPose(camSm, rot, fov);
         }
