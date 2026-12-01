@@ -9,8 +9,8 @@ namespace Lulu
     /// The player lets go: the camera and Lulu are taken over. She walks slowly by herself to the water's edge, the camera
     /// following her; she sits down on the sand facing the lake (the seated pose of the leaf boat, Lulu_RowIdle, played
     /// without the oars: her legs apart in front of her, her hands down at her sides on the sand; her lowest point is put on
-    /// the ground, measured from her skin, so she neither floats nor sinks in); the orange lights round her rise and wheel
-    /// out over the lake and up into the sky; the camera, which followed her from behind, stays as near as it was and goes
+    /// the ground, measured from her skin, so she neither floats nor sinks in, and she goes down with her sitting); the lights
+    /// that followed her drift apart from where they are and slowly fill the sky over the lake, more glowing up among them; the camera, which followed her from behind, stays as near as it was and goes
     /// slowly round her to the left to a view of her and the lake under the lights, and stops there (Eva 2026-12-01: 「不要拉远
     /// 镜头，保持前面的镜头视角，坐下后镜头围绕Lulu的身体缓慢往左边旋转到漂亮的位置停下」); "LULU" comes up in the middle
     /// (EndingTitle, when the chapter's beat is "end").
@@ -23,7 +23,7 @@ namespace Lulu
         [Tooltip("Seconds she takes to sit down")] public float sitSeconds = 1.6f;
         [Tooltip("Her hands at her sides while she sits: x out from her middle, y above the sand, z forward (m, in her own frame)")]
         public Vector3 handSide = new Vector3(0.26f, 0.07f, -0.04f);
-        [Tooltip("Extra orange lights that come out of her and rise (the queue's own oranges go too)")] public int lights = 240;
+        [Tooltip("More orange lights that glow up softly among those that followed her and out over the lake (never out of her)")] public int lights = 280;
         [Tooltip("Seconds the lights rise before the camera begins to go round her")] public float wheelBefore = 2.5f;
         [Tooltip("Seconds the camera takes to go round her to the left")] public float orbitSeconds = 16f;
         [Tooltip("How far round her to the left the camera goes (degrees, from behind her)")] public float orbitDegrees = 88f;
@@ -36,7 +36,6 @@ namespace Lulu
 
         LuluController lulu;
         readonly List<OrangeFly> flock = new List<OrangeFly>();
-        readonly List<float> baseSize = new List<float>();      // each light's size as seen from `seenAt` m (grown with distance)
         [Tooltip("The lights keep about the size they have at this distance from the camera, however far out they fly (m)")] public float seenAt = 12f;
         float wheelT0 = -1f;
         Vector3 centre, toLake;
@@ -195,22 +194,36 @@ namespace Lulu
             handsAtSides = true;
             var skins = lulu.GetComponentsInChildren<SkinnedMeshRenderer>();
             foreach (var s in skins) s.updateWhenOffscreen = true;    // its bounds follow the pose (the lowest point of her)
-            // once she is down, her lowest point put on the sand (not floating, not in it): measured once and eased there, so
-            // nothing chases her pose frame by frame (tested 2026-12-01: following it every frame made her twitch)
-            yield return new WaitForSeconds(sitSeconds + 0.25f);
-            yield return new WaitForEndOfFrame();
-            float off = LowestAboveGround(skins) - 0.005f;
-            float y0 = lulu.transform.position.y, s0 = Time.time;
-            while (Time.time - s0 < 0.6f)
+            // (Eva 2026-12-01: 「他坐下的时候有一个位移，有点不自然」: she sat, then a moment later slid down a few centimetres
+            // into place) she goes down WITH her sitting: all through it her lowest point is kept on the sand, so whatever of
+            // her touches the ground (her feet, then her seat) stays on it. Measured from her own origin (not from the sand,
+            // so moving her does not change what is measured) and smoothed (her skin's bounds lag a frame and jitter by a
+            // few millimetres; followed raw they made her twitch, tested 2026-12-01); once she is down it is held still.
+            Transform t = lulu.transform;
+            float gy = Ground(t.position, out _);
+            float y0 = t.position.y, s0 = Time.time;
+            float rel = LowestBelowOrigin(skins), relF = rel;
+            float y = y0;
+            while (Time.time - s0 < sitSeconds + 0.9f)
             {
-                Vector3 p = lulu.transform.position;
-                p.y = y0 - off * Mathf.SmoothStep(0f, 1f, (Time.time - s0) / 0.6f);
-                lulu.transform.position = p;
                 yield return null;
+                rel = LowestBelowOrigin(skins);
+                relF = Mathf.Lerp(relF, rel, 1f - Mathf.Exp(-Time.deltaTime / 0.15f));
+                // (from where the walk left her into the measured place over the first half second: no step at the start)
+                float ease = Mathf.SmoothStep(0f, 1f, (Time.time - s0) / 0.5f);
+                y = Mathf.Lerp(y0, gy + 0.005f - relF, ease);
+                Vector3 p = t.position; p.y = y; t.position = p;
             }
-            { Vector3 p = lulu.transform.position; p.y = y0 - off; lulu.transform.position = p; }
+            Debug.Log($"[Lulu] finale: she sits by the water ({(y0 - y) * 100f:0.0} cm down with her sitting; her lowest point {LowestAboveGround(skins) * 100f:0.0} cm over the sand)");
+        }
 
-            Debug.Log($"[Lulu] finale: she sits by the water (her lowest point {LowestAboveGround(skins) * 100f:0.0} cm over the sand)");
+        /// <summary>Her lowest point (skin bounds) relative to her origin (m; negative = below it).</summary>
+        float LowestBelowOrigin(SkinnedMeshRenderer[] skins)
+        {
+            if (skins.Length == 0) return 0f;
+            Bounds b = skins[0].bounds;
+            foreach (var s in skins) b.Encapsulate(s.bounds);
+            return b.min.y - lulu.transform.position.y;
         }
 
         float LowestAboveGround(SkinnedMeshRenderer[] skins)
@@ -222,35 +235,115 @@ namespace Lulu
             return b.min.y - gy;
         }
 
-        /// <summary>The oranges: the queue's own and `lights` more out of her chest, all wheeling out and up.</summary>
+        /// <summary>One light's way from where it was to its place in the sky.</summary>
+        class Way
+        {
+            public Vector3 from;            // where it was (or where it first glows)
+            public float t0, spread;        // when it sets off; seconds to reach its place in the sky
+            public float fadeIn;            // > 0: a new one, glowing up from nothing over this many seconds
+            public float bright0, bright1, size0, size1;
+            public Color col0;
+        }
+        readonly List<Way> ways = new List<Way>();
+        static readonly Color Orange = new Color(1f, 0.55f, 0.15f);
+
+        /// <summary>(Eva 2026-12-01: 「不喜欢漫天的橘光从头部炸开…那些橘光应该只是自然的向散开，开始慢慢的漫天飞舞，不应该是从Lulu
+        /// 头部炸开重新出现」) The lights that followed her here (the queue's fireflies and its orange ones) drift apart from
+        /// where they are, slowly, each at its own moment, and rise out over the lake; on the way more glow up softly among
+        /// them and far out in the sky (never out of her), until the sky is full of them.</summary>
         void Release(FireflySwarm swarm)
         {
             if (swarm == null) return;
-            Vector3 chest = lulu.transform.position + Vector3.up * 0.6f;
-            foreach (var o in swarm.oranges) if (o.alive) flock.Add(o);
+            float now = Time.time;
+            var trail = new List<Vector3>();
+            Way Plan(OrangeFly o, float delay)
+            {
+                var w = new Way
+                {
+                    from = o.pos, t0 = now + delay, spread = Random.Range(14f, 24f),
+                    bright0 = o.brightness, bright1 = Random.Range(1f, 1.5f),
+                    size0 = o.size, size1 = Random.Range(1.8f, 3f), col0 = o.color
+                };
+                Setup(o);
+                o.speed = 1.2f;
+                return w;
+            }
+            // the orange ones that followed her
+            foreach (var o in swarm.oranges)
+            {
+                if (!o.alive || flock.Contains(o)) continue;
+                flock.Add(o); ways.Add(Plan(o, Random.Range(0f, 2.5f))); trail.Add(o.pos);
+            }
+            // the queue's fireflies: each taken over where it is (same place, colour, size and brightness), the queue hidden
+            float w2o = swarm.orangeSize > 1e-4f ? swarm.whiteSize / swarm.orangeSize : 0.77f;
+            foreach (var c in swarm.columns)
+            {
+                if (c.absorbed || c.fade < 0.05f) continue;
+                for (int k = 0; k < c.Count; k++)
+                {
+                    var o = swarm.AddOrange(c.pos[k], OrangeMode.Guide);
+                    o.vel = k < c.vel.Count ? c.vel[k] : Vector3.zero;
+                    o.color = c.river ? new Color(1f, 0.8f, 0.55f) : c.color;
+                    o.size = w2o * (c.river ? 1.4f : 1f);
+                    o.brightness = c.fade * 0.85f;
+                    // (the queue's tail lets go first, the nearest last)
+                    flock.Add(o); ways.Add(Plan(o, Random.Range(0f, 1.5f) + (c.Count - k) * 0.12f)); trail.Add(o.pos);
+                }
+                c.fade = 0f;
+            }
+            int followed = flock.Count;
+            if (trail.Count == 0) trail.Add(lulu.transform.position - toLake * 1.2f + Vector3.up * 1.6f);
+            // more, glowing up from nothing: some among those that followed her, the rest far out over the lake
             for (int i = 0; i < lights; i++)
             {
-                var o = swarm.AddOrange(chest + Random.insideUnitSphere * 0.3f, OrangeMode.Guide);
-                // (tested 2026-12-01: at the drawn-back camera's distance the usual size was a few faint specks) big and bright
-                o.brightness = Random.Range(1f, 1.6f);
-                o.size = Random.Range(1.8f, 3.2f);
-                flock.Add(o);
+                bool near = i < lights * 0.4f;
+                var o = swarm.AddOrange(Vector3.zero, OrangeMode.Guide);
+                Setup(o);
+                var w = new Way
+                {
+                    bright0 = 0f, bright1 = Random.Range(0.9f, 1.5f), col0 = Color.Lerp(Orange, new Color(1f, 0.75f, 0.35f), Random.value * 0.5f),
+                    fadeIn = Random.Range(2.5f, 5f)
+                };
+                if (near)
+                {
+                    Vector3 p = trail[Random.Range(0, trail.Count)] + Random.insideUnitSphere * Random.Range(0.8f, 3f);
+                    p.y = Mathf.Max(p.y, lulu.transform.position.y + 0.5f);
+                    w.from = p; w.t0 = now + Random.Range(0.8f, 9f); w.spread = Random.Range(14f, 22f);
+                    w.size0 = Random.Range(0.9f, 1.4f); w.size1 = Random.Range(1.8f, 3f);
+                }
+                else
+                {
+                    // where it will be in the sky, give or take: it glows up there and drifts on round the wheel
+                    w.from = Wheel(o, 1f) + Random.insideUnitSphere * 3f;
+                    w.t0 = now + Random.Range(3f, 15f); w.spread = Random.Range(6f, 12f);
+                    w.size0 = w.size1 = Random.Range(1.8f, 3f);
+                }
+                o.pos = o.target = w.from;
+                o.brightness = 0f; o.size = w.size0; o.color = w.col0;
+                o.steady = true;
+                flock.Add(o); ways.Add(w);
             }
-            for (int i = 0; i < flock.Count; i++)
-            {
-                var o = flock[i];
-                o.mode = OrangeMode.Guide;
-                o.speed = Random.Range(3f, 6.5f);
-                o.orbitAngle = Random.value * 360f;
-                o.orbitRadius = Mathf.Sqrt(Random.Range(0.02f, 1f));   // 0..1: where in the wheel it settles (out over the lake; even over its area)
-                o.orbitHeight = Random.value;               // 0..1: how high (evenly up the sky)
-                if (o.size < 2.2f) o.size = Random.Range(2.2f, 3.4f);
-                baseSize.Add(o.size);
-                o.steady = true;                            // a steady glow (no late blink): the sky full of them
-                o.orbitSpeed = Random.Range(10f, 26f) * (Random.value < 0.5f ? -1f : 1f);
-            }
-            wheelT0 = Time.time;
-            Debug.Log($"[Lulu] finale: {flock.Count} orange lights rise");
+            wheelT0 = now;
+            Debug.Log($"[Lulu] finale: the {followed} lights that followed her drift apart; {lights} more glow up among them and over the lake");
+        }
+
+        /// <summary>A light's own ring and height in the sky.</summary>
+        static void Setup(OrangeFly o)
+        {
+            o.mode = OrangeMode.Guide;
+            o.orbitAngle = Random.value * 360f;
+            o.orbitRadius = Mathf.Sqrt(Random.Range(0.02f, 1f));   // 0..1: where in the wheel it settles (even over its area)
+            o.orbitHeight = Random.value;                           // 0..1: how high (evenly up the sky)
+            o.orbitSpeed = Random.Range(5f, 14f) * (Random.value < 0.5f ? -1f : 1f);
+        }
+
+        /// <summary>Its place in the wheel over the lake, `grow` of the way out (0 = round her, 1 = all the way).</summary>
+        Vector3 Wheel(OrangeFly o, float grow)
+        {
+            float rad = Mathf.Lerp(1.5f, 2.5f + o.orbitRadius * 28f, grow);
+            float h = Mathf.Lerp(1.5f, 1.5f + o.orbitHeight * 26f, grow) + Mathf.Sin(Time.time * 0.5f + o.seed) * 0.6f;
+            Vector3 c = Vector3.Lerp(lulu.transform.position, centre, grow);
+            return c + Quaternion.Euler(0f, o.orbitAngle, 0f) * new Vector3(0f, 0f, rad) + Vector3.up * h;
         }
 
         void LateUpdate()
@@ -270,28 +363,41 @@ namespace Lulu
                 b.handL.position = l; b.handR.position = r;
             }
             if (wheelT0 < 0f) return;
-            // the lights: out from her in a widening wheel over the lake, rising, each on its own ring and height
-            float u = Mathf.Clamp01((Time.time - wheelT0) / 14f);
-            float grow = Mathf.SmoothStep(0f, 1f, u);
+            // each light from where it was, slowly, out to its place in the wheel over the lake and up the sky
+            float now = Time.time, dt = Time.deltaTime;
             var camT = Camera.main != null ? Camera.main.transform : null;
-            for (int i = 0; i < flock.Count; i++)
+            for (int i = 0; i < flock.Count && i < ways.Count; i++)
             {
-                var o = flock[i];
+                var o = flock[i]; var w = ways[i];
                 if (!o.alive) continue;
+                float age = now - w.t0;
+                if (age < 0f) { o.target = w.from; continue; }       // (not yet: it stays where it is, or unlit)
+                float g = Mathf.SmoothStep(0f, 1f, age / w.spread);
+                o.orbitAngle += o.orbitSpeed * dt * g;
+                Vector3 to = Vector3.Lerp(w.from, Wheel(o, 1f), g);
+                // (it starts off gently and speeds up a little as it goes out)
+                o.speed = 1.2f + 3f * g;
+                if (w.fadeIn > 0f) o.brightness = Mathf.Lerp(0f, w.bright1, Mathf.SmoothStep(0f, 1f, age / w.fadeIn));
+                else
+                {
+                    o.brightness = Mathf.Lerp(w.bright0, w.bright1, g);
+                    o.color = Color.Lerp(w.col0, Orange, g);
+                    if (g > 0.5f) o.steady = true;          // (no blinking once they are up: the sky full of them)
+                }
                 // the far ones grown, so the whole sky is full of them, not of specks
-                if (camT != null && i < baseSize.Count) o.size = baseSize[i] * Mathf.Clamp(Vector3.Distance(camT.position, o.pos) / seenAt, 1f, 6f);
-                o.orbitAngle += o.orbitSpeed * Time.deltaTime * (1f - 0.5f * grow);
-                float rad = Mathf.Lerp(0.8f, 3f + o.orbitRadius * 26f, grow);
-                float h = Mathf.Lerp(1f, 1.5f + o.orbitHeight * 26f, grow) + Mathf.Sin(Time.time * 0.6f + o.seed) * 0.6f;
-                Vector3 c = Vector3.Lerp(lulu.transform.position, centre, grow);
-                o.target = c + Quaternion.Euler(0f, o.orbitAngle, 0f) * new Vector3(0f, 0f, rad) + Vector3.up * h;
-                // (the camera stays near her now) none comes right up to the lens: kept 4 m from it
+                // (the ones that followed her grow into it as they go; the new ones glow up at their full size)
+                float size = Mathf.Lerp(w.size0, w.size1, g);
+                float grown = w.fadeIn > 0f ? 1f : g;
+                if (camT != null) size *= Mathf.Lerp(1f, Mathf.Clamp(Vector3.Distance(camT.position, o.pos) / seenAt, 1f, 6f), grown);
+                o.size = size;
+                // (the camera stays near her) none comes right up to the lens: kept 4 m from it, more so as they go
                 if (camT != null)
                 {
-                    Vector3 away = o.target - camT.position;
+                    Vector3 away = to - camT.position;
                     float d = away.magnitude;
-                    if (d < 4f) o.target = camT.position + (d > 1e-3f ? away / d : Vector3.up) * 4f;
+                    if (d < 4f) to = Vector3.Lerp(to, camT.position + (d > 1e-3f ? away / d : Vector3.up) * 4f, Mathf.Clamp01(g * 4f));
                 }
+                o.target = to;
             }
         }
     }

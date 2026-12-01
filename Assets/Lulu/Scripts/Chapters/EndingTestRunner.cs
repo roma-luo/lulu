@@ -64,6 +64,9 @@ namespace Lulu
             Vector3 look = at - stand; look.y = 0f;
             g.lulu.Teleport(stand, look.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(look).eulerAngles.y : g.lulu.transform.eulerAngles.y);
             if (g.cam != null) g.cam.SnapBehind();
+            // (Eva 2026-12-01: in the game she comes to the lake with many little lights following her) started straight in
+            // the night desert she has none: she is given the queue she starts the game with, so the ending is seen as played
+            if (g.swarm != null && g.swarm.columns.Count == 0) { Story.StartingQueue(g.swarm); Debug.Log("[Lulu] ending test: she is given the starting queue of lights"); }
             yield return new WaitForSeconds(1f);
             // the night's three sounds collected, one after another (the music grows as in the game); the chapter then sees
             // the last one home and the ending plays
