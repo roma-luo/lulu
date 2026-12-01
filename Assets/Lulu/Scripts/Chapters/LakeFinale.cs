@@ -10,8 +10,10 @@ namespace Lulu
     /// following her; she sits down on the sand facing the lake (the seated pose of the leaf boat, Lulu_RowIdle, played
     /// without the oars: her legs apart in front of her, her hands down at her sides on the sand; her lowest point is put on
     /// the ground, measured from her skin, so she neither floats nor sinks in); the orange lights round her rise and wheel
-    /// out over the lake and up into the sky; the camera draws slowly back and up; "LULU" comes up in the middle (EndingTitle,
-    /// when the chapter's beat is "end").
+    /// out over the lake and up into the sky; the camera, which followed her from behind, stays as near as it was and goes
+    /// slowly round her to the left to a view of her and the lake under the lights, and stops there (Eva 2026-12-01: 「不要拉远
+    /// 镜头，保持前面的镜头视角，坐下后镜头围绕Lulu的身体缓慢往左边旋转到漂亮的位置停下」); "LULU" comes up in the middle
+    /// (EndingTitle, when the chapter's beat is "end").
     /// </summary>
     [DefaultExecutionOrder(2100)]      // after LuluBody: her hands are put at her sides after it has moved them
     public class LakeFinale : MonoBehaviour
@@ -22,9 +24,11 @@ namespace Lulu
         [Tooltip("Her hands at her sides while she sits: x out from her middle, y above the sand, z forward (m, in her own frame)")]
         public Vector3 handSide = new Vector3(0.26f, 0.07f, -0.04f);
         [Tooltip("Extra orange lights that come out of her and rise (the queue's own oranges go too)")] public int lights = 240;
-        [Tooltip("Seconds the lights wheel before the camera draws back")] public float wheelBefore = 4f;
-        [Tooltip("Seconds the camera takes to draw back and up")] public float pullSeconds = 16f;
-        [Tooltip("The camera, drawn back: metres back, up")] public Vector2 pullTo = new Vector2(26f, 11f);
+        [Tooltip("Seconds the lights rise before the camera begins to go round her")] public float wheelBefore = 2.5f;
+        [Tooltip("Seconds the camera takes to go round her to the left")] public float orbitSeconds = 16f;
+        [Tooltip("How far round her to the left the camera goes (degrees, from behind her)")] public float orbitDegrees = 88f;
+        [Tooltip("The camera at the end of its turn: metres from her (flat), metres up; where it looks: metres out towards the lake, metres up")]
+        public Vector4 orbitEnd = new Vector4(5.4f, 1.3f, 2.4f, 1.1f);
 
         public static LakeFinale Current { get; private set; }
         public string Step { get; private set; } = "";
@@ -121,8 +125,24 @@ namespace Lulu
                 else if (Time.time - lastMoved > 0.6f) { Debug.Log($"[Lulu] finale: she has not got on for a moment (mode {lulu.mode}, {Vector3.Distance(lulu.transform.position, edge):0.0} m from the water): she sits where she is"); break; }
                 yield return null;
             }
-            lulu.FaceTowards(edge + dir * 10f, 0.8f);
-            yield return new WaitForSeconds(1.2f);
+            // (Eva 2026-12-01: 「走到湖边后镜头和Lulu都突然抽风了」) she stops walking at once (no stepping on the spot against
+            // the shore's wall) and turns to the lake smoothly, not with a jump
+            lulu.Detach(MoveMode.Locked);
+            {
+                Vector3 face = edge + dir * 10f - lulu.transform.position; face.y = 0f;
+                if (face.sqrMagnitude > 1e-4f)
+                {
+                    Quaternion q0 = lulu.transform.rotation, q1 = Quaternion.LookRotation(face.normalized, Vector3.up);
+                    float turn = Quaternion.Angle(q0, q1), tt0 = Time.time, tSecs = Mathf.Clamp(turn / 60f, 0.3f, 1.5f);
+                    while (Time.time - tt0 < tSecs)
+                    {
+                        lulu.transform.rotation = Quaternion.Slerp(q0, q1, Mathf.SmoothStep(0f, 1f, (Time.time - tt0) / tSecs));
+                        yield return null;
+                    }
+                    lulu.transform.rotation = q1;
+                }
+            }
+            yield return new WaitForSeconds(0.8f);
 
             // she sits down facing the lake
             Step = "sit";
@@ -130,28 +150,36 @@ namespace Lulu
 
             // the orange lights rise and wheel out over the lake
             Step = "lights";
-            centre = lulu.transform.position + dir * 10f;      // (out over the lake)
+            centre = lulu.transform.position + dir * 16f;      // (out over the lake)
             Release(g.swarm);
             yield return new WaitForSeconds(wheelBefore);
 
-            // the camera draws back and up, slowly; the title comes up (EndingTitle, on the beat "end")
-            Step = "pull";
-            Vector3 eye0 = g.cam.transform.position;
-            Vector3 eye1 = lulu.transform.position - dir * pullTo.x + side * 3f + Vector3.up * pullTo.y;
+            // the camera goes slowly round her to the left, as near as it followed her, and stops at a view of her and the
+            // lake under the lights; the title comes up (EndingTitle, on the beat "end")
+            Step = "orbit";
+            Vector3 seat = lulu.transform.position;
+            Vector3 off0 = -dir * 4.6f + side * 1.3f;                    // (the follow camera's place, flat, from her)
+            float r0 = off0.magnitude, a0 = Mathf.Atan2(off0.x, off0.z) * Mathf.Rad2Deg;
             float p0 = Time.time;
             g.cam.SetOverride(() =>
             {
-                float u = Mathf.SmoothStep(0f, 1f, (Time.time - p0) / pullSeconds);
-                Vector3 eye = Vector3.Lerp(eye0, eye1, u);
-                Vector3 look = Vector3.Lerp(lulu.transform.position + Vector3.up * 0.6f, centre + Vector3.up * 6f, u);
-                return new CamPose(eye, Quaternion.LookRotation(look - eye, Vector3.up), Mathf.Lerp(48f, 52f, u));
-            }, 1.5f);
+                float u = Mathf.SmoothStep(0f, 1f, (Time.time - p0) / Mathf.Max(0.1f, orbitSeconds));
+                // (round about the up axis: + is to the left as the camera looks at her)
+                float ang = a0 + orbitDegrees * u;
+                float rad = Mathf.Lerp(r0, orbitEnd.x, u);
+                Vector3 flat = new Vector3(Mathf.Sin(ang * Mathf.Deg2Rad), 0f, Mathf.Cos(ang * Mathf.Deg2Rad)) * rad;
+                Vector3 eye = seat + flat + Vector3.up * Mathf.Lerp(1.7f, orbitEnd.y, u);
+                Vector3 look0 = seat + dir * 2f + Vector3.up * 0.6f;
+                Vector3 look1 = seat + dir * orbitEnd.z + Vector3.up * orbitEnd.w;
+                Vector3 look = Vector3.Lerp(look0, look1, u);
+                return new CamPose(eye, Quaternion.LookRotation(look - eye, Vector3.up), Mathf.Lerp(48f, 50f, u));
+            }, 1.2f);
             // the title in the middle of the screen, fading in as the camera comes to rest
-            EndingTitle.after = pullSeconds * 0.55f;
+            EndingTitle.after = orbitSeconds * 0.6f;
             EndingTitle.fadeIn = 6f;
             EndingTitle.centreY = 0.5f;
             ch.SetBeat("end");
-            Debug.Log("[Lulu] finale: the camera draws back; LULU comes up");
+            Debug.Log("[Lulu] finale: the camera goes round her to the left; LULU comes up");
             Step = "end";
         }
 
@@ -167,13 +195,20 @@ namespace Lulu
             handsAtSides = true;
             var skins = lulu.GetComponentsInChildren<SkinnedMeshRenderer>();
             foreach (var s in skins) s.updateWhenOffscreen = true;    // its bounds follow the pose (the lowest point of her)
-            // over the sit, put her lowest point on the sand: not floating, not in it
-            float t0 = Time.time;
-            while (Time.time - t0 < sitSeconds + 0.8f)
+            // once she is down, her lowest point put on the sand (not floating, not in it): measured once and eased there, so
+            // nothing chases her pose frame by frame (tested 2026-12-01: following it every frame made her twitch)
+            yield return new WaitForSeconds(sitSeconds + 0.25f);
+            yield return new WaitForEndOfFrame();
+            float off = LowestAboveGround(skins) - 0.005f;
+            float y0 = lulu.transform.position.y, s0 = Time.time;
+            while (Time.time - s0 < 0.6f)
             {
-                yield return new WaitForEndOfFrame();
-                SettleOnGround(skins, 6f);
+                Vector3 p = lulu.transform.position;
+                p.y = y0 - off * Mathf.SmoothStep(0f, 1f, (Time.time - s0) / 0.6f);
+                lulu.transform.position = p;
+                yield return null;
             }
+            { Vector3 p = lulu.transform.position; p.y = y0 - off; lulu.transform.position = p; }
 
             Debug.Log($"[Lulu] finale: she sits by the water (her lowest point {LowestAboveGround(skins) * 100f:0.0} cm over the sand)");
         }
@@ -187,14 +222,6 @@ namespace Lulu
             return b.min.y - gy;
         }
 
-        void SettleOnGround(SkinnedMeshRenderer[] skins, float rate)
-        {
-            float off = LowestAboveGround(skins) - 0.005f;
-            Vector3 p = lulu.transform.position;
-            p.y -= off * Mathf.Clamp01(Time.deltaTime * rate);
-            lulu.transform.position = p;
-        }
-
         /// <summary>The oranges: the queue's own and `lights` more out of her chest, all wheeling out and up.</summary>
         void Release(FireflySwarm swarm)
         {
@@ -206,7 +233,7 @@ namespace Lulu
                 var o = swarm.AddOrange(chest + Random.insideUnitSphere * 0.3f, OrangeMode.Guide);
                 // (tested 2026-12-01: at the drawn-back camera's distance the usual size was a few faint specks) big and bright
                 o.brightness = Random.Range(1f, 1.6f);
-                o.size = Random.Range(2.2f, 3.8f);
+                o.size = Random.Range(1.8f, 3.2f);
                 flock.Add(o);
             }
             for (int i = 0; i < flock.Count; i++)
@@ -254,10 +281,17 @@ namespace Lulu
                 // the far ones grown, so the whole sky is full of them, not of specks
                 if (camT != null && i < baseSize.Count) o.size = baseSize[i] * Mathf.Clamp(Vector3.Distance(camT.position, o.pos) / seenAt, 1f, 6f);
                 o.orbitAngle += o.orbitSpeed * Time.deltaTime * (1f - 0.5f * grow);
-                float rad = Mathf.Lerp(0.8f, 3f + o.orbitRadius * 34f, grow);
+                float rad = Mathf.Lerp(0.8f, 3f + o.orbitRadius * 26f, grow);
                 float h = Mathf.Lerp(1f, 1.5f + o.orbitHeight * 26f, grow) + Mathf.Sin(Time.time * 0.6f + o.seed) * 0.6f;
                 Vector3 c = Vector3.Lerp(lulu.transform.position, centre, grow);
                 o.target = c + Quaternion.Euler(0f, o.orbitAngle, 0f) * new Vector3(0f, 0f, rad) + Vector3.up * h;
+                // (the camera stays near her now) none comes right up to the lens: kept 4 m from it
+                if (camT != null)
+                {
+                    Vector3 away = o.target - camT.position;
+                    float d = away.magnitude;
+                    if (d < 4f) o.target = camT.position + (d > 1e-3f ? away / d : Vector3.up) * 4f;
+                }
             }
         }
     }

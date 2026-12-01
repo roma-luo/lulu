@@ -45,21 +45,22 @@ namespace Lulu
             if (facing.sqrMagnitude > 1e-4f) root.rotation = Quaternion.LookRotation(facing.normalized, Vector3.up);
 
             // the lily pads, floating: a big one for the big frog, a small one beside it
-            Mats.Prim(PrimitiveType.Cylinder, root, new Vector3(0f, 0.015f, 0f), new Vector3(1.15f, 0.012f, 1.15f), Pad, false, "lily pad");
-            Mats.Prim(PrimitiveType.Cylinder, root, new Vector3(0.62f, 0.02f, -0.38f), new Vector3(0.62f, 0.01f, 0.62f), Pad * 0.92f, false, "lily pad, small");
+            // (Eva 2026-12-01: 「两只青蛙尺寸都再缩小一点点」) frogs and pads a fifth smaller than at first
+            Mats.Prim(PrimitiveType.Cylinder, root, new Vector3(0f, 0.015f, 0f), new Vector3(0.95f, 0.012f, 0.95f), Pad, false, "lily pad");
+            Mats.Prim(PrimitiveType.Cylinder, root, new Vector3(0.52f, 0.02f, -0.32f), new Vector3(0.52f, 0.01f, 0.52f), Pad * 0.92f, false, "lily pad, small");
 
             var f = root.gameObject.AddComponent<FrogMarker>();
             f.frogs = new[]
             {
-                MakeFrog(root, new Vector3(-0.05f, 0.03f, 0.02f), 1f, 8f, Teal, 0f),
-                MakeFrog(root, new Vector3(0.64f, 0.03f, -0.36f), 0.6f, -22f, Leaf, f.smallLag),
+                MakeFrog(root, new Vector3(-0.04f, 0.03f, 0.02f), 0.8f, 8f, Teal, 0f, "frog (big)"),
+                MakeFrog(root, new Vector3(0.54f, 0.03f, -0.31f), 0.48f, -22f, Leaf, f.smallLag, "frog (small)"),
             };
             return f;
         }
 
-        static Frog MakeFrog(Transform parent, Vector3 at, float scale, float turnDeg, Look k, float lag)
+        static Frog MakeFrog(Transform parent, Vector3 at, float scale, float turnDeg, Look k, float lag, string name)
         {
-            var t = new GameObject(scale >= 1f ? "frog (big)" : "frog (small)").transform;
+            var t = new GameObject(name).transform;
             t.SetParent(parent, false);
             t.localPosition = at;
             t.localRotation = Quaternion.Euler(0f, turnDeg, 0f);
