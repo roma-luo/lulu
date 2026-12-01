@@ -335,7 +335,7 @@ namespace Lulu
 
         void OnGUI()
         {
-            if (Game.Paused) return;
+            if (Game.Paused || CleanView.On) return;        // (-clean: no "Hold RMB", no hints, no readout)
             if (GreyboxHints && Active != null && Current != null && Ctx != null && Ctx.special != CalSpecial.Summit) GreyboxHint(Current.Hint);
             else if (GreyboxHints && Time.time < bookHintUntil) GreyboxHint("Tab · Sound Book");
             // (Roma 2026-11-25) the one prompt is the key itself (the mouse, its right button filled, held), no words; it

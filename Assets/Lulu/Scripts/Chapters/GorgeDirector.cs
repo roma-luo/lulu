@@ -1302,7 +1302,7 @@ namespace Lulu
                 all.AddRange(ft);
                 yield return new WaitForEndOfFrame();
                 string file = Path.Combine(dir, name + ".png");
-                ScreenCapture.CaptureScreenshot(file);
+                ShotCapture.Capture(file);
                 yield return null; yield return null; yield return null;
                 float ms = Avg(ft) * 1000f;
                 log.Append(name).Append(": t ").Append(T.ToString("0.00", CultureInfo.InvariantCulture)).Append(", ").Append(ms.ToString("0.0", CultureInfo.InvariantCulture))
@@ -1332,7 +1332,7 @@ namespace Lulu
                         pose = new CamPose(pose.pos + d * seqStep, pose.rot, pose.fov);
                         yield return null;
                         yield return new WaitForEndOfFrame();
-                        ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + "_seq_" + f.ToString("00") + ".png"));
+                        ShotCapture.Capture(Path.Combine(dir, name + "_seq_" + f.ToString("00") + ".png"));
                     }
                     yield return null; yield return null; yield return null;
                     log.Append(name).Append(": sequence of ").Append(seqN).Append(" frames, ").Append(seqStep).Append(" m a frame along ").Append(d).Append('\n');

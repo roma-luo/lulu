@@ -344,7 +344,7 @@ namespace Lulu
             for (int k = 0; k < Mathf.Max(1, frames); k++)
             {
                 yield return new WaitForEndOfFrame();
-                ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{r.e.id}_{r.kind}_{k:000}.png"));
+                ShotCapture.Capture(Path.Combine(folder, $"{r.e.id}_{r.kind}_{k:000}.png"));
                 var w = GrooveFluid.WakeOf(r.e.id);
                 Vector3 o = origins.TryGetValue(r.e.id, out var oo) ? oo : r.origin;
                 float dist = G != null && G.lulu != null ? new Vector2(G.lulu.transform.position.x - o.x, G.lulu.transform.position.z - o.z).magnitude : -1f;

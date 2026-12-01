@@ -51,7 +51,7 @@ namespace Lulu
 
         void OnGUI()
         {
-            if (alpha <= 0.001f || target == null) return;
+            if (CleanView.On || alpha <= 0.001f || target == null) return;      // (-clean: no prompt)
             var cam = Camera.main;
             if (cam == null) return;
             Vector3 sp = cam.WorldToScreenPoint(target.position + offset);

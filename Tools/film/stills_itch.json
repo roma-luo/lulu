@@ -1,0 +1,26 @@
+{
+  "items": [
+    { "name": "meadow_dawn",        "chapter": 1, "afterSeconds": 11,  "kind": "still", "scale": 2, "png": true, "count": 3, "every": 2 },
+    { "name": "meadow_snow_peaks",  "chapter": 1, "afterSeconds": 172, "kind": "still", "scale": 2, "png": true, "count": 3, "every": 3 },
+    { "name": "meadow_mixed_sea",   "chapter": 1, "afterSeconds": 242, "kind": "still", "scale": 2, "png": true, "count": 2, "every": 3 },
+    { "name": "meadow_flower_sea",  "chapter": 1, "afterSeconds": 270, "kind": "still", "scale": 2, "png": true, "count": 3, "every": 3 },
+    { "name": "meadow_leap",        "chapter": 1, "afterSeconds": 351, "kind": "still", "scale": 2, "png": true, "count": 4, "every": 1.5 },
+
+    { "name": "river_underwater",   "chapter": 3, "afterSeconds": 20,  "kind": "still", "scale": 2, "png": true, "count": 4, "every": 2 },
+    { "name": "river_rowing_wide",  "chapter": 3, "afterSeconds": 62,  "kind": "still", "scale": 2, "png": true, "count": 3, "every": 3,
+      "cam": { "mode": "orbit", "dist": 9, "height": 1.2, "lookAhead": 25, "fov": 40 } },
+    { "name": "river_lotus",        "chapter": 3, "afterSeconds": 131, "kind": "still", "scale": 2, "png": true, "count": 3, "every": 2 },
+    { "name": "river_lotus_wide",   "chapter": 3, "afterSeconds": 138, "kind": "still", "scale": 2, "png": true, "count": 2, "every": 3,
+      "cam": { "mode": "orbit", "dist": 9, "height": 1.2, "lookAhead": 25, "fov": 40 } },
+
+    { "name": "gorge_pool",         "chapter": 4, "afterSeconds": 15,  "kind": "still", "scale": 2, "png": true, "count": 3, "every": 10 },
+    { "name": "gorge_mirror",       "chapter": 4, "afterSeconds": 95,  "kind": "still", "scale": 2, "png": true, "count": 2, "every": 6 },
+    { "name": "gorge_dusk",         "chapter": 4, "afterSeconds": 196, "kind": "still", "scale": 2, "png": true, "count": 3, "every": 8 },
+    { "name": "gorge_moon_dunes",   "chapter": 4, "afterSeconds": 288, "kind": "still", "scale": 2, "png": true, "count": 3, "every": 9 },
+
+    { "name": "lake_dunes_wip",     "chapter": 5, "afterSeconds": 31,  "kind": "still", "scale": 2, "png": true, "count": 2, "every": 10 },
+    { "name": "lake_crest_wip",     "chapter": 5, "afterSeconds": 282, "kind": "still", "scale": 2, "png": true, "count": 4, "every": 6 },
+    { "name": "lake_wide_wip",      "chapter": 5, "afterSeconds": 312, "kind": "still", "scale": 2, "png": true, "count": 2, "every": 8,
+      "cam": { "mode": "orbit", "dist": 9, "height": 1.2, "lookAhead": 25, "fov": 40 } }
+  ]
+}

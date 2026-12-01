@@ -885,7 +885,7 @@ namespace Lulu
 
         void OnGUI()
         {
-            if (Game.Paused) return;
+            if (Game.Paused || CleanView.On) return;        // (-clean: no tutorial, no element name)
             var cal = CalibrationManager.I;
             if (cal == null || !cal.Busy || !(cal.Current is MethodRhythm m)) { TutorialShowing = false; tutorialAlpha = 0f; return; }
             DrawTutorial(cal, m);

@@ -66,7 +66,7 @@ namespace Lulu
             get
             {
                 var a = System.Environment.GetCommandLineArgs();
-                if (Has(a, "-no-start-menu")) return false;
+                if (Has(a, "-no-start-menu") || Has(a, "-clean")) return false;      // (-clean: as -no-start-menu)
                 if (Has(a, "-start-menu") || Arg("-start-menu-shot") != null) return true;
                 bool autopilot = Arg("-autopilot") != null;
                 foreach (var s in a)

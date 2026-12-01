@@ -357,7 +357,7 @@ namespace Lulu
                     dcRec.Dispose(); spRec.Dispose();
                     yield return new WaitForEndOfFrame();
                     string name = $"game_{t.Item1}_start{(others ? "" : "_onlyalpinevolume")}.png";
-                    ScreenCapture.CaptureScreenshot(Path.Combine(dir, name));
+                    ShotCapture.Capture(Path.Combine(dir, name));
                     yield return null;
                     var st = VolumeManager.instance.stack;
                     var tm = st.GetComponent<Tonemapping>(); var ca = st.GetComponent<ColorAdjustments>(); var bl = st.GetComponent<Bloom>(); var vg = st.GetComponent<Vignette>(); var df = st.GetComponent<DepthOfField>();
@@ -1002,7 +1002,7 @@ namespace Lulu
             try { Directory.CreateDirectory(d); } catch (System.Exception e) { Debug.LogWarning("[Alpine] F9: " + e.Message); yield break; }
             yield return new WaitForEndOfFrame();
             string file = Path.Combine(d, $"alpine_{System.DateTime.Now:yyyyMMdd_HHmmss}_s{Mathf.RoundToInt(curProgress):000}_dawn{dawn:0.00}.png");
-            ScreenCapture.CaptureScreenshot(file);
+            ShotCapture.Capture(file);
             Debug.Log("[Alpine] F9 screenshot " + file);
         }
 
@@ -1315,7 +1315,7 @@ namespace Lulu
                 yield return Measure(30, ft);
                 all.AddRange(ft);
                 string file = Path.Combine(outDir, tname + "_" + name + ".png");
-                ScreenCapture.CaptureScreenshot(file);
+                ShotCapture.Capture(file);
                 yield return null; yield return null; yield return null;
                 float ms = Avg(ft) * 1000f;
                 log.Append(name).Append(": ").Append(ms.ToString("0.0", CultureInfo.InvariantCulture)).Append(" ms/frame, instances ")
@@ -1349,7 +1349,7 @@ namespace Lulu
                     cam.fieldOfView = v.fov;
                     yield return WaitFlora(8);
                     string file = Path.Combine(outDir, tname + "_" + v.name + ".png");
-                    ScreenCapture.CaptureScreenshot(file);
+                    ShotCapture.Capture(file);
                     yield return null; yield return null; yield return null;
                     log.Append(v.name).Append('\n');
                 }
@@ -1375,7 +1375,7 @@ namespace Lulu
                 cam.fieldOfView = P.F("shots.cams.start.vertical_fov", 49.4f);
                 yield return WaitFlora(8);
                 string file = Path.Combine(outDir, tname + "_rocks.png");
-                ScreenCapture.CaptureScreenshot(file);
+                ShotCapture.Capture(file);
                 yield return null; yield return null; yield return null;
                 log.Append($"rocks: {rockList.Count} placed; shot the group at ({rp.x:0.0}, {rp.y:0.0}, {rp.z:0.0}), its main rock {best.above:0.00} m above ground\n");
             }
@@ -1446,7 +1446,7 @@ namespace Lulu
                         yield return Measure(10, ft);
                         all.AddRange(ft);
                         string file = Path.Combine(outDir, sa != null && sa.Length > 0 ? $"{tname}_s{Mathf.RoundToInt(s):000}_{dirs[j]}.png" : $"{tname}_walk{k:00}_{dirs[j]}.png");
-                        ScreenCapture.CaptureScreenshot(file);
+                        ShotCapture.Capture(file);
                         yield return null; yield return null; yield return null;
                         log.Append($"{k:00} s={s:0.0} {dirs[j]} at ({p.x:0.0}, {p.y:0.0}, {p.z:0.0}): {Avg(ft) * 1000f:0.0} ms\n");
                     }

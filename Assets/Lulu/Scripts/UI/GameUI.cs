@@ -186,20 +186,21 @@ namespace Lulu
         void OnGUI()
         {
             float S = UiStyle.Scale;
-            if (titleAlpha > 0.001f)
+            bool words = !CleanView.On || CleanView.KeepTitle;      // (-clean: no title, no credits, no menus)
+            if (titleAlpha > 0.001f && words)
             {
                 var st = UiStyle.Title; var c = GUI.color;
                 GUI.color = new Color(1, 1, 1, titleAlpha);
                 GUI.Label(new Rect(0, Screen.height * 0.12f, Screen.width, 200 * S), titleText, st);
                 GUI.color = c;
             }
-            if (creditsAlpha > 0.001f && !string.IsNullOrEmpty(creditsText))
+            if (creditsAlpha > 0.001f && !string.IsNullOrEmpty(creditsText) && words)
             {
                 var c = GUI.color; GUI.color = new Color(1, 1, 1, creditsAlpha);
                 GUI.Label(new Rect(Screen.width * 0.2f, Screen.height * 0.45f, Screen.width * 0.6f, Screen.height * 0.5f), creditsText, UiStyle.Credits);
                 GUI.color = c;
             }
-            if (screen == Screen_.None) return;
+            if (screen == Screen_.None || CleanView.On) return;
             GUI.depth = -2000;
             // (Roma 2026-11-25: glass, as the key caps) the picture behind the menu, frosted: the blurred copy of the frame
             // just before the menu, held while it is open. The menu waits a frame or two for it; without the shader, the

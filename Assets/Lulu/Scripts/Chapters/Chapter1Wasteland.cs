@@ -750,7 +750,7 @@ namespace Lulu
             walls.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             if (gameObject.scene.IsValid()) UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(walls, gameObject.scene);
             Material dbg = null;
-            if (tune.wallDebug > 0.5f) { dbg = new Material(Mats.AdditiveBase) { name = "WallDebug" }; dbg.color = new Color(0.9f, 0.15f, 0.1f, 1f); if (dbg.HasProperty("_Intensity")) dbg.SetFloat("_Intensity", 0.35f); }
+            if (tune.wallDebug > 0.5f && !CleanView.On) { dbg = new Material(Mats.AdditiveBase) { name = "WallDebug" }; dbg.color = new Color(0.9f, 0.15f, 0.1f, 1f); if (dbg.HasProperty("_Intensity")) dbg.SetFloat("_Intensity", 0.35f); }
 
             float sA = Route.s[0] + tune.wallBackS;
             float sB = FindEdge() - tune.wallEndBack;
