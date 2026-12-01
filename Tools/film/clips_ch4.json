@@ -1,0 +1,8 @@
+{
+  "items": [
+    { "name": "c4_pool",          "chapter": 4, "afterSeconds": 8,   "kind": "clip", "seconds": 20, "fps": 30 },
+    { "name": "c4_mirror_walk",   "chapter": 4, "afterSeconds": 88,  "kind": "clip", "seconds": 14, "fps": 30 },
+    { "name": "c4_collect_wake",  "chapter": 4, "collected": "any", "kind": "clip", "seconds": 14, "fps": 30 },
+    { "name": "c4_moon_dunes",    "chapter": 4, "afterSeconds": 284, "kind": "clip", "seconds": 20, "fps": 30 }
+  ]
+}

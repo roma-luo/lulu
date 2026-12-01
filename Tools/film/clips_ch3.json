@@ -1,0 +1,11 @@
+{
+  "items": [
+    { "name": "c3_fall_underwater", "chapter": 3, "afterSeconds": 6,   "kind": "clip", "seconds": 28, "fps": 30 },
+    { "name": "c3_rowing",          "chapter": 3, "afterSeconds": 58,  "kind": "clip", "seconds": 18, "fps": 30,
+      "cam": { "mode": "orbit", "dist": 9, "height": 1.2, "lookAhead": 25, "fov": 40, "blend": 0 } },
+    { "name": "c3_collect_wake",    "chapter": 3, "collected": "any", "kind": "clip", "seconds": 14, "fps": 30 },
+    { "name": "c3_lotus",           "chapter": 3, "afterSeconds": 126, "kind": "clip", "seconds": 16, "fps": 30 },
+    { "name": "c3_rowing_late",     "chapter": 3, "afterSeconds": 170, "kind": "clip", "seconds": 14, "fps": 30,
+      "cam": { "mode": "orbit", "dist": 9, "height": 1.2, "lookAhead": 25, "fov": 40, "blend": 0 } }
+  ]
+}

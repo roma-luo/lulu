@@ -49,6 +49,16 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 
 ## 接力段（下一次会话从这里读）
 
+**2026-12-01 · itch 的十张截图和三版预告片：做完，等 Roma 看；结局合并后要重出带 wip 的那几样**
+
+- 成品在仓库外：`05_deliverable\itch_photos\`（`lulu_01…10_*.png` 3840×2160、`lulu_contact.jpg`）和 `05_deliverable\itch_video\`（三版 `lulu_trailer_v*_silent.mp4`、`check\` 每版的抽帧联系表、`src\` 用到的素材段）。
+- **带 wip 的（Eva 的结局合并后重出）**：截图 `lulu_10_lake_night_wip.png`；预告片 v2 的最后一段 `c5_dunes_wip`。v1、v3 没有用结局。预告片都没有拍湖（不剧透最后的画面）。
+- **没有声音**：帧是按固定时间步长离线录的，游戏的声音没录；三版都只有 `_silent`。
+- 工具（`Docs/FILM_TOOLS.md`）：`-clean`（不画任何 UI、运行时关测试光球）、`-shot-scale N`（按 N 倍重新渲染）、`-film "<绝对目录>" -film-plan "<绝对 json>"`（跟着自动通关按章节时间、节拍或收集事件拍静帧和连续帧）、`-film-survey <秒>`（三个预设机位撒候选）。
+- 计划和脚本都在 `Tools/film/`：`stills_itch.json`（截图机位）、`itch_select.json`（入选）、`export_itch_photos.py`；`clips_ch1/3/4/5.json`（素材段）、`assemble_clips.py`（帧 → mp4，核对帧数后清帧）、`trailers.json`（三版的剪法）、`cut_trailers.py`、`video_sheet.py`（每秒抽一帧的联系表）。
+- 重做的顺序：出包 → 每章跑一次 `-film`（第 1、3 章从头跑，第 3 章要从头才有落水；第 4、5 章用 `-chapter N`）→ `assemble_clips.py <那一趟的 film 目录>` → `cut_trailers.py Logs\trailer_src <输出目录>`。导出和剪辑脚本都不覆盖已有文件（`cut_trailers.py --overwrite` 才覆盖），重出前先把旧文件挪走或换输出目录。
+- 坑：`afterSeconds` 是进入那一章以后的游戏秒，每趟会差一两秒；低机位远景（orbit dist 9 height 1.2）在第一章坡上有时钻到地面下，草甸用游戏自己的镜头；4K 下河里近处的茎看得出贴图马赛克；`Logs\trailer_src\`（约 1.2 GB）是草稿，用到的段在成品目录 `src\` 里有一份。
+
 **2026-12-01 夜 · 整合和检查（Roma 的九条，无人值守一轮）：做完，等 Roma 早上验收**
 
 - 现状：分支 `cli/build`，PR #7 到 `main` 开着没动。流程 草甸（`-chapter 1`）→ 荷花河（3）→ 峡谷（4）→ 夜沙漠的湖（5）。Roma 的九条原话在 `TASTE.md` 第 1 节最后一行，我定的事在 DECISIONS_LOG 90 到 94。
