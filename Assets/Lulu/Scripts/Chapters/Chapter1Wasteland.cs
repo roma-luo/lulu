@@ -234,19 +234,10 @@ namespace Lulu
             // SandWind is in the scene)
             if (tune.sandWind > 0.5f && SandWind.I != null) SandWind.I.Blow();
             StartCoroutine(Tween(tune.windRise, u => Wind.Strength = u));     // the grass and the flowers move for the first time
-            yield return SendFluff();
-            float lostTimer = 0f;
-            while (!tumbleweed.collected && LuluS(out _) < tune.crestS - 40f)     // (2026-11-30: or walked on far past it)
-            {
-                // lost it? another rolls back in ahead (H04)
-                float d = tumbleweed.FlatDistance(Lulu.transform.position);
-                bool lost = (d > tune.fluffLost && !Cal.Busy) || tumbleMover.Finished;
-                lostTimer = lost ? lostTimer + Time.deltaTime : 0f;
-                if (lostTimer > 1.5f) { lostTimer = 0f; yield return SendFluff(); }
-                yield return null;
-            }
-            // it keeps rolling away, down the meadow, and is gone
-            StartCoroutine(RollAway());
+            // (Eva 2026-12-01) no fluff ball here any more: it is a tumbleweed, and the tumbleweed belongs to the gorge (scene 3,
+            // GrooveTumble). The first wind still rises over the meadow; the orange starts guiding straight away
+            if (tumbleMover != null) { tumbleMover.running = false; tumbleMover.gameObject.SetActive(false); }
+            if (tumbleweed != null) tumbleweed.available = false;
 
             // ---- the orange starts guiding, down the route ----
             first.mode = OrangeMode.Guide;

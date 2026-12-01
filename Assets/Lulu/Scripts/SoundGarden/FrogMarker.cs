@@ -3,27 +3,39 @@ using UnityEngine;
 namespace Lulu
 {
     /// <summary>
-    /// (Eva 2026-11-30) Something to see where the frog sound is: a chubby frog built from primitives, sitting on a lily pad
-    /// on the water, its throat puffing out on the frog's own rhythm (RhythmBook s2_frog: 0, 1, 1.5, 3), on the music's
-    /// beat (Groove.Beats). A placeholder until there is a frog model: swap Build for the model, keep the puffing.
-    /// Like the leaping fish it makes no sound itself; the SoundSource beside it does.
+    /// (Eva 2026-11-30, redrawn 2026-12-01) Something to see where the frog sound is: two chubby frogs sitting up on lily
+    /// pads, a big one and a small one in two greens, built from primitives in a simple rounded style: a pear-shaped body
+    /// whose top is the head, two small eye bumps with dot eyes on top, a big pale belly in front, the haunches folded at the
+    /// sides, the little arms straight down in front. Their bellies puff out on the frog's own rhythm (RhythmBook s2_frog:
+    /// 0, 1, 1.5, 3, every cycleBeats), on the music's beat (Groove.Beats); the small one a moment after the big one.
+    /// Like the leaping fish they make no sound themselves; the SoundSource beside them does.
     /// </summary>
     public class FrogMarker : MonoBehaviour
     {
-        [Tooltip("When it puffs, in beats within its cycle (the frog's tapping rhythm).")]
+        [Tooltip("When they puff, in beats within the cycle (the frog's tapping rhythm).")]
         public float[] beats = { 0f, 1f, 1.5f, 3f };
         [Tooltip("The rhythm comes round every this many beats (the rest is quiet).")] public float cycleBeats = 8f;
         [Tooltip("How long one puff lasts, in beats.")] public float puffBeats = 0.45f;
-        [Tooltip("How big the throat gets at the top of a puff (times its resting size).")] public float puffSize = 2.6f;
+        [Tooltip("How far the belly swells out at the top of a puff (times its resting depth).")] public float puffSize = 1.7f;
+        [Tooltip("The small frog answers this many beats after the big one.")] public float smallLag = 0.12f;
 
-        Transform sac, body, head;
-        Vector3 sacRest, bodyRest, headRest;
+        class Frog { public Transform root, body, belly, head; public Vector3 bodyRest, bellyRest, headRest; public Quaternion headRot; public float lag; }
+        Frog[] frogs;
 
-        static readonly Color Skin = new Color(0.36f, 0.66f, 0.26f), Dark = new Color(0.22f, 0.45f, 0.17f),
-            Belly = new Color(0.86f, 0.9f, 0.62f), Throat = new Color(0.96f, 0.93f, 0.72f),
-            Pad = new Color(0.2f, 0.48f, 0.22f), EyeWhite = new Color(0.97f, 0.97f, 0.9f), Pupil = new Color(0.06f, 0.06f, 0.05f);
+        struct Look { public Color skin, back, belly, foot; }
+        static readonly Look Teal = new Look
+        {
+            skin = new Color(0.17f, 0.58f, 0.42f), back = new Color(0.09f, 0.40f, 0.28f),
+            belly = new Color(0.64f, 0.82f, 0.26f), foot = new Color(0.12f, 0.47f, 0.33f)
+        };
+        static readonly Look Leaf = new Look
+        {
+            skin = new Color(0.40f, 0.68f, 0.28f), back = new Color(0.25f, 0.49f, 0.18f),
+            belly = new Color(0.88f, 0.90f, 0.48f), foot = new Color(0.31f, 0.57f, 0.22f)
+        };
+        static readonly Color Pad = new Color(0.2f, 0.48f, 0.22f), Eye = new Color(0.05f, 0.09f, 0.07f), Mouth = new Color(0.06f, 0.30f, 0.21f);
 
-        /// <summary>A frog on a lily pad standing on the water at `onWater`, facing `facing` (flat).</summary>
+        /// <summary>Two frogs on lily pads standing on the water at `onWater`, facing `facing` (flat).</summary>
         public static FrogMarker Build(Transform parent, Vector3 onWater, Vector3 facing)
         {
             var root = new GameObject("FrogMarker (s2_frog)").transform;
@@ -32,84 +44,109 @@ namespace Lulu
             facing.y = 0f;
             if (facing.sqrMagnitude > 1e-4f) root.rotation = Quaternion.LookRotation(facing.normalized, Vector3.up);
 
-            // the lily pad, floating
-            Mats.Prim(PrimitiveType.Cylinder, root, new Vector3(0f, 0.015f, 0f), new Vector3(1.1f, 0.012f, 1.1f), Pad, false, "lily pad");
-            Mats.Prim(PrimitiveType.Cylinder, root, new Vector3(0.25f, 0.02f, -0.3f), new Vector3(0.5f, 0.01f, 0.5f), Pad * 0.92f, false, "lily pad, small");
-
-            var frog = new GameObject("frog").transform;
-            frog.SetParent(root, false);
-            frog.localPosition = new Vector3(0f, 0.03f, 0f);
+            // the lily pads, floating: a big one for the big frog, a small one beside it
+            Mats.Prim(PrimitiveType.Cylinder, root, new Vector3(0f, 0.015f, 0f), new Vector3(1.15f, 0.012f, 1.15f), Pad, false, "lily pad");
+            Mats.Prim(PrimitiveType.Cylinder, root, new Vector3(0.62f, 0.02f, -0.38f), new Vector3(0.62f, 0.01f, 0.62f), Pad * 0.92f, false, "lily pad, small");
 
             var f = root.gameObject.AddComponent<FrogMarker>();
-            // a round, chubby body sitting low, a pale belly, a wide head
-            f.body = Mats.Prim(PrimitiveType.Sphere, frog, new Vector3(0f, 0.15f, -0.02f), new Vector3(0.38f, 0.27f, 0.42f), Skin, false, "body").transform;
-            Mats.Prim(PrimitiveType.Sphere, frog, new Vector3(0f, 0.11f, 0.05f), new Vector3(0.31f, 0.18f, 0.3f), Belly, false, "belly");
-            f.head = Mats.Prim(PrimitiveType.Sphere, frog, new Vector3(0f, 0.25f, 0.13f), new Vector3(0.32f, 0.2f, 0.27f), Skin, false, "head").transform;
-            // big eyes on top
-            for (int s = -1; s <= 1; s += 2)
+            f.frogs = new[]
             {
-                Mats.Prim(PrimitiveType.Sphere, f.head, new Vector3(s * 0.27f, 0.42f, 0.12f), new Vector3(0.36f, 0.5f, 0.42f), Skin, false, "eye lid");
-                Mats.Prim(PrimitiveType.Sphere, f.head, new Vector3(s * 0.29f, 0.5f, 0.25f), new Vector3(0.24f, 0.33f, 0.28f), EyeWhite, false, "eye");
-                Mats.Prim(PrimitiveType.Sphere, f.head, new Vector3(s * 0.3f, 0.53f, 0.36f), new Vector3(0.12f, 0.17f, 0.12f), Pupil, false, "pupil");
-                // folded back legs and little front feet
-                Mats.Prim(PrimitiveType.Sphere, frog, new Vector3(s * 0.17f, 0.07f, -0.07f), new Vector3(0.13f, 0.09f, 0.24f), Dark, false, "back leg");
-                Mats.Prim(PrimitiveType.Sphere, frog, new Vector3(s * 0.2f, 0.02f, 0.06f), new Vector3(0.09f, 0.025f, 0.1f), Dark, false, "back foot");
-                Mats.Prim(PrimitiveType.Sphere, frog, new Vector3(s * 0.1f, 0.03f, 0.21f), new Vector3(0.06f, 0.03f, 0.08f), Dark, false, "front foot");
-            }
-            // the throat sac that puffs
-            f.sac = Mats.Prim(PrimitiveType.Sphere, frog, new Vector3(0f, 0.17f, 0.25f), new Vector3(0.09f, 0.08f, 0.08f), Throat, false, "throat").transform;
-            f.sacRest = f.sac.localScale; f.bodyRest = f.body.localScale; f.headRest = f.head.localScale;
+                MakeFrog(root, new Vector3(-0.05f, 0.03f, 0.02f), 1f, 8f, Teal, 0f),
+                MakeFrog(root, new Vector3(0.64f, 0.03f, -0.36f), 0.6f, -22f, Leaf, f.smallLag),
+            };
             return f;
         }
 
-        Quaternion headRot0; bool headRotSet;
-
-        void Update()
+        static Frog MakeFrog(Transform parent, Vector3 at, float scale, float turnDeg, Look k, float lag)
         {
-            if (sac == null) return;
-            if (GrooveFluid.Fluid) { Fluid(); return; }
-            float ph = (float)(Groove.Beats % cycleBeats);
+            var t = new GameObject(scale >= 1f ? "frog (big)" : "frog (small)").transform;
+            t.SetParent(parent, false);
+            t.localPosition = at;
+            t.localRotation = Quaternion.Euler(0f, turnDeg, 0f);
+            t.localScale = Vector3.one * scale;
+            var fr = new Frog { root = t, lag = lag };
+
+            // the body: a pear, wide and round at the bottom; its top is the head (no neck); a darker back behind
+            fr.body = Mats.Prim(PrimitiveType.Sphere, t, new Vector3(0f, 0.21f, 0f), new Vector3(0.44f, 0.42f, 0.38f), k.skin, false, "body").transform;
+            Mats.Prim(PrimitiveType.Sphere, t, new Vector3(0f, 0.27f, -0.05f), new Vector3(0.40f, 0.40f, 0.30f), k.back, false, "back");
+            fr.head = Mats.Prim(PrimitiveType.Sphere, t, new Vector3(0f, 0.39f, 0.015f), new Vector3(0.34f, 0.24f, 0.30f), k.skin, false, "head").transform;
+            // the eye bumps on top, a little apart, each with a small dark dot looking forward
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var bump = Mats.Prim(PrimitiveType.Sphere, fr.head, new Vector3(s * 0.31f, 0.36f, 0.12f), new Vector3(0.34f, 0.40f, 0.36f), k.skin, false, "eye bump").transform;
+                Mats.Prim(PrimitiveType.Sphere, bump, new Vector3(0.05f * s, 0.12f, 0.42f), new Vector3(0.30f, 0.36f, 0.18f), Eye, false, "eye");
+            }
+            // a wide shallow smile across the face, just above the belly
+            var smile = Mats.Prim(PrimitiveType.Capsule, fr.head, new Vector3(0f, -0.18f, 0.47f), new Vector3(0.035f, 0.42f, 0.03f), Mouth, false, "smile").transform;
+            smile.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            // the big pale belly in front: this is what puffs
+            fr.belly = Mats.Prim(PrimitiveType.Sphere, t, new Vector3(0f, 0.22f, 0.105f), new Vector3(0.31f, 0.34f, 0.2f), k.belly, false, "belly").transform;
+            for (int s = -1; s <= 1; s += 2)
+            {
+                // the haunches folded at the sides, the long back feet flat on the pad pointing forward
+                Mats.Prim(PrimitiveType.Sphere, t, new Vector3(s * 0.19f, 0.12f, -0.03f), new Vector3(0.17f, 0.21f, 0.27f), k.skin, false, "haunch");
+                Mats.Prim(PrimitiveType.Sphere, t, new Vector3(s * 0.23f, 0.02f, 0.08f), new Vector3(0.13f, 0.035f, 0.17f), k.foot, false, "back foot");
+                // the little arms straight down in front of the belly's sides, the hands flat on the pad
+                Mats.Prim(PrimitiveType.Capsule, t, new Vector3(s * 0.115f, 0.11f, 0.16f), new Vector3(0.06f, 0.09f, 0.06f), k.skin, false, "arm");
+                Mats.Prim(PrimitiveType.Sphere, t, new Vector3(s * 0.12f, 0.02f, 0.19f), new Vector3(0.085f, 0.03f, 0.075f), k.foot, false, "hand");
+            }
+            fr.bodyRest = fr.body.localScale; fr.bellyRest = fr.belly.localScale; fr.headRest = fr.head.localScale; fr.headRot = fr.head.localRotation;
+            return fr;
+        }
+
+        /// <summary>How puffed the belly is now (0..1) for a frog `lag` beats behind the rhythm, each puff a rounded swell.</summary>
+        float Puff(float lag, float widen)
+        {
+            float ph = (float)((Groove.Beats - lag) % cycleBeats);
             if (ph < 0f) ph += cycleBeats;
-            float puff = 0f;
+            float puff = 0f, len = puffBeats * widen;
             foreach (var b in beats)
             {
                 float d = ph - b;
-                if (d >= 0f && d < puffBeats) puff = Mathf.Max(puff, Mathf.Sin(d / puffBeats * Mathf.PI));
+                if (d >= 0f && d < len) { float x = Mathf.Sin(d / len * Mathf.PI); puff = Mathf.Max(puff, x * x); }
             }
-            // breathing between, a puff on each beat of its rhythm
-            float breathe = 0.5f + 0.5f * Mathf.Sin(Time.time * 2.2f);
-            sac.localScale = sacRest * (1f + (puffSize - 1f) * puff + 0.15f * breathe);
-            body.localScale = new Vector3(bodyRest.x * (1f + 0.04f * breathe + 0.05f * puff), bodyRest.y * (1f + 0.03f * breathe), bodyRest.z);
-            head.localScale = headRest * (1f + 0.04f * puff);
+            return puff;
         }
 
-        /// <summary>(2026-11-30, the fluid groove: GrooveFx.creature) the body breathes keeping its volume (taller and thinner,
-        /// then lower and rounder), the head follows a little late, the throat puffs on the frog's own rhythm with a round swell.
-        /// Before it is collected it breathes at creature.before of that, so it stays something to find.</summary>
-        void Fluid()
+        void Update()
         {
-            var c = Groove.Fx.creature;
-            if (!headRotSet) { headRot0 = head.localRotation; headRotSet = true; }
-            float awake = GrooveFluid.AwakeSlot(c.slot, transform.position);
-            float amt = Mathf.Lerp(c.before, 1f, awake) * GrooveFluid.Gain * GrooveFluid.EnvMul;
-            double ph = GrooveFluid.Creature.Value;
-            float b = GrooveMath.Breath(ph);
-            Vector3 sq = GrooveMath.Squash(1f + c.squash * amt * b);
-            body.localScale = Vector3.Scale(bodyRest, sq);
-            float bh = GrooveMath.Breath(ph - c.headLag);
-            head.localScale = Vector3.Scale(headRest, GrooveMath.Squash(1f + c.squash * 0.5f * amt * bh));
-            head.localRotation = headRot0 * Quaternion.Euler(-c.headDeg * amt * bh, 0f, 0f);
-            // the throat: its rhythm (beats, a cycle of cycleBeats), each puff a rounded swell, a little late
-            float beatsIn = (float)(Groove.Beats % cycleBeats);
-            if (beatsIn < 0f) beatsIn += cycleBeats;
-            float puff = 0f;
-            foreach (var bt in beats)
+            if (frogs == null) return;
+            bool fluid = GrooveFluid.Fluid;
+            float amt = 1f, b = 0f, bh = 0f;
+            if (fluid)
             {
-                float d = beatsIn - bt;
-                if (d >= 0f && d < puffBeats * 1.6f) { float x = d / (puffBeats * 1.6f); puff = Mathf.Max(puff, Mathf.Sin(x * Mathf.PI) * Mathf.Sin(x * Mathf.PI)); }
+                // (Roma's fluid groove: GrooveFx.creature) the body breathes keeping its volume, the head a little late;
+                // before it is collected only creature.before of it, so it stays something to find
+                var c = Groove.Fx.creature;
+                float awake = GrooveFluid.AwakeSlot(c.slot, transform.position);
+                amt = Mathf.Lerp(c.before, 1f, awake) * GrooveFluid.Gain;
+                double ph = GrooveFluid.Creature.Value;
+                b = GrooveMath.Breath(ph) * c.squash * amt * GrooveFluid.EnvMul;
+                bh = GrooveMath.Breath(ph - c.headLag);
+                foreach (var fr in frogs)
+                {
+                    fr.body.localScale = Vector3.Scale(fr.bodyRest, GrooveMath.Squash(1f + b));
+                    fr.head.localScale = Vector3.Scale(fr.headRest, GrooveMath.Squash(1f + c.squash * 0.5f * amt * bh));
+                    fr.head.localRotation = fr.headRot * Quaternion.Euler(-c.headDeg * amt * bh, 0f, 0f);
+                    float p = Puff(fr.lag, 1.6f) * amt;
+                    fr.belly.localScale = BellyScale(fr, p);
+                }
+                return;
             }
-            puff *= Mathf.Lerp(c.before, 1f, awake) * GrooveFluid.Gain;
-            sac.localScale = sacRest * (1f + (c.throat - 1f) * puff);
+            float breathe = 0.5f + 0.5f * Mathf.Sin(Time.time * 2.2f);
+            foreach (var fr in frogs)
+            {
+                float p = Puff(fr.lag, 1f);
+                fr.belly.localScale = BellyScale(fr, p + 0.08f * breathe);
+                fr.body.localScale = new Vector3(fr.bodyRest.x * (1f + 0.03f * breathe + 0.04f * p), fr.bodyRest.y * (1f + 0.02f * breathe), fr.bodyRest.z);
+                fr.head.localScale = fr.headRest * (1f + 0.03f * p);
+            }
         }
+
+        /// <summary>The belly swollen by `p` (0..1): mostly forward, a little wider, keeping its height.</summary>
+        Vector3 BellyScale(Frog fr, float p) => new Vector3(
+            fr.bellyRest.x * (1f + 0.22f * p),
+            fr.bellyRest.y * (1f + 0.06f * p),
+            fr.bellyRest.z * (1f + (puffSize - 1f) * p));
     }
 }
