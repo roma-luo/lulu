@@ -1,0 +1,6 @@
+{
+  "items": [
+    { "name": "c5_dunes_wip",  "chapter": 5, "afterSeconds": 24,  "kind": "clip", "seconds": 16, "fps": 30 },
+    { "name": "c5_crest_wip",  "chapter": 5, "afterSeconds": 272, "kind": "clip", "seconds": 26, "fps": 30 }
+  ]
+}

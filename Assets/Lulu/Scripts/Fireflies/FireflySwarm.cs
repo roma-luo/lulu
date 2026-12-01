@@ -116,7 +116,21 @@ namespace Lulu
             psCloud = MakePS("FirefliesCloud", MaxCloud);
             bufE = new ParticleSystem.Particle[MaxEntities];
             bufC = new ParticleSystem.Particle[MaxCloud];
+            // (Roma 2026-12-01) the glow drawn in the quad (Lulu/FireflyGlow); the old material stays for SoundLightFx.Legacy
+            rE = psEntities.GetComponent<ParticleSystemRenderer>(); rC = psCloud.GetComponent<ParticleSystemRenderer>();
+            legacyE = rE.sharedMaterial; legacyC = rC.sharedMaterial;
+            var gs = Resources.Load<Shader>("Shaders/LuluFireflyGlow");
+            if (gs != null)
+            {
+                glowE = new Material(gs) { name = "FirefliesEntitiesGlow" };
+                glowC = new Material(gs) { name = "FirefliesCloudGlow" };
+                glowE.SetFloat("_NearFade", tune.nearFade); glowC.SetFloat("_NearFade", tune.nearFade);
+            }
+            else Debug.LogWarning("[Lulu] fireflies: Resources/Shaders/LuluFireflyGlow.shader missing; drawn as before");
         }
+
+        ParticleSystemRenderer rE, rC;
+        Material legacyE, legacyC, glowE, glowC;
 
         ParticleSystem MakePS(string name, int max)
         {
@@ -453,6 +467,27 @@ namespace Lulu
 
         void LateUpdate()
         {
+            SoundLightFx.Poll();
+            bool legacy = SoundLightFx.Legacy || glowE == null;
+            UseMaterial(rE, legacy ? legacyE : glowE);
+            UseMaterial(rC, legacy ? legacyC : glowC);
+            if (legacy) DrawLegacy();
+            else DrawGlow(SoundLightFx.Fx.flies);
+        }
+
+        /// <summary>Swaps a renderer's material, carrying over what chapters set on it (_Soft, the river's memory).</summary>
+        static void UseMaterial(ParticleSystemRenderer r, Material m)
+        {
+            if (r == null || m == null) return;
+            var cur = r.sharedMaterial;
+            if (cur == m) return;
+            if (cur != null && cur.HasProperty("_Soft") && m.HasProperty("_Soft")) m.SetFloat("_Soft", cur.GetFloat("_Soft"));
+            r.sharedMaterial = m;
+        }
+
+        /// <summary>As before 2026-12-01 (SoundLightFx.Legacy): a soft dot each, the white queue blinking as one, the orange late.</summary>
+        void DrawLegacy()
+        {
             int n = 0;
             float canopy = Game.I != null && Game.I.timeOfDay != null ? Game.I.timeOfDay.underCanopy : 0f;
             float bw = Blink(t) * whiteBrightness * Mathf.Lerp(1f, canopyWhiteBrightness, canopy);
@@ -507,6 +542,153 @@ namespace Lulu
             }
             psCloud.SetParticles(bufC, m);
             whiteSize = whiteSizeKept;
+        }
+
+        // ---------------------------------------------------------------- render (2026-12-01: each its own light)
+
+        static float Hash(float x) { float s = Mathf.Sin(x * 12.9898f + 0.731f) * 43758.5453f; return s - Mathf.Floor(s); }
+
+        /// <summary>
+        /// One firefly's own blink, like a real one: lights up, stays a moment, dims slowly; its period between f.period.x and
+        /// .y, wandering a little, each blink's top a little different; between blinks at `floor`, never out. 0..1.
+        /// </summary>
+        float OwnBlink(float seed, SoundLightFx.Flies f, float floor)
+        {
+            float h1 = Hash(seed), h2 = Hash(seed + 1.7f), h3 = Hash(seed + 3.1f);
+            float period = Mathf.Lerp(Mathf.Max(0.3f, f.period.x), Mathf.Max(0.3f, f.period.y), h1);
+            float ph = t / period + h2 + f.wobble * Mathf.Sin(t * 0.21f + h3 * 6.2832f);
+            float cyc = Mathf.Floor(ph), u = ph - cyc;
+            float rise = Mathf.Clamp(f.rise, 0.02f, 0.9f), hold = Mathf.Clamp(f.hold, 0f, 0.95f - rise);
+            float env;
+            if (u < rise) env = Mathf.SmoothStep(0f, 1f, u / rise);
+            else if (u < rise + hold) env = 1f;
+            else env = Mathf.Pow(1f - (u - rise - hold) / Mathf.Max(1e-3f, 1f - rise - hold), Mathf.Max(0.5f, f.fallPower));
+            float peak = Mathf.Lerp(1f - Mathf.Clamp01(f.peakVary), 1f, Hash(cyc * 7.31f + seed * 0.37f));
+            return floor + (1f - floor) * env * peak;
+        }
+
+        /// <summary>The slow bright band going down a queue from its head (k = 0, nearest Lulu) to its tail.</summary>
+        float QueueWave(int k, SoundLightFx.Flies f)
+        {
+            if (f.waveDepth <= 0f) return 1f;
+            float ph = t / Mathf.Max(0.5f, f.wavePeriod) - k / Mathf.Max(1f, f.waveLength);
+            float band = Mathf.Pow(0.5f + 0.5f * Mathf.Cos(ph * Mathf.PI * 2f), Mathf.Max(0.5f, f.waveSharp));
+            return 1f - Mathf.Clamp01(f.waveDepth) * (1f - band);
+        }
+
+        /// <summary>A slow drift round where it is, drawn only (the simulation is not touched).</summary>
+        Vector3 Drift(float seed, float amount)
+        {
+            if (amount <= 0f) return Vector3.zero;
+            float s = seed * 1.3f;
+            return new Vector3(Mathf.Sin(t * 0.37f + s) + 0.5f * Mathf.Sin(t * 0.83f + s * 2.1f),
+                               0.7f * Mathf.Sin(t * 0.29f + s * 1.7f) + 0.35f * Mathf.Sin(t * 0.71f + s * 0.6f),
+                               Mathf.Sin(t * 0.41f + s * 0.7f) + 0.5f * Mathf.Sin(t * 0.67f + s * 2.9f)) * (amount / 1.5f);
+        }
+
+        /// <summary>The long-short exchange (TalkBlink), the same timing, its edges soft (f.talkSoft s) instead of a switch.</summary>
+        float TalkBlinkSoft(bool isLong, float soft)
+        {
+            float ph = Mathf.Repeat(t, 1.2f);
+            float a = isLong ? 0f : 0.75f, b = isLong ? 0.6f : 0.95f;
+            float s = Mathf.Max(0.005f, soft);
+            float box = 0f;
+            for (int w = -1; w <= 1; w++)
+            {
+                float p = ph + w * 1.2f;
+                box = Mathf.Max(box, Mathf.SmoothStep(0f, 1f, (p - a + s) / (2f * s)) * (1f - Mathf.SmoothStep(0f, 1f, (p - b + s) / (2f * s))));
+            }
+            return 0.2f + 0.8f * box;
+        }
+
+        void DrawGlow(SoundLightFx.Flies f)
+        {
+            var prof = new Vector4(f.core, f.haloPower, f.haloGain, f.coreWhite);
+            glowE.SetFloat("_Intensity", f.intensity); glowE.SetVector("_Profile", prof);
+            glowC.SetFloat("_Intensity", f.intensity); glowC.SetVector("_Profile", prof);
+            int n = 0;
+            float canopy = Game.I != null && Game.I.timeOfDay != null ? Game.I.timeOfDay.underCanopy : 0f;
+            float sync = Blink(t);
+            float unison = Mathf.Clamp01(f.unison);
+            float qs = Mathf.Max(1f, f.quadScale);
+            float wb = whiteBrightness * Mathf.Lerp(1f, canopyWhiteBrightness, canopy);
+            float ws = whiteSize * Mathf.Lerp(1f, canopyWhiteSize, canopy);
+            float floorW = Mathf.Clamp01(f.floor);
+            var caughtColumn = caughtCol >= 0 && caughtCol < columns.Count ? columns[caughtCol] : null;
+            int ci = 0;
+            foreach (var c in columns)
+            {
+                if (c.absorbed) { ci++; continue; }
+                for (int k = 0; k < c.Count && n < MaxEntities - 2; k++)
+                {
+                    float seed = ci * 97.13f + k * 13.71f + 5f;
+                    float own = OwnBlink(seed, f, floorW);
+                    float b = Mathf.Lerp(own, sync, unison) * QueueWave(k, f);
+                    float sz = 1f + f.sizeBreath * (Mathf.InverseLerp(floorW, 1f, own) * 2f - 1f);
+                    Vector3 p = c.pos[k] + Drift(seed, f.drift);
+                    if (c.river)
+                    {
+                        PutGlow(bufE, ref n, p, ws * 2.2f, new Color(1f, 0.55f, 0.2f) * 0.6f * c.fade * b * wb, 0f);
+                        PutGlow(bufE, ref n, p, ws * 0.9f * qs * sz, Color.white * c.fade * b * wb, 1f);
+                    }
+                    else if (c == caughtColumn && k == caughtIdx)
+                    {
+                        // the one he has caught: its light drawn out towards where it is being pulled (K02), as before
+                        Vector3 pull = (c.absorbTarget - c.pos[k]).normalized;
+                        for (int s = 0; s < 6 && n < MaxEntities - 2; s++)
+                            PutGlow(bufE, ref n, c.pos[k] + pull * (s * 0.035f * (1f + 0.5f * Mathf.Sin(t * 25f))), ws * (1.4f - s * 0.18f) * qs, c.color * (1f - s * 0.15f), 1f);
+                    }
+                    else if (c.talk > 0f && k == c.Count - 1) PutGlow(bufE, ref n, p, ws * 1.3f * qs, c.color * TalkBlinkSoft(false, f.talkSoft) * whiteBrightness * c.fade, 1f);
+                    else PutGlow(bufE, ref n, p, ws * qs * sz, c.color * b * wb * c.fade, 1f);
+                }
+                c.talk = Mathf.MoveTowards(c.talk, 0f, Time.deltaTime);
+                ci++;
+            }
+            // orange: their own late rhythm, the most visible; neighbours talk in long-short
+            float floorO = Mathf.Clamp01(f.orangeFloor);
+            for (int i = 0; i < oranges.Count && n < MaxEntities; i++)
+            {
+                var o = oranges[i];
+                if (!o.alive || o.brightness <= 0.001f) continue;
+                float own = OwnBlink(o.seed * 3.7f + 11f, f, floorO);
+                float late = o.syncBlink ? sync : Blink(t - o.lag);
+                float b = Mathf.Lerp(own, late, unison);
+                if (o.talk > 0f) b = TalkBlinkSoft(o.talkLong, f.talkSoft);
+                if (o.steady) b = 0.88f + 0.12f * Mathf.Sin(t * 0.7f + o.seed);
+                float szb = o.steady || o.talk > 0f ? 1f : 1f + f.sizeBreath * (Mathf.InverseLerp(floorO, 1f, own) * 2f - 1f);
+                float sz = orangeSize * o.size * (o.isFirst ? 1.1f : 1f);
+                Vector3 p = o.pos + (o.mode == OrangeMode.Perch || o.mode == OrangeMode.Hand || o.mode == OrangeMode.FlyTo ? Vector3.zero : Drift(o.seed * 2.3f, f.drift * 0.5f));
+                if (o.halo > 0f && n < MaxEntities - 1) PutGlow(bufE, ref n, p, sz * o.halo, o.color * (b * o.brightness * orangeBrightness * o.haloK), 0f);
+                PutGlow(bufE, ref n, p, sz * qs * szb, o.color * b * o.brightness * orangeBrightness, 1f);
+            }
+            psEntities.SetParticles(bufE, n);
+
+            // the cloud: each its own blink too (quieter under the lotus, as before)
+            float cb = Mathf.Lerp(1f, canopyCloudBrightness, canopy), cs = Mathf.Lerp(1f, canopyCloudSize, canopy);
+            Color cc = Color.Lerp(cloudColor, canopyCloudColor, canopy);
+            float cq = Mathf.Max(1f, f.cloudQuadScale);
+            float floorC = Mathf.Clamp01(f.cloudFloor);
+            int mm = 0;
+            for (int i = 0; i < cloudCount && mm < MaxCloud; i++)
+            {
+                float sd = cloud[i].seed;
+                float own = OwnBlink(sd, f, floorC);
+                float b = Mathf.Lerp(own, Blink(t - (sd % 0.6f)), unison) * cloud[i].bright * cloudBrightness * cb;
+                PutGlow(bufC, ref mm, cloud[i].pos, cloudSize * cs * cq * (0.7f + (sd % 0.6f)), cc * b, 1f);
+            }
+            psCloud.SetParticles(bufC, mm);
+        }
+
+        /// <summary>As Put, with the alpha carrying how much core it has (Lulu/FireflyGlow: 1 core and halo, 0 halo only).</summary>
+        static void PutGlow(ParticleSystem.Particle[] buf, ref int n, Vector3 p, float size, Color c, float core)
+        {
+            if (n >= buf.Length) return;
+            buf[n].position = p;
+            buf[n].startSize = size;
+            buf[n].startColor = (Color32)new Color(Mathf.Clamp01(c.r), Mathf.Clamp01(c.g), Mathf.Clamp01(c.b), Mathf.Clamp01(core));
+            buf[n].remainingLifetime = 1000f;
+            buf[n].startLifetime = 1000f;
+            n++;
         }
 
         static void Put(ParticleSystem.Particle[] buf, ref int n, Vector3 p, float size, Color c)

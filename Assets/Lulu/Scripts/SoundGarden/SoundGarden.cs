@@ -607,6 +607,30 @@ namespace Lulu
             public Transform beacon;
             public Material mat;
             public float alpha;
+            public float wavesFor = -1000f;      // (2026-12-01) the call whose beats have sent waves, and how many so far
+            public int wavesSent;
+        }
+
+        /// <summary>
+        /// (Roma 2026-12-01) Each beat of a call sends a wave out of the sound's light (and its test orb's), as the woodblock
+        /// taps its rhythm. Beats already well past when first seen are skipped, not sent at once.
+        /// </summary>
+        static void CallWaves(Caller c, GardenElement e, float since, SoundLight sl, SoundLight orbL)
+        {
+            if (c.wavesFor != c.callStart) { c.wavesFor = c.callStart; c.wavesSent = 0; }
+            var fx = SoundLightFx.Fx;
+            while (c.wavesSent < e.beats.Length)
+            {
+                float at = (float)(e.beats[c.wavesSent] * e.BeatLen);
+                if (since < at) break;
+                if (since - at < 0.25f)
+                {
+                    bool accent = c.wavesSent == 0;
+                    if (sl != null) sl.Pulse(accent ? fx.glow.callPulse * fx.glow.callAccent : fx.glow.callPulse);
+                    if (orbL != null) orbL.Pulse(accent ? fx.orb.callPulse * fx.orb.callAccent : fx.orb.callPulse);
+                }
+                c.wavesSent++;
+            }
         }
 
         readonly Dictionary<SoundSource, Caller> callers = new Dictionary<SoundSource, Caller>();
@@ -638,6 +662,7 @@ namespace Lulu
                 if (!want || d > beaconFar + 10f)
                 {
                     if (c != null) Fade(c, 0f);
+                    if (s.soundLight != null) s.soundLight.beacon = 0f;     // (2026-12-01) the new light fades on its own
                     continue;
                 }
                 if (c == null) { c = new Caller { nextCall = now + Random.Range(0.5f, callEvery.y) }; callers[s] = c; }
@@ -665,6 +690,18 @@ namespace Lulu
                         float dt = since - (float)(b * e.BeatLen);
                         if (dt >= 0f) beat = Mathf.Max(beat, Mathf.Exp(-dt * 7f));
                     }
+                if (SoundLight.Active && s.soundLight != null)
+                {
+                    // (Roma 2026-12-01) the new light: it breathes and flickers by itself; the call's beats send waves out
+                    // through it and over the ground (and through the test orb's light), its fades are its own
+                    Fade(c, 0f);
+                    var sl = s.soundLight;
+                    sl.element = e;
+                    sl.beacon = beaconAlpha > 0f ? Mathf.Clamp01(a / beaconAlpha) : 0f;
+                    CallWaves(c, e, since, sl, s.orbLight);
+                    continue;
+                }
+                if (s.soundLight != null) s.soundLight.beacon = 0f;
                 float breathe = 0.6f + 0.4f * Mathf.Sin(now * 1.3f + s.GetInstanceID());
                 Fade(c, a * Mathf.Clamp01(breathe * 0.6f + beat));
                 if (c.beacon != null) c.beacon.localScale = Vector3.one * (0.45f + 0.35f * beat);
@@ -728,6 +765,16 @@ namespace Lulu
                 if (e == null) continue;
                 bool show = TestOrbs && !busy && !s.collected && s.isActiveAndEnabled && !Collected(e);
                 orbs.TryGetValue(s, out var o);
+                // (Roma 2026-12-01, SoundLightFx.overTestOrbs) the same orb, at the same place and as findable from any
+                // distance, drawn as the new light instead of the white sphere; off = Eva's sphere exactly as it was
+                if (SoundLight.Active && SoundLightFx.Fx.overTestOrbs)
+                {
+                    if (o != null) { o.orb.gameObject.SetActive(false); o.beam.gameObject.SetActive(false); }
+                    if (s.orbLight == null && show) s.orbLight = SoundLight.Create(s, SoundLight.Kind.Orb);
+                    if (s.orbLight != null) { s.orbLight.element = e; s.orbLight.orb = show ? 1f : 0f; }
+                    continue;
+                }
+                if (s.orbLight != null) s.orbLight.orb = 0f;
                 if (!show) { if (o != null) { o.orb.gameObject.SetActive(false); o.beam.gameObject.SetActive(false); } continue; }
                 if (o == null) { o = MakeOrb(s, e); orbs[s] = o; }
                 o.orb.gameObject.SetActive(true); o.beam.gameObject.SetActive(false);   // (Eva 2026-11-30: the pillar read as a white stick under the clouds: off)
@@ -838,7 +885,7 @@ namespace Lulu
 
         void OnGUI()
         {
-            if (Game.Paused) return;
+            if (Game.Paused || CleanView.On) return;        // (-clean: no tutorial, no element name)
             var cal = CalibrationManager.I;
             if (cal == null || !cal.Busy || !(cal.Current is MethodRhythm m)) { TutorialShowing = false; tutorialAlpha = 0f; return; }
             DrawTutorial(cal, m);

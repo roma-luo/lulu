@@ -136,6 +136,9 @@ namespace Lulu
             ("gorge.lotus_river_lit", new[] { 1f }, "keep the river's real light on the lotus (_LuluRiverLit) in the gorge"),
             ("gorge.lotus_drive_sun", new[] { 1f }, "give the river's shaders the gorge's key light (_RiverSunDir / _RiverSunCol)"),
             ("gorge.lotus_sun_k", new[] { 1f }, "x that light on them"),
+            ("gorge.lotus_relink", new[] { 1f }, "(2026-12-01) at wake, put the river's materials back on the gorge's lotus instances (leaf_<layer>, leaf_pad, flower, bud, cattail by the export's lists): Lulu/Art/Sync re-makes every prefab's Model child, which orphans 40_Gorge's material overrides, and the leaves came out white (the prefab's own toon_model_twosided). 0 = leave them as the scene has them"),
+            ("gorge.lotus_handoff", new[] { 1f }, "(2026-12-01) 1 = at the hand-over the river shaders' sun (_RiverSunDir / _RiverSunCol) goes from the river's to the gorge's with the take-over (activate_fade, as the URP sun and its shadows do), and _LuluRiverLit never dips below what it was; 0 = as before (the sun swapped in one frame, the lit dipped to ~0.4 for a second)"),
+            ("gorge.vol_fade", new[] { 1f }, "(2026-12-01) 1 = the gorge's post volume (exposure, bloom, tonemap) comes in with the take-over (weight = activate_fade's 0..1); 0 = weight 1 at once (as before: the exposure stepped in one frame)"),
             ("gorge.lulu_shade_k", new[] { 1f }, "Lulu/Toon's shadow colour (_LuluShadeColor) = the sky's side light x this"),
             ("gorge.camera_far", new[] { 12000f }, "the camera's far plane while owning (the far peaks are 8 km off)"),
             ("gorge.hide_tower", new[] { 1f }, "hide Boot's far white tower while owning"),
@@ -313,6 +316,8 @@ namespace Lulu
             int n = (int)P.F("time.sampled.count", 0f);
             rows = new Row[n];
             for (int i = 0; i < n; i++) rows[i] = ReadRow(i);
+            // (2026-12-01) once, before the overrides: the lotus instances' river materials, then the material list again
+            if (!lotusRelinked) { lotusRelinked = true; if (RelinkLotus() > 0) CollectMaterials(); }
             ApplyOverrides();
             ShowGroups();
             ConfigureGrass();
@@ -395,6 +400,58 @@ namespace Lulu
                     foreach (var m in rend.sharedMaterials)
                         if (m != null && seen.Add(m)) mats.Add(m);
             if (skyMaterial != null && seen.Add(skyMaterial)) mats.Add(skyMaterial);
+        }
+
+        // ---------------------------------------------------------------- (2026-12-01) the lotus instances' materials
+        /// <summary>SceneBuilder.Gorge GorgeLotusFromS: instances further back than this (the gorge's own z) were never placed.</summary>
+        const float LotusFromS = -15f;
+        bool lotusRelinked;
+
+        /// <summary>SceneBuilder.Gorge.GorgeLotus gives every lotus instance (a prefab: root, its "Model" child = the FBX) the river's
+        /// material as a scene override on the Model's renderer. Lulu/Art/Sync Generated Assets destroys and re-instantiates every
+        /// prefab's Model child, so that renderer's file id changes and the scene's overrides point at nothing: the leaves fell back
+        /// to the prefab's own material (toon_model_twosided, white) and were white sheets from the river's end on (run_20261201_full2
+        /// 46–50; since dbbb312, 2026-11-30). This puts the same materials back at wake, walking the export's lists in the builder's
+        /// order (leaves, pads, flowers, reeds; the same skip), matching each instance by its prefab name. gorge.lotus_relink 0 = off.</summary>
+        int RelinkLotus()
+        {
+            if (F("gorge.lotus_relink") < 0.5f || root == null) return 0;
+            var group = root.Find("Lotus");
+            if (group == null) { Debug.LogWarning("[Gorge] lotus relink: no Lotus group under the root"); return 0; }
+            Material M(string n) => Resources.Load<Material>("Materials/River/" + n);
+            var layerMat = new Dictionary<string, Material> { { "NEAR", M("leaf_near") }, { "LOW", M("leaf_low") }, { "MID", M("leaf_mid") }, { "TALL", M("leaf_tall") }, { "FAR", M("leaf_far") } };
+            Material pad = M("leaf_pad"), flower = M("flower"), bud = M("bud"), cattail = M("cattail");
+            int child = 0, changed = 0, kept = 0, notPlaced = 0;
+            void Each(string list, System.Func<int, Material> mat)
+            {
+                int n = (int)P.F("lotus." + list + ".count", 0f);
+                for (int i = 0; i < n && child < group.childCount; i++)
+                {
+                    string k = "lotus." + list + "." + i + ".";
+                    if (P.V3(k + "pos", Vector3.zero).z < LotusFromS) continue;
+                    string id = System.Text.RegularExpressions.Regex.Replace(P.S(k + "fbx", ""), "_v\\d+$", "");
+                    var t = group.GetChild(child);
+                    if (t.name != id) { notPlaced++; continue; }       // (its prefab was missing when the scene was built)
+                    child++;
+                    var m = mat(i);
+                    if (m == null) continue;
+                    foreach (var r in t.GetComponentsInChildren<Renderer>(true))
+                    {
+                        var sm = r.sharedMaterials;
+                        bool diff = sm.Length == 0;
+                        var arr = new Material[Mathf.Max(1, sm.Length)];
+                        for (int j = 0; j < arr.Length; j++) { arr[j] = m; if (j < sm.Length && sm[j] != m) diff = true; }
+                        if (diff) { r.sharedMaterials = arr; changed++; } else kept++;
+                        r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                    }
+                }
+            }
+            Each("leaves", i => layerMat.TryGetValue(P.S("lotus.leaves." + i + ".layer", "MID"), out var lm) && lm != null ? lm : layerMat["MID"]);
+            Each("pads", i => pad);
+            Each("flowers", i => P.S("lotus.flowers." + i + ".asset", "flower") == "bud" ? bud : flower);
+            Each("reeds", i => cattail);
+            Debug.Log($"[Gorge] lotus relink: {changed} renderers given the river's material back, {kept} already had it; {child} of {group.childCount} instances matched, {notPlaced} export entries not placed");
+            return changed;
         }
 
         /// <summary>"mat.&lt;name&gt;.&lt;_Prop&gt;" and "global.&lt;_Name&gt;" from the tuning file.</summary>
@@ -539,7 +596,7 @@ namespace Lulu
             public Quaternion sunRot; public Color sunCol; public float sunI, sunShadow; public LightShadows sunShadows;
             public float painterly, painterlyRadius;
             public List<Renderer> tower;
-            public Vector3 riverSunDir; public Vector4 riverSunCol;
+            public Vector3 riverSunDir; public Vector4 riverSunCol; public float riverLit;
         }
         Saved saved;
 
@@ -562,6 +619,10 @@ namespace Lulu
                 sunI = sun != null ? sun.intensity : 1f, sunShadow = sun != null ? sun.shadowStrength : 1f, sunShadows = sun != null ? sun.shadows : LightShadows.Soft,
                 painterly = Shader.GetGlobalFloat("_LuluPainterly"), painterlyRadius = Shader.GetGlobalFloat("_LuluPainterlyRadius"),
                 tower = new List<Renderer>(),
+                // (2026-12-01, gorge.lotus_handoff) the river shaders' sun and lit as RiverLight left them this frame (its
+                // LateUpdate runs before this one): the gorge's are blended in from these by own
+                riverSunDir = (Vector3)Shader.GetGlobalVector("_RiverSunDir"), riverSunCol = Shader.GetGlobalVector("_RiverSunCol"),
+                riverLit = Shader.GetGlobalFloat("_LuluRiverLit"),
             };
             if (g != null && g.timeOfDay != null) g.timeOfDay.external = true;
             if (F("gorge.hide_tower") > 0.5f && g != null && g.tower != null)
@@ -808,7 +869,8 @@ namespace Lulu
                 tone.mode.Override(tm == 1 ? TonemappingMode.Neutral : tm == 2 ? TonemappingMode.ACES : TonemappingMode.None);
                 bloomFx.intensity.Override(F("gorge.bloom"));
                 color.postExposure.Override(r.exposure * F("gorge.exposure_k") + F("gorge.exposure"));
-                vol.weight = 1f;
+                // (2026-12-01) with the take-over, over RiverLight's volume (which fades out over its own `fade`)
+                vol.weight = F("gorge.vol_fade") > 0.5f ? own : 1f;
             }
             if (PostFX.I != null) PostFX.I.glare = 0f;
             var pf = V2("gorge.paint_fade");
@@ -852,11 +914,26 @@ namespace Lulu
             if (cam != null) cam.backgroundColor = ToSrgb(hor);
             SetStars(r.stars * F("gorge.stars_k"));
             // the river's lotus in the gorge's first stretch: lit with the gorge's sun (RiverLight lets go of them here)
-            if (F("gorge.lotus_river_lit") > 0.5f) Shader.SetGlobalFloat("_LuluRiverLit", Mathf.Max(Shader.GetGlobalFloat("_LuluRiverLit"), own));
+            // (2026-12-01, gorge.lotus_handoff) RiverLight's lit fades out over its 1.5 s while own comes in over 2.5 s: the max of
+            // the two dipped to ~0.4 about a second in. Held at least where it was at the hand-over, rising to 1 with own.
+            bool handoff = F("gorge.lotus_handoff") > 0.5f && saved.valid;
+            if (F("gorge.lotus_river_lit") > 0.5f)
+            {
+                float hold = handoff ? Mathf.Lerp(saved.riverLit, 1f, own) : own;
+                Shader.SetGlobalFloat("_LuluRiverLit", Mathf.Max(Shader.GetGlobalFloat("_LuluRiverLit"), hold));
+            }
             if (F("gorge.lotus_drive_sun") > 0.5f)
             {
-                Shader.SetGlobalVector("_RiverSunDir", new Vector4(toKey.x, toKey.y, toKey.z, 0f));
+                // (handoff) from the river's sun to the gorge's by own, as the URP sun above (its shadow map) turns: the leaves'
+                // light and their cast shadows stay together, and nothing swaps in one frame
+                Vector3 dirK = toKey;
                 Vector3 rc = keyLin * F("gorge.lotus_sun_k");
+                if (handoff && saved.riverSunDir.sqrMagnitude > 1e-6f)
+                {
+                    dirK = Vector3.Slerp(saved.riverSunDir.normalized, toKey, own).normalized;
+                    rc = Vector3.Lerp((Vector3)saved.riverSunCol, rc, own);
+                }
+                Shader.SetGlobalVector("_RiverSunDir", new Vector4(dirK.x, dirK.y, dirK.z, 0f));
                 Shader.SetGlobalVector("_RiverSunCol", new Vector4(rc.x, rc.y, rc.z, 1f));
             }
             Cards(t);
@@ -1225,7 +1302,7 @@ namespace Lulu
                 all.AddRange(ft);
                 yield return new WaitForEndOfFrame();
                 string file = Path.Combine(dir, name + ".png");
-                ScreenCapture.CaptureScreenshot(file);
+                ShotCapture.Capture(file);
                 yield return null; yield return null; yield return null;
                 float ms = Avg(ft) * 1000f;
                 log.Append(name).Append(": t ").Append(T.ToString("0.00", CultureInfo.InvariantCulture)).Append(", ").Append(ms.ToString("0.0", CultureInfo.InvariantCulture))
@@ -1255,7 +1332,7 @@ namespace Lulu
                         pose = new CamPose(pose.pos + d * seqStep, pose.rot, pose.fov);
                         yield return null;
                         yield return new WaitForEndOfFrame();
-                        ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + "_seq_" + f.ToString("00") + ".png"));
+                        ShotCapture.Capture(Path.Combine(dir, name + "_seq_" + f.ToString("00") + ".png"));
                     }
                     yield return null; yield return null; yield return null;
                     log.Append(name).Append(": sequence of ").Append(seqN).Append(" frames, ").Append(seqStep).Append(" m a frame along ").Append(d).Append('\n');

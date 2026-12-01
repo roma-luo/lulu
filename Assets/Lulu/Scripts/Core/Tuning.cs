@@ -203,6 +203,16 @@ namespace Lulu
         [Tooltip("At least this long (s) between two stem knocks (a dense stand is brushed through, not rattled).")] public float boatStemMinInterval = 0.7f;
         [Tooltip("The stems are read from RiverLife this often (s), this many metres behind and ahead of the boat.")] public Vector2 boatStemRefresh = new Vector2(3f, 40f);
 
+        [Header("The camera's feel (Roma 2026-12-01: smoother, a little viscous, no shake, no flicker; CamFeel.cs)")]
+        public CamFeel camFeel = new CamFeel();
+
+        [Header("The lights of the sounds and of the fireflies (Roma 2026-12-01: volume, motion, a slight flicker; SoundLightFx.cs)")]
+        public SoundLightFx soundLight = new SoundLightFx();
+
+        [Header("Sound Garden · words on screen (Roma 2026-12-01)")]
+        [Tooltip("The element's name on screen while a sound is listened to and tapped back (\"Tutorial\", \"Wind\" ...). Off: no words (Roma 2026-12-01). On puts them back exactly as they were; nothing else reads this. For one run without a build: Lulu.exe -sound-names.")]
+        public bool showSoundNames = false;
+
         [Header("Sound Garden · the fluid groove (PAINTERLY_RECIPE §11; live: -groovefx json, GrooveFx)")]
         public GrooveFx groove = new GrooveFx();
 

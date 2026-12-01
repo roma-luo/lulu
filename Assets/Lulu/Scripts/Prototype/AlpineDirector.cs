@@ -357,7 +357,7 @@ namespace Lulu
                     dcRec.Dispose(); spRec.Dispose();
                     yield return new WaitForEndOfFrame();
                     string name = $"game_{t.Item1}_start{(others ? "" : "_onlyalpinevolume")}.png";
-                    ScreenCapture.CaptureScreenshot(Path.Combine(dir, name));
+                    ShotCapture.Capture(Path.Combine(dir, name));
                     yield return null;
                     var st = VolumeManager.instance.stack;
                     var tm = st.GetComponent<Tonemapping>(); var ca = st.GetComponent<ColorAdjustments>(); var bl = st.GetComponent<Bloom>(); var vg = st.GetComponent<Vignette>(); var df = st.GetComponent<DepthOfField>();
@@ -423,7 +423,8 @@ namespace Lulu
         // ---------------------------------------------------------------- the follow camera (the approved Blender shots)
         LuluCamera lcam;
         float camBasePitch;
-        Vector3 camSm;
+        Vector3 camSm, camLp;
+        float camY;
         bool camInit;
 
         /// <summary>The game camera as in the approved start / follow shots: low (1.2 m over the ground under it), 7 m
@@ -462,8 +463,9 @@ namespace Lulu
             float fov = P.F("unity.cam.fov", P.F("shots.cams.start.vertical_fov", 49.43f));
             // chapter 1: the story's pull-backs (the crest) on top of it
             if (chapterMode) { dist += lcam.extraDistance; h += lcam.extraHeight; }
-            float yaw = lcam.yaw;
-            float mousePitch = lcam.pitch - camBasePitch;
+            // (2026-12-01, CamFeel) the camera's shown angles (the mouse eased; = yaw / pitch with CamFeel.legacy)
+            float yaw = lcam.ViewYaw;
+            float mousePitch = lcam.ViewPitch - camBasePitch;
             Vector3 p = lp + Quaternion.Euler(0f, yaw, 0f) * new Vector3(side, 0f, -dist);
             // h over the ground under the camera (over the cliff: over her feet)
             float gy = Physics.Raycast(new Vector3(p.x, lp.y + 60f, p.z), Vector3.down, out var hit, 200f, 1 << 8) ? hit.point.y : lp.y;
@@ -486,9 +488,25 @@ namespace Lulu
             float flat = Mathf.Atan2(h - 0.9f, dist) * Mathf.Rad2Deg;
             float now = Mathf.Atan2(y - (lp.y + 0.9f), dist) * Mathf.Rad2Deg;
             up -= Mathf.Max(0f, now - flat) * P.F("unity.cam.slope_follow", 1f);
-            float dt = Time.unscaledDeltaTime;
-            if (!camInit || (camSm - p).sqrMagnitude > 100f) { camSm = p; camInit = true; }
-            camSm = Vector3.Lerp(camSm, p, 1f - Mathf.Exp(-dt * P.F("unity.cam.smooth", 6f)));
+            // (2026-12-01) the camera's own step (0 while paused, the recording's step while frames are recorded); legacy: as before
+            float dt = CamFeel.Live.legacy ? Time.unscaledDeltaTime : lcam.FrameDt;
+            var feel = CamFeel.Live;
+            if (!camInit || (camSm - p).sqrMagnitude > 100f) { camSm = p; camLp = lp; camY = p.y; camInit = true; }
+            float kSm = 1f - Mathf.Exp(-dt * P.F("unity.cam.smooth", 6f));
+            if (!feel.legacy && feel.alpineOrbitFix)
+            {
+                // (2026-12-01) the lag is on her position and on the camera's height, not on the orbit: lagging the whole
+                // point while the rotation turned at once made her slide across the frame on every turn of the mouse
+                camLp = Vector3.Lerp(camLp, lp, kSm);
+                camY = Mathf.Lerp(camY, p.y, kSm);
+                Vector3 hp = camLp + Quaternion.Euler(0f, yaw, 0f) * new Vector3(side, 0f, -dist);
+                camSm = new Vector3(hp.x, camY, hp.z);
+            }
+            else
+            {
+                camSm = Vector3.Lerp(camSm, p, kSm);
+                camLp = lp; camY = camSm.y;
+            }
             var rot = Quaternion.Euler(-up + mousePitch, yaw, 0f);
             return new CamPose(camSm, rot, fov);
         }
@@ -984,7 +1002,7 @@ namespace Lulu
             try { Directory.CreateDirectory(d); } catch (System.Exception e) { Debug.LogWarning("[Alpine] F9: " + e.Message); yield break; }
             yield return new WaitForEndOfFrame();
             string file = Path.Combine(d, $"alpine_{System.DateTime.Now:yyyyMMdd_HHmmss}_s{Mathf.RoundToInt(curProgress):000}_dawn{dawn:0.00}.png");
-            ScreenCapture.CaptureScreenshot(file);
+            ShotCapture.Capture(file);
             Debug.Log("[Alpine] F9 screenshot " + file);
         }
 
@@ -1297,7 +1315,7 @@ namespace Lulu
                 yield return Measure(30, ft);
                 all.AddRange(ft);
                 string file = Path.Combine(outDir, tname + "_" + name + ".png");
-                ScreenCapture.CaptureScreenshot(file);
+                ShotCapture.Capture(file);
                 yield return null; yield return null; yield return null;
                 float ms = Avg(ft) * 1000f;
                 log.Append(name).Append(": ").Append(ms.ToString("0.0", CultureInfo.InvariantCulture)).Append(" ms/frame, instances ")
@@ -1331,7 +1349,7 @@ namespace Lulu
                     cam.fieldOfView = v.fov;
                     yield return WaitFlora(8);
                     string file = Path.Combine(outDir, tname + "_" + v.name + ".png");
-                    ScreenCapture.CaptureScreenshot(file);
+                    ShotCapture.Capture(file);
                     yield return null; yield return null; yield return null;
                     log.Append(v.name).Append('\n');
                 }
@@ -1357,7 +1375,7 @@ namespace Lulu
                 cam.fieldOfView = P.F("shots.cams.start.vertical_fov", 49.4f);
                 yield return WaitFlora(8);
                 string file = Path.Combine(outDir, tname + "_rocks.png");
-                ScreenCapture.CaptureScreenshot(file);
+                ShotCapture.Capture(file);
                 yield return null; yield return null; yield return null;
                 log.Append($"rocks: {rockList.Count} placed; shot the group at ({rp.x:0.0}, {rp.y:0.0}, {rp.z:0.0}), its main rock {best.above:0.00} m above ground\n");
             }
@@ -1428,7 +1446,7 @@ namespace Lulu
                         yield return Measure(10, ft);
                         all.AddRange(ft);
                         string file = Path.Combine(outDir, sa != null && sa.Length > 0 ? $"{tname}_s{Mathf.RoundToInt(s):000}_{dirs[j]}.png" : $"{tname}_walk{k:00}_{dirs[j]}.png");
-                        ScreenCapture.CaptureScreenshot(file);
+                        ShotCapture.Capture(file);
                         yield return null; yield return null; yield return null;
                         log.Append($"{k:00} s={s:0.0} {dirs[j]} at ({p.x:0.0}, {p.y:0.0}, {p.z:0.0}): {Avg(ft) * 1000f:0.0} ms\n");
                     }

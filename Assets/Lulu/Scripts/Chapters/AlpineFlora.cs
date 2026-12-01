@@ -609,6 +609,14 @@ namespace Lulu
         }
         public bool HeightReady => heightOk;
 
+        /// <summary>(chapter 1's floor skirt) Reads the height map now if Prepare has not yet (it only reads the texture, as
+        /// Prepare would); whether GroundHeight can answer.</summary>
+        public bool EnsureHeight()
+        {
+            if (!heightOk) heightOk = Read(heightMap, ref heightData, out hW, out hH, out hCh);
+            return heightOk;
+        }
+
         // the height map's normal (central differences over `e` m)
         Vector3 HeightNormal(float x, float z, float e = 1f)
         {

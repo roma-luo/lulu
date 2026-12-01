@@ -281,6 +281,19 @@
 | `veil_flow` | 0.35 | 云幕里明暗往上流的速度 |
 | `handoverTime` | 0.22 | （临时交接）旧 TimeOfDay 的钟点，和第二章跳入时一样 |
 
+**地面裙边（`unity.ch1.floorSkirt*`，2026-12-01 夜，`Chapter1Wasteland.BuildFloorSkirt`）**
+
+`floor_collider` 只铺到可走走廊附近，草和过渡带在它外面用高度图（`AlpineFlora.GroundHeight`）取高，所以看得见草却踩不上去，空气墙（`WallReach`）也只能停在碰撞体边上。第一章开场、建空气墙之前，在路线两侧碰撞体以外按**同一张高度图**补一张只有碰撞体的网格（第 8 层，不渲染）；角点落在原碰撞体上的取原碰撞体的高度，接缝处往原碰撞体上多搭 `floorSkirtSeam` 格，两层在那里重合、没有台阶。比路线（同一个 s）低 `wallDropTol` 以上的格子（悬崖一侧）、比 `floorSkirtMaxSlope` 陡的三角形（岩壁）、高度图外面，不铺；四面都有地的单个空格补上。草花之后按射线落在它上面，高度和以前一样（就是那张高度图）。日志搜 `the floor's skirt`；`-ch1-walltest` 的 `walltest.txt` 第 4 行是它的统计。
+
+| 名字 | 默认 | 管什么 |
+| --- | --- | --- |
+| `floorSkirt` | 1 | 1 铺，0 不铺（和加它之前完全一样） |
+| `floorSkirtGrid` | 2 | 格距（米）。小 = 更贴高度图，三角形和耗时 ×(2/格距)² |
+| `floorSkirtFrom` / `floorSkirtPad` | 25 / 4 | 从路线可走半宽往里 25 米开始（再往里是原碰撞体的地盘，里面的洞不补），铺到半宽 + `wallOut` + 4 米（要大于 `wallFloorSafe`，墙往外多看的那一段） |
+| `floorSkirtMaxSlope` | 40 | 比这陡（度）的三角形不铺；不要大于 `unity.flora.edge_slope_max`（40），否则那里会长出原来被坡度挡掉的草 |
+| `floorSkirtSeam` | 1 | 接缝处往原碰撞体上多搭几格（0–4） |
+| `floorSkirtEndBack` | 20 | 路线最后这么多米（崖尖的墙往回算）不铺：崖尖和它的悬崖保留原来的地和墙 |
+
 **花路（`unity.bloom.*`，`AlpineBloom`）**
 
 | 名字 | 默认 | 管什么 |

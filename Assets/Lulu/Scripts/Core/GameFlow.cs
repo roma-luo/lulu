@@ -6,6 +6,7 @@ namespace Lulu
     /// <summary>
     /// 00_Boot: loads the wasteland and shows the title screen, which is the wasteland itself with LULU in the
     /// sky (M06). Any key: black and wind, and chapter 1's opening begins. No saving, no chapter select.
+    /// (2026-12-01: with TitleAtStart off, a plain start shows the start page instead, StartMenu: Start Game, Settings, Quit.)
     /// For greybox testing only, start straight into a chapter with  -chapter 3  (or Game.startChapter),
     /// or walk the whole world with no story running with  -explore  (or Start Chapter = Explore).
     /// </summary>
@@ -77,6 +78,13 @@ namespace Lulu
                 ch1.SetupStart();
                 for (float t = 0f; t < 10f && !(AlpineDirector.Current != null && AlpineDirector.Current.Ready); t += Time.unscaledDeltaTime) yield return null;
                 if (start == Chapter.Title && TitleAtStart) yield return Title(ch1);
+                else if (start == Chapter.Title && StartMenu.Wanted)
+                {
+                    // (Roma 2026-12-01) the start page: Start Game / Settings / Quit over the meadow (StartMenu); returns in the black
+                    var menu = gameObject.AddComponent<StartMenu>();
+                    yield return menu.Run();
+                    Destroy(menu);
+                }
                 ch1.Begin();
                 yield break;
             }

@@ -138,7 +138,9 @@ namespace Lulu
         void Update()
         {
             if (G == null || G.lulu == null) return;
-            if (!Game.Paused && !freezing) Time.timeScale = speed;
+            if (!Game.Paused && !freezing && !TimeHeld) Time.timeScale = speed;
+            // (2026-12-01) the start page (a run from the start): one picture of it, then Start Game, as a player would
+            if (!startMenuDone && StartMenu.Current != null && StartMenu.Current.Interactive) { startMenuDone = true; StartCoroutine(StartMenuStep()); }
             // frame time per chapter (the budget: steady at the river and the summit, where fireflies peak)
             float ft = Time.unscaledDeltaTime;
             frames++; ftSum += ft; if (ft > ftMax && frames > 30) ftMax = ft;
@@ -175,9 +177,10 @@ namespace Lulu
             if (Time.time > nextShot) { nextShot = Time.time + shotEvery; StartCoroutine(Shot($"c{(int)G.chapter}_t{(int)Time.time:0000}")); }
 
             // the only screens the game has, once each: pause and settings early on, the sound book once the hall has emptied a page
-            if (!menusShot && !human && G.chapter == Chapter.Wasteland && G.swarm.Find(SoundKind.Hum) != null && !G.calibration.Busy && !LuluInput.Blocked)
+            // (-clean: no menus at all)
+            if (!menusShot && !human && !CleanView.On && G.chapter == Chapter.Wasteland && G.swarm.Find(SoundKind.Hum) != null && !G.calibration.Busy && !LuluInput.Blocked)
             { menusShot = true; StartCoroutine(ShootScreens(false)); }
-            if (!bookShot && G.chapter == Chapter.OldHall && GameUI.I.FirstEmptyPage() >= 0 && !Game.Paused)
+            if (!bookShot && !CleanView.On && G.chapter == Chapter.OldHall && GameUI.I.FirstEmptyPage() >= 0 && !Game.Paused)
             { bookShot = true; StartCoroutine(ShootScreens(true)); }
 
             KeyframeShots();
@@ -258,7 +261,15 @@ namespace Lulu
         bool summitShot, seedShot, seedApproachShot, riverEndShot, seamShot;
         float summitSince = -1f, seedSince = -1f;
 
-        bool menusShot, bookShot;
+        bool menusShot, bookShot, startMenuDone;
+
+        IEnumerator StartMenuStep()
+        {
+            yield return new WaitForSecondsRealtime(StartMenu.Look.fadeIn + 0.3f);     // the bars all the way in
+            yield return Shot("start_menu");
+            Log("start menu: shot, pressing Start Game");
+            if (StartMenu.Current != null) StartMenu.Current.Choose(0);
+        }
 
         IEnumerator ShootScreens(bool emptyBookPage)
         {
@@ -289,8 +300,21 @@ namespace Lulu
         Boat holdBoat;
         public void BeatShot(string name) { StartCoroutine(Shot(name)); Log("beat " + name); }
 
+        /// <summary>(2026-12-01, FilmShots) Every picture the run takes, by name, as it is asked for: the run's beats.</summary>
+        public static event System.Action<string> Beat;
+        /// <summary>(FilmShots) The run has reached its end (route complete or back at the title); it quits 3 s later.</summary>
+        public static event System.Action<string> Completed;
+        /// <summary>(FilmShots) While set, the run leaves Time.timeScale alone (a clip is recorded at 1x).</summary>
+        public static bool TimeHeld;
+        /// <summary>(FilmShots) While set, the run's quit at the end waits (a shot is still being taken).</summary>
+        public static bool HoldQuit;
+        /// <summary>(FilmShots, -film without -film-autoshots) The beats are still sent, but the run saves no pictures of its own.</summary>
+        public static bool SkipFiles;
+
         IEnumerator Shot(string name)
         {
+            Beat?.Invoke(name);
+            if (SkipFiles) yield break;
             // -canopy-sky ABC (TimeOfDay.canopySkyAll): the same frame three times, once with each sky under the lotus,
             // time stopped in between, so the three are exactly comparable (test only)
             var tod = G != null ? G.timeOfDay : null;
@@ -307,7 +331,7 @@ namespace Lulu
                     tod.canopySky = k;
                     yield return null;                         // a frame drawn with this sky
                     yield return new WaitForEndOfFrame();
-                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{index:00}_{name}_{letters[k]}.png"));
+                    ShotCapture.Capture(Path.Combine(folder, $"{index:00}_{name}_{letters[k]}.png"));
                 }
                 yield return null;
                 tod.canopySky = keepSky;
@@ -341,7 +365,7 @@ namespace Lulu
                         {
                             Shader.SetGlobalFloat("_LuluGrainOverride", mode == "screen" ? 2f : 3f);
                             yield return new WaitForEndOfFrame();
-                            ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{index:00}_{name}_{mode}{k}.png"));
+                            ShotCapture.Capture(Path.Combine(folder, $"{index:00}_{name}_{mode}{k}.png"));
                             yield return null;
                         }
                         Time.captureDeltaTime = 1f / 60f;
@@ -372,7 +396,7 @@ namespace Lulu
                     yield return null;
                     yield return null;                         // the reflection camera has rendered with it
                     yield return new WaitForEndOfFrame();
-                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{index:00}_{name}_{labels[k]}.png"));
+                    ShotCapture.Capture(Path.Combine(folder, $"{index:00}_{name}_{labels[k]}.png"));
                 }
                 yield return null;
                 RiverReflection.scale = 1f;
@@ -395,7 +419,7 @@ namespace Lulu
                 File.AppendAllText(Path.Combine(folder, "river_cams.txt"), string.Format(ci, "{0:00}_{1} {2} {3} {4} {5} {6} {7} {8} {9} {10} {11} {12}\n",
                     shot, name, tr.position.x, tr.position.y, tr.position.z, tr.forward.x, tr.forward.y, tr.forward.z, tr.up.x, tr.up.y, tr.up.z, c.fieldOfView, c.aspect));
             }
-            ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{shot++:00}_{name}.png"));
+            ShotCapture.Capture(Path.Combine(folder, $"{shot++:00}_{name}.png"));
         }
 
         // ------------------------------------------------------------ decisions per chapter
@@ -777,6 +801,7 @@ namespace Lulu
             if (quitting) return;
             Log($"minutes {ChapterTimer.Current} so far: {ChapterTimer.CurrentMinutes:F2}");
             Log($"route complete ({where})");
+            Completed?.Invoke(where);
             StartCoroutine(QuitSoon());
         }
 
@@ -880,7 +905,7 @@ namespace Lulu
             if (human)
             {
                 if (!G.calibration.Busy) { humanCmd = Vector2.zero; humanMouse = Vector2.zero; }
-                SendDevices(!G.calibration.Busy && BookTest());
+                SendDevices(!G.calibration.Busy && !CleanView.On && BookTest());
                 if (Game.Paused || LuluInput.Blocked) return;
                 LuluInput.Move = move;
                 LuluInput.Jog = wantJog;
@@ -940,8 +965,14 @@ namespace Lulu
             if (s.name != "00_Boot") return;
             // the first load of Boot happened before this object existed, so any load seen here is the return to the title
             bootLoads++;
-            if (bootLoads >= 1 && !quitting) { Log("back at title: route complete"); StartCoroutine(QuitSoon()); }
+            if (bootLoads >= 1 && !quitting) { Log("back at title: route complete"); Completed?.Invoke("back at title"); StartCoroutine(QuitSoon()); }
         }
-        IEnumerator QuitSoon() { quitting = true; yield return new WaitForSecondsRealtime(3f); Application.Quit(); }
+        IEnumerator QuitSoon()
+        {
+            quitting = true;
+            yield return new WaitForSecondsRealtime(3f);
+            while (HoldQuit) yield return null;        // (FilmShots: a shot still running; it has its own timeout)
+            Application.Quit();
+        }
     }
 }

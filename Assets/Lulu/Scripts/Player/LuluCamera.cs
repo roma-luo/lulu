@@ -94,7 +94,25 @@ namespace Lulu
         float collidedDist;
         bool init;
 
+        // (2026-12-01, CamFeel) yaw / pitch above are the AIM: the mouse and every script write them. The view is drawn
+        // from viewYaw / viewPitch, which follow the aim smoothly. Writes from scripts (SnapBehind, LookAlong, the chapters'
+        // own turns, the autopilot) are passed straight on to the view, so they behave exactly as before; only the mouse's
+        // share is eased (lastYaw / lastPitch: the aim as this camera left it last frame).
+        float viewYaw, viewPitch, lastYaw, lastPitch, yawVel, pitchVel;
+        Vector2 coastVel;           // deg/s the aim drifts on with after the mouse stops (inertia)
+        float coastLeft;            // deg the inertia may still add
+        bool lookInit;
+        CamPose focusSm; bool focusSmInit;
+        float shakeClock;
+
         public Camera Cam => cam;
+        /// <summary>The yaw the view is drawn with this frame (the aim, smoothed; = yaw with CamFeel.legacy).</summary>
+        public float ViewYaw => lookInit ? viewYaw : yaw;
+        /// <summary>The pitch the view is drawn with this frame (the aim, smoothed; = pitch with CamFeel.legacy).</summary>
+        public float ViewPitch => lookInit ? viewPitch : pitch;
+        /// <summary>The time step this camera used this frame (0 while paused; Time.captureDeltaTime while recording frames).
+        /// For poses evaluated inside it (basePoseOverride).</summary>
+        public float FrameDt { get; private set; }
         /// <summary>The pose without overrides, for scripts that want to blend from "where the player is".</summary>
         public CamPose BasePose { get; private set; }
         public CamPose FinalPose { get; private set; }
@@ -118,6 +136,15 @@ namespace Lulu
             pivotSmoothed = target.position + Vector3.up * profile.pivotHeight;
             collidedDist = profile.distance;
             init = true;
+            SnapView();
+        }
+
+        /// <summary>The view jumps to the aim (no easing, no inertia left).</summary>
+        public void SnapView()
+        {
+            viewYaw = lastYaw = yaw; viewPitch = lastPitch = pitch;
+            yawVel = pitchVel = 0f; coastVel = Vector2.zero; coastLeft = 0f;
+            lookInit = true;
         }
 
         /// <summary>(Roma 2026-11-26: the camera moves into a shot too briskly; it should drift in, slowly) Every blend into
@@ -177,21 +204,37 @@ namespace Lulu
             if (Time.captureDeltaTime > 0f) dt = Time.captureDeltaTime;   // (autopilot frame-by-frame shots only: not the real time a save took)
             if (Game.Paused || Time.timeScale == 0f) dt = 0f;     // (time stopped otherwise only by the autopilot's three-sky shots)
             if (!init) SnapBehind();
+            FrameDt = dt;
+            var feel = CamFeel.Live;
+            bool legacy = feel.legacy;
 
             profile = CamProfile.Lerp(profile, goalProfile, Mathf.Clamp01(dt * profileBlendSpeed * 3f));
 
-            if (orbitEnabled && LuluInput.Live && focusTarget <= 0f)
+            if (legacy)
             {
-                yaw += LuluInput.Look.x * orbitSpeed;
-                pitch -= LuluInput.Look.y * orbitSpeed;
+                if (orbitEnabled && LuluInput.Live && focusTarget <= 0f)
+                {
+                    yaw += LuluInput.Look.x * orbitSpeed;
+                    pitch -= LuluInput.Look.y * orbitSpeed;
+                }
+                pitch = Mathf.Clamp(pitch, profile.minPitch, profile.maxPitch);
+                SnapView();
             }
-            pitch = Mathf.Clamp(pitch, profile.minPitch, profile.maxPitch);
+            else UpdateLook(feel, dt);
 
             Vector3 pivotGoal = target.position + Vector3.up * (profile.pivotHeight + extraHeight);
-            pivotSmoothed = Vector3.Lerp(pivotSmoothed, pivotGoal, 1f - Mathf.Exp(-dt * 14f));
+            if (legacy) pivotSmoothed = Vector3.Lerp(pivotSmoothed, pivotGoal, 1f - Mathf.Exp(-dt * 14f));
+            else
+            {
+                // sideways and up/down eased apart: steps and her bob must not jolt the view (frame-rate independent)
+                float kH = feel.pivotSmoothTime > 1e-4f ? 1f - Mathf.Exp(-dt / feel.pivotSmoothTime) : 1f;
+                float kV = feel.pivotSmoothTimeY > 1e-4f ? 1f - Mathf.Exp(-dt / feel.pivotSmoothTimeY) : 1f;
+                Vector3 d = pivotGoal - pivotSmoothed;
+                pivotSmoothed += new Vector3(d.x * kH, d.y * kV, d.z * kH);
+            }
             if ((pivotSmoothed - pivotGoal).sqrMagnitude > 25f) pivotSmoothed = pivotGoal;
 
-            Quaternion rot = Quaternion.Euler(pitch, yaw, 0);
+            Quaternion rot = Quaternion.Euler(viewPitch, viewYaw, 0);
             Vector3 shoulderPt = pivotSmoothed + rot * new Vector3(profile.shoulder, 0, 0);
             float view = Mathf.Clamp01(Settings.View);
             float wantDist = profile.distance * (1f + ViewDistGain * view) + extraDistance;
@@ -207,15 +250,16 @@ namespace Lulu
                 if (h.distance < best) best = h.distance;
             }
             Vector3 camPos;
+            float inRate = legacy ? 20f : feel.collideInRate, outRate = legacy ? 4f : feel.collideOutRate;
             if (best < float.MaxValue)
             {
-                collidedDist = Mathf.Lerp(collidedDist, best, 1f - Mathf.Exp(-dt * 20f));
+                collidedDist = Mathf.Lerp(collidedDist, best, 1f - Mathf.Exp(-dt * inRate));
                 Vector3 dir = (shoulderPt + back * wantDist - pivotSmoothed).normalized;
                 camPos = pivotSmoothed + dir * Mathf.Max(0.3f, collidedDist);
             }
             else
             {
-                collidedDist = Mathf.Lerp(collidedDist, (shoulderPt + back * wantDist - pivotSmoothed).magnitude, 1f - Mathf.Exp(-dt * 4f));
+                collidedDist = Mathf.Lerp(collidedDist, (shoulderPt + back * wantDist - pivotSmoothed).magnitude, 1f - Mathf.Exp(-dt * outRate));
                 Vector3 dir = (shoulderPt + back * wantDist - pivotSmoothed).normalized;
                 camPos = pivotSmoothed + dir * collidedDist;
             }
@@ -225,7 +269,24 @@ namespace Lulu
             BasePose = pose;
 
             focusW = Mathf.MoveTowards(focusW, focusTarget, dt * focusSpeed);
-            if (focusFn != null && focusW > 0f) pose = CamPose.Lerp(pose, focusFn(), Smooth(focusW));
+            if (focusFn != null && focusW > 0f)
+            {
+                var fp = focusFn();
+                if (!legacy && feel.focusPoseSmoothTime > 1e-4f)
+                {
+                    // the close-up is aimed at her palms, which move with her idle and her turn: low-passed, so the
+                    // close lens does not shiver with them
+                    if (!focusSmInit) { focusSm = fp; focusSmInit = true; }
+                    else
+                    {
+                        float k = 1f - Mathf.Exp(-dt / feel.focusPoseSmoothTime);
+                        focusSm = CamPose.Lerp(focusSm, fp, k);
+                    }
+                    fp = focusSm;
+                }
+                pose = CamPose.Lerp(pose, fp, legacy ? Smooth(focusW) : CamFeel.Ease(focusW, feel.focusSmoother));
+            }
+            else focusSmInit = false;
             if (focusW <= 0f && focusTarget <= 0f) focusFn = null;
 
             overrideW = Mathf.MoveTowards(overrideW, overrideTarget, dt * overrideSpeed);
@@ -241,9 +302,11 @@ namespace Lulu
             if (groundHeight != null) pose = KeepOverGround(pose, dt);
             else { groundLift = 0f; LastGroundLift = 0f; }
 
+            shakeClock += dt;
             if (shake > 0f)
             {
-                float t = Time.unscaledTime * 18f;
+                // (legacy: the real clock at 18; else this camera's own clock, so a recording steps it too)
+                float t = legacy ? Time.unscaledTime * 18f : shakeClock * feel.shakeFrequency;
                 pose.pos += new Vector3(Mathf.PerlinNoise(t, 0) - 0.5f, Mathf.PerlinNoise(0, t) - 0.5f, 0) * shake * 0.1f;
             }
 
@@ -253,6 +316,82 @@ namespace Lulu
         }
 
         static float Smooth(float t) => t * t * (3f - 2f * t);
+
+        Vector2 lookVelAvg;
+        float lookIdle;
+        bool coasting;
+        /// <summary>Frames with no mouse report shorter than this (s) are gaps between reports, not a stop.</summary>
+        const float IdleGrace = 0.025f;
+
+        /// <summary>(CamFeel, not legacy) The aim (yaw, pitch) takes scripts' writes and the mouse; inertia carries it on a
+        /// little after the mouse stops; the view (viewYaw, viewPitch) follows it with a critically damped spring.
+        /// PAINTERLY_RECIPE §12.</summary>
+        void UpdateLook(CamFeel f, float dt)
+        {
+            if (!lookInit) SnapView();
+            // 1. whatever scripts wrote since the last frame goes straight to the view: snaps and scripted turns as before
+            viewYaw += Mathf.DeltaAngle(lastYaw, yaw);
+            viewPitch += pitch - lastPitch;
+
+            // 2. the mouse moves the aim (a mouse delta is already "this frame's" amount: never multiplied by dt)
+            bool mouse = orbitEnabled && LuluInput.Live && focusTarget <= 0f && dt > 0f;
+            Vector2 d = mouse ? new Vector2(LuluInput.Look.x * orbitSpeed, -LuluInput.Look.y * orbitSpeed) : Vector2.zero;
+            yaw += d.x; pitch += d.y;
+
+            // 3. inertia: the aim's speed is averaged over the frames (gaps between mouse reports count as 0, so a
+            // 125 Hz mouse at 200 fps is not over-estimated); once the mouse has really stopped the aim drifts on with it,
+            // fading by f.inertia, at most f.inertiaMaxDeg in all
+            if (!mouse) { if (dt > 0f) { lookVelAvg = Vector2.zero; coasting = false; coastLeft = 0f; } }
+            else
+            {
+                float a = f.inertiaSpeedAverage > 1e-4f ? 1f - Mathf.Exp(-dt / f.inertiaSpeedAverage) : 1f;
+                if (d.sqrMagnitude > 1e-10f)
+                {
+                    Vector2 v = d / dt;
+                    if (coasting || Vector2.Dot(v, lookVelAvg) < 0f) lookVelAvg = Vector2.zero;   // a turn back carries nothing of the old way
+                    coasting = false; lookIdle = 0f;
+                    lookVelAvg = Vector2.Lerp(lookVelAvg, v, a);
+                    coastLeft = f.inertiaMaxDeg;
+                }
+                else
+                {
+                    lookIdle += dt;
+                    if (!coasting)
+                    {
+                        lookVelAvg = Vector2.Lerp(lookVelAvg, Vector2.zero, a);
+                        if (lookIdle >= IdleGrace) { coasting = true; coastVel = lookVelAvg; }
+                    }
+                    if (coasting && f.inertia > 1e-4f && coastLeft > 0f && coastVel.sqrMagnitude > 1e-4f)
+                    {
+                        float k = Mathf.Exp(-dt / f.inertia);
+                        Vector2 step = coastVel * (f.inertia * (1f - k));
+                        float m = step.magnitude;
+                        if (m > coastLeft) { step *= coastLeft / m; m = coastLeft; }
+                        coastLeft -= m;
+                        yaw += step.x; pitch += step.y;
+                        coastVel *= k;
+                    }
+                }
+            }
+            float clamped = Mathf.Clamp(pitch, profile.minPitch, profile.maxPitch);
+            if (clamped != pitch) { coastVel.y = 0f; lookVelAvg.y = 0f; }
+            pitch = clamped;
+
+            // 4. the view follows the aim: critically damped (SmoothDamp), frame-rate independent, speed capped
+            if (dt > 0f)
+            {
+                float maxSp = f.maxTurnSpeed > 0f ? f.maxTurnSpeed : Mathf.Infinity;
+                float ty = viewYaw + Mathf.DeltaAngle(viewYaw, yaw);
+                if (Mathf.Abs(ty - viewYaw) > f.snapAngle || f.lookSmoothTime <= 1e-4f) { viewYaw = ty; yawVel = 0f; }
+                else viewYaw = Mathf.SmoothDamp(viewYaw, ty, ref yawVel, f.lookSmoothTime, maxSp, dt);
+                if (Mathf.Abs(pitch - viewPitch) > f.snapAngle || f.pitchSmoothTime <= 1e-4f) { viewPitch = pitch; pitchVel = 0f; }
+                else viewPitch = Mathf.SmoothDamp(viewPitch, pitch, ref pitchVel, f.pitchSmoothTime, maxSp, dt);
+            }
+            viewPitch = Mathf.Clamp(viewPitch, -89f, 89f);
+            // keep the view's yaw on the same turn as the aim's (both are unbounded; only the difference matters)
+            viewYaw = yaw - Mathf.DeltaAngle(viewYaw, yaw);
+            lastYaw = yaw; lastPitch = pitch;
+        }
 
         /// <summary>groundHeight's lift (see there). The lift needed: the most any of four points from the pivot to the camera
         /// is under the ground + its share of the margin, divided by its share (lifting the camera by L lifts the point at

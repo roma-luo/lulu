@@ -1,0 +1,43 @@
+{
+  "_": "The three trailers' cuts (Tools/film/cut_trailers.py). src: a clip in the sources folder (Tools/film/clips_ch*.json records them); start, dur in seconds. cross: seconds of dissolve between shots. The title card (LULU on black) is added at the end of each. No sound: nothing of the game's sound was recorded.",
+  "cross": 1.5,
+  "fadeIn": 1.2,
+  "fadeOut": 1.5,
+  "titleSeconds": 4.5,
+  "versions": [
+    {
+      "name": "lulu_trailer_v1_30s",
+      "idea": "Four places, one breath: dawn, the flower sea, under the water, the moonlit sand. Long dissolves, no hurry.",
+      "shots": [
+        { "src": "c1_dawn_walk",       "start": 1.5, "dur": 6.5 },
+        { "src": "c1_flower_sea",      "start": 2.0, "dur": 6.5 },
+        { "src": "c3_fall_underwater", "start": 9.0, "dur": 7.5 },
+        { "src": "c4_pool",            "start": 5.0, "dur": 6.5 },
+        { "src": "c4_moon_dunes",      "start": 6.0, "dur": 6.5 }
+      ]
+    },
+    {
+      "name": "lulu_trailer_v2_60s",
+      "idea": "The journey in its order: the meadow at dawn, a sound collected, the flowers, the leap, the fall into the stream, rowing, the gorge, the night. It stops before the lake.",
+      "shots": [
+        { "src": "c1_dawn_walk",       "start": 1.5, "dur": 7.0 },
+        { "src": "c1_collect_wake",    "start": 0.5, "dur": 7.0 },
+        { "src": "c1_flowers_walk",    "start": 0.5, "dur": 7.0 },
+        { "src": "c1_leap",            "start": 5.0, "dur": 7.5 },
+        { "src": "c3_fall_underwater", "start": 1.0, "dur": 11.0 },
+        { "src": "c3_rowing",          "start": 1.0, "dur": 7.5 },
+        { "src": "c3_collect_wake",    "start": 1.5, "dur": 6.5 },
+        { "src": "c4_pool",            "start": 4.0, "dur": 7.5 },
+        { "src": "c4_moon_dunes",      "start": 5.5, "dur": 8.0 },
+        { "src": "c5_dunes_wip",       "start": 2.0, "dur": 6.5 }
+      ]
+    },
+    {
+      "name": "lulu_trailer_v3_30s_one_take",
+      "idea": "One unbroken shot from the game: Lulu falls through the lotus into the stream, the flower sinks, the fireflies come up out of it. Nothing is cut.",
+      "shots": [
+        { "src": "c3_fall_underwater", "start": 0.7, "dur": 26.0 }
+      ]
+    }
+  ]
+}

@@ -68,18 +68,53 @@ namespace Lulu
         public void FadeFromBlack(float seconds) { blackTarget = 0f; blackFadeSpeed = seconds <= 0 ? 1000f : 1f / seconds; if (seconds <= 0) black = 0f; }
         public void Pulse(float amount) { distortion = Mathf.Max(distortion, amount); }
 
+        /// <summary>(2026-12-01, CamFeel) focus as shown: `focus` is where it is going (the calibration sets it to 1 / 0 at once),
+        /// this eases there over CamFeel.postFocusIn / postFocusOut. = focus with CamFeel.legacy.</summary>
+        public float FocusShown { get; private set; }
+        /// <summary>The distortion as shown (rises over CamFeel.distortionAttack instead of in one frame).</summary>
+        public float DistortionShown { get; private set; }
+
         void Update()
         {
             float dt = Time.unscaledDeltaTime;
+            var feel = CamFeel.Live;
+            bool legacy = feel.legacy;
+            if (!legacy && Time.captureDeltaTime > 0f) dt = Time.captureDeltaTime;   // (recorded frames: the recording's step)
             black = Mathf.MoveTowards(black, blackTarget, dt * blackFadeSpeed);
             distortion = Mathf.MoveTowards(distortion, 0f, dt * 1.5f);
-            float f = Mathf.Max(focus, memory * 0.6f);
+            float fShown, dShown;
+            if (legacy) { fShown = FocusShown = focus; dShown = DistortionShown = distortion; }
+            else
+            {
+                float secs = focus > FocusShown ? feel.postFocusIn : feel.postFocusOut;
+                FocusShown = secs > 1e-3f ? Mathf.MoveTowards(FocusShown, focus, dt / secs) : focus;
+                fShown = CamFeel.Ease(FocusShown, true);
+                // a pulse rises over distortionAttack, falls with the envelope as before
+                if (distortion > DistortionShown && feel.distortionAttack > 1e-3f)
+                    DistortionShown += (distortion - DistortionShown) * (1f - Mathf.Exp(-dt / feel.distortionAttack));
+                else DistortionShown = distortion;
+                dShown = DistortionShown;
+            }
+            float f = Mathf.Max(fShown, memory * 0.6f);
             vig.intensity.Override(vignetteBase + f * 0.32f);
             vig.smoothness.Override(0.5f);
             vig.color.Override(Color.Lerp(Color.black, new Color(0.35f, 0.15f, 0.02f), memory));
-            dof.active = f > 0.01f;
-            dof.gaussianStart.Override(Mathf.Lerp(30f, 0.9f, f));
-            dof.gaussianEnd.Override(Mathf.Lerp(60f, 2.5f, f));
+            if (legacy)
+            {
+                dof.active = f > 0.01f;
+                dof.gaussianStart.Override(Mathf.Lerp(30f, 0.9f, f));
+                dof.gaussianEnd.Override(Mathf.Lerp(60f, 2.5f, f));
+            }
+            else
+            {
+                // (2026-12-01) no switch: before, the blur came on at once from 30 m (the far land blurred in one frame,
+                // a flash at every hold). Now it starts beyond the view (dofFarStart) and comes in towards her along a
+                // log scale, so each frame changes the blur by about as much near as far.
+                dof.active = f > 1e-4f;
+                float far = Mathf.Max(31f, feel.dofFarStart);
+                dof.gaussianStart.Override(Mathf.Exp(Mathf.Lerp(Mathf.Log(far), Mathf.Log(0.9f), f)));
+                dof.gaussianEnd.Override(Mathf.Exp(Mathf.Lerp(Mathf.Log(far * 2f), Mathf.Log(2.5f), f)));
+            }
             color.saturation.Override(desaturate * 100f + memory * -15f);
             color.colorFilter.Override(Color.Lerp(Color.white, new Color(1f, 0.82f, 0.6f), memory * 0.8f));
             // dazzle: more of the picture blooms, further, and the whole frame lifts a third of a stop
@@ -95,8 +130,8 @@ namespace Lulu
             if (tone != null) tone.mode.Override(riverNoTonemap && riverPaint > 0.5f ? TonemappingMode.None : TonemappingMode.Neutral);
             bloom.scatter.Override(Mathf.Lerp(0.65f, 0.85f, glare));
             color.postExposure.Override(glare * 0.3f);
-            lens.intensity.Override(-distortion * 0.5f);
-            chroma.intensity.Override(Mathf.Clamp01(distortion * 0.8f));     // only inside a silencing ripple's jolt (L03)
+            lens.intensity.Override(-dShown * 0.5f);
+            chroma.intensity.Override(Mathf.Clamp01(dShown * 0.8f));     // only inside a silencing ripple's jolt (L03)
         }
 
         /// <summary>Lights that show through the black (the one firefly in the dark, the fingertip, her small hands).</summary>

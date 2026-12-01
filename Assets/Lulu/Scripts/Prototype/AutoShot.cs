@@ -41,7 +41,7 @@ namespace Lulu
             {
                 while (Time.realtimeSinceStartup - t0 < t) yield return null;
                 yield return new WaitForEndOfFrame();
-                ScreenCapture.CaptureScreenshot($"{prefix}_{t:00}.png");
+                ShotCapture.Capture($"{prefix}_{t:00}.png");
                 Debug.Log($"[AutoShot] {prefix}_{t:00}.png errors so far: {errors}");
             }
             yield return new WaitForSeconds(1f);

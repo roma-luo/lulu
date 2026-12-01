@@ -118,6 +118,12 @@
   "gorge.lotus_drive_sun": 1,
   // x that light on them
   "gorge.lotus_sun_k": 1,
+  // (2026-12-01) at wake, put the river's materials back on the gorge's lotus instances (Sync orphans the scene's overrides: white leaves); 0 = off
+  "gorge.lotus_relink": 1,
+  // (2026-12-01) 1 = the river shaders' sun and _LuluRiverLit go over to the gorge's with the take-over (no one-frame swap, no dip); 0 = as before
+  "gorge.lotus_handoff": 1,
+  // (2026-12-01) 1 = the gorge's post volume weight follows the take-over; 0 = weight 1 at once (as before)
+  "gorge.vol_fade": 1,
   // Lulu/Toon's shadow colour (_LuluShadeColor) = the sky's side light x this
   "gorge.lulu_shade_k": 1,
   // the camera's far plane while owning (the far peaks are 8 km off)

@@ -175,7 +175,7 @@ namespace Lulu
         /// (0 up … 1 down and lit), so it can move with a rhythm. Call from OnGUI.</summary>
         public static void DrawMouse(Vector2 centre, bool left, float alpha, float press)
         {
-            if (alpha <= 0.001f || Event.current.type != EventType.Repaint) return;
+            if (CleanView.On || alpha <= 0.001f || Event.current.type != EventType.Repaint) return;     // (-clean: no keys)
             Build();
             if (Look.blur) KeyCapsBlur.Want();
             float S = Screen.height / 1080f, size = Look.size * S;
@@ -187,7 +187,7 @@ namespace Lulu
         /// <summary>Draws the key(s) centred on a screen point (GUI pixels, y down). Call from OnGUI.</summary>
         public static void Draw(Vector2 centre, string spec, float alpha)
         {
-            if (alpha <= 0.001f || string.IsNullOrEmpty(spec) || Event.current.type != EventType.Repaint) return;
+            if (CleanView.On || alpha <= 0.001f || string.IsNullOrEmpty(spec) || Event.current.type != EventType.Repaint) return;     // (-clean: no keys)
             Build();
             if (Look.blur) KeyCapsBlur.Want();
             float S = Screen.height / 1080f, size = Look.size * S, gap = Look.gap * S;

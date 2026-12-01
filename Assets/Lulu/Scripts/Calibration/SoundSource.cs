@@ -66,8 +66,17 @@ namespace Lulu
             glowMat = new Material(Mats.AdditiveBase) { mainTexture = Mats.Glow };
             go.GetComponent<Renderer>().sharedMaterial = glowMat;
             glowBall = go.transform;
+            glowRenderer = go.GetComponent<Renderer>();
+            // (Roma 2026-12-01) the new light (SoundLight); the sphere above stays for SoundLightFx.Legacy
+            soundLight = SoundLight.Create(this, SoundLight.Kind.Source);
             SetGlow(0f);
         }
+
+        Renderer glowRenderer;
+        /// <summary>(2026-12-01) This sound's light (near glow and far beacon), or null when its shader is missing.</summary>
+        [NonSerialized] public SoundLight soundLight;
+        /// <summary>(2026-12-01) Eva's test orb drawn as the new light (SoundGarden makes it), or null.</summary>
+        [NonSerialized] public SoundLight orbLight;
 
         void OnEnable() { CalibrationManager.Register(this); }
         void OnDisable() { CalibrationManager.Unregister(this); }
@@ -80,6 +89,10 @@ namespace Lulu
             // (Eva 2026-11-30) every sound waiting to be collected glows the same white (its colour stays its firefly's)
             glowMat.color = new Color(1f, 1f, 1f, Mathf.Clamp01(g * pulse));
             glowBall.localScale = Vector3.one * (0.12f + 0.25f * g);
+            // (2026-12-01) the new light instead of the flat sphere; the sphere as before with SoundLightFx.Legacy
+            bool fresh = soundLight != null && SoundLight.Active;
+            if (glowRenderer != null && glowRenderer.enabled == fresh) glowRenderer.enabled = !fresh;
+            if (soundLight != null) soundLight.near = fresh ? g : 0f;
         }
 
         void Update()
