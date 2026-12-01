@@ -34,6 +34,8 @@
             float4 _LuluMist;            // w = how many metres from the eye the air starts
             #include "LuluRiver.hlsl"
             #include "LuluRiverLight.hlsl"
+            // (2026-12-01, Roma: 划桨的涟漪要匹配实际的波纹) the travelling ripple field and the ambient swell (WaterRipples.cs)
+            #include "LuluWaterRipple.hlsl"
             // (§11) the real light on the painted water (Blender: glass with DESC_WATER_SCATTER of matte murk lit by the sun
             // and the sky, so the leaves' shadows fall on it): x: the matte share, y: the painted part's brightness in a full
             // shadow, z: ... under the leaves (where the sky is covered), w: -
@@ -125,6 +127,12 @@
                     slope += swell.xy * _LuluGrooveWaterA.x;
                     n = normalize(n + float3(-swell.x, 0.0, -swell.y) * _LuluGrooveWaterA.x);
                 }
+                // (2026-12-01) the ripple field and the ambient swell: their slope tilts the normal (the clear water's
+                // glints and sky) and, below, bends the refraction and the reflection and lays the light and dark bands
+                float rippleH;
+                float2 rSlope = LuluRippleSlope(i.positionWS, length(_WorldSpaceCameraPos - i.positionWS), rippleH);
+                bool rippleAny = rSlope.x != 0.0 || rSlope.y != 0.0;
+                if (rippleAny) n = normalize(n + float3(-rSlope.x, 0.0, -rSlope.y) * _LuluRippleE.x);
 
                 // ---- (§11.13) seen from under the water (the sheet's underside): a bright, gently swaying top. What is over
                 // the water (the leaves lit through from behind, the sky in the gap) through the window, bent by the ripples,
@@ -208,6 +216,7 @@
                 // eye (water.see_refract_near m to full): close up it broke the fish into steps
                 float refrK = _RiverWaterD.x > 0.001 ? _RiverWaterD.z * saturate(i.eyeDepth / max(_RiverWaterD.w, 0.01)) : 1.0;
                 float2 bent = uv + slope * _Refraction * refrK * saturate(through * 0.8) / max(i.eyeDepth * 0.25, 1.0);
+                if (rippleAny) bent += LuluRippleUV(rSlope, _LuluRippleE.y) * refrK * saturate(through * 0.8);
                 float bentEye = LinearEyeDepth(SampleSceneDepth(bent), _ZBufferParams);
                 if (bentEye > i.eyeDepth) { uv = bent; bedEye = bentEye; through = bentEye - i.eyeDepth; }
                 float3 below = SampleSceneColor(uv);
@@ -313,6 +322,8 @@
                             ruv = float2(1.0 - suv.x + ((rip1 - 0.5) * _ReflWobble + (rip2 - 0.5) * _ReflWobble2) * 4.0 * px.x, suv.y);
                             // (Sound Garden, fluid) the swell pushes the reflection about (its slope across the picture)
                             if (swell.x != 0.0 || swell.y != 0.0) ruv += float2(swell.x, -swell.y) * _LuluGrooveWaterB.z * px;
+                            // (2026-12-01) the ripple field and the swell push it too (u is mirrored)
+                            if (rippleAny) ruv += LuluRippleUV(rSlope, 1.0) * float2(-1.0, 1.0);
                             // softened more down than across: seven taps down, five across (stage 3b: two each side
                             // across, so a leaf's straight side in the reflection is a soft edge, not a cut)
                             float3 acc = REFL_AT(0) * 0.18;
@@ -475,6 +486,13 @@
                     if (any(swell != 0)) paint = paint * (1.0 + swell.z * _LuluGrooveWaterA.y) + _PaintStroke.rgb * swell.w;
                     col = lerp(col, paint, painted);
                 }
+                // (2026-12-01) the ripples' light and dark bands, on the clear and the painted water alike: towards what the
+                // water mirrors on the faces leaning to the light, deeper and purer on the faces turned away
+                if (rippleAny)
+                {
+                    float3 rMirror = lerp(_LuluSkyColor.rgb, _LuluAerial.rgb, 0.45) * lerp(0.7, 1.0, inSun) * light;
+                    col = LuluRippleShade(col, rSlope, sun.direction.xz, view, rMirror, light);
+                }
 
                 // the same air as everything else
                 float3 toSurface = -toEye;
@@ -493,5 +511,6 @@
                     col = lerp(col, r, _LuluRiverLit * painted);
                 }
                 col = MixFog(col, i.fogFactor);
+                col = LuluRippleDebug(col, i.positionWS, rippleH);
                 return half4(col, 1.0);
             }

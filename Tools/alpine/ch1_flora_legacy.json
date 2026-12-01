@@ -1,0 +1,14 @@
+{
+  // Chapter 1's meadow as it was before 2026-12-01 (for the "before" shots): Lulu.exe -alpine-tune "<abs path to this file>"
+  // the hard mask edge (A < 0.5, point sampled), no band beyond it, the flowers' old even mix, no per-flower jitter,
+  // the painted floor grass only from 12 m and only on ground facing up 0.7..0.77 (the JSON's wall.params.grass_nz)
+  "unity.flora.edge_soft_on": 0,
+  "unity.flora.edge_on": 0,
+  "unity.flora.palette_on": 0,
+  "unity.petal.val_jitter": 0,
+  "unity.petal.sat_jitter": 0,
+  "unity.floor.grass_from": [12, 45],
+  "unity.floor.grass_up": [0.7, 0.77],
+  // (the invisible wall is not part of the look: it stays; set this to 0 to take it away as well)
+  "unity.ch1.wallOn": 1
+}

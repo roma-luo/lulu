@@ -145,6 +145,9 @@ namespace Lulu
             CalibrationManager.FocusPoseOverride = FocusPose;
             SetupStart();
             AdjustParasol();
+            BuildWalls();
+            // (test: -ch1-walltest "abs dir") he is walked into the wall all round the meadow, and it is written down whether it held
+            if (WallTestDir != null) { yield return WallTest(WallTestDir); yield break; }
             // (test: -ch1-end) straight to the cliff tip, in front of the big flower
             if (EndTestMode) { yield return EndTest(); yield break; }
             hum.available = true;
@@ -403,6 +406,7 @@ namespace Lulu
             Cal.allowSessions = false;
             G.soundBookAllowed = false;
             if (director != null) director.fallNet = false;
+            if (walls != null) walls.SetActive(false);              // (the glide goes out over the drop, through where the wall stood)
             float L = Route != null ? Route.Length : 0f;
             Vector3 tan = Route != null ? Route.TangentAt(L) : Vector3.forward;
             Vector3 side = new Vector3(tan.z, 0f, -tan.x);
@@ -574,6 +578,270 @@ namespace Lulu
             Debug.Log($"[Lulu] chapter 1: the tip's floor, {mesh.triangles.Length / 3} triangles");
         }
 
+        // ------------------------------------------------------------------ the invisible wall (Roma 2026-12-01)
+        GameObject walls;
+        readonly System.Collections.Generic.List<Vector3> wallLeft = new System.Collections.Generic.List<Vector3>(), wallRight = new System.Collections.Generic.List<Vector3>();
+        readonly System.Collections.Generic.List<float> wallS = new System.Collections.Generic.List<float>();
+        float wallA, wallB;
+
+        /// <summary>(test) -ch1-walltest "abs dir": instead of the chapter, he is put 3 m inside the wall at a dozen places round
+        /// the meadow and jogs straight (and slanting) out at it for 3 s; where he ends up is written to dir/walltest.txt with a
+        /// screenshot each; then the game quits.</summary>
+        static string WallTestDir
+        {
+            get
+            {
+                var a = System.Environment.GetCommandLineArgs();
+                for (int i = 0; i < a.Length - 1; i++) if (a[i] == "-ch1-walltest") return a[i + 1];
+                return null;
+            }
+        }
+
+        /// <summary>Whether a point (flat) is inside the ring of the walls' inner lines.</summary>
+        bool InsideWalls(Vector3 p)
+        {
+            var ring = new System.Collections.Generic.List<Vector3>(wallLeft);
+            for (int i = wallRight.Count - 1; i >= 0; i--) ring.Add(wallRight[i]);
+            bool inside = false;
+            for (int i = 0, k = ring.Count - 1; i < ring.Count; k = i++)
+            {
+                Vector3 a = ring[i], b = ring[k];
+                if ((a.z > p.z) != (b.z > p.z) && p.x < (b.x - a.x) * (p.z - a.z) / (b.z - a.z) + a.x) inside = !inside;
+            }
+            return inside;
+        }
+
+        IEnumerator WallTest(string dir)
+        {
+            System.IO.Directory.CreateDirectory(dir);
+            PostFX.I.FadeFromBlack(0.3f);
+            if (director != null) director.nearFadeOff = false;
+            Cal.allowSessions = false;
+            LuluInput.Blocked = false;
+            Wind.Strength = 1f;
+            var drv = gameObject.AddComponent<WallTestDriver>();
+            var sb = new System.Text.StringBuilder();
+            int bad = 0, n = 0;
+            yield return new WaitForSeconds(2f);
+            IEnumerator One(string name, Vector3 wallPt, Vector3 outDir, Vector3 runDir)
+            {
+                outDir.y = 0f; outDir.Normalize(); runDir.y = 0f; runDir.Normalize();
+                Vector3 st = wallPt - outDir * 3f;
+                if (Physics.Raycast(st + Vector3.up * 50f, Vector3.down, out var h, 200f, 1 << 8, QueryTriggerInteraction.Ignore)) st = h.point;
+                Lulu.Teleport(st + Vector3.up * 0.05f, Quaternion.LookRotation(runDir).eulerAngles.y);
+                Lulu.mode = MoveMode.Walk;
+                Cam.yaw = Quaternion.LookRotation(runDir).eulerAngles.y;
+                Cam.SnapBehind();
+                yield return new WaitForSeconds(0.5f);
+                drv.dir = runDir; drv.jog = true;
+                float y0 = Lulu.transform.position.y, minY = y0;
+                for (float t = 0f; t < 3f; t += Time.deltaTime) { minY = Mathf.Min(minY, Lulu.transform.position.y); yield return null; }
+                drv.dir = Vector3.zero;
+                Vector3 p = Lulu.transform.position;
+                float beyond = Vector3.Dot(p - wallPt, outDir);
+                // inside the ring the walls' inner faces make (left line, the tip, the right line back, the back), and not fallen
+                bool inside = InsideWalls(p);
+                bool ok = inside && minY > y0 - 8f;
+                if (!ok) bad++;
+                n++;
+                string line = $"{name}: start {st}, wall point {wallPt}, ended {p} ({beyond:0.00} m along the push past that point, slid {Vector3.Distance(Flat(p), Flat(st)):0.0} m), {(inside ? "inside" : "OUTSIDE")} the ring, lowest {minY - y0:0.0} m -> {(ok ? "held" : "THROUGH")}";
+                sb.AppendLine(line); Debug.Log("[Lulu] walltest " + line);
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, name + ".png"));
+                yield return null;
+            }
+            foreach (float s in new[] { 20f, 60f, 100f, 150f, 200f, 250f, 290f, 320f, 350f, 380f })
+            {
+                if (wallS.Count == 0) break;
+                for (int sg = -1; sg <= 1; sg += 2)
+                {
+                    // the side's wall point nearest this s (by its own place along the route)
+                    var pts = sg < 0 ? wallLeft : wallRight;
+                    int k = 0; float bd = float.MaxValue, ks = 0f;
+                    for (int i = 0; i < pts.Count; i++) { float ps = Route.Project(pts[i], out _); float d = Mathf.Abs(ps - s); if (d < bd) { bd = d; k = i; ks = ps; } }
+                    Vector3 c = Route.PointAt(ks), tan = Route.TangentAt(ks);
+                    Vector3 w = pts[k];
+                    Vector3 o = w - c; o.y = 0f;
+                    string side = sg < 0 ? "left" : "right";
+                    yield return One($"s{s:000}_{side}_straight", w, o, o);
+                    if (s == 60f || s == 200f || s == 320f) yield return One($"s{s:000}_{side}_slant", w, o, o.normalized + tan);
+                }
+            }
+            if (wallS.Count > 0)
+            {
+                // the two ends: back, and the tip past the big flower
+                Vector3 tb = Route.TangentAt(wallA);
+                Vector3 back = Vector3.Lerp(wallLeft[0], wallRight[0], 0.5f);
+                yield return One("end_back", back, -tb, -tb);
+                Vector3 te = Route.TangentAt(wallB);
+                Vector3 tip = Vector3.Lerp(wallLeft[wallLeft.Count - 1], wallRight[wallRight.Count - 1], 0.5f);
+                yield return One("end_tip", tip, te, te);
+                yield return One("end_tip_slant", tip, te, te + Route.RightAt(wallB) * 0.7f);
+            }
+            sb.Insert(0, $"walltest: {n} runs, {bad} through\n");
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "walltest.txt"), sb.ToString());
+            Debug.Log($"[Lulu] walltest done: {n} runs, {bad} through");
+            yield return new WaitForSeconds(0.5f);
+            Application.Quit();
+        }
+
+        /// <summary>
+        /// (Roma 2026-12-01: "先做一个空气墙") A closed ring of invisible walls round the whole meadow, so that nowhere in
+        /// chapter 1 can he walk out or fall off: along both sides of the route at its half width less unity.ch1.wallMargin,
+        /// pulled further in wherever there is no floor under that line (floor_collider / tip_floor, a ray down: ground no
+        /// more than wallDropTol below the route there) and wherever it would stand more than wallMeadowOut metres beyond
+        /// the meadow's soft edge (AlpineFlora.EdgeAt: so the plants still go on past it); one across behind the start
+        /// (s = route start + wallBackS) and one across the cliff tip, wallEndBack short of the drop (the big flower stays
+        /// in reach). As the gorge's (SceneBuilder.Gorge Wall): BoxColliders on layer 2 (Ignore Raycast: the camera, the
+        /// plants' rays onto layer 8, the story's ground rays all pass), each segment overlapping its neighbours, the
+        /// inner face on the line. Made at the chapter's start, off when the leap starts, gone when the chapter hands over.
+        /// unity.ch1.wallDebug 1 draws them (faint additive faces) to check where they stand in a screenshot.
+        /// </summary>
+        void BuildWalls()
+        {
+            DestroyWalls();
+            if (tune.wallOn < 0.5f || Route == null) return;
+            float t0 = Time.realtimeSinceStartup;
+            Physics.SyncTransforms();                               // (the tip's floor was added this frame)
+            var fl = director != null ? director.flora : null;
+            walls = new GameObject("Chapter1Walls");
+            walls.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            if (gameObject.scene.IsValid()) UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(walls, gameObject.scene);
+            Material dbg = null;
+            if (tune.wallDebug > 0.5f) { dbg = new Material(Mats.AdditiveBase) { name = "WallDebug" }; dbg.color = new Color(0.9f, 0.15f, 0.1f, 1f); if (dbg.HasProperty("_Intensity")) dbg.SetFloat("_Intensity", 0.35f); }
+
+            float sA = Route.s[0] + tune.wallBackS;
+            float sB = FindEdge() - tune.wallEndBack;
+            float step = Mathf.Max(tune.wallStep, 0.5f);
+            var left = wallLeft; var right = wallRight;
+            left.Clear(); right.Clear(); wallS.Clear(); wallA = sA; wallB = sB;
+            int pulled = 0, meadowPulled = 0;
+            for (float s = sA; ; s += step)
+            {
+                if (s > sB) s = sB;
+                wallS.Add(s);
+                for (int sg = -1; sg <= 1; sg += 2)
+                {
+                    Vector3 p = WallPoint(s, sg, fl, ref pulled, ref meadowPulled);
+                    (sg < 0 ? left : right).Add(p);
+                }
+                if (s >= sB) break;
+            }
+            // on the inside of the route's bends the offset line (60-90 m out) folds back over itself: stray segments and pockets
+            // inside the meadow (run_20261201_ch1look1/wall). Keep only points whose own place along the route moves on.
+            int folded = Unfold(left) + Unfold(right);
+            float th = Mathf.Max(tune.wallThick, 0.3f);
+            int made = 0;
+            // the sides: the inner face on the line (the box pushed out by half its thickness)
+            for (int sg = -1; sg <= 1; sg += 2)
+            {
+                var pts = sg < 0 ? left : right;
+                for (int i = 0; i < pts.Count - 1; i++)
+                {
+                    Vector3 a = pts[i], b = pts[i + 1];
+                    Vector3 d = b - a; d.y = 0f;
+                    if (d.sqrMagnitude < 1e-4f) continue;
+                    Vector3 outN = new Vector3(d.z, 0f, -d.x).normalized * sg;     // (to the right of a->b, x the side: away from the route)
+                    WallBox("side" + (sg < 0 ? "L" : "R") + i, a + outN * th * 0.5f, b + outN * th * 0.5f, th, dbg);
+                    made++;
+                }
+            }
+            // the two ends: across, from the left line's end to the right's (overlapping them)
+            if (left.Count > 0 && right.Count > 0)
+            {
+                Vector3 fb = Route.TangentAt(sA), fe = Route.TangentAt(sB);
+                WallBox("end_back", left[0] - fb * th * 0.5f, right[0] - fb * th * 0.5f, th, dbg);
+                WallBox("end_tip", left[left.Count - 1] + fe * th * 0.5f, right[right.Count - 1] + fe * th * 0.5f, th, dbg);
+                made += 2;
+            }
+            Debug.Log($"[Lulu] chapter 1: {made} invisible walls from s {sA:0.0} to {sB:0.0} (route {Route.Length:0.0}), {folded} points dropped where the line folded back, {pulled} points pulled in for want of floor, {meadowPulled} to keep near the meadow ({(fl != null && !float.IsInfinity(fl.EdgeAt(start.x, start.z)) ? "soft edge known" : "no meadow edge")}), {(Time.realtimeSinceStartup - t0) * 1000f:0} ms");
+        }
+
+        // drops the points of one side's line that go back along the route (projected s not past the last kept one's), and those
+        // whose segment would cross the kept line's last segment; the first and last stay. Returns how many were dropped.
+        int Unfold(System.Collections.Generic.List<Vector3> pts)
+        {
+            if (pts.Count < 3) return 0;
+            var keep = new System.Collections.Generic.List<Vector3> { pts[0] };
+            int hint = -1;
+            float lastS = Route.Project(pts[0], out _, ref hint);
+            for (int i = 1; i < pts.Count - 1; i++)
+            {
+                float s = Route.Project(pts[i], out _, ref hint);
+                if (s <= lastS + 0.05f) continue;
+                if (keep.Count >= 2 && Crosses(keep[keep.Count - 2], keep[keep.Count - 1], keep[keep.Count - 1], pts[i])) continue;
+                keep.Add(pts[i]); lastS = s;
+            }
+            keep.Add(pts[pts.Count - 1]);
+            int dropped = pts.Count - keep.Count;
+            pts.Clear(); pts.AddRange(keep);
+            return dropped;
+        }
+
+        // whether segment c-d turns back sharply over a-b (more than ~150 deg between them)
+        static bool Crosses(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+        {
+            Vector3 u = b - a, v = d - c; u.y = 0f; v.y = 0f;
+            if (u.sqrMagnitude < 1e-4f || v.sqrMagnitude < 1e-4f) return false;
+            return Vector3.Dot(u.normalized, v.normalized) < -0.85f;
+        }
+
+        // where the wall stands at s on side sg: half width - margin, pulled in (0.5 m at a time, not under wallMinHalf) while
+        // there is no floor there or it is too far beyond the meadow; on the floor's height
+        Vector3 WallPoint(float s, int sg, AlpineFlora fl, ref int pulled, ref int meadowPulled)
+        {
+            float d = Mathf.Max(Route.HalfWidthAt(s) - tune.wallMargin, tune.wallMinHalf);
+            float routeY = Route.PointAt(s).y;
+            bool wasPulled = false, wasMeadow = false;
+            Vector3 best = Route.At(s, sg * d);
+            for (; d >= tune.wallMinHalf; d -= 0.5f)
+            {
+                Vector3 p = Route.At(s, sg * d);
+                bool floor = Physics.Raycast(p + Vector3.up * 150f, Vector3.down, out var hit, 400f, 1 << 8, QueryTriggerInteraction.Ignore)
+                             && hit.point.y >= routeY - tune.wallDropTol && hit.normal.y >= 0.3f;
+                if (!floor) { wasPulled = true; continue; }
+                if (fl != null && tune.wallMeadowOut < 999f && fl.EdgeAt(p.x, p.z) < -tune.wallMeadowOut) { wasMeadow = true; best = hit.point; continue; }
+                best = hit.point;
+                break;
+            }
+            if (d < tune.wallMinHalf) best = GroundAt(s, sg * tune.wallMinHalf);
+            if (wasPulled) pulled++;
+            if (wasMeadow) meadowPulled++;
+            return best;
+        }
+
+        void WallBox(string name, Vector3 a, Vector3 b, float thick, Material dbg)
+        {
+            var go = new GameObject(name) { layer = 2 };
+            go.transform.SetParent(walls.transform, false);
+            Vector3 d = b - a; d.y = 0f;
+            float baseY = Mathf.Min(a.y, b.y) - tune.wallBelow;
+            float h = Mathf.Max(tune.wallHeight, Mathf.Abs(a.y - b.y) + tune.wallBelow + 4f);
+            go.transform.position = new Vector3((a.x + b.x) * 0.5f, baseY + h * 0.5f, (a.z + b.z) * 0.5f);
+            go.transform.rotation = d.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(d) : Quaternion.identity;
+            var size = new Vector3(thick, h, d.magnitude + tune.wallOverlap);
+            go.AddComponent<BoxCollider>().size = size;
+            if (dbg != null)
+            {
+                var vis = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                DestroyImmediate(vis.GetComponent<Collider>());
+                vis.name = "debug"; vis.layer = 2;
+                vis.transform.SetParent(go.transform, false);
+                vis.transform.localScale = new Vector3(thick, Mathf.Min(h, tune.wallDebugHeight * 2f), size.z);
+                vis.transform.localPosition = new Vector3(0f, -h * 0.5f + tune.wallBelow, 0f);      // centred on the ground line: the face where he stops
+                var r = vis.GetComponent<Renderer>();
+                r.sharedMaterial = dbg; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
+            }
+        }
+
+        void DestroyWalls()
+        {
+            if (walls != null) Destroy(walls);
+            walls = null;
+        }
+
+        void OnDestroy() { DestroyWalls(); }
+
         /// <summary>(Roma 2026-11-25: the game shows which keys) The moment control is his: the four keys over Lulu, pressing
         /// one after the other, until he has walked for a moment. Once.</summary>
         IEnumerator MoveHint()
@@ -707,6 +975,7 @@ namespace Lulu
         IEnumerator ToStream()
         {
             Done = true;
+            DestroyWalls();
             if (CalibrationManager.FocusPoseOverride == (System.Func<CamPose?>)FocusPose) CalibrationManager.FocusPoseOverride = null;
             var next = FindAnyObjectByType<Chapter3River>();
             while (next == null) { G.streamer.Load(SpaceStreamer.River); yield return null; next = FindAnyObjectByType<Chapter3River>(); }
@@ -729,6 +998,7 @@ namespace Lulu
         IEnumerator TemporaryLanding()
         {
             Done = true;
+            DestroyWalls();
             Jumping = false;
             if (CalibrationManager.FocusPoseOverride == (System.Func<CamPose?>)FocusPose) CalibrationManager.FocusPoseOverride = null;
             var next = FindAnyObjectByType<Chapter2Library>();
@@ -790,6 +1060,26 @@ namespace Lulu
         void OnSession(SoundSource s, CalResult r, float held)
         {
             if (s == orangeSource && (r == CalResult.Done || r == CalResult.Cancel)) { Game.Flag("orangeHeld"); orangeSource.collected = true; }
+        }
+    }
+
+    /// <summary>(test, -ch1-walltest) Holds the keys for him: a world direction turned into camera-relative WASD, after
+    /// LuluInput's poll (-1000) and before his controller reads it.</summary>
+    [DefaultExecutionOrder(-900)]
+    public class WallTestDriver : MonoBehaviour
+    {
+        public Vector3 dir;
+        public bool jog;
+        void Update()
+        {
+            if (dir.sqrMagnitude < 1e-4f) return;
+            var cam = Camera.main;
+            if (cam == null) return;
+            Vector3 f = cam.transform.forward; f.y = 0f; f.Normalize();
+            Vector3 r = cam.transform.right; r.y = 0f; r.Normalize();
+            var m = new Vector2(Vector3.Dot(dir, r), Vector3.Dot(dir, f));
+            LuluInput.Move = m.sqrMagnitude > 1e-4f ? m.normalized : Vector2.zero;
+            LuluInput.Jog = jog;
         }
     }
 
@@ -859,6 +1149,18 @@ namespace Lulu
         public float glideCamUpFront = -0.3f, glideCamLookUpFront = 1.7f;   // at his front: a little under him, looking up   // the jump's camera
         public float parasolRuntimeBefore = 1.0f;   // (2026-11-22) at the chapter's start the big flower is moved this far short of the drop (0 = as built)
         public float cloudTop = -85f, veilAbove = 6f, veilIn = 1.5f, veilHold = 0.6f, veilOut = 1.5f;
+        [Header("The invisible wall round the meadow (Roma 2026-12-01)")]
+        public float wallOn = 1f;              // 0 = no wall
+        public float wallMargin = 1.5f;        // in from the route's walkable half width (m)
+        public float wallMinHalf = 3f;         // never nearer the route's axis than this (m)
+        public float wallDropTol = 4f;         // "floor" under the line: ground (layer 8) at most this far below the route there (m)
+        public float wallMeadowOut = 10f;      // at most this far beyond the meadow's soft edge (m; 999 = no such limit)
+        public float wallStep = 2f;            // one segment per this much of the route (m)
+        public float wallHeight = 40f, wallBelow = 6f, wallThick = 1.2f, wallOverlap = 1f;   // m: tall, reaching under the ground, thick, longer than its gap
+        public float wallBackS = 0f;           // the back wall across the route at its first point + this (m along it)
+        public float wallEndBack = 0.3f;       // the tip's wall this far short of the drop (FindEdge; the big flower is parasolRuntimeBefore short of it)
+        public float wallDebug = 0f;           // 1: drawn, faint red, wallDebugHeight m up and down from the ground line
+        public float wallDebugHeight = 1.5f;
         [Header("TEMPORARY hand-over")]
         public float handoverTime = 0.22f;     // the old TimeOfDay's hour at chapter 2's door
 

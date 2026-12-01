@@ -82,6 +82,8 @@ Shader "Lulu/GorgeWater"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             #include "Gorge.hlsl"
+            // (2026-12-01) the travelling ripple field and the ambient swell (WaterRipples.cs), as on the river's water
+            #include "LuluWaterRipple.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 float4 _StreamTint, _StreamDeep, _OpenTint, _OpenDeep, _OpenRefl, _LotusS, _OpenS, _NightDeep, _ReflWall, _ReflTint;
                 float _StreamClear, _StreamOpaque, _StreamGloss, _OpenClear, _OpenOpaque, _Fresnel, _NightRefl;
@@ -153,6 +155,10 @@ Shader "Lulu/GorgeWater"
                 float t = _Time.y * 0.15;
                 float2 g = float2(GZnoise(float3(q, t)) - GZnoise(float3(q + float2(0.37, 0), t)), GZnoise(float3(q, t + 5.0)) - GZnoise(float3(q + float2(0, 0.37), t + 5.0)));
                 n = normalize(n + float3(g.x, 0, g.y) * _Ripple * 8.0);
+                float rippleH;
+                float2 rSlope = LuluRippleSlope(p, length(_WorldSpaceCameraPos - p), rippleH);
+                bool rippleAny = rSlope.x != 0.0 || rSlope.y != 0.0;
+                if (rippleAny) n = normalize(n + float3(-rSlope.x, 0, -rSlope.y) * _LuluRippleE.x);
                 float nf = _GorgeNightWater.x;
                 // along s: the stream's water, the gorge's, the mirror
                 float kOpen = GZsmooth(_OpenS.x, _OpenS.y, s) * (1.0 - nf);
@@ -168,6 +174,7 @@ Shader "Lulu/GorgeWater"
                 }
                 // what is under it
                 float2 uv = i.screen.xy / i.screen.w + n.xz * 0.01;
+                if (rippleAny) uv += LuluRippleUV(rSlope, _LuluRippleE.y) * saturate(depth * 2.0);
                 float3 under = SampleSceneColor(uv);
                 // the light on the water's own body (its deep colour is lit by the sun and the sky)
                 float sh = GZShadow(p, float3(0, 1, 0));
@@ -191,6 +198,7 @@ Shader "Lulu/GorgeWater"
                 {
                     float2 su = i.screen.xy / i.screen.w;
                     float2 ruv = float2(1.0 - su.x, su.y) + float2(-n.x, n.z) * _ReflTexBend;
+                    if (rippleAny) ruv += LuluRippleUV(rSlope, 1.0) * float2(-1.0, 1.0);
                     float3 mirror = SAMPLE_TEXTURE2D_LOD(_GorgeReflTex, sampler_GorgeReflTex, ruv, 0).rgb;
                     refl = lerp(refl, mirror, kPlanar);
                 }
@@ -203,7 +211,10 @@ Shader "Lulu/GorgeWater"
                 // the sun's glint
                 float3 H = normalize(_GorgeSunDir.xyz + V);
                 c += _GorgeSunCol.rgb * pow(saturate(dot(n, H)), _GlintPow) * _Glint * sh * step(0.0, _GorgeSunDir.y);
+                // (2026-12-01) the ripples' light and dark bands (towards what the water mirrors / deeper and purer)
+                if (rippleAny) c = LuluRippleShade(c, rSlope, _GorgeSunDir.xz, V, refl, _GorgeSunCol.rgb * lerp(_ShadowDark, 1.0, sh));
                 c = GZHaze(c, p, _Haze);
+                c = LuluRippleDebug(c, p, rippleH);
                 float a = saturate(max(depth, 0.0) / max(_EdgeFade, 0.001));
                 a *= GZsmooth(_FadeInS.x, max(_FadeInS.y, _FadeInS.x + 0.01), s);
                 if (_GorgeDebugId.x > 0.5) c = float3(1, 1, 1);

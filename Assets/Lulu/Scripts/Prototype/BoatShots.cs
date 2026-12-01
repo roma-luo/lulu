@@ -136,14 +136,30 @@ namespace Lulu
             G.cam.ClearOverride(0f);
         }
 
+        // (2026-12-01) -boatshots-field or shots.fieldDebug: each shot is followed one frame later by the same view with the
+        // ripple field drawn as grey on the water (WaterRipples), <run>dbg_<n>.png
+        bool FieldPairs => S.fieldDebug || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-boatshots-field") >= 0;
+
         IEnumerator Shoot(string name, int k)
         {
             var s = S;
             // one shot this frame (taken at its end), then sub frames of every / sub game seconds each
             ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{name}_{k:000}.png"));
             Log($"shot {name}_{k:000}  boat {boat.state} speed {boat.Speed:F2} at ({boat.transform.position.x:F2}, {boat.transform.position.z:F2})  {Blades()}  marks {BoatWater.I.Count}");
+            if (k % 12 == 0 && WaterRipples.I != null) Log(WaterRipples.I.Probe());
             int sub = Mathf.Max(1, s.sub);
-            for (int i = 0; i < sub; i++) yield return null;
+            int i = 0;
+            if (FieldPairs && sub >= 2)
+            {
+                // the normal shot is taken at the end of this frame; the next frame draws the field and is taken too
+                yield return null; i++;
+                bool was = WaterRipples.ForceDebug;
+                WaterRipples.ForceDebug = true;
+                ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{name}dbg_{k:000}.png"));
+                yield return null; i++;
+                WaterRipples.ForceDebug = was;
+            }
+            for (; i < sub; i++) yield return null;
         }
 
         string Blades()

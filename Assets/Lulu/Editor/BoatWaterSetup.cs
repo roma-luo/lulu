@@ -13,6 +13,8 @@ namespace Lulu.EditorTools
     {
         const string Dir = "Assets/Lulu/Resources/Materials/Boat";
         const string MatPath = Dir + "/boat_ripple.mat";
+        const string WaterDir = "Assets/Lulu/Resources/Materials/Water";
+        const string SimPath = WaterDir + "/water_ripple_sim.mat";
 
         [MenuItem("Lulu/Art/Boat Water: Material and Default Parameters")]
         public static void Build()
@@ -31,6 +33,23 @@ namespace Lulu.EditorTools
             m.enableInstancing = true;
             EditorUtility.SetDirty(m);
             AssetDatabase.SaveAssets();
+
+            // (2026-12-01) the ripple field's simulation material (WaterRipples), so Hidden/Lulu/WaterRippleSim goes into the build
+            var sim = Shader.Find("Hidden/Lulu/WaterRippleSim");
+            if (sim == null) Debug.LogError("[Lulu] BoatWaterSetup: shader Hidden/Lulu/WaterRippleSim not found");
+            else
+            {
+                if (!AssetDatabase.IsValidFolder(WaterDir)) AssetDatabase.CreateFolder("Assets/Lulu/Resources/Materials", "Water");
+                var sm = AssetDatabase.LoadAssetAtPath<Material>(SimPath);
+                if (sm == null) { sm = new Material(sim) { name = "water_ripple_sim" }; AssetDatabase.CreateAsset(sm, SimPath); }
+                sm.shader = sim;
+                EditorUtility.SetDirty(sm);
+                AssetDatabase.SaveAssets();
+                for (int pass = 0; pass < sm.passCount; pass++) ShaderUtil.CompilePass(sm, pass, true);
+                foreach (var msg in ShaderUtil.GetShaderMessages(sim))
+                    Debug.Log($"[Lulu] BoatWaterSetup sim shader message: {msg.severity} line {msg.line}: {msg.message} {msg.messageDetails}");
+                Debug.Log("[Lulu] BoatWaterSetup: " + SimPath + ", sim shader has error: " + ShaderUtil.ShaderHasError(sim));
+            }
 
             string json = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Tools", "boatfx", "boatfx_default.json"));
             Directory.CreateDirectory(Path.GetDirectoryName(json));

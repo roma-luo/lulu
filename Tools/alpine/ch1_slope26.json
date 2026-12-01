@@ -1,0 +1,4 @@
+{
+  // test: the slope band only from 26 deg (default 16): is the open meadow's density back?
+  "unity.flora.edge_slope_from": 26
+}

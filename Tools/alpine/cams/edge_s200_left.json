@@ -1,0 +1,24 @@
+// chapter 1 look-shot camera (Tools/alpine/make_cams.py): eye at s 200 side -72.0 +1.8 m, looking at s 200 side -150.0 +4 m
+{
+ "shots.cams.start.position": [
+  -96.905,
+  -18.167,
+  157.817
+ ],
+ "shots.cams.start.forward": [
+  -0.9437,
+  -0.183,
+  -0.2757
+ ],
+ "shots.cams.start.up": [
+  -0.1757,
+  0.9831,
+  -0.0513
+ ],
+ "shots.cams.start.lulu.position": [
+  -99.044,
+  -21.09,
+  166.095
+ ],
+ "shots.cams.start.lulu.yaw": -106.28
+}

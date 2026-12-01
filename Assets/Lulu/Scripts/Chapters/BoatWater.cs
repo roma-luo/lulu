@@ -11,6 +11,8 @@ namespace Lulu
     // -boatfx-dump "<path>"). A built game started with -boatfx "<absolute path>" reads that file at the start and again
     // whenever it changes (checked once a second): JsonUtility.FromJsonOverwrite, so a file may hold only some fields.
     // Colours are as on screen (sRGB).
+    // (2026-12-01) The group "field" is the water's travelling ripple field (WaterRipples.cs) and how the water shows it;
+    // its "lineShare" / "stemLineShare" fade the old line marks (these here and the river's stem rings).
 
     /// <summary>How a ring mark looks over its life (the river's standing ripple's way: LuluRipple _Mode 0).</summary>
     [Serializable]
@@ -202,12 +204,101 @@ namespace Lulu
         [Tooltip("Keep shooting this long after the bump (s).")] public float bumpAfter = 2f;
         [Tooltip("At most this many bump shots.")] public int bumpFrames = 40;
         [Tooltip("Give up steering into the bank after this long (game s).")] public float bumpTimeout = 15f;
+        [Tooltip("(2026-12-01) Each shot also a second picture one frame later with the ripple field drawn as grey on the water (<run>dbg_<n>.png). Command line: -boatshots-field. Needs sub >= 2.")] public bool fieldDebug = false;
+    }
+
+    /// <summary>
+    /// (2026-12-01, Roma: 「划桨的涟漪根本没有匹配实际涟漪的波纹」) The water's ripple field (WaterRipples.cs) and how the water
+    /// shows it (LuluWaterRipple.hlsl). JSON key "field". The field is a real height field (m) that travels: what is pressed
+    /// into it spreads out at waveSpeed, adds up, and dies away. Every "...Strength" is how deep it presses the water (m,
+    /// + = down; negative lifts it); the continuous ones (pull, bow, stern, bob) are per (m/s of speed) per second.
+    /// Ranges in brackets are where it is sensible to look; the defaults are a restrained start for tuning on screen.
+    /// </summary>
+    [Serializable]
+    public class BoatFxField
+    {
+        [Header("the field")]
+        [Tooltip("The ripple field on / off (off: no travelling ripples; the ambient swell stays).")] public bool enabled = true;
+        [Tooltip("The window's side (m) [20..80]. It follows the boat (Lulu when she is not in it).")] public float size = 40f;
+        [Tooltip("Texels per side, a power of two [256..1024]. 512 over 40 m = 7.8 cm a texel.")] public int resolution = 512;
+        [Tooltip("32-bit float texels (off: 16-bit half; fine wrinkles may get noisy).")] public bool fullFloat = true;
+        [Tooltip("The window's centre lies this far ahead of the boat (m) [0..size/3]: more water seen ahead than behind.")] public float lead = 5f;
+        [Tooltip("The window moves (by whole texels) once its centre is this far off (m) [0.5..4].")] public float recenter = 1f;
+        [Tooltip("How fast ripples travel (m/s) [0.3..1.6]. Under the boat's speed (2.4 rowing) the bow leaves a V; half-angle = asin(this / speed).")] public float waveSpeed = 0.75f;
+        [Tooltip("Simulation steps per game second [60..240] (raised by itself if waveSpeed needs it to stay stable).")] public float stepsPerSecond = 90f;
+        [Tooltip("At most this many steps a frame [2..12] (at 4x autopilot speed the ripples then run slower, never blow up).")] public int maxStepsPerFrame = 6;
+        [Tooltip("How fast a ripple dies (1/s of its motion) [0.2..3]. Higher = shorter trails, fewer rings.")] public float damping = 0.5f;
+        [Tooltip("Smooths the finest wrinkles (grid noise) [0..0.15].")] public float viscosity = 0.05f;
+        [Tooltip("The absorbing edge: share of the window [0.05..0.3] where what arrives is swallowed instead of bouncing back.")] public float edge = 0.14f;
+        [Tooltip("Share lost per step at the very edge [0.02..0.3].")] public float edgeDamp = 0.1f;
+        [Tooltip("A press: 0 = the surface is set down and let go, 1 = it is given a push down [0..1].")] public float kick = 0.5f;
+        [Tooltip("A press carries a raised rim holding the water it pushed aside [0..1]; 1 = it adds no water (no standing trench builds up behind the boat).")] public float neutral = 1f;
+        [Tooltip("The water settles back to level (1/s) [0..2]: the slow drift of the whole surface back to flat, on top of damping.")] public float restore = 0.35f;
+        [Tooltip("No press is narrower than this many texels (narrower ones make grid noise) [1.2..3].")] public float minRadiusTexels = 1.6f;
+        [Tooltip("At most this many presses a frame (the rest are dropped).")] public int maxStampsPerFrame = 256;
+
+        [Header("how the water shows it")]
+        [Tooltip("x the field's slope everywhere [0..4].")] public float slopeGain = 4.5f;
+        [Tooltip("The slope is measured over this many texels each way [0.5..3] (more = softer).")] public float sampleTexels = 1.5f;
+        [Tooltip("How far the slope pushes the reflection about (px of a 1080-row picture per unit of slope) [0..60].")] public float distort = 18f;
+        [Tooltip("Share of that push on what is seen through the water (refraction) [0..1].")] public float refract = 0.6f;
+        [Tooltip("Tilt of the clear water's normal per unit of slope (its glints and sky; the gorge's water) [0..3].")] public float normalTilt = 1f;
+        [Tooltip("The light band on the faces leaning to the light [0..1].")] public float light = 0.2f;
+        [Tooltip("The dark band on the faces turned away [0..1].")] public float dark = 1f;
+        [Tooltip("Slope for a full band [0.02..0.5]: smaller = harder, narrower bands; larger = softer, wider.")] public float soft = 0.16f;
+        [Tooltip("The light band's colour: 0 = what the water mirrors (the sky), 1 = lightColour x the light [0..1].")] public float tint = 0.2f;
+        [Tooltip("The light band's own colour (as on screen; a pale warm white).")] public Color lightColour = new Color(1f, 0.97f, 0.9f, 1f);
+        [Tooltip("The dark band multiplies the water by this (as on screen): deep and pure, never grey.")] public Color darkColour = new Color(0.45f, 0.68f, 0.72f, 1f);
+        [Tooltip("The light's way on the water: share of the eye's direction in it (0 = the sun only, 1 = towards the eye) [0..1].")] public float viewShare = 0.35f;
+        [Tooltip("The field fades out between these distances from the eye (m).")] public float fadeStart = 16f, fadeEnd = 32f;
+
+        [Header("the ambient swell (always there, on all the water)")]
+        [Tooltip("Its slope [0..0.15] (0 = none). Kept faint: the water breathes, it does not ripple.")] public float ambient = 0.035f;
+        [Tooltip("Waves per metre [0.05..1] (0.25 = one every 4 m).")] public float ambientScale = 0.22f;
+        [Tooltip("How fast it drifts (m/s) [0..1].")] public float ambientSpeed = 0.2f;
+        [Tooltip("It fades out between these distances from the eye (m).")] public float ambientFadeStart = 30f, ambientFadeEnd = 90f;
+
+        [Header("the old line marks")]
+        [Tooltip("x every BoatWater line mark's alpha (rings, arcs: Lulu/BoatRipple) [0..1]. The real ripples are in the field now.")] public float lineShare = 0.12f;
+        [Tooltip("x the river's standing stem rings (Lulu/Ripple, RiverLife) [0..1].")] public float stemLineShare = 0.2f;
+
+        [Header("who presses (m; + = down)")]
+        [Tooltip("A blade going in: one clear press.")] public float catchStrength = 0.04f;
+        [Tooltip("Its radius (m).")] public float catchRadius = 0.12f;
+        [Tooltip("The blade pulling: along the line where it is in the water, per (m/s of the blade's tip) per second.")] public float pullStrength = 0.07f;
+        [Tooltip("Its radius (m).")] public float pullRadius = 0.08f;
+        [Tooltip("The blade coming out.")] public float releaseStrength = 0.015f;
+        [Tooltip("Its radius (m).")] public float releaseRadius = 0.1f;
+        [Tooltip("A drip off the blade.")] public float dripStrength = 0.005f;
+        [Tooltip("Its radius (m).")] public float dripRadius = 0.04f;
+        [Tooltip("The bow's two shoulders while it moves, per (m/s) per second.")] public float bowStrength = 0.016f;
+        [Tooltip("Its radius (m).")] public float bowRadius = 0.12f;
+        [Tooltip("The stern's two corners while it moves, per (m/s) per second.")] public float sternStrength = 0.005f;
+        [Tooltip("Its radius (m).")] public float sternRadius = 0.16f;
+        [Tooltip("The hull bobbing: along both sides, per (m/s of its rise and fall) per second (the boat at rest breathes).")] public float bobStrength = 0.25f;
+        [Tooltip("The hull's press radius (m).")] public float hullRadius = 0.12f;
+        [Tooltip("A bump: at the point of contact (x the bump's strength).")] public float bumpStrength = 0.08f;
+        [Tooltip("Its radius (m).")] public float bumpRadius = 0.25f;
+        [Tooltip("A bump: along both sides of the hull (x the bump's strength).")] public float bumpHull = 0.03f;
+        [Tooltip("A stem standing in the water: now and then a faint press at its foot.")] public float stemStrength = 0.008f;
+        [Tooltip("Its radius: this + 2.5 x the stem's width (m).")] public float stemRadius = 0.05f;
+        [Tooltip("Each stem roughly every this many seconds.")] public float stemInterval = 5f;
+        [Tooltip("Share of the stems that do it [0..1].")] public float stemShare = 0.45f;
+        [Tooltip("At most this many stem presses a frame.")] public int stemMaxPerFrame = 12;
+        [Tooltip("The leaping fish leaving the water.")] public float fishOut = 0.03f;
+        [Tooltip("The leaping fish falling back in.")] public float fishIn = 0.05f;
+        [Tooltip("Their radius (m).")] public float fishRadius = 0.15f;
+
+        [Header("checking")]
+        [Tooltip("1 = draw the field's height as grey on the water (mid grey = still; command line -ripple-debug or -boatshots-field also).")] public int debugView = 0;
+        [Tooltip("Grey per metre of height in the debug view.")] public float debugGain = 25f;
     }
 
     [Serializable]
     public class BoatFxParams
     {
         public BoatFxGeneral general = new BoatFxGeneral();
+        [Tooltip("The ripple field (WaterRipples) and how the water shows it.")] public BoatFxField field = new BoatFxField();
         [Tooltip("JSON key \"catch\".")] public BoatFxCatch @catch = new BoatFxCatch();
         public BoatFxPull pull = new BoatFxPull();
         public BoatFxRelease release = new BoatFxRelease();
@@ -270,7 +361,7 @@ namespace Lulu
             public float lengthLocal;
             public bool measured, inWater, hasPrev;
             public float lastCatch = -99f, lastPullT = -99f;
-            public Vector3 cross, prevCross, lastPullAt, tip;
+            public Vector3 cross, prevCross, lastPullAt, tip, prevTip;
             public readonly List<float> drips = new List<float>();
         }
 
@@ -537,6 +628,7 @@ namespace Lulu
                 if (o.t == null) { o.inWater = false; o.hasPrev = false; continue; }
                 if (!o.measured) MeasureOar(o);
                 Vector3 pivot = o.t.position, tip = o.t.TransformPoint(o.tipLocal);
+                o.prevTip = o.tip;
                 o.tip = tip;
                 float depth = surfaceY - tip.y;
                 Vector3 cross = Crossing(pivot, tip, surfaceY);
@@ -549,6 +641,8 @@ namespace Lulu
                 {
                     o.inWater = true;
                     o.lastPullAt = cross; o.lastPullT = t; o.prevCross = cross;
+                    // (2026-12-01) the ripple field: one clear press where the blade goes in
+                    WaterRipples.Stamp(Vector3.Lerp(cross, tip, c.centreShare), F.catchRadius, F.catchStrength);
                     if (c.enabled && t - o.lastCatch > c.minInterval)
                     {
                         o.lastCatch = t;
@@ -560,6 +654,7 @@ namespace Lulu
                 {
                     o.inWater = false;
                     var r = p.release;
+                    WaterRipples.Stamp(Vector3.Lerp(o.cross, tip, r.centreShare), F.releaseRadius, F.releaseStrength);
                     if (r.enabled) Emit(Kind.Release, o.side, Vector3.Lerp(o.cross, tip, r.centreShare), Vector3.zero, 0f, BoatYaw, 1f, 1f, 1f);
                     var d = p.drip;
                     o.drips.Clear();
@@ -572,6 +667,13 @@ namespace Lulu
                     o.cross = cross;
                     var pl = p.pull;
                     Vector3 vel = o.hasPrev ? (cross - o.prevCross) / dt : Vector3.zero; vel.y = 0f;
+                    // (2026-12-01) the ripple field: the blade presses along the line where it is in the water (the cut to the
+                    // tip), as hard as its tip moves through the water; frame after frame these lines sweep the stroke's area
+                    if (o.hasPrev)
+                    {
+                        float tipSpeed = Mathf.Min(Flat(tip - o.prevTip).magnitude / dt, 6f);
+                        WaterRipples.StampLine(cross, tip, F.pullRadius, F.pullStrength * tipSpeed * dt);
+                    }
                     Vector3 move = Flat(cross - o.lastPullAt);
                     if (pl.enabled && (move.magnitude >= pl.spacing || t - o.lastPullT >= pl.interval))
                     {
@@ -592,7 +694,10 @@ namespace Lulu
                     o.drips.RemoveAt(k);
                     float outboard = Mathf.Abs(Vector3.Dot(tip - boat.transform.position, BoatRight));
                     if (tip.y > surfaceY && outboard > halfBeam + 0.05f)
+                    {
+                        WaterRipples.Stamp(tip, F.dripRadius, F.dripStrength);
                         Emit(Kind.Drip, o.side, tip, Vector3.zero, 0f, Rand() * 360f, 1f, Mathf.Lerp(0.8f, 1.2f, Rand()), 1f);
+                    }
                 }
             }
         }
@@ -615,6 +720,43 @@ namespace Lulu
             float speed = boat.Speed;
             Wave(p.bow, Kind.Bow, under, speed, moved, bowZ, -1f, ref waveAccBow);
             Wave(p.stern, Kind.Stern, under, speed, moved, sternZ, 1f, ref waveAccStern);
+            FieldHull(under, Time.deltaTime);
+        }
+
+        // (2026-12-01) the ripple field: the bow's two shoulders and the stern's two corners press the water as the boat
+        // moves (each frame along the way they came, so a fast boat leaves no dotted line); moving faster than the ripples
+        // travel, the bow's two make the V by themselves
+        readonly Vector3[] lastHullPts = new Vector3[4];
+        bool hasHullPts;
+        void FieldHull(bool under, float dt)
+        {
+            var f = F;
+            float v = hasLastBoat ? Mathf.Abs(boat.Speed) : 0f;
+            var tr = boat.transform;
+            for (int i = 0; i < 4; i++)
+            {
+                bool bow = i < 2;
+                float s = (i & 1) == 0 ? -1f : 1f;
+                var w = bow ? p.bow : p.stern;
+                Vector3 local = bow ? new Vector3(s * halfBeam * w.across, 0f, bowZ - w.along) : new Vector3(s * halfBeam * w.across, 0f, sternZ + w.along);
+                Vector3 at = tr.TransformPoint(local);
+                if (under && hasHullPts && v > 0.05f && dt > 0f && Flat(at - lastHullPts[i]).sqrMagnitude < 1f)
+                {
+                    float k = (bow ? f.bowStrength : f.sternStrength) * Mathf.Min(v, 8f) * dt;
+                    WaterRipples.StampLine(lastHullPts[i], at, bow ? f.bowRadius : f.sternRadius, k);
+                }
+                lastHullPts[i] = at;
+            }
+            hasHullPts = true;
+        }
+
+        // (2026-12-01) the ripple field: a press along both sides of the hull (bow to stern), `k` deep
+        void FieldHullSides(float k)
+        {
+            if (k == 0f) return;
+            var tr = boat.transform;
+            for (int s = -1; s <= 1; s += 2)
+                WaterRipples.StampLine(tr.TransformPoint(new Vector3(s * halfBeam, 0f, bowZ * 0.85f)), tr.TransformPoint(new Vector3(s * halfBeam, 0f, sternZ * 0.85f)), F.hullRadius, k);
         }
 
         void Wave(BoatFxWave w, Kind kind, bool under, float speed, float moved, float endZ, float inward, ref float acc)
@@ -642,6 +784,9 @@ namespace Lulu
             bool trough = lastBoatVy < -1e-4f && vy >= 0f;
             lastBoatY = y; lastBoatVy = vy;
             var st = boat.state;
+            // (2026-12-01) the ripple field: the hull rising and settling presses the water along its sides (the boat at
+            // rest breathes); going down presses down
+            if (st != Boat.State.Aground && !Falling && Mathf.Abs(vy) < 3f) FieldHullSides(-vy * F.bobStrength * dt);
             bool ok = id.enabled && st != Boat.State.Aground && (st != Boat.State.Docked || id.whenDocked) && Mathf.Abs(boat.Speed) < id.maxSpeed && !Falling;
             if (!ok) return;
             float since = t - lastIdle;
@@ -658,11 +803,15 @@ namespace Lulu
         public void Bump(Vector3 point, Vector3 normal, float strength)
         {
             var b = p.bump;
-            if (!p.general.enabled || !b.enabled || boat == null) return;
+            if (!p.general.enabled || boat == null) return;
             float t = Time.time;
             if (strength < b.minStrength || t - LastBumpTime < b.cooldown) return;
             LastBumpTime = t;
             float k = Mathf.Clamp01(strength);
+            // (2026-12-01) the ripple field: a hard press at the point of contact and along both sides of the hull
+            WaterRipples.Stamp(point, F.bumpRadius, F.bumpStrength * k);
+            FieldHullSides(F.bumpHull * k);
+            if (!b.enabled) return;
             float size = Mathf.Lerp(b.weakSize, 1f, k);
             Vector3 n = Flat(normal); n = n.sqrMagnitude > 1e-6f ? n.normalized : BoatRight;
             Emit(Kind.BumpPoint, 0, point, Vector3.zero, 0f, Yaw(n), k, size, 1f);
@@ -688,6 +837,7 @@ namespace Lulu
         static float Yaw(Vector3 d) => Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
         static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
         float Rand() => (float)rng.NextDouble();
+        BoatFxField F => p.field;
 
         // ------------------------------------------------------------------ drawing
 
@@ -751,7 +901,9 @@ namespace Lulu
             if (mat == null || quad == null || stamps.Count == 0 || !p.general.enabled) return;
             Camera cam = Game.I != null && Game.I.cam != null ? Game.I.cam.Cam : null;
             if (cam == null) cam = Camera.main;
-            float master = p.general.strength;
+            // (2026-12-01) the line marks x field.lineShare: the real ripples are in the water's ripple field now
+            float master = p.general.strength * Mathf.Clamp01(p.field.lineShare);
+            if (master <= 0f) return;
             Color gTint = p.general.gorgeTint, gDark = p.general.gorgeDark;
             int n = 0, batch = 0;
             Vector3 lo = Vector3.one * 1e9f, hi = -Vector3.one * 1e9f;

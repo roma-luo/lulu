@@ -49,6 +49,17 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 
 ## 接力段（下一次会话从这里读）
 
+**2026-12-01 · 第一幕的谷边和花色、空气墙、溪流的波纹（单独的会话）：做完，等 Roma 验收**
+
+- Roma 11-30 的三条原话和 12-01 的一条在 `TASTE.md` 第 1 节最后两行；做法和怎么改回去在 DECISIONS_LOG 87、88、89。
+- **第一幕花草**（`AlpineFlora.cs` 重写、`AlpineDirector.cs`、`AlpinePetal.shader`）：遮罩软边、边外三层的过渡带、碰撞体以外用高度图取高、四个调色板（粉、白、黄、淡紫）成片成带并沿路线分区。键都在 `Docs/ALPINE_UNITY.md` 2.2a。调参不用出包：`Lulu.exe -ch1-end -ch1-lookshot "<绝对目录>" -alpine-tune "<绝对路径 json>"`；批量拍 `python Tools/alpine/run_lookshots.py <exe> <输出目录> [--tune x.json] [--only 机位,机位]`，机位在 `Tools/alpine/cams/`（13 个，`python Tools/alpine/make_cams.py` 按 s 和 side 生成）。回到旧样子：`Tools/alpine/ch1_flora_legacy.json`。
+- **空气墙**（`Chapter1Wasteland.BuildWalls`，运行时生成，不用重建场景）：311 段围成一圈，`Leap` 时关掉。看墙线：`-alpine-tune Tools/alpine/ch1_wall_debug.json`；自动撞墙测试：`-ch1-walltest "<绝对目录>"`（29 处全部挡住）。保险网（掉 25 米瞬移回去）原样留着。**Roma 说的是「暂时」「先」，谷边别的做法等他提，不主动再提。**
+- **水的波纹场**（`WaterRipples.cs`、`LuluWaterRippleSim.shader`、`LuluWaterRipple.hlsl`；`LuluWaterPass.hlsl`、`LuluGorgeWater.shader` 读它；`BoatWater.cs` 的 `field` 一组参数）：桨、船身、茎、跳鱼往一张跟着船走的高度场里按，水面读坡度。调参不用出包：`-boatfx "<绝对路径 json>"`（存盘即重读）；录连续帧 `-autopilot "<绝对>" -chapter 3 -boatshots "<绝对>/boat"`，加 `-boatshots-field` 多存一套灰度的高度场。`GrooveSwell`（流体律动）没动。
+- 对比图：`Docs/shots/desert/compare_20261201_edge.jpg`、`compare_20261201_color.jpg`，`Docs/shots/river/compare_20261201_ripple.jpg`、`.mp4`、`_top.mp4`（左旧右新；旧 = 改动前的整包 `Builds/Lulu_before_20261201/`，验收完可以删）。拼图脚本 `Tools/diag/compare_20261201.py`。
+- **我自己看下来还弱的**：① 岩脚的石头在画面里基本看不到，草和岩石仍是一条比较实的交线；② 花成片以后，有的机位里一种颜色占满（s180 没有粉、崖尖的土丘没有粉），嫌散或嫌整都只调 `unity.flora.patch_contrast`（现在 3.0）；③ 草甸段（s 0–150）花仍然很少，没有单独提草甸段花密度的键；④ 清晨淡紫偏蓝；⑤ 水的亮带压得很低，波纹主要靠暗带读，远处和逆光处偏淡；⑥ 河的截帧里右上角出现过一个大的白色光斑，我判断是 Eva 默认开着的测试光球飘到镜头前（旧包同一段也有那个光球），没动它。
+- **没验证的**：真人没试过墙和划桨；高度图取高的植株没有贴地逐处查；别的 `Lulu/Water` 水面（塔下的水池等）上新加的缓波没看过；帧时间没和旧包比过；自动通关在峡谷 (121.6, 4.8, 1176.5) 仍有一次 `STUCK`（合并 Eva 分支后就有，自己挤过去了，没查）。
+- 坑：**Bash 命令里不能出现反引号**（这次有一条 `python -c "..."` 里带了反引号的文本，shell 把反引号里的文件名当命令去执行了；查过没有文件被改坏）。写带反引号的文档内容一律用 Edit / Write 工具。`-autopilot-stop ch1` 现在等不到（第一幕之后直接接河），要配 `-ch1-to-library`。
+
 **2026-11-30 · 「声音唤醒」的流体律动（四个场景，无人值守一轮）**
 
 - 任务（Roma 11-30）：收集到一个声音后，对应的资产跟着音乐像在水里呼吸一样律动，收集前安静、收集的一刻被唤醒、之后一直活着。方案在 DECISIONS_LOG 85，做法调研在 `PAINTERLY_RECIPE.md` 第 11 节。

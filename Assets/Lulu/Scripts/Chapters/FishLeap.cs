@@ -49,10 +49,12 @@ namespace Lulu
                 t = 0f;
                 yaw += Random.Range(120f, 240f);            // it comes back the other way, more or less
                 Show(true);
+                WaterRipples.Fish(home, false);             // (2026-12-01) the water it leaves rings out
             }
             t += Time.deltaTime / airTime;
             if (t >= 1f)
             {
+                WaterRipples.Fish(home + Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * reach, true);    // and where it falls back in
                 // back under, a little further along: the next leap starts from where this one ended
                 home += Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * reach;
                 home = Vector3.Lerp(home, startPoint, 0.6f);        // but it never wanders off from its sound

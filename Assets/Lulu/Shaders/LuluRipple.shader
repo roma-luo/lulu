@@ -48,6 +48,9 @@ Shader "Lulu/Ripple"
                 float _Mode, _DarkAlpha, _Alpha, _Fade, _Width, _Gap, _Rings, _Break, _Period, _Grow, _WakeAngle, _WakeAlpha, _WakeSpeed;
             CBUFFER_END
             float4 _LuluMist, _LuluAerial, _LuluAerialSun, _LuluSunDir;
+            // (2026-12-01) WaterRipples: 1 - field.stemLineShare (0 unset = the lines at full strength). The real ripples are
+            // in the water's own ripple field now; these lines are kept, fainter
+            float _LuluRippleLineCut;
             #include "LuluRiver.hlsl"
 
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -147,6 +150,7 @@ Shader "Lulu/Ripple"
                     float f = saturate(1.0 - z / len);
                     a = line1 * on * _WakeAlpha * f * f * smoothstep(0.0, 0.3, z);
                 }
+                a *= 1.0 - saturate(_LuluRippleLineCut);
                 if (a < 0.003) discard;
                 // (§11.14) from under the water: only faint bright lines on the top, inside the window (not hanging in the water)
                 if (_RiverUnder > 0.5)
