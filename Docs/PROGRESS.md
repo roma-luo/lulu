@@ -49,6 +49,12 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 
 ## 接力段（下一次会话从这里读）
 
+**2026-12-01 · 封面图：出了第一版，等 Roma 看**
+
+- 成品 `05_deliverable\itch_promo\lulu_cover.png`（3840×2160）。底图是 Roma 点名的 `itch_photos\lulu_04_meadow_leap.png`，片名 `LULU`（Quicksand，字重 500，深蓝紫）排在天空正中，红花的花瓣按颜色抠出来压在字前面。
+- 重出：`C:/Users/romal/anaconda3/python.exe Tools/film/cover_title.py <底图> <输出> [--size --cy --cx --tracking --weight --color --front]`。
+- `Tools/film/stills_cover.json` 是先前想拍正面机位时写的计划，里面的 `matte` 字段游戏里没有实现（改动已撤回），不用了，没有删除命令所以还留着、没进 Git。
+
 **2026-12-01 · itch 的十张截图和三版预告片：做完，等 Roma 看；结局合并后要重出带 wip 的那几样**
 
 - 成品在仓库外：`05_deliverable\itch_photos\`（`lulu_01…10_*.png` 3840×2160、`lulu_contact.jpg`）和 `05_deliverable\itch_video\`（三版 `lulu_trailer_v*_silent.mp4`、`check\` 每版的抽帧联系表、`src\` 用到的素材段）。
