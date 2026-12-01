@@ -93,7 +93,7 @@ namespace Lulu
             E("s2_frog",       "Frogs in the Lotus",   new[] { 0f, 1f, 1.5f, 3f },            4, 81, 0.17f, new Color(0.6f, 1f, 0.5f),    GardenAmbient.OnBar,  2, 4, 0.15f, 0f, 0.5f),
             // 岩壁日落（峡谷，日落）D 调式 57 BPM 4/4. 黄沙风 = synth + woodwinds, 风滚草 = percussion + guitar,
             // 脚步 = bass + keyboard, all three = strings, brass, drums, other. (风滚草、脚步 have no recordings yet: woodblock only)
-            E("s3_sandwind",   "Wind-Blown Sand",     new[] { 0f, 2f, 2.5f, 3f },            4, 72, 0.15f, new Color(1f, 0.75f, 0.4f),   GardenAmbient.Random, 3, 6, 0.35f, 0.06f),
+            E("s3_sandwind",   "Wind-Blown Sand",     new[] { 0f, 2f, 2.5f, 3f },            4, 72, 0.15f, new Color(1f, 0.75f, 0.4f),   GardenAmbient.Random, 3, 6, 0.35f, 0.06f, bed: true),
             E("s3_tumbleweed", "Rolling Tumbleweed", new[] { 0f, 1f / 3f, 2f / 3f, 1f, 2f }, 4, 79, 0.15f, new Color(0.9f, 0.7f, 0.45f),  GardenAmbient.Random, 4, 8, 0.30f, 0.08f),
             E("s3_footsteps",  "Steps in the Sand", new[] { 0f, 1f, 2f, 2.5f },            4, 83, 0.15f, new Color(1f, 0.9f, 0.6f),    GardenAmbient.OnBar,  4, 4, 0.22f, 0.06f),
             // 沙漠湖夜（夜晚，终章）F 调 56.6 BPM 4/4. 虫鸣 = guitar + synth, 夜鸟 = woodwinds + bass, 水波 = keyboard,

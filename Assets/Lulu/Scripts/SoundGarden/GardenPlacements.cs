@@ -230,6 +230,46 @@ namespace Lulu
                     n++;
                 }
             Debug.Log($"[Lulu] garden: {scene.name}: {n} older sounds' synth loops off (the hum kept)");
+            HumAsTutorial(scene);
+        }
+
+        /// <summary>The tutorial's name on the hum (English UI).</summary>
+        public const string TutorialName = "Tutorial";
+
+        /// <summary>
+        /// (Eva 2026-11-30) The underground hum is now the collecting tutorial: no black crack in the ground, and the meadow
+        /// grows over it like all around (its clearing is taken out), and it is called "Tutorial".
+        /// </summary>
+        static void HumAsTutorial(Scene scene)
+        {
+            var hums = new List<SoundSource>();
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                foreach (var s in root.GetComponentsInChildren<SoundSource>(true))
+                    if (s.kind == SoundKind.Hum) { s.displayName = TutorialName; hums.Add(s); }
+                foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                {
+                    if (t.name == "Crack") t.gameObject.SetActive(false);
+                    // (Eva 2026-11-30) the meadow's far white tower (the static export's "tower", widened to stay a few
+                    // pixels wide) read as a white stick standing under the far clouds: not drawn in scene 1
+                    if (t.name == "tower" && t.parent != null && t.parent.name.StartsWith("alpine_static"))
+                        foreach (var r in t.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
+                }
+            }
+            if (hums.Count == 0) return;
+            int cut = 0;
+            foreach (var fl in Object.FindObjectsByType<AlpineFlora>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                int before = fl.clearings.Count;
+                fl.clearings.RemoveAll(c =>
+                {
+                    foreach (var h in hums)
+                        if (Vector2.Distance(c.xz, new Vector2(h.transform.position.x, h.transform.position.z)) < 6f) return true;
+                    return false;
+                });
+                if (fl.clearings.Count != before) { cut += before - fl.clearings.Count; fl.Rebuild(); }
+            }
+            Debug.Log($"[Lulu] garden: the hum is the tutorial now (crack hidden, {cut} meadow clearing(s) grown over)");
         }
 
         public static void Place(Scene scene)

@@ -209,6 +209,7 @@ namespace Lulu
 
             // which garden scene is around: the nearest source that belongs to one
             string scene = NearestScene();
+            var g0 = Game.I != null && Game.I.lulu != null ? Game.I : null;
             Groove.Scene = scene;
             if (!string.IsNullOrEmpty(scene) && RhythmBook.SceneInfo.TryGetValue(scene, out var info)) Groove.BeatsPerBar = info.bar;
 
@@ -272,11 +273,29 @@ namespace Lulu
             // the scene's base layer
             if (music != null && scene != baseOn)
             {
-                if (!string.IsNullOrEmpty(baseOn))
+                // (Eva 2026-11-30) from one scene straight into the next, the old scene's music is not cut: it keeps playing and
+                // fades out as Lulu goes on while the new one's ambience fades in (Handoff); into or out of no scene, as before
+                bool cross = !string.IsNullOrEmpty(baseOn) && !string.IsNullOrEmpty(scene);
+                if (cross && hFrom == scene && hTo == baseOn)
                 {
-                    // leaving a scene: its music goes with it (the layers it grew, its full part, its ambience) ...
-                    music.Set("garden_base_" + baseOn, 0f, 4f); music.Set("garden_amb_" + baseOn, 0f, 4f); music.Set("garden_full_" + baseOn, 0f, 4f);
-                    foreach (var e in RhythmBook.All) if (e.scene == baseOn) music.Set(e.Layer, 0f, 4f);
+                    // back the way she came, half way through: the same crossing, turned round
+                    hFrom = baseOn; hTo = scene; hK = 1f - hK; hStart = g0 != null ? g0.lulu.transform.position : Vector3.zero; hD0 = -1f;
+                }
+                else
+                {
+                    if (hFrom != null) EndHandoff();
+                    if (cross)
+                    {
+                        hFrom = baseOn; hTo = scene; hK = 0f; hD0 = -1f;
+                        hStart = g0 != null && g0.lulu != null ? g0.lulu.transform.position : Vector3.zero;
+                        music.SetSceneGain(hFrom, 1f); music.SetSceneGain(hTo, 0f);
+                        Debug.Log($"[Lulu] garden: {hFrom} -> {hTo}, crossing over");
+                    }
+                    else
+                    {
+                        if (!string.IsNullOrEmpty(baseOn)) Leave(baseOn);
+                        if (!string.IsNullOrEmpty(scene)) music.SetSceneGain(scene, 1f);
+                    }
                 }
                 if (!string.IsNullOrEmpty(scene))
                 {
@@ -304,6 +323,8 @@ namespace Lulu
                 baseOn = scene;
             }
 
+            Handoff(dt);
+
             // the queue's steady chord (QueueHarmony) steps aside while this scene's own music is in charge
             var harmony = Game.I != null ? Game.I.harmony : null;
             if (harmony != null) harmony.gardenMute = Mathf.MoveTowards(harmony.gardenMute, gardenOwns ? 0f : 1f, dt / 3f);
@@ -318,6 +339,82 @@ namespace Lulu
             float hold = garden ? Groove.HoldBreath * (1f - energyShown) : 0f;
             Shader.SetGlobalVector(GrooveId, new Vector4(Groove.PlantSway * energyShown, phase, hold, Groove.LeafSway * energyShown));
         }
+
+        // ---- (Eva 2026-11-30) from one scene into the next: the old scene's melody fades out over the way between them, not
+        // in 4 s, and the new scene's ambience fades in over the same way.
+        //   s1 -> s2 (flying over the clouds, falling, swimming, the boat): half gone in the air, all gone while she swims
+        //   to the boat; s2 -> s3 (rowing to the gorge): going as the boat nears the shore, gone when she steps off;
+        //   else (s3 -> s4 ...): over the first 80 m she walks
+        string hFrom, hTo;
+        float hK, hD0 = -1f;
+        Vector3 hStart;
+        Chapter3River river;
+        [Tooltip("Metres walked over which one scene's music hands over to the next's (between scenes without a story of their own)")]
+        public float handoffWalk = 80f;
+
+        /// <summary>Leaving a scene: its music goes with it (the layers it grew, its full part, its ambience).</summary>
+        void Leave(string sc)
+        {
+            music.Set("garden_base_" + sc, 0f, 4f); music.Set("garden_amb_" + sc, 0f, 4f); music.Set("garden_full_" + sc, 0f, 4f);
+            foreach (var e in RhythmBook.All) if (e.scene == sc) music.Set(e.Layer, 0f, 4f);
+        }
+
+        void EndHandoff()
+        {
+            if (hFrom == null) return;
+            Leave(hFrom);
+            if (music != null) music.SetSceneGain(hTo, 1f);
+            Debug.Log($"[Lulu] garden: {hFrom} -> {hTo} handed over");
+            hFrom = hTo = null;
+        }
+
+        /// <summary>How far the crossing may have gone by now (0..1), and how fast it moves there (per second).</summary>
+        float HandoffCap(out float rate)
+        {
+            var g = Game.I;
+            rate = 0.25f;
+            if (g == null || g.lulu == null) return 1f;
+            var lulu = g.lulu;
+            Vector3 p = lulu.transform.position;
+            if (hFrom == "s1" && hTo == "s2")
+            {
+                // by the fall's beats (Chapter3River.FallBeat): over the clouds and falling, in the water sinking, swimming
+                if (lulu.mode == MoveMode.Boat) { rate = 0.35f; return 1f; }
+                if (river == null) river = FindFirstObjectByType<Chapter3River>();
+                string beat = river != null ? river.FallBeat : "";
+                if (beat == "swim" || beat == "under_boat" || beat == "board") { rate = 1f / 10f; return 1f; }
+                if (beat == "enter" || beat == "sink" || beat == "flower") { rate = 1f / 20f; return 0.7f; }
+                rate = 1f / 30f; return 0.45f;
+            }
+            if (hFrom == "s2" && hTo == "s3")
+            {
+                if (lulu.mode == MoveMode.Walk && g.chapter == Chapter.Gorge) { rate = 0.35f; return 1f; }
+                var walk = GardenPlacements.WalkIn(SceneManager.GetSceneByName(SpaceStreamer.Gorge), GardenPlacements.Frame.GorgeWalk);
+                if (walk != null)
+                {
+                    float d = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(walk[0].x, walk[0].z));
+                    if (hD0 < 0f) hD0 = Mathf.Max(d, 30f);
+                    rate = 0.2f;
+                    return 0.9f * Mathf.Clamp01(Mathf.InverseLerp(hD0, 12f, d));
+                }
+            }
+            rate = 0.25f;
+            return Mathf.Clamp01(Vector2.Distance(new Vector2(p.x, p.z), new Vector2(hStart.x, hStart.z)) / Mathf.Max(1f, handoffWalk));
+        }
+
+        void Handoff(float dt)
+        {
+            if (hFrom == null || music == null) return;
+            float cap = HandoffCap(out float rate);
+            hK = Mathf.MoveTowards(hK, Mathf.Max(hK, cap), dt * rate);      // (never back: only turning round does that)
+            // equal power: the old scene's music and the new one's ambience cross without a hole between them
+            music.SetSceneGain(hFrom, Mathf.Cos(hK * Mathf.PI * 0.5f));
+            music.SetSceneGain(hTo, Mathf.Sin(hK * Mathf.PI * 0.5f));
+            if (hK >= 0.999f) EndHandoff();
+        }
+
+        /// <summary>Testing: the crossing now going on ("s1>s2 0.40"), or "" when none.</summary>
+        public string HandoffState => hFrom == null ? "" : $"{hFrom}>{hTo} {hK:F2}";
 
         bool gardenOwns;
         int ambCount = -1;
@@ -576,7 +673,7 @@ namespace Lulu
                 orbs.TryGetValue(s, out var o);
                 if (!show) { if (o != null) { o.orb.gameObject.SetActive(false); o.beam.gameObject.SetActive(false); } continue; }
                 if (o == null) { o = MakeOrb(s, e); orbs[s] = o; }
-                o.orb.gameObject.SetActive(true); o.beam.gameObject.SetActive(true);
+                o.orb.gameObject.SetActive(true); o.beam.gameObject.SetActive(false);   // (Eva 2026-11-30: the pillar read as a white stick under the clouds: off)
                 o.orb.localScale = Vector3.one * orbSize * (0.85f + 0.3f * blink);
                 o.om.color = new Color(1f, 1f, 1f, 0.35f + 0.65f * blink);     // white, like every waiting sound's light
                 o.bm.color = new Color(1f, 1f, 1f, 0.10f + 0.15f * blink);

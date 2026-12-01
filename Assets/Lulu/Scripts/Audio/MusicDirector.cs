@@ -192,6 +192,13 @@ namespace Lulu
 
         string activeScene;
 
+        // (Eva 2026-11-30) a Sound Garden scene's own volume on top of its layers' levels: between two scenes SoundGarden
+        // crosses them over with it (the old scene's music going as the new one's ambience comes), 1 otherwise
+        readonly Dictionary<string, float> sceneGain = new Dictionary<string, float>();
+        public void SetSceneGain(string scene, float gain) { if (!string.IsNullOrEmpty(scene)) sceneGain[scene] = Mathf.Clamp01(gain); }
+        public float GetSceneGain(string scene) => !string.IsNullOrEmpty(scene) && sceneGain.TryGetValue(scene, out var g) ? g : 1f;
+        float SceneGain(Layer l) => l.scene != null && sceneGain.TryGetValue(l.scene, out var g) ? g : 1f;
+
         /// <summary>
         /// (2026-11-30) Starts every stem of a Sound Garden scene together, on one dsp tick, so its loops stay sample-locked
         /// (a scene's element layers and its full part are cut from one song, the same length). Called by SoundGarden when
@@ -351,7 +358,7 @@ namespace Lulu
             foreach (var l in layers.Values)
             {
                 l.level = Mathf.MoveTowards(l.level, l.target, dt / l.fade);
-                if (l.stem != null) LuluAudio.SetVolume(l.stem, GardenCurve(l) * listenDuck);
+                if (l.stem != null) LuluAudio.SetVolume(l.stem, GardenCurve(l) * listenDuck * SceneGain(l));
             }
             StopSilentScenes();
 

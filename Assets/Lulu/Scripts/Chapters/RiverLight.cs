@@ -417,7 +417,7 @@ namespace Lulu
             ("fall.draw_pin_back", new[] { 2f }, "m before the drop point: the river is drawn round here for the whole fall (no steps)"),
             ("fall.swim_hint_after", new[] { 0f }, "s after the look-up camera's turn before WASD · Swim shows (the player can swim from then)"),
             ("fall.swim_cam_in", new[] { 3.5f }, "s the swim camera takes to come in from the look-up camera's place"),
-            ("fall.under_boat_memory", new[] { 1f }, "1 = the memory on the boat's bottom (E02-E04) takes him when he comes to the boat (where the board prompt would show, or under it), then the prompt; 0 = straight to the prompt (player and autopilot alike)"),
+            ("fall.under_boat_memory", new[] { 0f }, "(Eva 2026-11-30: back to 0, as her a4577c5: she swims freely to the boat and boards with LMB) 1 = the memory on the boat's bottom (E02-E04) takes him when he comes to the boat (where the board prompt would show, or under it), then the prompt; 0 = straight to the prompt (player and autopilot alike)"),
             ("fall.oranges_fade", new[] { 2f }, "s the fireflies take to fade out when he is near the boat"),
             ("fall.clear_from", new[] { 3.2f }, "m under the top where the water starts to clear as he comes up"),
             ("fall.clear_to", new[] { 1.1f }, "m under the top where it is clearest"),
