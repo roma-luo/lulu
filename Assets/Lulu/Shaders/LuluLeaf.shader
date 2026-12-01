@@ -164,6 +164,7 @@ Shader "Lulu/Leaf"
                 float fog : TEXCOORD6;
                 float3 normalWS : TEXCOORD7;                 // (real light) the upper face's normal
                 nointerpolation float3 leafUp : TEXCOORD8;   // (real light) the leaf's own up (its mean normal)
+                nointerpolation float grooveGlow : TEXCOORD9; // (Sound Garden, fluid) the wake's crest passing: a faint lift (0 = none)
             };
 
             Varyings vert (Attributes v)
@@ -195,6 +196,7 @@ Shader "Lulu/Leaf"
                 o.fog = ComputeFogFactor(o.positionCS.z);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.leafUp = normalize(mul((float3x3)UNITY_MATRIX_M, float3(0, 1, 0)));
+                o.grooveGlow = LRLeafGlow(origin);
                 return o;
             }
 
@@ -357,6 +359,7 @@ Shader "Lulu/Leaf"
                     under = lerp(under, _RimColour.rgb, rl * _RimLight * _RimUnder);
                 }
                 col = front ? col : under;
+                if (i.grooveGlow > 0.0) col *= 1.0 + i.grooveGlow;     // (Sound Garden) the wake's crest passing
                 float3 albedo = col;
                 // the dark under the leaves above (§9; in the reflection too: the darks show in the water as in Blender's)
                 float darkK = LRDarkAmount(i.positionWS, _DarkK, _DarkLow > 0.5, _DarkReach > 0.5);

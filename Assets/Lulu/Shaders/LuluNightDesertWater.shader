@@ -40,6 +40,7 @@ Shader "Lulu/NightDesertWater"
             CBUFFER_END
             #include "NightSky.hlsl"
             #include "NightDesert.hlsl"
+            #include "LuluGroove.hlsl"
             TEXTURE2D(_NightReflTex); SAMPLER(sampler_NightReflTex);
             float _NightReflBlur;
 
@@ -81,6 +82,11 @@ Shader "Lulu/NightDesertWater"
                 float3 p = i.positionWS;
                 float3 Vw = normalize(_WorldSpaceCameraPos - p);
                 float3 n = float3(0, 1, 0);
+                // (Sound Garden, fluid: s4_ripples) a wide low swell on the bar, rings going out from where it was collected:
+                // it only turns the mirror's normal, pushes the reflection and lights the moonlight path on its crests
+                // (LuluGroove.hlsl LGNightSwell; 0 before waking)
+                float4 swell = LGNightSwell(p);
+                if (swell.x != 0.0 || swell.y != 0.0) n = normalize(float3(-swell.x * _LuluGrooveNightA.x, 1.0, -swell.y * _LuluGrooveNightA.x));
                 float dist = length(p - _WorldSpaceCameraPos);
                 float cosv = saturate(dot(n, Vw));
                 // Fresnel of water (IOR 1.333), Schlick's
@@ -94,6 +100,7 @@ Shader "Lulu/NightDesertWater"
                 {
                     float2 su = i.screen.xy / i.screen.w;
                     float2 ruv = float2(1.0 - su.x, su.y);
+                    if (swell.x != 0.0 || swell.y != 0.0) ruv += float2(swell.x, -swell.y) * _LuluGrooveNightB.z / 1080.0 * float2(_ScreenParams.y / max(_ScreenParams.x, 1.0), 1.0);
                     // a touch of the water's roughness (WATER_ROUGH): six taps over _NightReflBlur texels, wider sideways
                     float2 tx = _NightReflBlur / max(_ScreenParams.xy, 1.0);
                     float3 mirror = SAMPLE_TEXTURE2D_LOD(_NightReflTex, sampler_NightReflTex, ruv, 0).rgb * 0.25;
@@ -107,7 +114,9 @@ Shader "Lulu/NightDesertWater"
                 }
                 float3 c = (1.0 - F) * body + F * _Reflect * refl;
                 float3 lp = i.localPos;
-                c += _GlintColour.rgb * MoonPath(NDToBlender(Vw), float3(lp.x, lp.z, lp.y), dist) * _PathK;
+                float path = MoonPath(NDToBlender(Vw), float3(lp.x, lp.z, lp.y), dist) * _PathK;
+                if (any(swell != 0)) path = path * max(0.0, 1.0 + swell.z * _LuluGrooveNightA.y) + swell.w;
+                c += _GlintColour.rgb * path;
                 if (_Air > 0.0) c = NDAir(c, p, 0.0, SKY, _Air);
                 return half4(c, 1);
             }

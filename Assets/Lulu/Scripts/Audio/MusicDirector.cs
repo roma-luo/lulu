@@ -307,6 +307,18 @@ namespace Lulu
 
         public float Level(string name) => layers.TryGetValue(name, out var l) ? l.level : 0f;
 
+        static readonly float[] rmsBuf = new float[256];
+        /// <summary>(2026-11-30, read only: the Sound Garden's fluid groove) how loud a layer's stem sounds now: the RMS of its
+        /// last output samples (after its volume), 0 for a silent, stopped or synth layer.</summary>
+        public float Loudness(string name)
+        {
+            if (!layers.TryGetValue(name, out var l) || l.stem == null || !l.stem.isPlaying || l.level <= 0.001f) return 0f;
+            l.stem.GetOutputData(rmsBuf, 0);
+            float s = 0f;
+            for (int i = 0; i < rmsBuf.Length; i++) s += rmsBuf[i] * rmsBuf[i];
+            return Mathf.Sqrt(s / rmsBuf.Length);
+        }
+
         /// <summary>A real stem replaced this layer (Resources/Music/&lt;name&gt;).</summary>
         public bool HasStem(string name) => layers.TryGetValue(name, out var l) && l.stem != null;
 

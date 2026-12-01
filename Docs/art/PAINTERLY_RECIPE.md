@@ -685,7 +685,37 @@ Blender 这边的出处：`Tools/blender/gorge/scene_gorge.py`（岩壁 `FacetFi
 
 ---
 
+## 11. 跟着音乐的「流体」律动（2026-11-30）
+
+Roma 的要求：收集到一个声音以后，它对应的资产跟着节奏律动，「形态柔软、连续，像在水里呼吸。不是整个物体硬邦邦地摇，也不是整体缩放」。第一版（Eva 的 `BeatSway`、`_LuluGroove`）是整个物体绕脚转一个正弦角、按拍子整体放大再指数回落，所以读成「硬」和「泵」。
+
+### 11.1 常规做法
+
+| 手段 | 是什么 | 为什么读成「软」 | 出处 |
+| --- | --- | --- | --- |
+| **沿长度的相位滞后（行波）** | 位移 = A(h)·sin(φ − k·h)：每个顶点按它离根部（或离中心）的距离晚一点动，波从根往梢走 | 刚体摇是所有顶点同相；有了滞后，梢永远在「跟上」根，就是动画里的 follow-through 和 overlapping action。ABZÛ 的鱼、海带、水母都是这一招 | 来源 28、29 |
+| **幅度随高度长，弯成弧** | A(h) ∝ h^1.5 到 h²；弯的时候顶点同时往下掉一点（保长度） | 不保长度的话是「剪切」，草被拉长，像橡皮；保了才像弯 | 来源 27（Crysis 的 main bending） |
+| **两层：主弯 + 细节** | 整株的慢弯，加叶缘、花瓣尖上更小更快一点的波，各有各的相位 | 一层波是钟摆；两层不同频率叠起来才不重复 | 来源 27（main / detail bending，相位取自物体位置和顶点色） |
+| **保体积的挤压拉伸** | 「呼吸」不是等比放大：竖向压 s，横向胀 1/√s（或反过来），量很小（3%–6%） | 等比缩放读成「镜头在推」或「物体在闪」；保体积的读成软的身体 | 动画十二法则，通用 |
+| **不对称的呼吸波形** | 吸气快一点、呼气慢、中间有停顿；峰落在拍子**之后**一点 | 指数冲击（exp(−7t)）是打击感；呼吸是圆的。峰晚于拍子，读成「它在回应音乐」 | 通用；包络的做法见下一行 |
+| **响度包络驱动幅度** | 对音轨取 RMS，过一个「起得快、落得慢」的包络（落的时间至少是起的 10 倍），只乘在幅度上，不直接当位移 | 直接用响度当位移会抖；只调幅度则音乐强时动得大、静时小，不出噪点 | 来源 30 |
+| **相位在 CPU 上累加** | 着色器里不写 sin(time·速度)，而是读 CPU 算好的相位 | 速度一变，time·速度会让波「倒带」；累加的相位不会 | 来源 29 |
+| **空间上的相位场** | 相位里加一项物体位置的函数，整片田里是一道道走过去的波，不是一起点头 | 「画面在呼吸」而不是「所有东西同时抽一下」 | 来源 27 |
+| **每实例的状态用解析式** | 「这一株醒了没有」不存每实例数据，而是在着色器里用它到收集点的距离和一个全局的「波前半径」算 | 实例化绘制的矩阵和缓冲不用动（§4）；波前本身是一个看得见的事件 | 本项目的做法 |
+
+### 11.2 选了什么组合，为什么
+
+见 `DECISIONS_LOG` 85。一句话：**一个节拍相位（CPU 累加）、三个「唤醒场」（每个元素一个：原点、波前半径、程度），所有会动的着色器都从同一份 `LuluGroove.hlsl` 里取「我醒了多少、我这一点的相位是多少」，再按自己的形去做行波**。风摆和律动是同一个位移函数里的两项，律动醒来多少，原来的风就让出多少，不叠两套。
+
+### 11.3 试验结果
+
+（做完后填：每一类资产最后用的数、试过不行的。）
+
+---
+
 ## 来源
+
+（第 11 节的来源是 27 到 30，在这张表的末尾。）
 
 1. 水粉的特性（不透明、快干、平、哑光、硬边；用色片塑形；有限调色板）：[Introduction to Gouache](https://athanart.deviantart.com/journal/Introduction-to-Gouache-606752873)、[Gouache landscape painting](https://finearttutorials.com/?p=10133)、[How to paint with gouache](https://www.gathered.how/arts-crafts/art/how-to-paint-with-gouache)、[Getting started with watercolor and gouache](https://site.creativelive.com/class/getting-started-with-watercolor-gouache-paints-mary-jane-begin/lessons/demo-gouache-and-watercolor-ball-and-cube)。这几篇是教程级的二手资料，不是权威出处。
 2. Kyprianidis, Kang, Döllner，《Image and Video Abstraction by Anisotropic Kuwahara Filtering》，2009：[论文 PDF](https://umsl.edu/~kangh/Papers/kang_cgf09.pdf)、[Eurographics 数字图书馆](https://diglib.eg.org/items/4cdcfa3c-afe3-4fd8-acaf-dbccce2ff216)；GPU 实现的概述：[hgpu.org](https://hgpu.org/?p=3169)。
@@ -713,3 +743,7 @@ Blender 这边的出处：`Tools/blender/gorge/scene_gorge.py`（岩壁 `FacetFi
 24. （第 10 节）Blender 实时合成器实现各向异性 Kuwahara 的提交，核大小和实现方式对速度的影响：[projects.blender.org #110786](https://projects.blender.org/blender/blender/pulls/110786)；经典版用求和面积表：[#109292](https://projects.blender.org/blender/blender/pulls/109292)。只读到检索摘要。
 25. （第 10 节）Unity Shader Graph 样例「Production Ready Rock」：[Unity 手册](https://docs.unity3d.com/Packages/com.unity.shadergraph@14.0/manual/Shader-Graph-Sample-Production-Ready-Rock.html)。只读到检索摘要。
 26. （第 10 节）体积云和公告板云的比较（远处公告板更省，体积云的代价随步数涨）：[Staffordshire 大学的毕业论文](https://gradex.staffs.ac.uk/wp-content/uploads/2025/05/5270_FYP-Dissertation.docx)；实时体积云的业界做法 Nubis（Guerrilla，SIGGRAPH 2023 Advances）[PDF](https://advances.realtimerendering.com/s2023/Nubis%20Cubed%20(Advances%202023).pdf)。只读到检索摘要。
+27. （第 11 节）Crysis 的植被：整株的主弯按高度缩放，细节弯的相位来自物体位置加顶点色，每片叶各动各的：Sousa，《Vegetation Procedural Animation and Shading in Crysis》，GPU Gems 3 第 16 章：[NVIDIA](https://developer.nvidia.com/gpugems/GPUGems3/gpugems3_ch16.html)。只读到检索摘要。
+28. （第 11 节）ABZÛ 的鱼用顶点动画：侧移、偏航、沿脊柱的滚动，一个着色器：Matt Nava 的 GDC 演讲，转述见 [Unity：Art that moves](https://unity.com/blog/engine-platform/creating-animated-materials-with-shader-graph)。只读到检索摘要。
+29. （第 11 节）沿脊柱的相位偏移让波顺着身体走；用遮罩让头不动；频率变化时波「倒带」的问题和把相位展开的修法：[Godot 文档：Animating thousands of fish](https://docs.godotengine.org/en/4.6/tutorials/performance/vertex_animation/animating_thousands_of_fish.html)。只读到检索摘要。
+30. （第 11 节）包络跟随器的起落时间分开设、落的时间至少是起的十倍：[Logic Pro 文档](https://help.apple.com/logicpro/mac/10.4/en.lproj/lgsid3b6fd41.html)、[Multiphonics CV-3 手册](https://www.applied-acoustics.com/multiphonics-cv-3/manual/envelope-follower)。音频工具的文档，用在这里是类比。

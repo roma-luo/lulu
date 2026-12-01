@@ -185,6 +185,8 @@ namespace Lulu
             wantRmb = wantLmb = wantJog = wantW = false;
             target = null;
             Decide();
+            // (test only, -grooveshots-hold) a garden sound is listened to only inside its hold, after its 'before' frames
+            if (HoldMode && !HoldListen && !G.calibration.Busy && IsGardenNear(G.lulu.transform.position)) wantRmb = false;
             if (phase != lastPhase) { Log($"phase: {phase}  at {G.lulu.transform.position}  mode {G.lulu.mode}"); lastPhase = phase; }
             Drive();
         }
@@ -279,6 +281,12 @@ namespace Lulu
 
         /// <summary>The run now (null outside -autopilot): story scripts can ask for a picture at a beat (the river fall, §11.13).</summary>
         public static Autopilot I { get; private set; }
+        /// <summary>(Test only, GrooveShots -grooveshots-hold) the run waits where it is; HoldListen: it may listen to HoldSource.</summary>
+        public static bool HoldStill, HoldListen;
+        public static SoundSource HoldSource;
+        /// <summary>(Test only) -grooveshots-hold is on: the run never listens by itself, only while GrooveShots lets it (HoldListen).</summary>
+        public static bool HoldMode;
+        Boat holdBoat;
         public void BeatShot(string name) { StartCoroutine(Shot(name)); Log("beat " + name); }
 
         IEnumerator Shot(string name)
@@ -418,6 +426,30 @@ namespace Lulu
                 return;
             }
             if (Chapter4Gorge.Priming) { phase = "priming the river's light for chapter 4"; return; }
+            // (2026-11-30, test only: GrooveShots -grooveshots-hold) wait where it is: the boat neither rowed nor steered, Lulu
+            // not walking; listening to the held sound only once its 'before' frames are taken
+            if (HoldStill)
+            {
+                phase = HoldListen ? "groove hold: listening" : "groove hold: waiting";
+                target = null;
+                var gs = Groove.Fx.shots;
+                bool far = HoldSource != null && HoldSource.FlatDistance(l) > gs.holdNear;
+                if (G.lulu.mode == MoveMode.Boat)
+                {
+                    // creep up to the sound (it must be in reach), then nothing: no rowing, no steering
+                    moveOverride = Vector2.zero;
+                    if (holdBoat == null) holdBoat = FindAnyObjectByType<Boat>();
+                    if (far && holdBoat != null)
+                    {
+                        Vector3 to = Flat(HoldSource.transform.position - holdBoat.transform.position);
+                        float steer = to.sqrMagnitude > 0.04f ? Mathf.Clamp(Vector3.SignedAngle(holdBoat.transform.forward, to, Vector3.up) / 18f, -1f, 1f) : 0f;
+                        moveOverride = new Vector2(steer, holdBoat.state == Boat.State.Rowing ? Mathf.Clamp01(gs.holdRow) : 0f);
+                    }
+                }
+                else if (far) target = HoldSource.transform.position;
+                if (HoldListen && HoldSource != null && !HoldSource.collected) wantRmb = Time.frameCount % 30 < 24;
+                return;
+            }
             switch (G.chapter)
             {
                 case Chapter.Title: wantW = Time.frameCount % 60 == 0; break;
@@ -660,6 +692,33 @@ namespace Lulu
             return pass;
         }
 
+        /// <summary>(2026-11-30) Only with -autopilot-optional: an uncollected Sound Garden sound of this chapter within
+        /// gardenReach metres (they stand 2–3 m beside the way on foot), the nearest. Without the flag: never (as before).</summary>
+        bool GardenOnTheWay(Vector3 l, out SoundSource s)
+        {
+            s = null;
+            if (!withOptional) return false;
+            var n = NextSource(l, true);
+            if (n == null || string.IsNullOrEmpty(n.gardenId) || n.FlatDistance(l) > gardenReach) return false;
+            if (SoundGarden.I != null && SoundGarden.I.Collected(RhythmBook.Get(n.gardenId))) return false;
+            s = n;
+            return true;
+        }
+        const float gardenReach = 14f;
+
+        /// <summary>A Sound Garden sound not yet collected within 12 m (the -grooveshots-hold rule: only those wait for their hold).</summary>
+        bool IsGardenNear(Vector3 l)
+        {
+            foreach (var s in CalibrationManager.Sources)
+            {
+                if (s == null || s.collected) continue;
+                var e = RhythmBook.For(s);
+                if (e == null || (SoundGarden.I != null && SoundGarden.I.Collected(e))) continue;
+                if (s.FlatDistance(l) < 12f) return true;
+            }
+            return false;
+        }
+
         // (2026-11-25) chapter 4, the gorge: in the boat, down the middle of the lane (Boat.Lane) with W held until it runs
         // aground; on foot, along the chapter's way on foot to the gorge mouth; the beats in between drive themselves
         void Gorge(Vector3 l)
@@ -679,6 +738,8 @@ namespace Lulu
             }
             if (G.lulu.mode == MoveMode.Walk && c4.Walking)
             {
+                // (2026-11-30, -autopilot-optional) the Sound Garden's sounds beside the way are collected on the way
+                if (GardenOnTheWay(l, out var gs)) { Engage(gs, l); phase = "gorge garden " + gs.gardenId; return; }
                 target = c4.WalkAhead(l, 6f); targetName = $"gorge walk {c4.WalkProgress(l):0}/{c4.WalkLength:0} m";
                 phase = "gorge walk";
                 return;
@@ -693,7 +754,8 @@ namespace Lulu
         {
             var c5 = Chapter5NightDesert.Current;
             if (c5 == null) { phase = "night desert (no script)"; return; }
-            if (G.lulu.mode == MoveMode.Walk && c5.Walking)
+            if (G.lulu.mode == MoveMode.Walk && c5.Walking && GardenOnTheWay(l, out var gs)) { Engage(gs, l); phase = "night desert garden " + gs.gardenId; }
+            else if (G.lulu.mode == MoveMode.Walk && c5.Walking)
             {
                 target = c5.WalkAhead(l, 6f); targetName = $"night desert walk {c5.WalkProgress(l):0}/{c5.WalkLength:0} m";
                 phase = "night desert walk";

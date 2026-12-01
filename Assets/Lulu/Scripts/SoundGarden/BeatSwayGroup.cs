@@ -47,6 +47,17 @@ namespace Lulu
 
         void LateUpdate()
         {
+            if (GrooveFluid.Fluid)
+            {
+                // (2026-11-30, fluid) each child by its own place in the wake (no shared, eased amount)
+                for (int i = 0; i < targets.Length; i++)
+                {
+                    if (targets[i] == null) continue;
+                    Vector3 p = targets[i].position;
+                    EcoMotion.ApplyFluid(targets[i], rests[i], settings, EcoMotion.Amount(settings, p) * gains[i], phases[i] + GrooveFluid.FieldPhase(p));
+                }
+                return;
+            }
             amount = Mathf.Lerp(amount, EcoMotion.Amount(settings), 1f - Mathf.Exp(-Time.deltaTime / 0.8f));
             for (int i = 0; i < targets.Length; i++)
                 if (targets[i] != null) EcoMotion.Apply(targets[i], rests[i], settings, amount * gains[i], phases[i]);

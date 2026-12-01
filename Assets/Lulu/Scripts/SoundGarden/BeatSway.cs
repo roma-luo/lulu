@@ -31,6 +31,47 @@ namespace Lulu
 
     public static class EcoMotion
     {
+        /// <summary>(2026-11-30) The fluid groove's amount for an object at p: respondTo's wake field there (not only its level),
+        /// the scene's growth for the rest; x the groove's gain (0 while silenced) and the music's loudness.</summary>
+        public static float Amount(SwaySettings s, Vector3 p)
+        {
+            if (!GrooveFluid.Fluid) return Amount(s);
+            float g = Groove.Energy;
+            float a = string.IsNullOrEmpty(s.respondTo) ? g : Mathf.Max(GrooveFluid.AwakeAt(s.respondTo, p), g * s.globalShare);
+            return Mathf.Lerp(s.breathHold, 1f, a) * GrooveFluid.Gain * GrooveFluid.EnvMul;
+        }
+
+        /// <summary>
+        /// (2026-11-30) The fluid version of Apply (GrooveFx.general.fluid 1): one breath waveform for everything (rounded, in
+        /// faster than out, its top a little after the beat); a pulse is a volume-keeping squash (s up, 1/sqrt(s) across), not
+        /// a swell; a sway has a smaller, later turn about the other axis (follow-through).
+        /// </summary>
+        public static void ApplyFluid(Transform t, in RestPose rest, SwaySettings s, float amount, float phaseCycles)
+        {
+            if (amount <= 0.0001f) { rest.Restore(t); return; }
+            var c = Groove.Fx.creature;
+            float cycle = Mathf.Max(0.25f, s.beatsPerCycle);
+            double ph = Groove.Beats / cycle + phaseCycles;
+            float b = GrooveMath.Breath(ph);
+            float b2 = GrooveMath.Breath(ph - c.secondaryLag);
+            bool sway = s.mode == SwayMode.Sway || s.mode == SwayMode.SwayBob || s.mode == SwayMode.SwayPulse;
+            bool bob = s.mode == SwayMode.Bob || s.mode == SwayMode.SwayBob;
+            bool pulse = s.mode == SwayMode.Pulse || s.mode == SwayMode.SwayPulse;
+            Quaternion rot = rest.rot;
+            if (sway && s.axis.sqrMagnitude > 1e-6f)
+            {
+                Vector3 ax = s.axis.normalized;
+                Vector3 other = Vector3.Cross(ax, Vector3.up);
+                if (other.sqrMagnitude < 1e-4f) other = Vector3.Cross(ax, Vector3.right);
+                rot = rest.rot * Quaternion.AngleAxis(b * s.degrees * amount, ax) * Quaternion.AngleAxis(b2 * s.degrees * c.secondary * amount, other.normalized);
+            }
+            Vector3 pos = rest.pos;
+            if (bob) pos += Vector3.up * (b2 * s.bob * amount);
+            Vector3 scale = rest.scale;
+            if (pulse) scale = Vector3.Scale(rest.scale, GrooveMath.Squash(1f + s.pulse * amount * b));
+            t.localPosition = pos; t.localRotation = rot; t.localScale = scale;
+        }
+
         public static float Amount(SwaySettings s)
         {
             float g = Groove.Energy;
@@ -83,6 +124,14 @@ namespace Lulu
 
         void LateUpdate()
         {
+            if (GrooveFluid.Fluid)
+            {
+                // (silenced: at once, not eased)
+                float want = EcoMotion.Amount(settings, transform.position);
+                amount = GrooveFluid.Gain <= 0f ? 0f : Mathf.Lerp(amount, want, 1f - Mathf.Exp(-Time.deltaTime / 0.8f));
+                EcoMotion.ApplyFluid(transform, rest, settings, amount, phase + GrooveFluid.FieldPhase(transform.position));
+                return;
+            }
             amount = Mathf.Lerp(amount, EcoMotion.Amount(settings), 1f - Mathf.Exp(-Time.deltaTime / 0.8f));
             EcoMotion.Apply(transform, rest, settings, amount, phase);
         }

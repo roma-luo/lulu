@@ -48,6 +48,19 @@ Shader "Lulu/GorgeProp"
             UNITY_DEFINE_INSTANCED_PROP(float4, _InstColour)
             UNITY_DEFINE_INSTANCED_PROP(float4, _InstK)
         UNITY_INSTANCING_BUFFER_END(GorgeProp)
+        // (Sound Garden, fluid: s3_sandwind) a plant woken by the sand wind bends with it, the foot still, the top most and a
+        // little later (LuluGroove.hlsl LGSandProp); stones and everything before waking: as ever. Every pass the same.
+        #include "LuluGroove.hlsl"
+        float3 GZPropPlace(float3 posOS)
+        {
+            float3 ws = TransformObjectToWorld(posOS);
+            if (_Plant < 0.5 || _LuluGrooveFluid < 0.5 || _LuluGrooveSandC.x <= 0.0) return ws;
+            float4 instK = UNITY_ACCESS_INSTANCED_PROP(GorgeProp, _InstK);
+            float hObj = instK.x > 0.5 ? max(instK.y, 0.05) : 1.0;
+            float3 origin = TransformObjectToWorld(float3(0, 0, 0));
+            float H = hObj * length(float3(UNITY_MATRIX_M[0][1], UNITY_MATRIX_M[1][1], UNITY_MATRIX_M[2][1]));
+            return LGSandProp(ws, origin, H);
+        }
         // the leafy fringe: 1 keep / clip under 0; posOS object space, n world normal, v world view dir
         float GZPropRag(float3 posOS, float3 posWS, float3 nWS)
         {
@@ -81,7 +94,7 @@ Shader "Lulu/GorgeProp"
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_TRANSFER_INSTANCE_ID(v, o);
-                o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
+                o.positionWS = GZPropPlace(v.positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.color = v.color;
@@ -161,7 +174,7 @@ Shader "Lulu/GorgeProp"
             {
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(v);
-                float3 ws = TransformObjectToWorld(v.positionOS.xyz);
+                float3 ws = GZPropPlace(v.positionOS.xyz);
                 float3 nws = TransformObjectToWorldNormal(v.normalOS);
                 float4 cs = TransformWorldToHClip(ApplyShadowBias(ws, nws, _LightDirection));
                 #if UNITY_REVERSED_Z
@@ -190,7 +203,7 @@ Shader "Lulu/GorgeProp"
             Varyings vert(Attributes v)
             {
                 Varyings o; UNITY_SETUP_INSTANCE_ID(v); UNITY_TRANSFER_INSTANCE_ID(v, o);
-                o.pWS = TransformObjectToWorld(v.positionOS.xyz);
+                o.pWS = GZPropPlace(v.positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(o.pWS);
                 o.pOS = v.positionOS.xyz; o.nWS = TransformObjectToWorldNormal(v.normalOS);
                 return o;

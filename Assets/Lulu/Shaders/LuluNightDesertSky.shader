@@ -49,6 +49,7 @@ Shader "Lulu/NightDesertSky"
             CBUFFER_END
             #include "NightSky.hlsl"
             #include "NightDesert.hlsl"
+            #include "LuluGroove.hlsl"
             struct Attributes { float4 positionOS : POSITION; };
             struct Varyings { float4 positionCS : SV_POSITION; float3 dir : TEXCOORD0; };
             Varyings vert(Attributes v)
@@ -66,7 +67,8 @@ Shader "Lulu/NightDesertSky"
                 NK_STARS_FROM_PROPS(T)
                 bool mirror = NDMirrorCamera();
                 float3 c = NKSkyColour(d, S) * _SkyK;
-                c += NKStarField(d, S, T, mirror) * _StarK;
+                // (Sound Garden, fluid: s4_nightbird) the stars' brightness as a wide wave going slowly round the sky; 1 before waking
+                c += NKStarField(d, S, T, mirror) * _StarK * LGStarWave(d);
                 if (!mirror) c += NKMoon(d, T) * _MoonK;
                 return half4(c, 1);
             }

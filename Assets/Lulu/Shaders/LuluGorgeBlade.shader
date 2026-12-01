@@ -29,6 +29,7 @@ Shader "Lulu/GorgeBlade"
             #pragma multi_compile_instancing
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #include "Gorge.hlsl"
+            #include "LuluGroove.hlsl"
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 color : COLOR; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings
@@ -48,15 +49,18 @@ Shader "Lulu/GorgeBlade"
                 // far off the tufts sink into the ground instead of stopping at a line
                 float d = distance(origin, _WorldSpaceCameraPos);
                 o.y *= 1.0 - GZsmooth(_GorgeGrassFade.x, max(_GorgeGrassFade.y, _GorgeGrassFade.x + 1.0), d);
+                // (Sound Garden, fluid: s3_sandwind) woken, a lagged bend along the sand wind; the wind gives way (LuluGroove.hlsl)
+                float yieldK;
+                float3 bent = LGSandGrass(origin + o, origin, yieldK);
                 // the wind: a sway about the foot, more the higher
-                if (_GorgeGrassFade.z > 0.0)
+                if (_GorgeGrassFade.z > 0.0 && yieldK > 0.0)
                 {
                     float t = _Time.y * _GorgeGrassFade.w;
                     float ph = dot(origin.xz, float2(0.13, 0.17));
                     float h = max(o.y, 0.0);
-                    o.xz += float2(sin(t + ph), cos(t * 0.83 + ph * 1.3)) * _GorgeGrassFade.z * h * h;
+                    bent.xz += float2(sin(t + ph), cos(t * 0.83 + ph * 1.3)) * _GorgeGrassFade.z * h * h * yieldK;
                 }
-                return origin + o;
+                return bent;
             }
 
             Varyings vert(Attributes v)
@@ -123,6 +127,7 @@ Shader "Lulu/GorgeBlade"
             #pragma fragment frag
             #pragma multi_compile_instancing
             #include "Gorge.hlsl"
+            #include "LuluGroove.hlsl"
             struct Attributes { float4 positionOS : POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float u : TEXCOORD0; float rnd : TEXCOORD1; };
             float GZdither(float2 px) { return frac(52.9829189 * frac(dot(px, float2(0.06711056, 0.00583715)))); }
@@ -136,7 +141,8 @@ Shader "Lulu/GorgeBlade"
                 float3 off = ws - origin;
                 float d = distance(origin, _WorldSpaceCameraPos);
                 off.y *= 1.0 - GZsmooth(_GorgeGrassFade.x, max(_GorgeGrassFade.y, _GorgeGrassFade.x + 1.0), d);
-                o.positionCS = TransformWorldToHClip(origin + off);
+                float yieldK;
+                o.positionCS = TransformWorldToHClip(LGSandGrass(origin + off, origin, yieldK));   // (the groove's bend, as the colour pass)
                 o.u = v.uv.x;
                 o.rnd = frac(v.color.b + GZhash13(origin * 1.7));
                 return o;

@@ -79,7 +79,8 @@ float3 ALPlantFinish(float3 col, float3 posWS, float3 n)
 }
 
 // the wind: the plant sways about its foot, more the higher the vertex (metres above the origin)
-float3 ALWind(float3 posWS, float3 originWS, float hObj)
+// (Eva's first version, and the whole of it with the groove's general.fluid 0: unchanged)
+float3 ALWindEva(float3 posWS, float3 originWS, float hObj)
 {
     float amp = _AlpineWind.x * (1.0 - saturate(_LuluGroove.z));
     if (amp <= 0.0 && _LuluGroove.x <= 0.0) return posWS;
@@ -92,6 +93,75 @@ float3 ALWind(float3 posWS, float3 originWS, float hObj)
     float gp = dot(originWS.xz, float2(0.11, 0.07)) * 0.35;
     sway += float2(0.94, 0.34) * sin(_LuluGroove.y + gp * 6.2832) * _LuluGroove.x * h * h;
     return posWS + float3(sway.x, 0, sway.y);
+}
+
+// (Sound Garden, fluid: GrooveFluid.cs, PAINTERLY_RECIPE §11) the same wind, held back before collecting by the json's
+// general.hold, giving way as the grass or the wind wakes; then, woken: s1_grass = a bend along the travelling waves,
+// growing with height and later toward the tip (the length kept), with a smaller quicker detail at the tips; s1_wind = the
+// gust bands walking over the field (more bend in a band and a lean along it); s1_geese = a little tremble under their
+// shadows. Nothing woken: exactly the wind as it was (Eva's dance on the beat is not added: the fluid one replaces it).
+float3 ALWindFluid(float3 posWS, float3 originWS, float hObj)
+{
+    int gs = LGSlot(_LuluGrooveMeadowA.w), wsl = LGSlot(_LuluGrooveGustB.w);
+    float awG = LGAwake(gs, originWS), awW = LGAwake(wsl, originWS);
+    float h = max(hObj, 0.0);
+    float amp = _AlpineWind.x * (1.0 - saturate(_LuluGrooveT.z)) * (1.0 - max(awG, awW) * saturate(_LuluGrooveMeadowB.w));
+    float3 p = posWS;
+    if (amp > 0.0)
+    {
+        float t = _Time.y * _AlpineWind.y;
+        float ph = dot(originWS.xz, float2(0.13, 0.17)) * _AlpineWind.z * 10.0;
+        float gust = 1.0 + _AlpineWind.w * (ALnoise(float3(originWS.xz * 0.05 + t * 0.2, 0)) - 0.5) * 2.0;
+        float2 sway = float2(sin(t + ph), cos(t * 0.83 + ph * 1.3)) * amp * h * h * gust;
+        p += float3(sway.x, 0, sway.y);
+    }
+    float geese = _LuluGeeseC.x > 0.0 ? LGGeese(originWS.xz) : 0.0;
+    if ((awG <= 0.0 && awW <= 0.0 && geese <= 0.0) || h <= 0.0) return p;
+    float hn = saturate(h / max(_LuluGrooveMeadowB.z, 1e-3));
+    float2 fd = _LuluGrooveField.xy, fp = float2(-fd.y, fd.x);
+    float band = awW > 0.0 ? LGGust(originWS.xz) * awW : 0.0;
+    float crest = LGCrest(gs, originWS);
+    float ph = _LuluGrooveMeadowB.x + LGFieldPhase(originWS.xz);
+    float2 D = 0;
+    // the breathing bend (s1_grass), bigger in a gust band and while the wake's crest passes
+    D += fd * (_LuluGrooveMeadowA.x * awG * (1.0 + crest * _LuluGrooveMeadowD.x) * (1.0 + band * _LuluGrooveGustB.x)
+               * hn * hn * LGBreath(ph - _LuluGrooveMeadowA.y * hn));
+    // the tips' detail, across it, quicker and smaller (each plant a little apart)
+    float rnd = LGHash2(originWS.xz * 0.37);
+    D += fp * (_LuluGrooveMeadowA.z * awG * hn * hn * hn * sin(6.2831853 * (_LuluGrooveMeadowB.y + rnd - 0.5 * hn)));
+    // the gust's lean (s1_wind)
+    D += _LuluGrooveGustA.xy * (_LuluGrooveGustB.y * band * hn * hn);
+    // under a goose's shadow, a tremble
+    D += fp * (_LuluGeeseC.x * geese * hn * hn * sin(6.2831853 * (_LuluGrooveMeadowB.y * 2.0 + rnd)));
+    float dl = length(D);
+    float drop = min(dl * dl / (2.0 * max(h, 1e-3)), h);
+    return p + float3(D.x, -drop, D.y);
+}
+
+float3 ALWind(float3 posWS, float3 originWS, float hObj)
+{
+    float3 r = posWS;
+    [branch] if (_LuluGrooveFluid < 0.5) r = ALWindEva(posWS, originWS, hObj);
+    else r = ALWindFluid(posWS, originWS, hObj);
+    return r;
+}
+
+// (Sound Garden, fluid: s1_wind) the petals open and close like a jellyfish: each point turns about the head's centre, up
+// as the breath comes in, more and later the farther out it lies (the length kept: the tip comes in as it rises). Object
+// space, after the bud / the road's size (a closed bud does not move: x open).
+float3 ALPetalBreath(float3 posOS, float3 headC, float open, float3 originWS)
+{
+    if (_LuluGrooveFluid < 0.5 || _LuluGrooveMeadowC.x <= 0.0 || open <= 0.01) return posOS;
+    float aw = LGAwake(LGSlot(_LuluGrooveGustB.w), originWS);
+    if (aw <= 0.0) return posOS;
+    float3 o = posOS - headC;
+    float len = length(o);
+    if (len < 1e-5) return posOS;
+    float rn = saturate(len / max(_LuluGrooveMeadowC.w, 1e-3));
+    float ph = _LuluGrooveMeadowC.z + LGFieldPhase(originWS.xz);
+    float lift = _LuluGrooveMeadowC.x * len * rn * LGBreath(ph - _LuluGrooveMeadowC.y * rn) * aw * saturate(open);
+    float3 q = o + float3(0.0, lift, 0.0);
+    return headC + q * (len / max(length(q), 1e-5));
 }
 
 // round Lulu's feet (Blender's lulu_clear): the grass short; the flowers gone in the lab (as in the approved shots)

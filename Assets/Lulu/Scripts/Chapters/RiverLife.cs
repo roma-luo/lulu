@@ -176,6 +176,32 @@ namespace Lulu
 
         static Material River(string name) => Resources.Load<Material>("Materials/River/" + name);
 
+        /// <summary>(Sound Garden, fluid) the lotus head's axis in its mesh's own space (the prefab's up, through headRoot) and
+        /// its radius across that axis there (from the mesh's bounds): LuluFlat's GroovePetal (_LuluGroovePetalB).</summary>
+        void SetPetalAxis()
+        {
+            Vector4 v = new Vector4(0f, 1f, 0f, 0.3f);
+            for (int k = 2; k >= 0; k--)
+            {
+                if (headMesh[k] == null || (k != KFlower && k != KBud)) continue;
+                Vector3 ax = headRoot[k].inverse.MultiplyVector(Vector3.up);
+                if (ax.sqrMagnitude < 1e-8f) continue;
+                ax.Normalize();
+                var b = headMesh[k].bounds;
+                float r = 0f;
+                for (int c = 0; c < 8; c++)
+                {
+                    Vector3 p = new Vector3((c & 1) != 0 ? b.max.x : b.min.x, (c & 2) != 0 ? b.max.y : b.min.y, (c & 4) != 0 ? b.max.z : b.min.z);
+                    r = Mathf.Max(r, (p - ax * Vector3.Dot(p, ax)).magnitude);
+                }
+                // (the corners overstate a round head by up to sqrt 2)
+                r *= 0.75f;
+                Debug.Log($"[Lulu] RiverLife: {(k == KFlower ? "flower" : "bud")} head axis {ax} radius {r:F3} (mesh units)");
+                if (k == KFlower || v.w == 0.3f) v = new Vector4(ax.x, ax.y, ax.z, Mathf.Max(r, 0.01f));
+            }
+            Shader.SetGlobalVector("_LuluGroovePetalB", v);
+        }
+
         void Awake()
         {
             sphere = Prim(PrimitiveType.Sphere); capsule = Prim(PrimitiveType.Capsule);
@@ -201,6 +227,7 @@ namespace Lulu
             for (int k = 0; k < MatCount; k++) leafMatsNear[k] = NearCopy(leafMats[k]);
             for (int k = 0; k < 3; k++) { stemMatsNear[k] = NearCopy(stemMats[k]); headMatsNear[k] = NearCopy(headMats[k]); }
             rippleMat = River("ripple"); wakeMat = River("wake"); quad = MakeQuad();
+            SetPetalAxis();
             ReadPerfArgs();
             painted = discCount > 0 && hasPad && hasOld && hasStem && leafMats[MMid] != null && stemMats[0] != null;
             if (!painted) Debug.LogWarning("[Lulu] RiverLife: the Blender river's assets or materials are missing (run Lulu/Art/Sync Generated Assets and Lulu/Art/River Look); the river has no leaves");
@@ -1366,6 +1393,8 @@ namespace Lulu
                 if (boat == null) boat = FindFirstObjectByType<Boat>();
                 Vector3 bp = boat != null ? boat.transform.position : new Vector3(0f, -999f, -9999f);
                 foreach (var list in fishLists) list.Clear();
+                var gfx = Groove.Fx;
+                float fishAmp = GrooveFluid.Amp(gfx.fish.scene);
                 var rlx = RiverLight.Current;
                 float faceK = rlx != null ? rlx.F("fish.face") : 0f;
                 float waterTop = RiverCourse.WaterY + 0.05f;
@@ -1376,11 +1405,26 @@ namespace Lulu
                     Vector3 tan = RiverCourse.Tangent(sch.z), right = new Vector3(tan.z, 0f, -tan.x);
                     float room = Mathf.Max(RiverCourse.HalfWidth(sch.z) - 0.8f, 1f);
                     Vector3 home = RiverCourse.Center(sch.z) + right * (sch.across * room);
+                    // (Sound Garden, fluid: GrooveFx.fish) woken by the leaping fish, a school swims on the beat: a push, then a glide
+                    float surgeT = 0f;
+                    if (realFish && fishAmp > 0f)
+                    {
+                        float aw = GrooveFluid.AwakeSlot(gfx.fish.slot, home) * fishAmp;
+                        if (aw > 0f)
+                        {
+                            float bps = Mathf.Max(0.25f, gfx.fish.beatsPerSurge);
+                            double sp = Groove.Beats / bps + sch.phase * 0.159f;
+                            float phi = (float)(sp - System.Math.Floor(sp));
+                            float ease = 1f - (1f - phi) * (1f - phi) * (1f - phi);
+                            surgeT = aw * gfx.fish.surge * bps * Groove.BeatSeconds * (ease - phi);
+                        }
+                    }
                     for (int k = sch.first; k < sch.first + sch.count; k++)
                     {
                         var f = swimmers[k];
                         // (11.10) a stray stops now and then: its time runs as t - pause sin(w t)/w (it stands still where pause is 1)
                         float tt = sch.pause > 0f ? t - sch.pause * Mathf.Sin(t * 0.35f + sch.phase) / 0.35f : t;
+                        tt += surgeT;
                         float ph = realFish ? sch.phase + tt * kindSpeed[sch.tone & 3] * sch.speed * 4f / Mathf.Max(sch.along, 1f)
                                             : sch.phase + (t - f.off.z) * sch.speed * 4f / Mathf.Max(sch.along, 1f);
                         float ca = Mathf.Cos(ph), sa = Mathf.Sin(ph), cb = Mathf.Cos(ph * sch.ratio + 1.3f), sb = Mathf.Sin(ph * sch.ratio + 1.3f);
@@ -1673,17 +1717,38 @@ namespace Lulu
             // the flowers, buds and seed heads and their stems: per frame (they bow in the wind, J05)
             foreach (var list in stemLists) list.Clear();
             foreach (var list in headLists) list.Clear();
+            // (Sound Garden, fluid: GrooveFx.plants) woken by the frog, a flower's stem leans with the breath along the travelling
+            // field and its head follows later (follow-through); the wind's own sway gives way as it wakes
+            var gpl = Groove.Fx.plants;
+            float plantAmp = GrooveFluid.Amp(gpl.scene);
+            float yieldK = GrooveFluid.Fluid ? Mathf.Clamp01(Groove.Fx.general.windYield) : 0f;
+            float fieldA = Groove.Fx.general.fieldDirDeg * Mathf.Deg2Rad;
+            Vector3 fieldDir = new Vector3(Mathf.Sin(fieldA), 0f, Mathf.Cos(fieldA));
             for (int h = 0; h < heads.Count; h++)
             {
                 var hd = heads[h];
                 var st = stems[hd.stem];
                 if (st.foot.z < zLo || st.foot.z > zHi) continue;
+                float gAw = plantAmp > 0f ? GrooveFluid.AwakeSlot(gpl.slot, st.foot) : 0f;
+                float windK = 1f - gAw * yieldK;
                 float sway = Mathf.Sin(t * 0.9f + st.foot.z * 0.2f) * 4f;
                 float bendDeg = windBend * 55f + Mathf.Sin(t * 6f + h) * windBend * 6f;
+                if (gAw > 0f) { sway *= windK; bendDeg *= windK; }
                 float ripple = Mathf.Exp(-Mathf.Abs(st.foot.z - rippleZ) * 0.08f) * 20f * Mathf.Sin(t * 4f - st.foot.z * 0.4f);
                 Quaternion bend = Quaternion.Euler(-(bendDeg + ripple * 0.3f) * 0.6f, 0f, sway * 0.5f * Mathf.Sign(st.foot.x - RiverCourse.CenterX(st.foot.z)));
+                Quaternion nod = Quaternion.identity;
+                if (gAw > 0f)
+                {
+                    double gph = GrooveFluid.Petal.Value + GrooveFluid.FieldPhase(st.foot) - gpl.stemLag;
+                    // each flower a little off the field's line (its own hash), leaning about the axis across it
+                    Vector3 dir = Quaternion.Euler(0f, (Mathf.Repeat(st.foot.x * 12.9898f + st.foot.z * 78.233f, 1f) - 0.5f) * 50f, 0f) * fieldDir;
+                    Vector3 axis = Vector3.Cross(Vector3.up, dir);
+                    float lean = gpl.stemDeg * gAw * plantAmp;
+                    bend = Quaternion.AngleAxis(lean * GrooveMath.Breath(gph), axis) * bend;
+                    nod = Quaternion.AngleAxis(lean * gpl.headNod * GrooveMath.Breath(gph - gpl.headLag), axis);
+                }
                 Vector3 top = st.foot + bend * (st.top - st.foot);
-                Quaternion rot = bend * Quaternion.FromToRotation(Vector3.up, hd.up) * Quaternion.Euler(0f, hd.turn, 0f);
+                Quaternion rot = (gAw > 0f ? nod * bend : bend) * Quaternion.FromToRotation(Vector3.up, hd.up) * Quaternion.Euler(0f, hd.turn, 0f);
                 headLists[hd.kind].Add(Matrix4x4.TRS(top, rot, Vector3.one * hd.scale) * headRoot[hd.kind]);
                 Vector3 span = top - st.foot;
                 float len = span.magnitude;

@@ -109,13 +109,25 @@ float3 ALSurface(float3 col, float3 posWS, float3 nWS, float dist, float pk)
 // _AlpineCloud: x 1/scale (per m), y cover (share of the ground under cloud), z softness, w amount (0 = off)
 // _AlpineCloudTint: rgb tint of the shade; _AlpineCloudWind: xy drift (m/s)
 float4 _AlpineCloud, _AlpineCloudTint, _AlpineCloudWind;
+// (Sound Garden, fluid: the geese, s1_geese) a V of soft shadows gliding over the meadow, in the same place as the cloud
+// shadows, so the plants and the far grass layer take them alike (LuluGroove.hlsl LGGeese; 0 = none)
+#include "LuluGroove.hlsl"
 float3 ALCloudShadow(float3 posWS)
 {
-    if (_AlpineCloud.w <= 0.0) return float3(1, 1, 1);
-    float2 p = (posWS.xz - _AlpineCloudWind.xy * _Time.y) * _AlpineCloud.x;
-    float n = ALfbm(float3(p, 0.37));
-    float c = ALsmooth(1.0 - _AlpineCloud.y - _AlpineCloud.z, 1.0 - _AlpineCloud.y + _AlpineCloud.z, n);
-    return lerp(float3(1, 1, 1), (1.0 - _AlpineCloud.w) * _AlpineCloudTint.rgb, c);
+    float3 s = float3(1, 1, 1);
+    if (_AlpineCloud.w > 0.0)
+    {
+        float2 p = (posWS.xz - _AlpineCloudWind.xy * _Time.y) * _AlpineCloud.x;
+        float n = ALfbm(float3(p, 0.37));
+        float c = ALsmooth(1.0 - _AlpineCloud.y - _AlpineCloud.z, 1.0 - _AlpineCloud.y + _AlpineCloud.z, n);
+        s = lerp(float3(1, 1, 1), (1.0 - _AlpineCloud.w) * _AlpineCloudTint.rgb, c);
+    }
+    if (_LuluGeeseB.w > 0.0)
+    {
+        float g = LGGeese(posWS.xz);
+        if (g > 0.0) s *= lerp(float3(1, 1, 1), (1.0 - saturate(_LuluGeeseB.w)) * (_AlpineCloud.w > 0.0 ? _AlpineCloudTint.rgb : float3(1, 1, 1)), g);
+    }
+    return s;
 }
 
 // interleaved gradient noise, for dithered (alpha-clipped) fades

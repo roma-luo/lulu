@@ -203,6 +203,9 @@ namespace Lulu
         [Tooltip("At least this long (s) between two stem knocks (a dense stand is brushed through, not rattled).")] public float boatStemMinInterval = 0.7f;
         [Tooltip("The stems are read from RiverLife this often (s), this many metres behind and ahead of the boat.")] public Vector2 boatStemRefresh = new Vector2(3f, 40f);
 
+        [Header("Sound Garden · the fluid groove (PAINTERLY_RECIPE §11; live: -groovefx json, GrooveFx)")]
+        public GrooveFx groove = new GrooveFx();
+
         [Header("Chapter 4 (old: the concert hall, out of the flow)")]
         [Tooltip("Seconds over which every white column is taken (K03).")] public float absorbSeconds = 120f;
         [Tooltip("A caught firefly struggles this long (min, max).")] public Vector2 catchSeconds = new Vector2(2f, 3f);

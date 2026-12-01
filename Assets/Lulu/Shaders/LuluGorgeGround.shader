@@ -114,6 +114,7 @@ Shader "Lulu/GorgeGround"
             #pragma multi_compile_instancing
             #include "Gorge.hlsl"
             #include "NightSand.hlsl"
+            #include "LuluGroove.hlsl"
             TEXTURE2D(_SandRamp); SAMPLER(sampler_SandRamp);
             TEXTURE2D(_CanyonRamp); SAMPLER(sampler_CanyonRamp);
 
@@ -198,6 +199,10 @@ Shader "Lulu/GorgeGround"
                 col *= 1.0 - i.color.r * _WetDark;
                 col = lerp(col, col * _WetTint.rgb, i.color.r * _WetDark * 2.0);
                 col *= _Bright;
+                // (Sound Garden, fluid: LuluGroove.hlsl) s3_sandwind: pale bands of sand sliding along the wind; s3_footsteps: a
+                // faint ring going out round each step (a little lighter, a low swell turning the normal). 0 before waking.
+                float3 rings = LGStepRings(p.xz);
+                col *= 1.0 + LGSandBands(p) + rings.x;
 
                 float ao = lerp(1.0, saturate(i.color.a), _AO);
                 float4 cpro = SAMPLE_TEXTURE2D_LOD(_CanyonRamp, sampler_CanyonRamp, float2(saturate(u), 0.5), 0);
@@ -223,6 +228,7 @@ Shader "Lulu/GorgeGround"
                     em = NSMoonGlints(p, nb, n, V, _GorgeSunDir.xyz, dist, saturate(i.b.y) * nsW, nfW, pixM, NS);
                     graze = NSGrazing(nb, V, nfW, NS);
                 }
+                if (rings.y != 0.0 || rings.z != 0.0) nb = normalize(nb - float3(rings.y, 0.0, rings.z));
                 float3 light = GZDirect(nb, p, _Wrap, _ShadowK) + GZSkyLightK(nb, canyon) * ao;
                 float3 c = col * light * (1.0 + graze) + em;
                 // (2026-11-25, §8c) with the real blades on: under and between them the ground is the blades' feet
@@ -233,6 +239,7 @@ Shader "Lulu/GorgeGround"
                     float3 cg = GZGrassGround(lp) * GZGrassGroundLight(p) * _GorgeGrassD.w * _Bright;
                     float far = GZramp(dist, _GorgeGrassAvg.y, max(_GorgeGrassAvg.z, _GorgeGrassAvg.y + 1.0)) * _GorgeGrassAvg.x;
                     if (far > 0.0) cg = lerp(cg, GZGrassAverage(p, lp) * _Bright, far);
+                    cg *= 1.0 + LGSandBands(p) + rings.x;      // (the sand wind's bands run over the grass's ground too; 0 before waking)
                     c = lerp(c, cg, gm);
                 }
                 c = GZHaze(c, p, _Haze);

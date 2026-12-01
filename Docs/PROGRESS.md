@@ -49,6 +49,16 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 
 ## 接力段（下一次会话从这里读）
 
+**2026-11-30 · 「声音唤醒」的流体律动（四个场景，无人值守一轮）**
+
+- 任务（Roma 11-30）：收集到一个声音后，对应的资产跟着音乐像在水里呼吸一样律动，收集前安静、收集的一刻被唤醒、之后一直活着。方案在 DECISIONS_LOG 85，做法调研在 `PAINTERLY_RECIPE.md` 第 11 节。
+- 现在的流程是 草甸（s1）→ 荷花河（s2）→ 峡谷（s3）→ 夜沙漠（s4），Eva 的 Sound Garden 已在 `cli/build`（`0447875`）。
+- **核心**：`Assets/Lulu/Shaders/LuluGroove.hlsl`（顶上有每个场景每个槽对应哪些资产的表）、`Scripts/SoundGarden/GrooveFluid.cs`（唤醒场、相位、响度包络、全局量）、`GrooveFx.cs`（全部参数，在 `Tuning.groove`）。`general.fluid` 0 = Eva 的旧版（对照用）。
+- **调参不用出包**：`Lulu.exe -groovefx "<绝对路径 json>"`，存盘即重读；默认值 `Tools/groovefx/groovefx_default.json`，旧版 `groovefx_legacy.json`。
+- **录帧**：`Lulu.exe -autopilot "<绝对>" -chapter N -autopilot-optional -autopilot-speed 1 -autopilot-novsync -grooveshots "<绝对>" -grooveshots-hold -grooveshots-quit -screen-width 960 -screen-height 540 -screen-fullscreen 0`。定机位，每个元素拍 before / wake / after 三组。拼图 `C:/Users/romal/anaconda3/python.exe Tools/groove_sheet.py <目录> <元素id> <输出> --diff`（PATH 里的 python 没有 PIL）；`--clip --compare <旧版那趟的目录>` 出左右并排的 mp4。
+- 坑：自动通关不传 `-autopilot-speed` 默认 4 倍速，音乐节拍也跟着乘 4；s1、s2_frog、s3、s4 的声音要 `-autopilot-optional` 才收；录帧时节拍按游戏时间走、响度包络固定 0.5（`shots.envWhileCapturing`）；出包第一次常失败（新 .cs 的过时报错或 ILPostProcessor 崩溃），原样再跑一次。
+- 成品在 `Docs/shots/<场景>/compare_20261130_<元素id>.jpg`（联系表）和 `.mp4`（左旧右新）。
+
 **2026-11-25 · 入场和所有界面（单独的会话）：§8.3 第 1 步审视完，方案已报给 Roma，等他回**
 
 - 管的范围：双击 exe 到第一次能动（启动、片名、开场镜头、第一次提示），加全片的字和界面（暂停、设置、声音册、片尾、交互提示）。Roma 的原话和图标参考在 `TASTE.md` 第 1 节 11-25 最后一行，参考图 `Docs/art/reference/target_ui_icons.png`。

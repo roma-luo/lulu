@@ -90,7 +90,7 @@ Shader "Lulu/AlpinePetal"
                 UNITY_SETUP_INSTANCE_ID(v);
                 float3 origin = TransformObjectToWorld(float3(0, 0, 0));
                 float2 bl = ALBloom(origin);
-                float3 ws = TransformObjectToWorld(ALRoadHead(ALBud(v.positionOS.xyz, _HeadCenter.xyz, bl.x, _AlpineBloomShape.xy), _HeadCenter.xyz, bl.y));
+                float3 ws = TransformObjectToWorld(ALPetalBreath(ALRoadHead(ALBud(v.positionOS.xyz, _HeadCenter.xyz, bl.x, _AlpineBloomShape.xy), _HeadCenter.xyz, bl.y), _HeadCenter.xyz, bl.x, origin));
                 o.bloom = bl;
                 ws = ALShrink(ALFocus(ALClear(ws, origin, 1.0), origin), origin);
                 o.positionWS = ALWind(ws, origin, ws.y - origin.y);
@@ -159,6 +159,7 @@ Shader "Lulu/AlpinePetal"
                     float l = ALlum(col);
                     col = lerp(l.xxx, col, lerp(1.0, _AlpinePetalDawn.x, _AlpineDawn)) * lerp(1.0, _AlpinePetalDawn.y, _AlpineDawn);
                 }
+                col *= 1.0 + LGMeadowGlow(i.positionWS);       // (Sound Garden, fluid: the gust bands' light, the wake's crest)
                 col = ALPlantFinish(col, i.positionWS, n);
                 return half4(col, 1);
             }
@@ -184,7 +185,7 @@ Shader "Lulu/AlpinePetal"
                 UNITY_SETUP_INSTANCE_ID(v);
                 float3 origin = TransformObjectToWorld(float3(0, 0, 0));
                 float2 bl = ALBloom(origin);
-                float3 ws = TransformObjectToWorld(ALRoadHead(ALBud(v.positionOS.xyz, _HeadCenter.xyz, bl.x, _AlpineBloomShape.xy), _HeadCenter.xyz, bl.y));
+                float3 ws = TransformObjectToWorld(ALPetalBreath(ALRoadHead(ALBud(v.positionOS.xyz, _HeadCenter.xyz, bl.x, _AlpineBloomShape.xy), _HeadCenter.xyz, bl.y), _HeadCenter.xyz, bl.x, origin));
                 ws = ALShrink(ALFocus(ALClear(ws, origin, 1.0), origin), origin);
                 o.positionWS = ALWind(ws, origin, ws.y - origin.y);
                 o.positionCS = TransformWorldToHClip(o.positionWS);

@@ -104,16 +104,71 @@ float _LuluLeafSway, _LuluWindBend, _LuluTime;
 #define LULU_GROOVE_DECLARED
 float4 _LuluGroove;
 #endif
-float3 LRSway(float3 positionWS, float3 originWS, float swayDeg)
+#include "LuluGroove.hlsl"
+
+// the breathing and the wind (and Eva's dance, eva = true), the wind's two terms scaled by `windK` (1 = as they always were)
+float3 LRSwayCore(float3 positionWS, float3 originWS, float swayDeg, float windK, bool eva)
 {
-    float k = swayDeg * _LuluLeafSway * (1.0 - saturate(_LuluGroove.z));
-    float groove = swayDeg > 0.0 ? _LuluGroove.w * sin(_LuluGroove.y + (originWS.z * 0.11 + originWS.x * 0.07) * 2.2) : 0.0;
+    // (the share held back before collecting: Eva's in her version, the json's general.hold in the fluid one; equal by default)
+    float k = swayDeg * _LuluLeafSway * (1.0 - saturate(eva ? _LuluGroove.z : _LuluGrooveT.z)) * windK;
+    float groove = (eva && swayDeg > 0.0) ? _LuluGroove.w * sin(_LuluGroove.y + (originWS.z * 0.11 + originWS.x * 0.07) * 2.2) : 0.0;
     if (k <= 0.0 && groove == 0.0) return positionWS;
-    float a = (sin(_LuluTime * 0.6 + originWS.z * 0.11 + originWS.x * 0.07) * k + _LuluWindBend * 10.0 * _LuluLeafSway + groove) * 0.0174533;
+    float a = (sin(_LuluTime * 0.6 + originWS.z * 0.11 + originWS.x * 0.07) * k + _LuluWindBend * 10.0 * _LuluLeafSway * windK + groove) * 0.0174533;
     float3 r = positionWS - originWS;
     r = float3(r.x, r.y - a * r.z, r.z + a * r.y);                // about x
     r = float3(r.x - 0.4 * a * r.y, r.y + 0.4 * a * r.x, r.z);    // about z
     return originWS + r;
+}
+
+// (Sound Garden, fluid: GrooveFluid.cs; PAINTERLY_RECIPE §11) the leaves woken by the lapping water (leaves.slot):
+//   A x radial wave (share of the radius, at the rim), y the two-lobe wave round the rim (share), z tilt (degrees), w slot
+//   B x phase (cycles, CPU), y lag navel -> rim (cycles), z the rim's lobes' turn (cycles, CPU), w a pad's rim wave (m)
+//   C x how much of the wind gives way as it wakes, y crest gain (motion x (1 + crest y)), z crest colour lift, w -
+float4 _LuluGrooveLeafA, _LuluGrooveLeafB, _LuluGrooveLeafC;
+// the vertical movement of one point of a woken leaf; keeps the reach (the edge rising pulls in a little)
+float3 LRLeafFluid(float3 p, float3 origin, float swayDeg, float awake, float crest)
+{
+    float3x3 m = (float3x3)UNITY_MATRIX_M;
+    float3 cx = float3(m[0][0], m[1][0], m[2][0]), cy = float3(m[0][1], m[1][1], m[2][1]), cz = float3(m[0][2], m[1][2], m[2][2]);
+    float R = max(length(cx), 1e-3);
+    float3 up = normalize(cy), ax = cx / R, az = normalize(cz);
+    float3 rel = p - origin;
+    float h = dot(rel, up);
+    float3 pl = rel - up * h;
+    float pr = length(pl);
+    float rn = saturate(pr / R);
+    float ang = atan2(dot(pl, az), dot(pl, ax));
+    float ph = _LuluGrooveLeafB.x + LGFieldPhase(origin.xz);
+    float b = LGBreath(ph - _LuluGrooveLeafB.y * rn);
+    float lobes = sin(2.0 * ang + 6.2831853 * _LuluGrooveLeafB.z) * (0.6 + 0.4 * b);
+    float dy;
+    if (swayDeg > 0.0)
+    {
+        float tiltDir = LRhash3(origin, 5u) * 6.2831853;
+        dy = _LuluGrooveLeafA.x * R * rn * rn * b
+           + _LuluGrooveLeafA.y * R * rn * rn * rn * lobes
+           + tan(radians(_LuluGrooveLeafA.z)) * pr * cos(ang - tiltDir) * LGBreath(ph + 0.25);
+    }
+    else dy = _LuluGrooveLeafB.w * rn * rn * rn * lobes;
+    dy *= awake * (1.0 + crest * _LuluGrooveLeafC.y);
+    float keep = pr > 1e-5 ? sqrt(max(pr * pr - dy * dy, 0.0)) / pr : 1.0;
+    return origin + up * (h + dy) + pl * keep;
+}
+
+float3 LRSway(float3 positionWS, float3 originWS, float swayDeg)
+{
+    if (_LuluGrooveFluid < 0.5) return LRSwayCore(positionWS, originWS, swayDeg, 1.0, true);
+    int slot = LGSlot(_LuluGrooveLeafA.w);
+    float awake = LGAwake(slot, originWS);
+    float3 p = LRSwayCore(positionWS, originWS, swayDeg, 1.0 - awake * saturate(_LuluGrooveLeafC.x), false);
+    if (awake <= 0.0) return p;
+    return LRLeafFluid(p, originWS, swayDeg, awake, LGCrest(slot, originWS));
+}
+// the faint lift of a woken leaf's colour while the wake's crest passes it (0 = none)
+float LRLeafGlow(float3 originWS)
+{
+    if (_LuluGrooveFluid < 0.5 || _LuluGrooveLeafC.z <= 0.0) return 0.0;
+    return LGCrest(LGSlot(_LuluGrooveLeafA.w), originWS) * _LuluGrooveLeafC.z;
 }
 
 // Near the eye a leaf or a flower dissolves (an ordered dither, clip()), so the camera riding behind the boat through

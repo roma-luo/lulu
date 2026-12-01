@@ -30,12 +30,20 @@ namespace Lulu
             Show(false);
         }
 
-        void Show(bool on) { foreach (var r in parts) if (r != null) r.enabled = on; }
+        void Show(bool on) { if (parts == null) return; foreach (var r in parts) if (r != null) r.enabled = on; }
+
+        /// <summary>(2026-11-30, Sound Garden) Leaps only when told (LeapNow, on the music's bar: GrooveFluid), not on its own timer.</summary>
+        public bool driven;
+        bool leapAsked;
+        /// <summary>Leap at the next frame (if it is not already in the air).</summary>
+        public void LeapNow() => leapAsked = true;
+        public bool InAir => t >= 0f;
 
         void Update()
         {
             if (t < 0f)
             {
+                if (driven) { if (!leapAsked) return; leapAsked = false; wait = 0f; }
                 wait -= Time.deltaTime;
                 if (wait > 0f) return;
                 t = 0f;

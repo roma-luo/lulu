@@ -62,9 +62,12 @@ namespace Lulu
             return f;
         }
 
+        Quaternion headRot0; bool headRotSet;
+
         void Update()
         {
             if (sac == null) return;
+            if (GrooveFluid.Fluid) { Fluid(); return; }
             float ph = (float)(Groove.Beats % cycleBeats);
             if (ph < 0f) ph += cycleBeats;
             float puff = 0f;
@@ -78,6 +81,35 @@ namespace Lulu
             sac.localScale = sacRest * (1f + (puffSize - 1f) * puff + 0.15f * breathe);
             body.localScale = new Vector3(bodyRest.x * (1f + 0.04f * breathe + 0.05f * puff), bodyRest.y * (1f + 0.03f * breathe), bodyRest.z);
             head.localScale = headRest * (1f + 0.04f * puff);
+        }
+
+        /// <summary>(2026-11-30, the fluid groove: GrooveFx.creature) the body breathes keeping its volume (taller and thinner,
+        /// then lower and rounder), the head follows a little late, the throat puffs on the frog's own rhythm with a round swell.
+        /// Before it is collected it breathes at creature.before of that, so it stays something to find.</summary>
+        void Fluid()
+        {
+            var c = Groove.Fx.creature;
+            if (!headRotSet) { headRot0 = head.localRotation; headRotSet = true; }
+            float awake = GrooveFluid.AwakeSlot(c.slot, transform.position);
+            float amt = Mathf.Lerp(c.before, 1f, awake) * GrooveFluid.Gain * GrooveFluid.EnvMul;
+            double ph = GrooveFluid.Creature.Value;
+            float b = GrooveMath.Breath(ph);
+            Vector3 sq = GrooveMath.Squash(1f + c.squash * amt * b);
+            body.localScale = Vector3.Scale(bodyRest, sq);
+            float bh = GrooveMath.Breath(ph - c.headLag);
+            head.localScale = Vector3.Scale(headRest, GrooveMath.Squash(1f + c.squash * 0.5f * amt * bh));
+            head.localRotation = headRot0 * Quaternion.Euler(-c.headDeg * amt * bh, 0f, 0f);
+            // the throat: its rhythm (beats, a cycle of cycleBeats), each puff a rounded swell, a little late
+            float beatsIn = (float)(Groove.Beats % cycleBeats);
+            if (beatsIn < 0f) beatsIn += cycleBeats;
+            float puff = 0f;
+            foreach (var bt in beats)
+            {
+                float d = beatsIn - bt;
+                if (d >= 0f && d < puffBeats * 1.6f) { float x = d / (puffBeats * 1.6f); puff = Mathf.Max(puff, Mathf.Sin(x * Mathf.PI) * Mathf.Sin(x * Mathf.PI)); }
+            }
+            puff *= Mathf.Lerp(c.before, 1f, awake) * GrooveFluid.Gain;
+            sac.localScale = sacRest * (1f + (c.throat - 1f) * puff);
         }
     }
 }

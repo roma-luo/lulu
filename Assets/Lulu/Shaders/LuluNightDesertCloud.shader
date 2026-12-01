@@ -51,6 +51,7 @@ Shader "Lulu/NightDesertCloud"
             CBUFFER_END
             #include "NightSky.hlsl"
             #include "NightDesert.hlsl"
+            #include "LuluGroove.hlsl"
             TEXTURE2D(_Tops); SAMPLER(sampler_Tops);
             TEXTURE2D(_Map); SAMPLER(sampler_Map);
 
@@ -137,7 +138,8 @@ Shader "Lulu/NightDesertCloud"
                 float cosT = dot(rd, L);
                 // radiance scattered = sigma_s x phase (per sr) x irradiance; the lamps' irradiance = strength x colour = _Gorge*Col x pi
                 float phase = HG(cosT, _K.z);
-                float3 moon = _GorgeSunCol.rgb * PI * _LightMarch.z;
+                // (Sound Garden, fluid: s4_nightbird) their moonlit side a touch brighter with the breath; x1 before waking
+                float3 moon = _GorgeSunCol.rgb * PI * _LightMarch.z * LGCloudLift();
                 float3 fill = _GorgeFillCol.rgb * PI / 12.566371;
                 float3 skyL = _GorgeSkyUp.rgb * _K.w;
                 float3 lit = _Lit.rgb, glow = _Glow.rgb * _K.x * _LightMarch.w;

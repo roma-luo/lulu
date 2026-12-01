@@ -40,8 +40,16 @@ namespace Lulu
         public static float Level(string elementId) => !string.IsNullOrEmpty(elementId) && levels.TryGetValue(elementId, out var v) ? v : 0f;
         internal static void SetLevel(string id, float v) => levels[id] = v;
 
+        // ---------------- (2026-11-30) the fluid groove (GrooveFluid, GrooveFx; PAINTERLY_RECIPE §11)
+        /// <summary>Its numbers (Tuning.groove; -groovefx json overrides them live).</summary>
+        public static GrooveFx Fx => Tuning.I.groove;
+        /// <summary>The groove's own clock (s): the audio clock, or game time while frames are captured. Stops while silenced.</summary>
+        public static double Seconds;
+        /// <summary>Seconds of one beat of the scene's music now.</summary>
+        public static float BeatSeconds = 1f;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() { Beats = 0; Energy = 0; Scene = ""; levels.Clear(); }
+        static void Reset() { Beats = 0; Energy = 0; Scene = ""; levels.Clear(); Seconds = 0; BeatSeconds = 1f; }
     }
 
     /// <summary>
@@ -145,6 +153,19 @@ namespace Lulu
         void OnSession(SoundSource s, CalResult r, float held)
         {
             if (r != CalResult.Success || s == null) return;
+            Collect(s);
+        }
+
+        /// <summary>(2026-11-30) An element was collected: the element and where its sound was (the fluid groove's wake starts
+        /// there on the bar line its music comes in on).</summary>
+        public static event System.Action<GardenElement, Vector3> ElementCollected;
+
+        /// <summary>Test only (-groove-collect-all): collects a source's element the way a successful listening does
+        /// (the same path as a CalibrationManager success; the source itself is not marked collected).</summary>
+        public void CollectForTest(SoundSource s) { if (s != null) Collect(s); }
+
+        void Collect(SoundSource s)
+        {
             var e = RhythmBook.For(s);
             if (e == null) return;
             var l = Get(e);
@@ -154,6 +175,38 @@ namespace Lulu
             if (l.clips.Length > 0 && l.clips[0] != null) LuluAudio.Play(l.clips[0], null, 0.9f, Bus.World);
             ScheduleAmbient(l, l.unlockDsp + BeatLen * e.beatsPerBar);
             Debug.Log($"[Lulu] garden: {e.id} collected, layer in at dsp {l.unlockDsp:F2}");
+            GrooveFluid.Unlocked(e, s.transform.position, l.unlockDsp);
+            ElementCollected?.Invoke(e, s.transform.position);
+        }
+
+        // ---- -groove-collect-all (test only): the chapter's three sounds collected one after another, no route needed
+        static readonly bool collectAll = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-groove-collect-all") >= 0;
+        float collectAllAt = -1f;
+        /// <summary>-groove-collect-all: the game time the next element will be collected, and which (null = none / off).</summary>
+        public float NextTestCollectAt { get; private set; } = -1f;
+        public GardenElement NextTestCollect { get; private set; }
+
+        void CollectAllForTest(string scene)
+        {
+            if (!collectAll) return;
+            var g = Groove.Fx.general;
+            if (string.IsNullOrEmpty(scene)) { NextTestCollect = null; NextTestCollectAt = -1f; return; }
+            SoundSource next = null; GardenElement ne = null;
+            foreach (var e in RhythmBook.All)
+            {
+                if (e.scene != scene || Collected(e)) continue;
+                foreach (var s in CalibrationManager.Sources) if (s != null && RhythmBook.For(s) == e) { next = s; break; }
+                if (next != null) { ne = e; break; }
+            }
+            if (next == null) { NextTestCollect = null; NextTestCollectAt = -1f; return; }
+            if (collectAllAt < 0f) collectAllAt = Time.time + g.collectAllDelay;
+            NextTestCollect = ne; NextTestCollectAt = collectAllAt;
+            if (Time.time >= collectAllAt)
+            {
+                Debug.Log($"[Lulu] garden: -groove-collect-all collects {ne.id}");
+                CollectForTest(next);
+                collectAllAt = Time.time + g.collectAllGap;
+            }
         }
 
         void ScheduleAmbient(Live l, double from)
@@ -184,13 +237,17 @@ namespace Lulu
             float dt = Time.unscaledDeltaTime;
 
             // the beat, smooth: count from the last beat the music reported
-            if (music != null && music.LastBeatDsp > 0)
+            // (while frames are captured with Time.captureDeltaTime the game runs off the audio clock: the beat then
+            // counts game time, so the frames are evenly spaced in it; it falls back in line with the music afterwards)
+            bool capturing = Time.captureDeltaTime > 0f;
+            if (capturing) clock += Time.deltaTime / BeatLen;
+            if (!capturing && music != null && music.LastBeatDsp > 0)
             {
                 double target = beatIndex + (dsp - music.LastBeatDsp) / BeatLen;
                 clock += dt / BeatLen;
                 if (System.Math.Abs(target - clock) > 0.5) clock = target; else clock += (target - clock) * 0.1;
             }
-            else clock += dt / BeatLen;
+            else if (!capturing) clock += dt / BeatLen;
             Groove.Beats = clock;
 
             // which garden scene is around: the nearest source that belongs to one
@@ -301,6 +358,10 @@ namespace Lulu
             float phase = (float)(clock / Mathf.Max(0.25f, Groove.BeatsPerSway) * System.Math.PI * 2.0 % (System.Math.PI * 2.0));
             float hold = garden ? Groove.HoldBreath * (1f - energyShown) : 0f;
             Shader.SetGlobalVector(GrooveId, new Vector4(Groove.PlantSway * energyShown, phase, hold, Groove.LeafSway * energyShown));
+
+            // (2026-11-30) the fluid groove: wakes, phases, loudness, its shader globals (all zero with general.fluid 0)
+            CollectAllForTest(scene);
+            GrooveFluid.Tick(dt, dsp, scene, music, BeatLen);
         }
 
         bool gardenOwns;

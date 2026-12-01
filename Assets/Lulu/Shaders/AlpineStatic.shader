@@ -121,6 +121,7 @@ Shader "Lulu/AlpineStatic"
                 float3 gr = lerp(_AlpineGLGround.rgb, _AlpineGLGround2.rgb, pfr) * lerp(0.6, 1.0, sh) * ALCloudShadow(posWS);
                 g = lerp(g, gr, _AlpineGLK.z);
                 g *= lerp(1.0 - sk * 0.3, 1.0 + sk * 0.3, st);
+                g *= 1.0 + LGMeadowGlow(posWS);                // (Sound Garden, fluid: the gust bands' light reaches the far grass too)
                 return lerp(baked, g, saturate(amt));
             }
 

@@ -7,12 +7,19 @@ Usage:
 separated by commas keep a file that contains any of them ("c4_,ch4,key4": everything shot in chapter 4).
 Used for the per-chapter flow sheets in Docs/shots/<chapter>_flow.jpg (CLAUDE.md §10) and for looking at a
 whole autopilot run at once.
+
+Needs Pillow, which the python on PATH does not have here: run it with
+    C:/Users/romal/anaconda3/python.exe Tools/contact_sheet.py ...
+(no pip install).
 """
 import argparse
 import pathlib
 import sys
 
-from PIL import Image, ImageDraw
+try:
+    from PIL import Image, ImageDraw
+except ImportError:
+    sys.exit("Pillow (PIL) is missing: run this with C:/Users/romal/anaconda3/python.exe Tools/contact_sheet.py ... (the python on PATH has no PIL; do not pip install)")
 
 
 def main() -> int:

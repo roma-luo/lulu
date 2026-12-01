@@ -50,6 +50,28 @@
             float4 _RiverWaterE;
             // (§11.11) the deep water in real light: rgb its colour, a how far; _RiverWaterAbyssDepth metres for ~63 %
             float4 _RiverWaterAbyss; float _RiverWaterAbyssDepth;
+            // (Sound Garden, fluid: GrooveFluid.cs) the water woken by the lapping water (water.slot): a wide low swell on the
+            // bar, rings going out from where it was collected; only the normal, the reflection's push and a little brightness
+            //   A x normal tilt, y brightness (share), z cycles per metre, w slot; B x phase (cycles, CPU), y the wake's ring
+            //   (brightness), z the reflection's push (px at 1080 rows), w -
+            float4 _LuluGrooveWaterA, _LuluGrooveWaterB;
+            // the swell here: xy its slope (world x, z), z its height -1..1 x awake, w the ring
+            float4 GrooveSwell(float3 positionWS)
+            {
+                if (_LuluGrooveFluid < 0.5) return 0;
+                int slot = LGSlot(_LuluGrooveWaterA.w);
+                float aw = LGAwake(slot, positionWS);
+                float ring = LGCrest(slot, positionWS) * _LuluGrooveWaterB.y;
+                if (aw <= 0.0 && ring <= 0.0) return 0;
+                float2 d = positionWS.xz - _LuluWakeP[slot].xz;
+                float r = length(d);
+                float2 dir = r > 1e-3 ? d / r : float2(0, 0);
+                float k = _LuluGrooveWaterA.z;
+                float e = 0.25;
+                float h0 = LGBreath(_LuluGrooveWaterB.x - r * k), h1 = LGBreath(_LuluGrooveWaterB.x - (r + e) * k);
+                float slopeR = (h1 - h0) / e * aw;
+                return float4(dir * slopeR, h0 * aw, ring);
+            }
 
             struct Attributes { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float fogFactor : TEXCOORD1; float eyeDepth : TEXCOORD2; };
@@ -96,6 +118,13 @@
                 float h0 = surface(p, t);
                 float2 slope = float2(surface(p + float2(e, 0), t) - h0, surface(p + float2(0, e), t) - h0) / e;     // about ±1
                 float3 n = normalize(float3(-slope.x * _RippleAmount * 0.35, 1.0, -slope.y * _RippleAmount * 0.35));
+                // (Sound Garden, fluid) the swell tilts the normal and bends what is seen through the water (0 = untouched)
+                float4 swell = GrooveSwell(i.positionWS);
+                if (any(swell != 0))
+                {
+                    slope += swell.xy * _LuluGrooveWaterA.x;
+                    n = normalize(n + float3(-swell.x, 0.0, -swell.y) * _LuluGrooveWaterA.x);
+                }
 
                 // ---- (§11.13) seen from under the water (the sheet's underside): a bright, gently swaying top. What is over
                 // the water (the leaves lit through from behind, the sky in the gap) through the window, bent by the ripples,
@@ -282,6 +311,8 @@
                             float rip1 = LRnoise(float3(xz.x / max(_ReflWobbleLen.x, 0.01), (xz.y + _Time.y * _ReflWobbleSpeed) / max(_ReflWobbleLen.y, 0.01), 3.1), 1.0);
                             float rip2 = LRnoise(float3(xz.x / max(_ReflWobbleLen2.x, 0.01), (xz.y - _Time.y * _ReflWobbleSpeed * 1.3) / max(_ReflWobbleLen2.y, 0.01), 8.7), 1.0);
                             ruv = float2(1.0 - suv.x + ((rip1 - 0.5) * _ReflWobble + (rip2 - 0.5) * _ReflWobble2) * 4.0 * px.x, suv.y);
+                            // (Sound Garden, fluid) the swell pushes the reflection about (its slope across the picture)
+                            if (swell.x != 0.0 || swell.y != 0.0) ruv += float2(swell.x, -swell.y) * _LuluGrooveWaterB.z * px;
                             // softened more down than across: seven taps down, five across (stage 3b: two each side
                             // across, so a leaf's straight side in the reflection is a soft edge, not a cut)
                             float3 acc = REFL_AT(0) * 0.18;
@@ -440,6 +471,8 @@
                         g += (1.0 - g) * saturate(speck * _GrainWhite * grainK);
                         paint = pow(max(g, 0.0), 2.2);
                     }
+                    // (Sound Garden, fluid) the swell's crests a little lighter, its troughs a little deeper; the wake's soft ring
+                    if (any(swell != 0)) paint = paint * (1.0 + swell.z * _LuluGrooveWaterA.y) + _PaintStroke.rgb * swell.w;
                     col = lerp(col, paint, painted);
                 }
 

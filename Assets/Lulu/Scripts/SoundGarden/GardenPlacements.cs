@@ -188,6 +188,9 @@ namespace Lulu
                     if (d.magnitude < ownD) { ownD = d.magnitude; own = leap; }
                 }
             foreach (var leap in leaps) leap.gameObject.SetActive(false);
+            // (2026-11-30, fluid groove) the others sleep until the leaping fish is collected, then leap on the bar (GrooveFluid)
+            foreach (var leap in leaps) if (leap != own) SleepingLeaps.Add(leap);
+            Debug.Log($"[Lulu] garden: {SleepingLeaps.Count} other leaping fish sleep until the fish is collected");
             if (own != null)
             {
                 Vector3 at = fishSrc.transform.position; at.y = own.transform.position.y;
@@ -203,6 +206,8 @@ namespace Lulu
         }
 
         static readonly HashSet<int> done = new HashSet<int>();
+        /// <summary>The river's other leaping fish, switched off by KeepOnlyGarden (GrooveFluid wakes them on the bar).</summary>
+        public static readonly List<FishLeap> SleepingLeaps = new List<FishLeap>();
 
         /// <summary>Places the elements of every loaded space that has not had them yet.</summary>
         public static void PlaceLoaded()
@@ -255,12 +260,14 @@ namespace Lulu
                     Vector3 w = at; w.y = RiverCourse.WaterY;
                     FrogMarker.Build(group.transform, w, -RiverCourse.Tangent(p.along));
                 }
+                // (2026-11-30, fluid groove) the gorge's tumbleweeds round the tumbleweed's sound (prop_tumbleweed; still until woken)
+                if (p.id == GrooveTumble.Id && p.frame == Frame.GorgeWalk) GrooveTumble.SpawnAround(group.transform, WalkIn(scene, p.frame), p.along);
                 Debug.Log($"[Lulu] garden: placed {p.id} ({e.name}) in {scene.name} at {at}");
             }
             KeepOnlyGarden(scene);
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() => done.Clear();
+        static void Reset() { done.Clear(); SleepingLeaps.Clear(); }
     }
 }

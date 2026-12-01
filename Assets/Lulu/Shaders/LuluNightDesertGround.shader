@@ -90,6 +90,7 @@ Shader "Lulu/NightDesertGround"
             #include "NightSand.hlsl"
             #include "NightSky.hlsl"
             #include "NightDesert.hlsl"
+            #include "LuluGroove.hlsl"
             TEXTURE2D(_Map); SAMPLER(sampler_Map);
             // the walk's marks and slides (NightSandTrail.cs sets these globals; desert-local x, z)
             TEXTURE2D(_NDTrailTex); SAMPLER(sampler_NDTrailTex);
@@ -158,6 +159,10 @@ Shader "Lulu/NightDesertGround"
                 float2 sl = _NSSlideK.x > 0.5 ? NSSlides(lp, _NDSlide, _NDSlideDir, (int)_NDSlideCount) : 0;
                 float3 wd = NSWindDrift(lp, _NDTime, _NSWind, _NSDrift);
                 col *= wd.x * (1.0 + sl.x * _NSSlideK.y) * (1.0 - saturate(-tr.z / max(_NSTrail.y, 1e-3)) * _NSTrailLook.z);
+                // (Sound Garden, fluid: the gorge's mouth is this ground too) s3_sandwind's pale sand bands, s3_footsteps' rings
+                // (LuluGroove.hlsl; their amounts are 0 outside the gorge's scene and before waking)
+                float3 rings = LGStepRings(p.xz);
+                col *= 1.0 + LGSandBands(p) + rings.x;
                 float soften = saturate(max(max(tr.w * _NSTrailLook.x, sl.y * _NSSlideK.z), wd.y));
                 // the night sand (before any branch: its ripples take screen derivatives)
                 NS_FROM_PROPS(NS)
@@ -165,6 +170,7 @@ Shader "Lulu/NightDesertGround"
                 NSOut nso = NSRipples(lp, nOS, dist, max(1.0 - soften, 0.02), NS);
                 if (_NSTrail.x > 0.5) nso.n = NSTurn(nso.n, tr.xy);
                 float3 nb = normalize(TransformObjectToWorldDir(nso.n, true));
+                if (rings.y != 0.0 || rings.z != 0.0) nb = normalize(nb - float3(rings.y, 0.0, rings.z));
                 float3 V = normalize(_WorldSpaceCameraPos - p);
                 float pixM = max(length(fwidth(p)), 1e-5);
                 float3 em = 0;
@@ -175,6 +181,7 @@ Shader "Lulu/NightDesertGround"
                 // nothing on screen, so they go out by half-trodden)
                 em *= saturate(1.0 - 2.0 * tr.w * _NSTrailLook.y);
                 em *= saturate(1.0 - sl.y * _NSSlideK.w) * wd.z;     // under a slide and under the wind's veil: fewer glints
+                em *= LGInsectGlints(p);     // (Sound Garden, fluid: s4_insects) the glints going up and down in patches; 1 before waking
                 float graze = NSGrazing(nb, V, 1.0, NS);
                 float3 Ll = normalize(TransformWorldToObjectDir(_GorgeSunDir.xyz, false));
                 float terrain = TerrainShadow(lp, Ll);
