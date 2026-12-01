@@ -78,7 +78,7 @@ namespace Lulu
             float x = Mathf.Clamp01(age / life);
             float r = Mathf.Lerp(r0, rMax, 1f - (1f - x) * (1f - x));
             float s = Mathf.Clamp01(x / 0.08f); s = s * s * (3f - 2f * s);
-            return new Vector2(r, (1f - x) * (1f - x) * s);
+            return new Vector2(r, (1f - x) * s);
         }
     }
 
@@ -253,6 +253,7 @@ namespace Lulu
 
         // ---------------------------------------------------------------- each frame
 
+        static readonly int IdDebug = Shader.PropertyToID("_LuluGrooveDebug");
         static readonly int IdFluid = Shader.PropertyToID("_LuluGrooveFluid"), IdT = Shader.PropertyToID("_LuluGrooveT"),
             IdShape = Shader.PropertyToID("_LuluGrooveShape"), IdField = Shader.PropertyToID("_LuluGrooveField"),
             IdWakeP = Shader.PropertyToID("_LuluWakeP"), IdWakeK = Shader.PropertyToID("_LuluWakeK"),
@@ -361,6 +362,7 @@ namespace Lulu
             var g = fx.general;
             bool fluid = Fluid;
             Shader.SetGlobalFloat(IdFluid, fluid ? 1f : 0f);
+            Shader.SetGlobalFloat(IdDebug, fluid ? fx.general.debug : 0f);
             float energy = 0f;
             for (int i = 0; i < 4; i++)
             {
@@ -405,7 +407,7 @@ namespace Lulu
             IdMeadowC = Shader.PropertyToID("_LuluGrooveMeadowC"), IdMeadowD = Shader.PropertyToID("_LuluGrooveMeadowD"),
             IdGustA = Shader.PropertyToID("_LuluGrooveGustA"), IdGustB = Shader.PropertyToID("_LuluGrooveGustB"), IdGustC = Shader.PropertyToID("_LuluGrooveGustC"),
             IdSandA = Shader.PropertyToID("_LuluGrooveSandA"), IdSandB = Shader.PropertyToID("_LuluGrooveSandB"), IdSandC = Shader.PropertyToID("_LuluGrooveSandC"),
-            IdSandD = Shader.PropertyToID("_LuluGrooveSandD"), IdSandE = Shader.PropertyToID("_LuluGrooveSandE"),
+            IdSandD = Shader.PropertyToID("_LuluGrooveSandD"), IdSandE = Shader.PropertyToID("_LuluGrooveSandE"), IdSandF = Shader.PropertyToID("_LuluGrooveSandF"),
             IdNightA = Shader.PropertyToID("_LuluGrooveNightA"), IdNightB = Shader.PropertyToID("_LuluGrooveNightB"), IdNightC = Shader.PropertyToID("_LuluGrooveNightC"),
             IdNightD = Shader.PropertyToID("_LuluGrooveNightD"), IdNightE = Shader.PropertyToID("_LuluGrooveNightE"), IdNightF = Shader.PropertyToID("_LuluGrooveNightF");
 
@@ -429,9 +431,10 @@ namespace Lulu
             Vector2 wd = Dir(sd.windDirDeg);
             Shader.SetGlobalVector(IdSandA, new Vector4(sd.grassBend * sa, sd.bendLag, Mathf.Max(0.05f, sd.bendHeight), sd.windSlot));
             Shader.SetGlobalVector(IdSandB, new Vector4(Sand.Frac, fluid ? sd.windYield : 0f, wd.x, wd.y));
-            Shader.SetGlobalVector(IdSandC, new Vector4(sd.propBend * sa, sd.propPower, sd.crestGain, 0f));
+            Shader.SetGlobalVector(IdSandC, new Vector4(sd.propBend * sa, sd.propPower, sd.crestGain, Mathf.Max(0.1f, sd.propHeight)));
             Shader.SetGlobalVector(IdSandD, new Vector4(sd.bands * sa, sd.bandLength, sd.bandWidth, (float)SandDrift));
             Shader.SetGlobalVector(IdSandE, new Vector4(sd.bandCover, sd.bandSoft, sd.bandBreath, 0f));
+            Shader.SetGlobalVector(IdSandF, new Vector4(sd.bandColour.r, sd.bandColour.g, sd.bandColour.b, sd.bandLift));
 
             var nt = fx.night; float na = Amp(nt.scene), ng = Gain * Gate(nt.scene) * y;
             Shader.SetGlobalVector(IdNightA, new Vector4(nt.waterNormal * na, nt.waterBright * na, 1f / Mathf.Max(0.5f, nt.waterWavelength), nt.waterSlot));

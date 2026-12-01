@@ -111,6 +111,7 @@ Shader "Lulu/GorgeBlade"
                     if (dk > 0.0) col = lerp(col, GZGrassAverage(i.positionWS, lp), dk);
                 }
                 col = GZHaze(col, i.positionWS, 1.0);
+                col = LGSandDebug(col, i.positionWS, 0.5);      // (test only) grass: red lifted
                 return half4(col, 1);
             }
             ENDHLSL

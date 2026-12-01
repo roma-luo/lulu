@@ -161,7 +161,8 @@ namespace Lulu.Tests
                 prevR = v.x; peak = Mathf.Max(peak, v.y);
             }
             Assert.Greater(peak, 0.8f, "seen clearly early on");
-            Assert.Less(GrooveMath.StepRing(life * 0.75f, life, r0, rMax).y, 0.1f, "mostly gone by three quarters");
+            Assert.Less(GrooveMath.StepRing(life * 0.75f, life, r0, rMax).y, 0.3f, "mostly gone by three quarters");
+            Assert.Greater(GrooveMath.StepRing(life * 0.5f, life, r0, rMax).y, 0.4f, "still seen half way, once it has grown");
         }
 
         [Test]

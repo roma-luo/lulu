@@ -55,11 +55,9 @@ Shader "Lulu/GorgeProp"
         {
             float3 ws = TransformObjectToWorld(posOS);
             if (_Plant < 0.5 || _LuluGrooveFluid < 0.5 || _LuluGrooveSandC.x <= 0.0) return ws;
-            float4 instK = UNITY_ACCESS_INSTANCED_PROP(GorgeProp, _InstK);
-            float hObj = instK.x > 0.5 ? max(instK.y, 0.05) : 1.0;
-            float3 origin = TransformObjectToWorld(float3(0, 0, 0));
-            float H = hObj * length(float3(UNITY_MATRIX_M[0][1], UNITY_MATRIX_M[1][1], UNITY_MATRIX_M[2][1]));
-            return LGSandProp(ws, origin, H);
+            // (bent by metres at a fixed height, sand.propHeight: the instances' own heights (GorgePropTint) came out several
+            // metres for a reed, so its leaves sat low in h / H and hardly moved)
+            return LGSandProp(ws, TransformObjectToWorld(float3(0, 0, 0)), _LuluGrooveSandC.w);
         }
         // the leafy fringe: 1 keep / clip under 0; posOS object space, n world normal, v world view dir
         float GZPropRag(float3 posOS, float3 posWS, float3 nWS)
@@ -151,6 +149,7 @@ Shader "Lulu/GorgeProp"
                 float3 c = col * light;
                 c = GZHaze(c, p, _Haze);
                 if (_GorgeDebugId.x > 0.5) c = _Plant > 0.5 ? float3(0, 0, 1) : float3(0, 1, 1);
+                if (_Plant > 0.5) c = LGSandDebug(c, p, 0.8);   // (test only, general.debug) bushes: red high
                 return half4(c, 1);
             }
             ENDHLSL

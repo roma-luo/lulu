@@ -193,8 +193,11 @@ namespace Lulu
                     // (shots.perElement release) this run follows the game camera as the run goes on (the footsteps: she walks)
                     if (holdE != null && next.e == holdE && next.kind == holdRelease)
                     {
-                        Log($"hold {holdE.id}: released before its '{next.kind}' frames, the run goes on");
-                        EndHold();
+                        var pe = PerElementOf(holdE.id);
+                        bool keep = pe != null && pe.releaseKeepCamera > 0.5f;
+                        Log($"hold {holdE.id}: released before its '{next.kind}' frames, the run goes on{(keep ? " (the camera stays where it was)" : "")}");
+                        if (keep) { keptE = holdE; keptPose = holdPose; }
+                        EndHold(keep);
                     }
                     StartCoroutine(Shoot(next));
                 }
@@ -287,18 +290,30 @@ namespace Lulu
             if (done.Contains(holdE.id + "_after")) { Log($"hold {holdE.id}: after frames taken, the run goes on"); EndHold(); }
         }
 
-        void EndHold()
+        void EndHold(bool keepCamera = false)
         {
             Autopilot.HoldStill = Autopilot.HoldListen = false; Autopilot.HoldSource = null;
             holdE = null; holdSrc = null; holdRelease = "";
-            if (G != null && G.cam != null) G.cam.ClearOverride(0f);
+            if (!keepCamera && G != null && G.cam != null) G.cam.ClearOverride(0f);
         }
+
+        // (shots.perElement releaseKeepCamera) the camera kept where it was held after the run is let go, until that element's
+        // 'after' frames are taken
+        GardenElement keptE;
+        CamPose keptPose;
 
         void LateUpdate()
         {
+            if (keptE != null && done.Contains(keptE.id + "_after"))
+            {
+                Log($"hold {keptE.id}: after frames taken, the camera follows the game again");
+                keptE = null;
+                if (holdE == null && G != null && G.cam != null) G.cam.ClearOverride(0f);
+            }
             // the fixed camera every frame, before LuluCamera (100) evaluates it: any other override (and the listening
             // close-up, which comes before overrides) gives way
             if (holdE != null && G != null && G.cam != null) { var p = holdPose; G.cam.SetOverride(() => p, 0f); }
+            else if (keptE != null && G != null && G.cam != null) { var p = keptPose; G.cam.SetOverride(() => p, 0f); }
         }
 
         bool quitting;

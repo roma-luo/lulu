@@ -59,6 +59,8 @@ namespace Lulu
             public float collectAllDelay = 8f;
             [Tooltip("-groove-collect-all: seconds between collecting one and the next")]
             public float collectAllGap = 30f;
+            [Tooltip("Test only: 1 = the s3 sand's surfaces show what reaches them (magenta: the sand bands; green: how awake the sand wind is; cyan: the footstep rings). 0 = off")]
+            public float debug = 0f;
         }
 
         [Serializable]
@@ -175,7 +177,7 @@ namespace Lulu
             [Tooltip("Gusts: narrowness of a band (power on a cosine; 1 = half the spacing wide, 6 = about a fifth)")] public float gustSharp = 4f;
             [Tooltip("Gusts: in a band the bend is x (1 + this)")] public float gustAmp = 1f;
             [Tooltip("Gusts: in a band everything leans this far along the gust (m at bendHeight)")] public float gustPush = 0.04f;
-            [Tooltip("Gusts: the band's faint light (colour x (1 + this); a colour mass, no grains)")] public float gustBright = 0.05f;
+            [Tooltip("Gusts: the band's faint light (colour x (1 + this); a colour mass, no grains)")] public float gustBright = 0.08f;
             [Tooltip("Geese: 1 = their shadows, 0 = none")] public float geese = 1f;
             [Tooltip("Geese: how many (a V: the leader, then pairs)")] public int geeseCount = 7;
             [Tooltip("Geese: a shadow's wingspan (m)")] public float geeseSpan = 3.4f;
@@ -183,7 +185,7 @@ namespace Lulu
             [Tooltip("Geese: metres between one goose and the next along an arm")] public float geeseSpacing = 4f;
             [Tooltip("Geese: half the V's angle (degrees from the heading)")] public float geeseAngleDeg = 35f;
             [Tooltip("Geese: soft edge (share of the shadow's radius)")] public float geeseSoft = 0.75f;
-            [Tooltip("Geese: how dark (share of the sun taken away; tinted as the cloud shadows)")] public float geeseDepth = 0.5f;
+            [Tooltip("Geese: how dark (share of the sun taken away; tinted as the cloud shadows)")] public float geeseDepth = 0.8f;
             [Tooltip("Geese: ground speed (m/s)")] public float geeseSpeed = 11f;
             [Tooltip("Geese: heading, degrees from the camera's view (0 = straight away, 90 = left to right across the picture)")] public float geeseHeadingDeg = 70f;
             [Tooltip("Geese: a pass leaves on a bar line every this many bars (the first on the wake's own bar line)")] public int geeseEveryBars = 3;
@@ -192,7 +194,7 @@ namespace Lulu
             [Tooltip("Geese: wing beats: the span breathes by this share")] public float geeseFlap = 0.08f;
             [Tooltip("Geese: beats per wing beat")] public float geeseFlapBeats = 1f;
             [Tooltip("Geese: under a shadow the grass and flowers tremble this much more (m at bendHeight)")] public float geeseFlutter = 0.006f;
-            [Tooltip("Geese: a shadow also takes this share of the whole colour, not only the sun (the meadow is mostly self-lit, so the sun alone barely shows it); 0 = the sun only")] public float geeseAmbient = 0.25f;
+            [Tooltip("Geese: a shadow also takes this share of the whole colour, not only the sun (the meadow is mostly self-lit, so the sun alone barely shows it); 0 = the sun only")] public float geeseAmbient = 0.5f;
         }
 
         /// <summary>岩壁日落 (s3, the gorge): the sand bands on the floor (LuluGorgeGround), the grass (LuluGorgeBlade) and the bushes,
@@ -206,19 +208,22 @@ namespace Lulu
             [Tooltip("Slot of the footsteps (s3: 2)")] public int stepsSlot = 2;
             [Tooltip("The wind's direction (degrees from world +z towards +x; 0 = up the gorge)")] public float windDirDeg = 0f;
             [Tooltip("Beats for one breath (grass, bushes, the bands' rise and fall)")] public float beatsPerCycle = 8f;
-            [Tooltip("Sand bands: how much lighter the sand is in a band (share of its colour)")] public float bands = 0.25f;
+            [Tooltip("Sand bands: how far the sand in a band goes over to bandColour (lit as a face looking up), 0..1; a colour mass that reads at dusk and at night too")] public float bands = 1.0f;
             [Tooltip("Sand bands: their length along the wind (m)")] public float bandLength = 30f;
             [Tooltip("Sand bands: their width across it (m)")] public float bandWidth = 5f;
             [Tooltip("Sand bands: metres they slide along the wind per beat")] public float bandMetresPerBeat = 1.6f;
-            [Tooltip("Sand bands: share of the floor that is not in a band (0.5 = half; higher = fewer, thinner)")] public float bandCover = 0.6f;
-            [Tooltip("Sand bands: their soft edge (in the noise's 0..1)")] public float bandSoft = 0.12f;
-            [Tooltip("Sand bands: how much they rise and fall with the breath (0 = steady, 1 = gone at the out-breath)")] public float bandBreath = 0.6f;
-            [Tooltip("Grass: the bend at bendHeight (m)")] public float grassBend = 0.04f;
+            [Tooltip("Sand bands: share of the floor that is not in a band (0.5 = half; higher = fewer, thinner)")] public float bandCover = 0.55f;
+            [Tooltip("Sand bands: their soft edge (in the noise's 0..1)")] public float bandSoft = 0.18f;
+            [Tooltip("Sand bands: how much they rise and fall with the breath (0 = steady, 1 = gone at the out-breath)")] public float bandBreath = 0.4f;
+            [Tooltip("Sand bands and footstep rings: their pale sand colour (linear), lit by the sun and the sky on a face looking up")] public Color bandColour = new Color(0.80f, 0.68f, 0.50f);
+            [Tooltip("Sand bands and rings: the least they lift the ground under them, x (1 + this) (under the moon the sand is already as pale as bandColour)")] public float bandLift = 1.6f;
+            [Tooltip("Grass: the bend at bendHeight (m)")] public float grassBend = 0.12f;
             [Tooltip("Grass: the height the bend is measured at (m)")] public float bendHeight = 0.6f;
             [Tooltip("Grass, bushes: lag from root to tip (cycles)")] public float bendLag = 0.3f;
             [Tooltip("How much of the grass's old wind gives way as it wakes (1 = all)")] public float windYield = 1f;
-            [Tooltip("Bushes, reeds, trees: the bend at the top (share of the plant's height; the foot does not move)")] public float propBend = 0.02f;
-            [Tooltip("Bushes, reeds, trees: how the bend grows with height (h^this: 2.5 = the trunk nearly still)")] public float propPower = 2.5f;
+            [Tooltip("Bushes, reeds, trees: the bend at propHeight (m; growing as (h / propHeight)^propPower, capped there: the foot does not move)")] public float propBend = 0.22f;
+            [Tooltip("Bushes, reeds, trees: the height (m) the bend is measured at")] public float propHeight = 0.8f;
+            [Tooltip("Bushes, reeds, trees: how the bend grows with height (h^this: 2.5 = the trunk nearly still)")] public float propPower = 2f;
             [Tooltip("The wake's crest: motion x (1 + crest x this)")] public float crestGain = 1f;
             [Tooltip("Tumbleweeds: 1 = placed (prop_tumbleweed, along the walk round the tumbleweed's sound), 0 = none")] public float tumbleweeds = 1f;
             [Tooltip("Tumbleweeds: metres one rolls in a bar")] public float rollMetres = 2.2f;
@@ -226,12 +231,12 @@ namespace Lulu
             [Tooltip("Tumbleweeds: the hop's height (m)")] public float hop = 0.14f;
             [Tooltip("Tumbleweeds: landing, squashed by this share (keeping its volume), then back")] public float squash = 0.1f;
             [Tooltip("Tumbleweeds: bars it rolls on before drifting back to where it lay (the drift back takes as many)")] public int rollBars = 5;
-            [Tooltip("Footsteps: the ring's radius when it is gone (m)")] public float stepRadius = 2f;
-            [Tooltip("Footsteps: its radius at the step (m)")] public float stepStart = 0.25f;
-            [Tooltip("Footsteps: beats a ring lives")] public float stepBeats = 2f;
-            [Tooltip("Footsteps: the ring's width (m)")] public float stepWidth = 0.3f;
-            [Tooltip("Footsteps: the ring lighter by this share")] public float stepBright = 0.08f;
-            [Tooltip("Footsteps: the ring's swell turning the normal (slope at its flank)")] public float stepNormal = 0.2f;
+            [Tooltip("Footsteps: the ring's radius when it is gone (m)")] public float stepRadius = 2.5f;
+            [Tooltip("Footsteps: its radius at the step (m)")] public float stepStart = 0.4f;
+            [Tooltip("Footsteps: beats a ring lives")] public float stepBeats = 3f;
+            [Tooltip("Footsteps: the ring's width (m)")] public float stepWidth = 0.45f;
+            [Tooltip("Footsteps: how far the ring goes over to bandColour at its brightest (0..1)")] public float stepBright = 0.5f;
+            [Tooltip("Footsteps: the ring's swell turning the normal (slope at its flank)")] public float stepNormal = 0.4f;
         }
 
         /// <summary>沙漠湖夜 (s4, the night desert): the lake's swell (LuluNightDesertWater), the glints on the sand going in patches
@@ -244,16 +249,16 @@ namespace Lulu
             [Tooltip("Slot of the insects (s4: 1): the glints")] public int insectSlot = 1;
             [Tooltip("Slot of the night bird (s4: 2): the sky")] public int birdSlot = 2;
             [Tooltip("Lake: beats for one swell (4 = a bar)")] public float waterBeats = 4f;
-            [Tooltip("Lake: the swell's wavelength (m), rings going out from where it was collected")] public float waterWavelength = 9f;
+            [Tooltip("Lake: the swell's wavelength (m), rings going out from where it was collected")] public float waterWavelength = 13f;
             [Tooltip("Lake: how far the swell tilts the mirror's normal")] public float waterNormal = 0.3f;
-            [Tooltip("Lake: the moonlight path brighter on a crest, dimmer in a trough, by this share")] public float waterBright = 0.25f;
+            [Tooltip("Lake: the moonlight path brighter on a crest, dimmer in a trough, by this share")] public float waterBright = 0.14f;
             [Tooltip("Lake: the wake's ring (the moonlight colour x this x crest)")] public float waterRing = 0.05f;
             [Tooltip("Lake: the swell pushes the reflection this many px (1080 rows) per unit slope")] public float waterReflPush = 4f;
             [Tooltip("Glints: how much they go up and down (0.7: from 0.3 to 1.7 x; they are bright, it is the dimming that shows)")] public float insects = 0.7f;
             [Tooltip("Glints: beats for one patch to light and go out")] public float insectBeats = 4f;
             [Tooltip("Glints: the patches' size (m)")] public float insectPatch = 14f;
             [Tooltip("Glints: how far apart in time neighbouring patches are (cycles of spread)")] public float insectSpread = 1f;
-            [Tooltip("Stars: how much brighter in the wave, dimmer out of it (share)")] public float stars = 0.6f;
+            [Tooltip("Stars: how much brighter in the wave, dimmer out of it (share)")] public float stars = 0.9f;
             [Tooltip("Stars: beats for the wave to go round once")] public float starBeats = 8f;
             [Tooltip("Stars: bright bands round the sky at once")] public float starBands = 2f;
             [Tooltip("Stars: the wave's tilt (cycles added from the horizon to the top)")] public float starTilt = 0.3f;
@@ -293,7 +298,7 @@ namespace Lulu
                 new PerElement { id = "s1_geese", holdBack = 4f, holdUp = 10f, lookUp = -35f },
                 new PerElement { id = "s3_sandwind", holdBack = 5f, holdUp = 3f, lookUp = -12f },
                 new PerElement { id = "s3_tumbleweed", holdBack = 4f, holdUp = 2f, lookUp = -10f },
-                new PerElement { id = "s3_footsteps", holdBack = 1f, holdUp = 1.5f, lookUp = -12f, release = "wake" },
+                new PerElement { id = "s3_footsteps", holdBack = 2f, holdUp = 2.5f, lookUp = -18f, release = "wake", releaseKeepCamera = 1f },
                 new PerElement { id = "s4_ripples", holdBack = 3f, holdUp = 3f, lookUp = -14f },
                 new PerElement { id = "s4_insects", holdBack = 4f, holdUp = 2.5f, lookUp = -14f },
                 new PerElement { id = "s4_nightbird", holdBack = 1f, holdUp = 0.5f, lookUp = 34f },
@@ -312,6 +317,8 @@ namespace Lulu
             [Tooltip("Degrees the view turns up (negative = down) after that")] public float lookUp;
             [Tooltip("\"wake\" / \"after\": the hold ends before that run and its frames follow the game camera as the run goes on (the footsteps: she has to walk); empty = held to the end")]
             public string release = "";
+            [Tooltip("With release: 1 = the camera stays where it was held while the run walks on out of it (what she leaves behind can be compared frame to frame), 0 = it follows the game camera")]
+            public float releaseKeepCamera = 0f;
         }
     }
 }

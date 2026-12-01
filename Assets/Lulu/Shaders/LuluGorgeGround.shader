@@ -202,7 +202,7 @@ Shader "Lulu/GorgeGround"
                 // (Sound Garden, fluid: LuluGroove.hlsl) s3_sandwind: pale bands of sand sliding along the wind; s3_footsteps: a
                 // faint ring going out round each step (a little lighter, a low swell turning the normal). 0 before waking.
                 float3 rings = LGStepRings(p.xz);
-                col *= 1.0 + LGSandBands(p) + rings.x;
+                float sandLay = LGSandBands(p) + rings.x;      // (laid over the finished colour below: LGSandLay)
 
                 float ao = lerp(1.0, saturate(i.color.a), _AO);
                 float4 cpro = SAMPLE_TEXTURE2D_LOD(_CanyonRamp, sampler_CanyonRamp, float2(saturate(u), 0.5), 0);
@@ -239,9 +239,10 @@ Shader "Lulu/GorgeGround"
                     float3 cg = GZGrassGround(lp) * GZGrassGroundLight(p) * _GorgeGrassD.w * _Bright;
                     float far = GZramp(dist, _GorgeGrassAvg.y, max(_GorgeGrassAvg.z, _GorgeGrassAvg.y + 1.0)) * _GorgeGrassAvg.x;
                     if (far > 0.0) cg = lerp(cg, GZGrassAverage(p, lp) * _Bright, far);
-                    cg *= 1.0 + LGSandBands(p) + rings.x;      // (the sand wind's bands run over the grass's ground too; 0 before waking)
                     c = lerp(c, cg, gm);
                 }
+                // (Sound Garden, fluid) the sand wind's bands and the steps' rings, over the sand and the grass's ground alike
+                if (sandLay > 0.0) c = LGSandLay(c, sandLay, (GZDirect(float3(0, 1, 0), p, 0.0, _ShadowK) + GZSkyLightK(float3(0, 1, 0), canyon)) * _Bright);
                 c = GZHaze(c, p, _Haze);
                 if (_Debug > 0.5)
                 {
@@ -260,6 +261,7 @@ Shader "Lulu/GorgeGround"
                     else if (dbg == 12) c = em;
                 }
                 if (_GorgeDebugId.x > 0.5) c = float3(0, 1, 0);
+                c = LGSandDebug(c, p, 0.0);
                 return half4(c, 1);
             }
             ENDHLSL

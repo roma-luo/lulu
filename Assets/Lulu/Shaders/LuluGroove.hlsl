@@ -189,10 +189,22 @@ float LGMeadowGlow(float3 p)
 // ======================================================================================================== s3 岩壁日落
 float4 _LuluGrooveSandA;     // x grass bend (m at bendHeight) x amp, y lag root -> tip (cycles), z bendHeight (m), w wind slot
 float4 _LuluGrooveSandB;     // x phase (cycles, CPU), y windYield, z, w the wind's direction (world x, z)
-float4 _LuluGrooveSandC;     // x prop bend (share of its height) x amp, y its power, z crest gain, w -
+float4 _LuluGrooveSandC;     // x prop bend (m at propHeight) x amp, y its power, z crest gain, w propHeight (m; higher parts bend as much)
 float4 _LuluGrooveSandD;     // bands: x lighter by x amp, y length (m), z width (m), w how far they have slid (m, CPU)
 float4 _LuluGrooveSandE;     // bands: x cover, y soft, z breath share, w -
+float4 _LuluGrooveSandF;     // the bands' and rings' sand: rgb its pale colour (linear), w the least lift over the ground itself (x(1 + w))
 float4 _LuluGrooveStepK;     // x ring's last radius (m), y width (m), z brighter by x amp, w normal x amp
+
+// the sand wind's bands and the rings laid over a finished ground colour c: a pale sand colour lit as a face looking up is
+// (lightUp: the sun on it and the sky), as far as k (the bands + the rings, 0..). A colour mass that reads in the dark
+// too: a multiply on the dark sand of a dusk or a night (tens of /255) was a few levels, nothing to see. And always lighter
+// than the ground under it by at least (1 + w) (under the moon the lit sand is already as pale as that colour)
+float3 LGSandLay(float3 c, float k, float3 lightUp)
+{
+    if (k <= 0.0) return c;
+    float3 target = max(_LuluGrooveSandF.rgb * lightUp, c * (1.0 + _LuluGrooveSandF.w));
+    return lerp(c, target, saturate(k));
+}
 float4 _LuluGrooveStepL;     // x life (s), y its first radius (m), z -, w -
 float4 _LuluGrooveStep[6];   // each step: x, z (world), its age (s), its strength 0..1 (0 = none)
 
@@ -231,7 +243,7 @@ float3 LGSandProp(float3 pos, float3 origin, float H)
     float aw = LGAwake(slot, origin);
     if (aw <= 0.0) return pos;
     float crest = LGCrest(slot, origin);
-    return LGSandBend(pos, origin, H, _LuluGrooveSandC.x * H, _LuluGrooveSandC.y, aw * (1.0 + crest * _LuluGrooveSandC.z));
+    return LGSandBend(pos, origin, H, _LuluGrooveSandC.x, _LuluGrooveSandC.y, aw * (1.0 + crest * _LuluGrooveSandC.z));
 }
 
 // the pale bands of sand sliding over the floor: 0..(amount) to lighten the sand's colour by
@@ -266,7 +278,7 @@ float3 LGStepRings(float2 xz)
         float x = saturate(s.z / life);
         // (GrooveMath.StepRing) out fast then slower; in softly, then fading
         float R = lerp(_LuluGrooveStepL.y, _LuluGrooveStepK.x, 1.0 - (1.0 - x) * (1.0 - x));
-        float fade = (1.0 - x) * (1.0 - x) * smoothstep(0.0, 0.08, x) * s.w;
+        float fade = (1.0 - x) * smoothstep(0.0, 0.08, x) * s.w;     // (linear: it is still seen once it has grown)
         float2 d = xz - s.xy;
         float dist = length(d);
         float q = (dist - R) / w;
@@ -277,6 +289,17 @@ float3 LGStepRings(float2 xz)
         r.yz += dir * (-2.0 * q / w * g);
     }
     return float3(r.x * _LuluGrooveStepK.z, r.yz * _LuluGrooveStepK.w * w);
+}
+
+// (test only: general.debug) what reaches a sand surface: r the bands (x4), g how awake the sand wind is, b the rings (x6)
+// over a dark blue that says "this surface runs this code"
+float _LuluGrooveDebug;
+float3 LGSandDebug(float3 c, float3 p, float extra)
+{
+    if (_LuluGrooveDebug < 0.5) return c;
+    float aw = LGAwake(LGSlot(_LuluGrooveSandA.w), p);
+    float3 rg = LGStepRings(p.xz);
+    return float3(saturate(LGSandBands(p) * 4.0 + extra), aw, saturate(0.15 + rg.x * 6.0));
 }
 
 // ======================================================================================================== s4 沙漠湖夜

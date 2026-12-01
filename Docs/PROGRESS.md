@@ -57,7 +57,11 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 - **调参不用出包**：`Lulu.exe -groovefx "<绝对路径 json>"`，存盘即重读；默认值 `Tools/groovefx/groovefx_default.json`，旧版 `groovefx_legacy.json`。
 - **录帧**：`Lulu.exe -autopilot "<绝对>" -chapter N -autopilot-optional -autopilot-speed 1 -autopilot-novsync -grooveshots "<绝对>" -grooveshots-hold -grooveshots-quit -screen-width 960 -screen-height 540 -screen-fullscreen 0`。定机位，每个元素拍 before / wake / after 三组。拼图 `C:/Users/romal/anaconda3/python.exe Tools/groove_sheet.py <目录> <元素id> <输出> --diff`（PATH 里的 python 没有 PIL）；`--clip --compare <旧版那趟的目录>` 出左右并排的 mp4。
 - 坑：自动通关不传 `-autopilot-speed` 默认 4 倍速，音乐节拍也跟着乘 4；s1、s2_frog、s3、s4 的声音要 `-autopilot-optional` 才收；录帧时节拍按游戏时间走、响度包络固定 0.5（`shots.envWhileCapturing`）；出包第一次常失败（新 .cs 的过时报错或 ILPostProcessor 崩溃），原样再跑一次。
-- 成品在 `Docs/shots/<场景>/compare_20261130_<元素id>.jpg`（联系表）和 `.mp4`（左旧右新）。
+- 成品在 `Docs/shots/<场景>/compare_20261130_<元素id>.jpg`（联系表）和 `.mp4`（左旧右新）。「旧」是同一个包里 `general.fluid` 0 录的，不是改动前的包。
+- **状态（11-30 收工）：十二个元素都做了、都录了，两轮都已提交推送到 `cli/build`，等 Roma 验收。** 第二轮修了峡谷的黄沙风和脚步环（DECISIONS_LOG 86）。
+- 我自己看下来偏弱、要他判断的：大雁影子（只在动的时候读得出）、星星的明暗波（淡）、黄沙风的沙带（柔的淡色团，慢）、青蛙（占位模型太小，律动基本看不到）、风滚草（占位模型像线框环）。
+- 留给后面的：青蛙和风滚草换生成的模型（要花钱，没做）；Eva 试玩分支 `origin/eva/sound-garden-playtest`（c80e012）没合，里面有屏幕文字、默认开的测试光球、把可选收集改成必须，违反 §4 或属于「先问」；s3 的环境声和几层音乐要 Eva 或 Roma 给。
+- 排查两帧差多少：`C:/Users/romal/anaconda3/python.exe Tools/diag/frame_diff.py <a.png> <b.png> <绝对路径 out.jpg> [放大倍数]`。子 agent 说「看得见」的时候用它量一下。
 
 **2026-11-25 · 入场和所有界面（单独的会话）：§8.3 第 1 步审视完，方案已报给 Roma，等他回**
 

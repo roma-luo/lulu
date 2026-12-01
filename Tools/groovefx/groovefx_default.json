@@ -15,7 +15,8 @@
         "fieldShare": 0.6000000238418579,
         "sceneFade": 4.0,
         "collectAllDelay": 8.0,
-        "collectAllGap": 30.0
+        "collectAllGap": 30.0,
+        "debug": 0.0
     },
     "wake": {
         "fastDist": 60.0,
@@ -109,7 +110,7 @@
         "gustSharp": 4.0,
         "gustAmp": 1.0,
         "gustPush": 0.03999999910593033,
-        "gustBright": 0.05000000074505806,
+        "gustBright": 0.07999999821186066,
         "geese": 1.0,
         "geeseCount": 7,
         "geeseSpan": 3.4000000953674318,
@@ -117,7 +118,7 @@
         "geeseSpacing": 4.0,
         "geeseAngleDeg": 35.0,
         "geeseSoft": 0.75,
-        "geeseDepth": 0.5,
+        "geeseDepth": 0.800000011920929,
         "geeseSpeed": 11.0,
         "geeseHeadingDeg": 70.0,
         "geeseEveryBars": 3,
@@ -126,7 +127,7 @@
         "geeseFlap": 0.07999999821186066,
         "geeseFlapBeats": 1.0,
         "geeseFlutter": 0.006000000052154064,
-        "geeseAmbient": 0.25
+        "geeseAmbient": 0.5
     },
     "sand": {
         "scene": "s3",
@@ -135,19 +136,27 @@
         "stepsSlot": 2,
         "windDirDeg": 0.0,
         "beatsPerCycle": 8.0,
-        "bands": 0.25,
+        "bands": 1.0,
         "bandLength": 30.0,
         "bandWidth": 5.0,
         "bandMetresPerBeat": 1.600000023841858,
-        "bandCover": 0.6000000238418579,
-        "bandSoft": 0.11999999731779099,
-        "bandBreath": 0.6000000238418579,
-        "grassBend": 0.03999999910593033,
+        "bandCover": 0.550000011920929,
+        "bandSoft": 0.18000000715255738,
+        "bandBreath": 0.4000000059604645,
+        "bandColour": {
+            "r": 0.800000011920929,
+            "g": 0.6800000071525574,
+            "b": 0.5,
+            "a": 1.0
+        },
+        "bandLift": 1.600000023841858,
+        "grassBend": 0.11999999731779099,
         "bendHeight": 0.6000000238418579,
         "bendLag": 0.30000001192092898,
         "windYield": 1.0,
-        "propBend": 0.019999999552965165,
-        "propPower": 2.5,
+        "propBend": 0.2199999988079071,
+        "propHeight": 0.800000011920929,
+        "propPower": 2.0,
         "crestGain": 1.0,
         "tumbleweeds": 1.0,
         "rollMetres": 2.200000047683716,
@@ -155,12 +164,12 @@
         "hop": 0.14000000059604646,
         "squash": 0.10000000149011612,
         "rollBars": 5,
-        "stepRadius": 2.0,
-        "stepStart": 0.25,
-        "stepBeats": 2.0,
-        "stepWidth": 0.30000001192092898,
-        "stepBright": 0.07999999821186066,
-        "stepNormal": 0.20000000298023225
+        "stepRadius": 2.5,
+        "stepStart": 0.4000000059604645,
+        "stepBeats": 3.0,
+        "stepWidth": 0.44999998807907107,
+        "stepBright": 0.5,
+        "stepNormal": 0.4000000059604645
     },
     "night": {
         "scene": "s4",
@@ -168,16 +177,16 @@
         "insectSlot": 1,
         "birdSlot": 2,
         "waterBeats": 4.0,
-        "waterWavelength": 9.0,
+        "waterWavelength": 13.0,
         "waterNormal": 0.30000001192092898,
-        "waterBright": 0.25,
+        "waterBright": 0.14000000059604646,
         "waterRing": 0.05000000074505806,
         "waterReflPush": 4.0,
         "insects": 0.699999988079071,
         "insectBeats": 4.0,
         "insectPatch": 14.0,
         "insectSpread": 1.0,
-        "stars": 0.6000000238418579,
+        "stars": 0.8999999761581421,
         "starBeats": 8.0,
         "starBands": 2.0,
         "starTilt": 0.30000001192092898,
@@ -210,7 +219,8 @@
                 "holdFov": 0.0,
                 "lookAtSource": -1.0,
                 "lookUp": -6.0,
-                "release": ""
+                "release": "",
+                "releaseKeepCamera": 0.0
             },
             {
                 "id": "s1_wind",
@@ -219,7 +229,8 @@
                 "holdFov": 0.0,
                 "lookAtSource": -1.0,
                 "lookUp": -8.0,
-                "release": ""
+                "release": "",
+                "releaseKeepCamera": 0.0
             },
             {
                 "id": "s1_geese",
@@ -228,7 +239,8 @@
                 "holdFov": 0.0,
                 "lookAtSource": -1.0,
                 "lookUp": -35.0,
-                "release": ""
+                "release": "",
+                "releaseKeepCamera": 0.0
             },
             {
                 "id": "s3_sandwind",
@@ -237,7 +249,8 @@
                 "holdFov": 0.0,
                 "lookAtSource": -1.0,
                 "lookUp": -12.0,
-                "release": ""
+                "release": "",
+                "releaseKeepCamera": 0.0
             },
             {
                 "id": "s3_tumbleweed",
@@ -246,16 +259,18 @@
                 "holdFov": 0.0,
                 "lookAtSource": -1.0,
                 "lookUp": -10.0,
-                "release": ""
+                "release": "",
+                "releaseKeepCamera": 0.0
             },
             {
                 "id": "s3_footsteps",
-                "holdBack": 1.0,
-                "holdUp": 1.5,
+                "holdBack": 2.0,
+                "holdUp": 2.5,
                 "holdFov": 0.0,
                 "lookAtSource": -1.0,
-                "lookUp": -12.0,
-                "release": "wake"
+                "lookUp": -18.0,
+                "release": "wake",
+                "releaseKeepCamera": 1.0
             },
             {
                 "id": "s4_ripples",
@@ -264,7 +279,8 @@
                 "holdFov": 0.0,
                 "lookAtSource": -1.0,
                 "lookUp": -14.0,
-                "release": ""
+                "release": "",
+                "releaseKeepCamera": 0.0
             },
             {
                 "id": "s4_insects",
@@ -273,7 +289,8 @@
                 "holdFov": 0.0,
                 "lookAtSource": -1.0,
                 "lookUp": -14.0,
-                "release": ""
+                "release": "",
+                "releaseKeepCamera": 0.0
             },
             {
                 "id": "s4_nightbird",
@@ -282,7 +299,8 @@
                 "holdFov": 0.0,
                 "lookAtSource": -1.0,
                 "lookUp": 34.0,
-                "release": ""
+                "release": "",
+                "releaseKeepCamera": 0.0
             }
         ]
     }

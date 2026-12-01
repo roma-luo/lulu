@@ -162,7 +162,7 @@ Shader "Lulu/NightDesertGround"
                 // (Sound Garden, fluid: the gorge's mouth is this ground too) s3_sandwind's pale sand bands, s3_footsteps' rings
                 // (LuluGroove.hlsl; their amounts are 0 outside the gorge's scene and before waking)
                 float3 rings = LGStepRings(p.xz);
-                col *= 1.0 + LGSandBands(p) + rings.x;
+                float sandLay = LGSandBands(p) + rings.x;      // (laid over the finished colour below: LGSandLay)
                 float soften = saturate(max(max(tr.w * _NSTrailLook.x, sl.y * _NSSlideK.z), wd.y));
                 // the night sand (before any branch: its ripples take screen derivatives)
                 NS_FROM_PROPS(NS)
@@ -188,6 +188,7 @@ Shader "Lulu/NightDesertGround"
                 float nearK = NKr(dist, _ShadowNear.x, _ShadowNear.y);
                 float3 light = GZDirectS(nb, p, _Wrap, _ShadowK * nearK, terrain) + GZSkyLight(nb);
                 float3 c = col * light * (1.0 + graze) + em;
+                if (sandLay > 0.0) c = LGSandLay(c, sandLay, (GZDirectS(float3(0, 1, 0), p, 0.0, _ShadowK * nearK, terrain) + GZSkyLight(float3(0, 1, 0))) * _Bright);
                 NK_SKY_FROM_ND_GLOBALS(SKY)
                 if (_Debug < 6.5) c = NDAir(c, p, lp.y, SKY, _Air);
                 if (_Debug > 0.5)
@@ -201,6 +202,7 @@ Shader "Lulu/NightDesertGround"
                     else if (dbg == 6) c = em;
                     else if (dbg == 8) c = float3(tr.w, saturate(-tr.z * 20.0), saturate(tr.z * 40.0)) + float3(0, 0, sl.x);
                 }
+                c = LGSandDebug(c, p, 0.0);
                 return half4(c, 1);
             }
             ENDHLSL
