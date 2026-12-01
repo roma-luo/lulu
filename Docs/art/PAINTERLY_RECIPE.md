@@ -509,7 +509,234 @@
 - 生成的石头（Tripo）顶面是一整块平的面，像切过的石料；放进草甸是光滑的白包。没有好的就不放。
 - 修崖壁的缝不要在「拆开、位移、减面之后的部件」上补，补了三轮没补干净，还把别的弄坏过一次。从原始的、未减面的地形网格重新取面，按构造封闭。
 
+---
+
+## 10. 峡谷：岩石、空气层次、绘画滤镜搬进 Unity（2026-11-25）
+
+衔接段 gorge（荷叶静水入口 → 浅水沙洲 → 干峡谷 → 月下沉沙 → 峡谷口外的夜沙漠）在 Blender（Cycles）里定了画面，这一节写搬进 Unity 怎么做。**这一节是调研和提案，没有一条在 Unity 里试过。** 工程里现在没有任何 gorge 的东西（`Assets/Lulu` 里搜不到 gorge），夜沙漠（结尾）也还只在 Blender 里。
+
+Roma 对这一段的原话（`TASTE.md` 11-23 到 11-25）：「崖谷没有任何材质，没有任何纹理层次感」「你要营造远的山更模糊，这样可以营造层次感」「非常有层次感，你做不出来不要回来找我」。所以搬的时候要保住的就是两样：**岩壁里一块块的面、色族和笔触**，和**一层比一层淡、蓝、亮的空气**。光照照 9.1：真的光，画法轻轻收。
+
+Blender 这边的出处：`Tools/blender/gorge/scene_gorge.py`（岩壁 `FacetField`、`Relief`、`rock_material()`、`haze()`、合成器在 `render_settings()`，LOOK 块的 `SLAB*`、`BRUSH_*`、`JOINT*`、`RECESS*`、`MOSS_*`、`HAZE_KEYS`、`PAINT_*`）和 `Tools/blender/gorge/scenery_kit.py`（远峰 `build_massif`、`far_haze()`、云片、谷内薄雾、`open_water()`、`SC_NIGHT_*`、`SC_VCLOUD_*`）；主管的做法摘要在 `PROGRESS.md` 第 17、18、20、21 版。目标图：`Docs/shots/gorge/current_*`，参考 `reference/target_gorge_valley_style.png`、`target_gorge_depth_ref_{layers,haze,peaks}.png`。
+
+### 10.1 岩壁
+
+**Blender 里一层一层叠的是什么**（`rock_material()`，从下到上；〔本项目〕）：
+1. 固有色 `rockc`：沿路线 s 变（`ROCK_KEYS`：入口苔紫灰 → 暖浅赭 → 夜里近沙色），再压一层 70 米的大斑（`ROCK_VAR`、`ROCK_DARK`）和很淡的竖纹（`ROCK_STREAK`）。
+2. 岩板 `slabc`：每块平面一个色族和明度（`SLAB_COLOURS` 五族：暖赭、玫瑰、冷紫灰、中性、第二冷色；`SLAB_VALUE` ±0.24），**按顶点存**，交界落在真的折线上（`SLAB_BAND` 2.5 米）。
+3. 笔触：在墙自己的坐标 (w 沿墙米数, z) 里按每块板的 `dip` 转向，取一张拉长的噪声（`BRUSH_LEN` 16 × `BRUSH_W` 2.2 米），切成 −1 / 0 / +1 三档硬边色块（`BRUSH_EDGE` 0.008），亮的偏暖、暗的偏冷（`BRUSH_WARM/COOL`），60 米起淡、260 米没有（`BRUSH_FADE`）。
+4. 凹处：`recess`（这一点比平均面退进岩里多少米）和朝下的面，往冷深色推（`RECESS` 0.65、`RECESS_TINT`）。
+5. 裂线：三族直的斜线（`JOINTS`），断成长段，只在陡面、多数贴着板边和裂隙（`JOINT_FREE` 0.3），远处淡掉；再用 Bump 做一道浅槽（`JOINT_GROOVE`），低太阳能擦出一条亮边。
+6. 苔藓：一个「可能长」的覆盖场（台阶朝上的面、裂隙里、低处、s < 338），乘大块噪声，**硬阈值**切成实心的大片（`MOSS_COVER`、`MOSS_EDGE_SOFT` 0.03），里面两个绿（`MOSS_COLOUR`、`MOSS_DARK`）。
+7. 朝上的台阶和顶上落沙（`SAND_NZ`、`SAND_LEDGE_S`，颜色 `sandc`）。
+8. Principled，粗糙、无高光（`ROCK_SHEEN` 0）；真太阳（`SUN_ANGLE` 0.8°，影子边硬）、天光、Cycles 两次漫反射反弹；最后 `haze()`。
+
+几何上的（不是材质）：`FacetField` 把面拼成 22–60 米的大平面三角，`FACET_SOFT` 0.25 米倒角，`set_sharp_from_angle(13°)` 让折线着色成硬边；`Relief` 在网格里做真的裂隙（深 5–11 米）、扶壁、挑檐（下沿锋利，太阳在下面投出一条影子）、脚下碎石坡；`SPURS` 交错的山嘴；网格 1 米一截、一截 160 点。
+
+**到 Unity 各自落在哪**：
+
+| Blender 的手段 | Unity 里 | 理由 |
+| --- | --- | --- |
+| 平面、倒角、裂隙、扶壁、挑檐、碎石坡、山嘴 | **烘进网格**：从 Blender 导出 FBX，网格就是现在这份，不在 Unity 里重算 | 真凹凸才有真影子（Roma 否的就是「光面」）；Unity 里重写 `FacetField` 不值 |
+| 折线是硬边 | **网格的硬边法线**：导出时带 split normals（或面平滑组），Unity 导入 `Normals: Import`。不用 `Calculate`，否则 13° 这条线会变 | 硬的明暗交界是这块岩石读成「一块块面」的原因（9.5「硬台阶，不是融化的蜡」） |
+| `slabc`（每块板的色族和明度） | **顶点色 RGB** | 按顶点、交界在折线上，正好是顶点色能表达的 |
+| `recess`、`edge`、`hf`、`w`、`s`、`dip` | **UV 通道**（UV1 = (w, hf)，UV2 = (s, edge)，UV3 = (recess, dip)）；顶点色 A 留给烘焙的凹处遮蔽（见下） | FBX 一定导出所有 UV 层，Unity 读 UV0–7；Blender 的自定义浮点属性 FBX 导不导出没有查（10.6），转成 UV 最稳 |
+| `rockc`、`sandc`（沿 s 的颜色） | 着色器里用 s 查一张 1×N 的渐变贴图（`_RockRamp`、`_SandRamp`，从 `ROCK_KEYS`、`SAND_KEYS` 生成，点采样之间线性） | 颜色要调，查表比顶点色好改；两张图共享 s |
+| 大斑、竖纹、笔触、裂线、苔藓、落沙 | **着色器里**，按世界坐标和 UV 里的 (w, z) 算，用 `Alpine.hlsl` 的 `ALnoise`/`ALfbm` 代替 Blender 的 Noise | 这些都要「看一眼、改一点」地调（`CLAUDE.md` 分工），参数露出来才调得动；也省一大张贴图 |
+| 凹处的冷深色 | 着色器里读 `recess`；**另把 Cycles 的 AO（或「凹处」读数）烘进顶点色 A**，乘在天光上 | Cycles 的天光在裂隙里自然变暗，Unity 的环境光不会，不补裂隙会发亮发平 |
+| 真太阳和投影 | **URP 主光的实时阴影**（不烘） | 这一段太阳随 t 一路在动（`SUN_KEYS` 方位从 −128 到 75），第一章那种「把最终的光烘进贴图」（9.7）要烘好几张再过渡，代价比实时阴影大 |
+| 天光、反弹 | 手算：天光按法线取天色（同 `LRAmbient` 的写法），加一项「从下往上的暖反弹」（沙和受光的对壁），按离谷底的高度衰减 | Cycles 有 `diffuse_bounces` 2，背光的壁被对面受光的壁和沙照暖；Unity 里没有就会是死冷的一片（推断） |
+
+**着色器的结构（推荐）**：新写一个 `Lulu/GorgeRock`，**光照部分抄 `LuluRiverLight.hlsl` 的 `LRSolid` 和 `LRShadowEx`**（手算的「漫反射 + 天光」、主光阴影图上取几个点做软影，第三章 11-22 Roma 说「对的」那套），**Pass 结构抄 `LuluSand`**（ForwardLit 带 `_MAIN_LIGHT_SHADOWS*` 变体、ShadowCaster、DepthOnly）。不从 `Lulu/AlpineRock` 扩：它不受光（9.7 那一章靠烘焙），这里要真光。不从 `Lulu/Toon` 扩：它是 2–3 级色带，9.1 说过默认不切色阶。Unity 官方的 Shader Graph「Production Ready Rock」样例是一个从小石头到大崖面通用的模块化岩石着色器〔来源 25，只读到检索摘要〕，可以拿来对照层的组织方式，但它是写实 PBR，不照搬。河的全局量（`_RiverSunDir`、`_RiverShadowK` 等）不要共用，另起一份 `_Gorge*`，抄函数不抄变量，免得两个场景互相改。
+
+| 属性 | 管什么 | 对应 Blender |
+| --- | --- | --- |
+| `_RockRamp`、`_SandRamp` | 沿 s 的岩石、沙固有色 | `ROCK_KEYS`、`SAND_KEYS` |
+| `_PatchSize`、`_PatchVar`、`_PatchDark` | 70 米的大明暗斑 | `ROCK_PATCH`、`ROCK_VAR`、`ROCK_DARK` |
+| `_Slab` | 顶点色岩板色族的强度（0 = 每块一样） | `SLAB` |
+| `_BrushLen`、`_BrushW`、`_BrushEdge`、`_BrushValue`、`_BrushHue`、`_BrushWarm`、`_BrushCool`、`_BrushFade`(x 起, y 无) | 顺板走向的三档笔触 | `BRUSH_*` |
+| `_Recess`、`_RecessRange`、`_RecessTint`、`_RecessUnder` | 凹处和挑檐下的冷深色 | `RECESS*` |
+| `_JointFamilies`（三个 float4：角度、间距、权重、种子）、`_JointWidth`、`_JointDark`、`_JointTint`、`_JointSeg`、`_JointFade`、`_JointFree`、`_JointGroove` | 裂线和它的浅槽（槽用法线扰动：裂线的梯度沿横跨方向推一下法线） | `JOINT*` |
+| `_MossCover`、`_MossEdge`、`_MossMass`、`_MossRag`、`_MossColour`、`_MossDark`、`_MossNZ`、`_MossH`、`_MossS`、`_MossCleft` | 成片的实心苔藓 | `MOSS_*` |
+| `_SandNZ`、`_SandS` | 台阶上的落沙 | `SAND_NZ`、`SAND_LEDGE_S` |
+| `_Wrap` | 明暗交界的软硬（0 = Lambert；岩石建议 0 到 0.1，硬） | 没有，Cycles 是 Lambert |
+| `_ShadowSoft`（半径米、点数） | 影子边多软；`SUN_ANGLE` 0.8° 对应很小的半径 | `SUN_ANGLE` |
+| `_AO` | 顶点色 A 的凹处遮蔽乘在天光上多少 | Cycles 天光的自然遮挡 |
+| `_BounceCol`、`_BounceH` | 从谷底往上的暖反弹、衰减高度 | Cycles 反弹 |
+| `_NightKey`（方向、颜色、强度） | 只照岩壁的冷补光，夜里岩壁的受光面和背光面 | `SC_NIGHT_KEY` |
+| `_MoonRim` | 棱上的月光边（10.5 第 6 条） | 没做 |
+
+真光不能丢：`ndl` 决定受光和背光，主光阴影图给挑檐、山嘴、对壁的落影；画法只是上面 2 到 7 层的颜色。**不做「把光切成几级」「自发光平涂」**（9.1）。
+
+**阴影的距离**（未验证）：壁高 100–120 米，太阳低时影子横过整条谷，地面机位看到的岩壁在 50–600 米。URP 的阴影距离要开到 500 米上下、四级级联，最后一级每个阴影像素会到半米以上，远处的影子会糊、会闪。第一章用的是 250 米（`unity.shadow_distance`）。如果远处的影子不够：(1) 拉大距离、看级联分界；(2) 远壁（500 米外）不收阴影图，改用「沿太阳方向在地形高度图里步进几步」判断在不在影子里，壁不动、高度图离线烘好就行。两种都没试。
+
+**另一条路（备选）**：像 9.7 那样，把 Blender 材质的**固有色**（1 到 7 层，不含光）烘成每块自己的贴图，Unity 里只做光。好处是和 Blender 逐像素一样；坏处是两面壁加起来约 50 万平方米，近处 0.1 米/像素要几张 8K，而且烘好就调不动了。先写着色器；着色器版和 Blender 对不上、又调不过来，再走这条。
+
+### 10.2 空气层次
+
+**Blender 里怎么做的**（〔本项目〕）：
+- `haze()`：每个材质里按到相机的距离混进一个空气色：`f = amount × (1 − exp(−max(d − start, 0) / reach))`，再按高度变薄（低于相机 5 米起算，`height` 米衰减到 1/e，`low` 是受高度影响的份额）；空气色按视线和太阳方位的夹角在冷色（背着太阳，蓝紫）和暖色（朝着太阳，亮）之间混（`HAZE_SUN_SHARP` 3）。这就是常见的「指数距离雾 + 朝太阳变暖 + 低处更浓」〔来源 19〕，Unity 里照公式写在片元里。参数随 t 变（`HAZE_KEYS`），t ≥ 0.9 换成夜沙漠自己的 `air()`。**镜头射线和反射射线都加**，所以水里的倒影也有空气。
+- 远峰 `far_haze()`：上面那份空气 × `SC_FAR_HAZE_NEAR` 0.28，再乘两项：距离（2 公里起、4 公里到 63%、最多 0.7）和山脚（z = 0 处 0.35、往上 320 米衰减），颜色 × `SC_FAR_HAZE_VALUE` 0.76（不然远山是白的，不是蓝紫）。远峰自己的颜色里，背着（向侧面拉过一点的）太阳的面乘一个冷色（`SC_FAR_FORM_TINT`），所以隔着空气也读得出受光面和背光面。
+- 云：朝镜头的透明发光片（`SC_CLOUDS`：贴着山腰的 bank、更高的 wisp、天上的 sky），亮顶冷腹，不投影，水里看得见。谷内薄雾：同样的片（`SC_GORGE_MIST`、`SC_GORGE_WISPS`）加 Cycles 的体积带（`MIST_BANDS`）。
+- 夜里：远峰和白天的云在 t 0.55–0.75 淡掉（`SC_NIGHT_FADE`），换成三道沙脊（`SC_NIGHT_RIDGES`，各自融进地平线色 0.22、0.42、0.65）和鞍部的月光薄雾。
+
+**按参数算出来的「每一层吃掉多少」**（t = 0.25 浅水沙洲那一站，取 `HAZE_KEYS` 插值；我手算的，没有对着渲图量过）：
+
+| 层 | 距离 | 空气份额 |
+| --- | --- | --- |
+| 近壁脚 | 150 米 | 约 0.1 |
+| 远处的壁（脚 / 顶） | 600 米 | 约 0.57 / 0.29（顶上空气薄） |
+| 近山脊 | 1.3 公里 | 约 0.33 |
+| 主峰 | 2.8 公里 | 约 0.37 |
+| 三道淡山脊 | 4.5 / 6 / 8 公里 | 约 0.6 / 0.72 / 0.82 |
+
+读出来的问题：近山脊和主峰只差 0.04，两层分开靠的是主峰的冷色背光面和中间那层云，不是空气。Unity 里照搬公式之外，**每个远景物体再给一个 `_LayerHaze` 加量**，让主管看着画面把相邻两层拉开（目标是每层至少差 0.12，推断）。「淡、蓝、亮」三件事分开调：份额管淡，空气色的冷暖管蓝，空气色比被盖住的东西亮多少（`SC_FAR_HAZE_VALUE`、`SC_GMIST_VALUE`）管亮。参考 `target_gorge_depth_ref_haze.png`：越远越接近天的颜色，雾比被它盖住的山亮。
+
+**每一层用什么做**：
+
+| 层 | 做法 | 说明 |
+| --- | --- | --- |
+| 近壁、山嘴（0–600 米） | 网格 + `Lulu/GorgeRock` + 片元里的 `GorgeHaze()`（照 `haze()` 写） | 和 9.4 一样在材质里算，不用体积雾 |
+| 峡谷自己的后壁（`PEAK_BACK_RANKS`，0.5–1 公里） | 网格 + 简化的 `GorgeRock`（关苔藓、裂线，笔触放大） | 光照还要真，影子可以不收 |
+| 远峰、三道淡山脊（1.3–8 公里） | 网格 + 新的 `Lulu/GorgeMassif`：固有色、背光面冷色（`SC_FAR_FORM`）、大笔触（`SC_BRUSH_FAR`）、只算 N·L 不收阴影、`far_haze()` | 走 600 米，1–3 公里的东西视差看得出来，不能画在天上；8 公里那道可以进天空着色器，但网格也便宜（每块减到 1 万面以内，大平面减面不变形） |
+| 云、谷内薄雾 | 透明片，朝镜头转（只绕竖轴），着色器照 `cloud_material()`；薄雾的片贴地处按深度图软接（soft particle） | 不用体积。白天的云片偏插画（10.5 第 2 条） |
+| 低处的整体薄雾 | `GorgeHaze()` 里的高度项，不另加东西 | Blender 的 `MIST_BANDS` 体积在 Unity 里换成高度项 + 雾片 |
+| 夜的沙脊 | 网格 + `Lulu/Sand` 夜色，加 `_Melt` 融进地平线色 | `SC_NIGHT_RIDGES` |
+
+**云和雾片要被绘画滤镜画到**：Blender 里 Kuwahara 盖整幅，云和雾也被抹成色块。Unity 的 `Lulu/Painterly` 排在透明物体之前（`ProjectSetup` 里 `BeforeRenderingTransparents`），透明的云片默认不会被画到，会比后面的山「锐」，一眼假。办法（推断，未验证）：云片和雾片放一个单独的层，从默认的透明物体里拿掉，用 URP 自带的 `RenderObjects` 渲染器特性在 `AfterRenderingSkybox` 画（按透明排序，从远到近），这样它们在天空之后、绘画滤镜之前。软接要的深度图那时已经有（`copyDepthMode` 是 `AfterOpaques`，§4）。
+
+**从傍晚到夜（t 0 → 1）**：
+- 一个 `GorgeDirector`（照 `AlpineDirector` 的样子）把 Lulu 沿路线的 s 换成 t：五站的机位是 s −12 → t 0、184 → 0.25、328 → 0.45、425 → 0.76、574 → 1.0，中间分段平滑，**只进不退**（同第一章 `route_dawn`：走到过的最远处决定）。所有 `*_KEYS`（太阳、天顶、地平线、天光、太阳辉光、空气、曝光、星星、月亮、月光、夜的部件）从 `scene_gorge.py` 导出成一份 JSON，导演每帧插值、设全局量。
+- **`TimeOfDay` 的关系**：照第一章的做法，进峡谷时 `TimeOfDay.external = true`，导演接管太阳、天空、雾和 `_LuluPainterly*`，出峡谷时 `Release` 原样还回去、`ApplyNow()`。`TimeOfDay` 自己的键（0.45 河的正午、0.7 大厅的黄昏）和峡谷的颜色对不上，不用。
+- **现有的雾**：`RenderSettings.fog` 和 `_LuluAerial`、`_LuluMist` 在峡谷里关掉或不读，峡谷的着色器只用 `_Gorge*` 的空气，否则会叠两层。和 9.1、9.7 一样：Blender 用 Standard，Unity 这一段不做色调映射、不开泛光和暗角；`EXPOSURE_KEYS` 走 Volume 的 Post Exposure。
+- **太阳方位的跳变**：`SUN_KEYS` 在 t 0.40 是方位 −140、t 0.42 是 60，Blender 里五站各是一张静帧，看不出来；连续走的时候太阳会在 0.02 的 t 里横穿天空，所有影子一起甩过去。Unity 里要处理：在这一段把太阳强度降到 0 再升起来（低太阳本来就弱），或者让方位走另一边连续转过去。要主管定（10.6）。
+- 白天的远峰和云在 t 0.55–0.75 淡掉时，Blender 是把它们推进空气色（`k_night`），Unity 照这个：`_LayerHaze` 加到 1，不做透明淡出（透明淡出会露出后面的天，而且排序麻烦）。
+
+### 10.3 绘画滤镜
+
+**Blender**（〔本项目〕）：合成器 `CompositorNodeKuwahara`，Anisotropic，High Precision，`PAINT_SHARP` 0.5，`PAINT_ECCENTRICITY` 1.0，Uniformity 4，大小 `PAINT_SIZE` 4 像素（960 宽），随 `--res` 放大；`PAINT_FILTER` 1 全盖；只在 t < `PAINT_T` 0.8 的机位开（按代码，sink t 0.76 是开着的、mouth t 1.0 关着；LOOK 块的注释说 sink 也不开，两者对不上，见 10.6）。滤镜盖整幅：岩壁、远山、云、水和倒影、Lulu 都被抹。
+
+**Unity 的 `Lulu/Painterly`**（〔本项目〕）：基础版 Kuwahara，四个方块、每块 4×4 采样，按方差软加权（`_Sharp`）；半径按 1080 高的像素（`_LuluPainterlyRadius`，0 时用 `_Radius`）；`_LuluPainterly` 是强度。它不是各向异性的，没有方向场，没有 Eccentricity。
+
+| Blender | Unity | 怎么对 |
+| --- | --- | --- |
+| Size 4 px @ 960 宽（画面 1376:768，高 536） | `_LuluPainterlyRadius` | 按画面高的比例换：4 / 536 × 1080 ≈ 8。**但这个滤镜每块只采 4×4，半径 6 时第一章就出了方格子（9.7），8 一定更糟。** 先用 2–3，接受比 Blender 抹得少 |
+| Anisotropic、Eccentricity 1 | 没有 | 想要 Blender 那种「顺着形拉长的笔触」，要另写各向异性版（结构张量 → 高斯平滑 → 8 个扇区的加权，Kyprianidis 2009〔来源 2〕，广义 Kuwahara〔来源 23〕）。成本主要随核大小涨（Blender 的 GPU 合成器作者测到核 5 以下和以上快慢的做法不同〔来源 24〕）。在 1080p 上估计 2 到 4 毫秒，**没测**。做成 `Lulu/PainterlyAniso`，峡谷里用，别的章不动 |
+| Sharpness 0.5 | `_Sharp`（1–16） | 两者定义不同，没有换算，看画面调 |
+| 只在 t < 0.8 | `_LuluPainterly` 由导演按 t 设 | 连续走不能一下关：从 t 0.78 到 0.92 由 1 淡到 0（数是起点，看 sink → mouth 那段路调） |
+
+**夜里为什么淡出**：沙的风纹、闪粒、星星、月牙都是细的东西，Kuwahara 会把风纹抹成一片、把闪粒吃掉；夜沙漠（结尾）是不开滤镜时通过的。
+
+**哪些东西不该被抹**：
+- 萤火虫、星星：在透明队列里，本来就排在滤镜后面〔本项目，`LuluPainterly.shader` 开头〕。星星是 `TimeOfDay` 的粒子，不受影响。
+- 月亮：画在天空着色器里，会被抹。`Lulu/Painterly` 只保住比 4 还亮的部分（太阳盘）；月牙要么亮度做到 4 以上，要么从天空里拿出来，做成一个透明的片排在滤镜后面。
+- 水面的高光、沙的闪粒：水是透明的，在滤镜后面，不受影响；沙是不透明的，闪粒会被抹。闪粒拆成一个单独的叠加 pass（透明队列、加法混合，只画闪点），排在滤镜后面（推断）。
+- Lulu 和小狗：河那边定过不抹（6.2 第 4 条）。Blender 的峡谷图里是被抹的，Roma 没提。先跟河一样不抹；做法是让她们写一个模板位，滤镜跳过（Full Screen Pass 读模板要自己写，没查过它支持不支持）。
+- 水下透过来的沙：水用的是相机的不透明贴图，这张图在滤镜之前拷的，水下的沙是没被抹的，水上的是抹过的，岸线上可能有一道接缝（推断，用 Frame Debugger 看）。
+
+### 10.4 夜的三样
+
+**体积云**（sink 一站，`SC_VCLOUD_*`）：Blender 是真的 Cycles 体积，三团，离镜头 6–6.5 公里、底在 0.9–2.3 公里高，加一盏只照云的侧光（`SC_VCLOUD_KEY`）才有明暗。Unity 里不做实时光线步进：URP 没有现成的体积云，自己写的话代价随步数涨〔来源 26〕，而这几团云离得远、只在 sink 前后一两百米里看得到，视差几乎没有。推荐：
+1. **画成天上的一张板**：在 Blender 里只渲这几团云（透明背景、RGBA、从 sink 那一带的平均位置），存成一张柱面投影的贴图，Unity 里放在一个朝里的大圆柱片（或天空着色器的一层）上，按方位和仰角取样。第一章的积云就是这么做的（`sky_plate.png`，`ALPINE_UNITY.md` 2.1），Roma 没否。
+2. 板上的明暗和边在 Unity 里还能收：`_CloudContrast`（亮部和暗部拉开）、`_CloudEdge`（alpha 过一次 smoothstep，边变利落），专门治 10.5 第 5 条。
+3. 很慢地横向漂一点（UV 偏移），不变形。
+4. **星星的排序**：星星是 4000 米处的粒子，云在 6000 米外。板如果真放在 6000 米，星星会画在云前面。板要放在星星以内（比如 3500 米，它是投影的，距离不影响样子），或者星星的着色器读板的 alpha 自己隐掉。
+- 备选：每团云做成几张带法线的公告板（impostor），能跟着月光的方向变明暗。代价是要从 Blender 渲法线；先不做。
+
+**月光下的沙**：`Lulu/Sand` 已有的：风纹扰动法线、只在近处（`_RippleScale` 5.5 条/米，`_RippleFar` 45 米淡完）；朝太阳的掠射光泽（`_Sheen`）；闪粒（`_Glint`、`_GlintScale` 70，55 米内）；掠射变亮（`_Graze`）；笔触色块（`_Paint`）。夜沙漠在 Blender 里的样子（`Docs/shots/ending/current_crest.png`）和 Roma 改过的两条（`TASTE.md` 11-22：波纹轻一点、更不规则；只在一部分坡上有）要加进去：
+- **风纹分两档**：近处细的（0.15–0.3 米一道，扰动法线，30 米内）；远处粗的（2–4 米一道，只改明暗，不扰动法线，30–150 米）；中间交叉淡。这样近处远处不是同一个密度（10.5 第 7 条）。频率还要按像素大小（`fwidth`）压：一个像素里超过半道纹就淡掉，不然远处会闪、出摩尔纹。
+- **成片**：一张 50–100 米的低频噪声决定哪些坡有风纹，背风的陡面（沙丘的滑落面）没有。
+- **闪粒**：只在 20–30 米内，只在朝月亮的那一侧，按屏幕像素大小控制密度（每个像素格最多一粒，Journey 的做法是闪粒按观察角度和光的方向出现〔来源 7〕）；拆成滤镜之后的叠加 pass（10.3）。Roma 否过点状颗粒（`TASTE.md` 第 3 节），要克制。
+- **月光**：主光当月亮（偏蓝白，`MOONLIGHT_FADE` 0.45–0.9 升起来）；Blender 只照岩壁的冷补光 `SC_NIGHT_KEY` 不用 URP 的光照层，直接给 `GorgeRock` 一个全局量 `_NightKey`，沙不读它。这些着色器本来就是手算光照，加一项比开光照层简单。
+- 滑落面和脊：沙脊是高度场里的真起伏（`DRIFT_*`），网格要细到脊线不成台阶（Blender 地面 1.5 米一格，近处可能要 0.5 米）。
+
+**映天的浅水**（`open_water()`，s > 150，白天）：Fresnel 从垂直看 0.30 到掠射 1.0（Layer Weight 0.55），粗糙 0.03，浅处透出沙（每个顶点存了水深 `depth`，1.4 米到 63%），深处是青（`SC_WATER_DEEP`）。倒影里有天、受光的壁、云。Unity 里三种做法：
+1. **平面反射的第二台相机**：工程里已经有 `RiverReflection`（镜像相机渲成 `_LuluReflTex`，半分辨率，斜裁剪面切掉水面以下，只渲指定层，绘画滤镜在它上面也跑）。峡谷的水面是一个高度（`WATER_Z` 0），正合适。**推荐这个**：改成能用在峡谷（水面高度、层、远裁剪面加到 3 公里以上，因为要映远峰和云）。代价是多渲一遍场景（半分辨率）。这是 URP 水面反射的常规做法（Unity 的 BoatAttack 水系统同样是单独渲一台反射相机〔来源 22〕）。不违反「只有一台镜头」：它不给玩家看，河那边 Roma 同意过（2026-11-14）。
+2. 屏幕空间反射：URP 的 SSR 只有在 Unity 6000.6 的 alpha 里有预览〔来源 21〕，6000.0.23 没有；自己写的话，低机位往前看时，倒影要的是画面上方之外的天和壁顶，屏幕里没有，会缺一大块。不用。
+3. 反射探针：便宜，但 Lulu 和船不在倒影里，近处的壁位置不对。只当最远处的兜底。
+- **水深不用深度图算**：照 Blender，把水深烘进水面网格的顶点色，浅处透沙直接用它。这样不依赖 `_CameraDepthTexture`。仍然要深度图的（岸边的软接、水下透视），`copyDepthMode` 必须是 `AfterOpaques`（§4）。有一个 Unity 的问题报告说加了 Full Screen Pass 渲染器特性会让 After Opaques 的深度拷贝失效〔来源 20，只读到标题和检索摘要〕；这个工程开着 Render Graph（`UniversalRenderPipelineGlobalSettings.asset` 里 `m_EnableRenderCompatibilityMode: 0`），河的水在有 `Painterly` 的情况下读得到深度，所以现在没碰上。峡谷如果再加一个全屏 pass（各向异性滤镜），要在 Frame Debugger 里确认 CopyDepth 还在透明物体之前。
+- 夜里（t > 0.55）开阔水换回夜沙漠的水（`WATER_NIGHT_DEEP`、`WATER_REFLECT`），反射相机的强度跟着走。
+
+### 10.5 Blender 版已知的不足，Unity 里不要照搬
+
+| 不足 | Unity 里怎么避开 |
+| --- | --- |
+| 浅水沙洲那一站的主峰是一个大三角（`SC_FAR_MASSIFS` 里给 shallows 看的那座 peak） | 导出前就换掉这座山的形：不对称、至少两个副峰和一个肩、一侧被云带切断（参考 `target_gorge_depth_ref_layers.png` 主峰是一块块受光面和冷紫背光面拼的）。在 Unity 里从 shallows 机位截图看剪影再定，不在 Unity 里修网格 |
+| 云偏插画（圆弧的鼓包一圈圈排，像剪纸） | 白天的云也走 10.4 的「Blender 体积渲成板」：在 Blender 里用体积云渲出形，Unity 只贴；只有谷内薄雾和贴山腰的云带用片。片的边用噪声打散、里面有明暗过渡，不用整圆 |
+| 小树远看是圆绿团 | 树按距离换 LOD 时保住剪影：远处的 LOD 留几支伸出去的枝叶和看得见的树干，不要收成一个球；叶团法线朝外（2.4），逆光时透光（`LRThin` 那套）；30 米外的树少放、放大，不要很多小团 |
+| 枯灌木存在感弱 | 放大一档（1.5–2 倍），颜色压深，衬在浅的沙上（明度差至少 0.25）；摆在逆光的位置、和石头成组；必要时加一条细的冷边（月光、天光） |
+| sink 的云明暗对比弱、边偏软 | 云板在 Blender 渲完后先在 Unity 的 `_CloudContrast`、`_CloudEdge` 里收（10.4）；还不够就回 Blender 调 `SC_VCLOUD_KEY` 和吸收再渲板。对照 `Docs/shots/ending/current_crest.png` |
+| 棱上的月光边没做 | `GorgeRock` 的 `_MoonRim`：在折线附近（UV 里的 `edge` 小）、朝月亮那一侧（`dot(n, 月光) > 0`）、视线掠过（`1 − dot(n, v)` 大）的地方，加一条细的冷白亮线；壁顶的棱（`hf` 接近顶）也加。沙脊用 `Lulu/Sand` 的 `_Graze` 收在脊线上。宽度按屏幕像素算，远近一样细 |
+| 沙的风纹近处远处一样密 | 10.4 的两档风纹加成片的遮罩，再按像素大小淡出 |
+
+### 10.6 还没查的、拿不准的
+
+- **太阳在 t 0.40–0.42 掉头**（方位 −140 → 60）。连续走时要么在那一段把太阳淡掉再淡入，要么让它从另一边连续转过去；影响所有影子的方向，要主管看着画面定。
+- **`PAINT_T` 的代码和注释对不上**：代码是 t < 0.8 开，sink（t 0.76）实际是开着的；注释说 sink 不开。Unity 的淡出区间以哪个为准，要主管对着 `current_sink.png` 看一眼。
+- Blender 的 FBX 导出器会不会带出自定义的浮点属性和多个颜色属性，没查。10.1 按「转成 UV 层」写的，导出脚本里先把 `s`、`hf`、`edge`、`w`、`recess`、`dip` 拷进 UV 层再导。
+- Unity 里的噪声（`ALnoise`）和 Blender 的 Noise 不是同一个函数，花纹不会逐像素一样，只能求「同样的尺度和密度」。如果 Roma 认的是某一块具体的苔藓形状，就得走 10.1 的「烘固有色」那条路。
+- 500 米的实时阴影在这台机器上的帧时间和画质（级联分界、远处闪烁），没测。
+- 各向异性 Kuwahara 的帧时间，没测；URP 的 Full Screen Pass 能不能做模板排除（Lulu 不被抹），没查。
+- 云片走 `RenderObjects` 排在天空之后、滤镜之前，排序和软接是不是如预期，没试。
+- 入口的荷叶区要用河那一章的着色器和全局量（`RiverLight`）；峡谷导演和河的 `RiverLight` 同时在场时谁设全局量、怎么交接，没设计。
+- 峡谷在五个空间的 Z 排布里放在哪、是不是新的叠加场景，是架构问题（§4、TECH_PLAN），属于「先问」，这一节没碰。
+- Blender 的空气对反射射线也加；Unity 的反射相机在镜像位置算距离，路程是一样的，所以倒影的空气应该对，但没验证。
+- 第 4 节里「各向异性 Kuwahara 的 Unity 例子和性能数据」这一条，这次只找到 Godot 移植版和学位论文的检索摘要，没有实测数字。
+
+---
+
+## 11. 跟着音乐的「流体」律动（2026-11-30）
+
+Roma 的要求：收集到一个声音以后，它对应的资产跟着节奏律动，「形态柔软、连续，像在水里呼吸。不是整个物体硬邦邦地摇，也不是整体缩放」。第一版（Eva 的 `BeatSway`、`_LuluGroove`）是整个物体绕脚转一个正弦角、按拍子整体放大再指数回落，所以读成「硬」和「泵」。
+
+### 11.1 常规做法
+
+| 手段 | 是什么 | 为什么读成「软」 | 出处 |
+| --- | --- | --- | --- |
+| **沿长度的相位滞后（行波）** | 位移 = A(h)·sin(φ − k·h)：每个顶点按它离根部（或离中心）的距离晚一点动，波从根往梢走 | 刚体摇是所有顶点同相；有了滞后，梢永远在「跟上」根，就是动画里的 follow-through 和 overlapping action。ABZÛ 的鱼、海带、水母都是这一招 | 来源 28、29 |
+| **幅度随高度长，弯成弧** | A(h) ∝ h^1.5 到 h²；弯的时候顶点同时往下掉一点（保长度） | 不保长度的话是「剪切」，草被拉长，像橡皮；保了才像弯 | 来源 27（Crysis 的 main bending） |
+| **两层：主弯 + 细节** | 整株的慢弯，加叶缘、花瓣尖上更小更快一点的波，各有各的相位 | 一层波是钟摆；两层不同频率叠起来才不重复 | 来源 27（main / detail bending，相位取自物体位置和顶点色） |
+| **保体积的挤压拉伸** | 「呼吸」不是等比放大：竖向压 s，横向胀 1/√s（或反过来），量很小（3%–6%） | 等比缩放读成「镜头在推」或「物体在闪」；保体积的读成软的身体 | 动画十二法则，通用 |
+| **不对称的呼吸波形** | 吸气快一点、呼气慢、中间有停顿；峰落在拍子**之后**一点 | 指数冲击（exp(−7t)）是打击感；呼吸是圆的。峰晚于拍子，读成「它在回应音乐」 | 通用；包络的做法见下一行 |
+| **响度包络驱动幅度** | 对音轨取 RMS，过一个「起得快、落得慢」的包络（落的时间至少是起的 10 倍），只乘在幅度上，不直接当位移 | 直接用响度当位移会抖；只调幅度则音乐强时动得大、静时小，不出噪点 | 来源 30 |
+| **相位在 CPU 上累加** | 着色器里不写 sin(time·速度)，而是读 CPU 算好的相位 | 速度一变，time·速度会让波「倒带」；累加的相位不会 | 来源 29 |
+| **空间上的相位场** | 相位里加一项物体位置的函数，整片田里是一道道走过去的波，不是一起点头 | 「画面在呼吸」而不是「所有东西同时抽一下」 | 来源 27 |
+| **每实例的状态用解析式** | 「这一株醒了没有」不存每实例数据，而是在着色器里用它到收集点的距离和一个全局的「波前半径」算 | 实例化绘制的矩阵和缓冲不用动（§4）；波前本身是一个看得见的事件 | 本项目的做法 |
+
+### 11.2 选了什么组合，为什么
+
+见 `DECISIONS_LOG` 85。一句话：**一个节拍相位（CPU 累加）、三个「唤醒场」（每个元素一个：原点、波前半径、程度），所有会动的着色器都从同一份 `LuluGroove.hlsl` 里取「我醒了多少、我这一点的相位是多少」，再按自己的形去做行波**。风摆和律动是同一个位移函数里的两项，律动醒来多少，原来的风就让出多少，不叠两套。
+
+### 11.3 试验结果
+
+2026-11-30，四个场景。数都在 `Tuning.groove`（`GrooveFx.cs`），导出在 `Tools/groovefx/groovefx_default.json`；每个元素的前后对比在 `Docs/shots/<场景>/compare_20261130_<id>.jpg` 和 `.mp4`。
+
+**看得出、而且软的：**
+
+| 资产 | 做法 | 最后用的数 |
+| --- | --- | --- |
+| 荷叶 | 径向行波加叶缘起伏；整片的刚体倾斜压到很小 | radial 0.10、rim 0.05、tiltDeg 0.9 |
+| 荷花 | 茎沿高度滞后地弯成弧，花头再慢一点，花瓣开合 | stemDeg 3.5、petal 0.14、stemLag 0.10、headLag 0.15 |
+| 草（花海山） | 保长度的弯，梢比根晚 0.3 圈 | bend 0.05 m（0.7 m 高处）、tip 0.012 |
+| 花（花海山） | 花瓣绕花心转，离花心越远越晚 | petal 0.22、petalLag 0.35 |
+| 夜沙漠的闪粒 | 14 m 一片，成片明灭 | insects 0.7、insectBeats 4 |
+| 夜沙漠的湖 | 宽的同心涌，月光路跟着明暗 | waterWavelength 13、waterBright 0.14 |
+
+**试过不行的：**
+
+- **整片荷叶的倾斜 1.6°**：近处的大叶看上去是硬板在摇。流体感来自叶子自己变形（径向、叶缘），不是来自整体转动。
+- **全场同相位**：所有东西一起涨落像屏幕在闪。必须有空间相位（`fieldWavelength` 18 m），让律动成片地走过去。
+- **湖面 waterBright 0.25、波长 9 m**：远处湖面出现一条条细硬线。亮度变化要小、波要宽。
+- **在走动的镜头上录前后对比**：什么也比不出来。要定机位（`-grooveshots-hold`）再做帧差。
+- **用地面明暗表现的东西（雁影、沙带）在自发光占比高的地面上很淡**：花海山的草地 75% 是自发光，影子只扣太阳光几乎看不到，要连整体颜色一起扣（`geeseAmbient`）。即使这样，雁影在静帧里仍然很淡，只在动的时候读得出。
+- **暗地面上的亮色团不能用乘法**：黄昏峡谷的沙只有二三十 /255，乘 1.45 只亮几个灰阶，厚涂滤镜一糊就没了。改成往一个「淡沙色 × 朝上面的光」插值，并保证至少比底下亮 `1 + bandLift` 倍；`sand.bands` 要到 1.0、`bandLift` 1.6 才看得见（0.3 / 0.6 时前后两帧平均只差 0.5/255）。
+- **静帧判断不了节奏**：能确认的只有「形变是软的、没有穿插和闪」。跟不跟拍要看短片或真人玩。
+
+---
+
 ## 来源
+
+（第 11 节的来源是 27 到 30，在这张表的末尾。）
 
 1. 水粉的特性（不透明、快干、平、哑光、硬边；用色片塑形；有限调色板）：[Introduction to Gouache](https://athanart.deviantart.com/journal/Introduction-to-Gouache-606752873)、[Gouache landscape painting](https://finearttutorials.com/?p=10133)、[How to paint with gouache](https://www.gathered.how/arts-crafts/art/how-to-paint-with-gouache)、[Getting started with watercolor and gouache](https://site.creativelive.com/class/getting-started-with-watercolor-gouache-paints-mary-jane-begin/lessons/demo-gouache-and-watercolor-ball-and-cube)。这几篇是教程级的二手资料，不是权威出处。
 2. Kyprianidis, Kang, Döllner，《Image and Video Abstraction by Anisotropic Kuwahara Filtering》，2009：[论文 PDF](https://umsl.edu/~kangh/Papers/kang_cgf09.pdf)、[Eurographics 数字图书馆](https://diglib.eg.org/items/4cdcfa3c-afe3-4fd8-acaf-dbccce2ff216)；GPU 实现的概述：[hgpu.org](https://hgpu.org/?p=3169)。
@@ -529,3 +756,15 @@
 16. 域扭曲：Iñigo Quilez，[Domain warping](https://iquilezles.org/articles/warp)（f(p) → f(p + 4·q)，q 用 fBm，两个通道偏移 (5.2, 1.3) 等常数）；[The Book of Shaders 第 13 章](https://thebookofshaders.com/13/)；[GameDev.net 的 domain-warped noise 示例](https://gamedev.net/shaderlab/23-domain-warped-noise/)。原文这次没打开成功（重定向后 404），结论来自检索摘要，公式和我记得的一致。
 17. 湿碰干是硬边、湿碰湿是羽毛状的软边：Luft, Deussen，《Interactive Watercolor Animations》，[海报 PDF](https://graphics.uni-konstanz.de/publikationen/Luft2005InteractiveWatercolorAnimations/Luft2005InteractiveWatercolorAnimations_Poster.pdf)；颜色渗化（color bleeding）的物体空间和图像空间混合做法：Montesdeoca 等，[NTU 存档](https://dr.ntu.edu.sg/server/api/core/bitstreams/39c56447-f3b8-43cd-892e-e18313d78fdb/content)。都只读到检索摘要。
 18. Blender 里用 Voronoi 做笔触色块：[Sketchfab：Blender illustration shader](https://sketchfab.com/blogs/community/art-spotlight-blender-illustration-shader)、[alias_sqbr 的 nodegroup 笔记](https://alias-sqbr.dreamwidth.org/890545.html)、[Maxime Heckel，On Crafting Painterly Shaders](https://blog.maximeheckel.com/posts/on-crafting-painterly-shaders)。只读到检索摘要。
+19. （第 10 节）距离雾、朝太阳变暖、按高度变薄的解析雾：Iñigo Quilez，[Better Fog](https://iquilezles.org/articles/fog/)；[Analytic Fog Density（demofox）](https://blog.demofox.org/2014/06/22/analytic-fog-density/)。只读到检索摘要。
+20. （第 10 节）Unity 问题报告《Depth Texture Mode "After Opaques" breaks when "Full Screen Pass Renderer Feature" is added》：[Unity Issue Tracker](https://issuetracker.unity3d.com/issues/depth-texture-mode-after-opaques-breaks-when-full-screen-pass-renderer-feature-is-added)。页面只读到标题；「Render Graph 下不出现」来自检索摘要，没核实。
+21. （第 10 节）URP 的屏幕空间反射预览，要求 Unity 6000.6 alpha：[Unity 论坛：Preview of Screen Space Reflections for URP](https://discussions.unity.com/t/preview-of-screen-space-reflections-for-urp/1721494)。只读到检索摘要。
+22. （第 10 节）URP 的平面反射：BoatAttack 水系统的 `PlanarReflections.cs`（单独的反射相机，用 `RenderSingleCamera` 渲）[镜像](https://plastichub.unity.cn/unity-tech-cn/BoatAttack/raw/branch/incrementalpipeline2...Packages/com.verasl.water-system/Scripts/Rendering/PlanarReflections.cs)；屏幕空间平面反射的渲染器特性示例 [GitHub：URP_ScreenSpacePlanarReflections](https://github.com/Steven-Cannavan/URP_ScreenSpacePlanarReflections)。只读到检索摘要。
+23. （第 10 节）广义和各向异性 Kuwahara：Kyprianidis 的博士论文 [PDF](https://publishup.uni-potsdam.de/files/6174/kyprianidis_diss.pdf)；Acerola 的 Unity 版移植到 Godot 的广义 Kuwahara（参数：核大小、hardness、sharpness、zero-crossing、zeta；注明核大了影响性能）[godotshaders](https://godotshaders.com/shader/generalized-kuwahara/)。只读到检索摘要，没有帧时间数据。
+24. （第 10 节）Blender 实时合成器实现各向异性 Kuwahara 的提交，核大小和实现方式对速度的影响：[projects.blender.org #110786](https://projects.blender.org/blender/blender/pulls/110786)；经典版用求和面积表：[#109292](https://projects.blender.org/blender/blender/pulls/109292)。只读到检索摘要。
+25. （第 10 节）Unity Shader Graph 样例「Production Ready Rock」：[Unity 手册](https://docs.unity3d.com/Packages/com.unity.shadergraph@14.0/manual/Shader-Graph-Sample-Production-Ready-Rock.html)。只读到检索摘要。
+26. （第 10 节）体积云和公告板云的比较（远处公告板更省，体积云的代价随步数涨）：[Staffordshire 大学的毕业论文](https://gradex.staffs.ac.uk/wp-content/uploads/2025/05/5270_FYP-Dissertation.docx)；实时体积云的业界做法 Nubis（Guerrilla，SIGGRAPH 2023 Advances）[PDF](https://advances.realtimerendering.com/s2023/Nubis%20Cubed%20(Advances%202023).pdf)。只读到检索摘要。
+27. （第 11 节）Crysis 的植被：整株的主弯按高度缩放，细节弯的相位来自物体位置加顶点色，每片叶各动各的：Sousa，《Vegetation Procedural Animation and Shading in Crysis》，GPU Gems 3 第 16 章：[NVIDIA](https://developer.nvidia.com/gpugems/GPUGems3/gpugems3_ch16.html)。只读到检索摘要。
+28. （第 11 节）ABZÛ 的鱼用顶点动画：侧移、偏航、沿脊柱的滚动，一个着色器：Matt Nava 的 GDC 演讲，转述见 [Unity：Art that moves](https://unity.com/blog/engine-platform/creating-animated-materials-with-shader-graph)。只读到检索摘要。
+29. （第 11 节）沿脊柱的相位偏移让波顺着身体走；用遮罩让头不动；频率变化时波「倒带」的问题和把相位展开的修法：[Godot 文档：Animating thousands of fish](https://docs.godotengine.org/en/4.6/tutorials/performance/vertex_animation/animating_thousands_of_fish.html)。只读到检索摘要。
+30. （第 11 节）包络跟随器的起落时间分开设、落的时间至少是起的十倍：[Logic Pro 文档](https://help.apple.com/logicpro/mac/10.4/en.lproj/lgsid3b6fd41.html)、[Multiphonics CV-3 手册](https://www.applied-acoustics.com/multiphonics-cv-3/manual/envelope-follower)。音频工具的文档，用在这里是类比。

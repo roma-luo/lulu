@@ -281,13 +281,21 @@ Shader "Lulu/Toon"
                     uc += _RiverUnderUp.rgb * fr * _RiverUnderD.w;
                     float thr = pow(saturate(dot(vd, _RiverUnderSun.xyz) * 0.5 + 0.5), 3.0) * _Translucency * _RiverUnderE.y;
                     // a flower's petals: deeper and less lit through at the root, light through at the tips (§11.14)
-                    if (_PetalHead.w > 0.0)
+                    bool petal = _PetalHead.w > 0.0;
+                    if (petal)
                     {
+                        // (§11.23) the flower: its own warm colour (the water's light on it from above), deeper at the root; light through
+                        // its thin edges and tips when it is between the eye and the bright top (coral to orange); the heart's light on the
+                        // inner side of the petals nearest it
                         float g = saturate(distance(i.positionWS, _PetalHead.xyz) / _PetalHead.w);
-                        uc *= lerp(_RiverUnderG.z, 1.1, g);
-                        thr *= lerp(0.0, 1.6, g * g * g);
-                        // a petal turned away from the light (under another, or edge-on) gets less through it
-                        thr *= lerp(0.35, 1.0, saturate(abs(dot(n, _RiverUnderSun.xyz)) * 1.4));
+                        float3 pc = lerp(albedo, _RiverPetalCol.rgb, _RiverPetalCol.a);
+                        // (lit by how bright the water's light is, not by its teal: a red petal under teal light went near black)
+                        float lw = dot(_RiverUnderD.y * _RiverUnderShallow.rgb * 4.0 + _RiverUnderD.z * (0.35 + 0.65 * tl) * _RiverUnderUp.rgb, float3(0.3, 0.59, 0.11));
+                        uc = pc * lw * _RiverPetalE.w * lerp(_RiverUnderG.z, 1.1, g);
+                        float back = pow(saturate(dot(vd, _RiverUnderSun.xyz) * 0.5 + 0.5), 2.0);
+                        float edge = pow(1.0 - saturate(abs(dot(n, -vd))), 2.0);
+                        uc += _RiverPetalThru.rgb * _RiverPetalThru.a * back * g * g * (0.35 + 0.65 * edge);
+                        thr = 0.0;
                     }
                     uc += _TransTint.rgb * (0.25 + albedo) * thr;
                     uc += addL;
@@ -308,9 +316,12 @@ Shader "Lulu/Toon"
                     if (_RiverUnderSpotB.w > 0.0)
                     {
                         float3 d = i.positionWS - _RiverUnderSpotB.xyz;
-                        uc += _RiverUnderSpotBC.rgb * exp(-dot(d, d) / (_RiverUnderSpotB.w * _RiverUnderSpotB.w));
+                        float hk = exp(-dot(d, d) / (_RiverUnderSpotB.w * _RiverUnderSpotB.w));
+                        // (on a petal: more on the side that faces the heart)
+                        if (petal) hk *= _RiverPetalE.z * (0.45 + 0.55 * saturate(dot(n, normalize(-d)) * 0.5 + 0.5));
+                        uc += _RiverUnderSpotBC.rgb * hk;
                     }
-                    col = lerp(col, LRUnderCore(uc, i.positionWS, 1.0, 1.0), _RiverUnder);
+                    col = lerp(col, petal ? LRUnderCoreCap(uc, i.positionWS, 1.0, _RiverPetalE.x, _RiverPetalE.y) : LRUnderCore(uc, i.positionWS, 1.0, 1.0), _RiverUnder);
                 }
                 col = MixFog(col, i.fog);
                 // the tower is the one thing the air never quite takes: two kilometres off it is still a faint

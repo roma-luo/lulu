@@ -17,9 +17,14 @@ namespace Lulu
         static readonly List<SoundSource> sources = new List<SoundSource>();
         public static void Register(SoundSource s) { if (!sources.Contains(s)) sources.Add(s); }
         public static void Unregister(SoundSource s) { sources.Remove(s); }
+        /// <summary>Every source in the loaded scenes (read only; the Sound Garden looks for its scene's sounds).</summary>
+        public static IReadOnlyList<SoundSource> Sources => sources;
 
-        /// <summary>F + A, chosen in DECISIONS (2026-11-11). The other four stay in the lab (keys 1–5 there).</summary>
-        public const CalMethod DefaultMethod = CalMethod.FA_CloseTune;
+        /// <summary>
+        /// R · Rhythm, the Sound Garden's tapping (Eva 2026-11-23, Docs/SOUND_GARDEN.md). It replaces F + A, which DECISIONS
+        /// chose on 2026-11-11 as provisional: Roma has to agree before this reaches main. F + A and the others stay in the lab.
+        /// </summary>
+        public const CalMethod DefaultMethod = CalMethod.R_Rhythm;
         public static CalMethod Method = DefaultMethod;
         public static bool HintShown;
         /// <summary>
@@ -45,8 +50,15 @@ namespace Lulu
         public CalContext Ctx { get; private set; }
         public CalibrationMethod Current { get; private set; }
         public bool Busy => Active != null;
+
+        /// <summary>
+        /// (Eva 2026-11-30) Lulu's hands stay at his sides near a sound and while holding it: no raising, cupping or closing
+        /// (the arms bent out of shape and went through the body). False brings the old gestures back.
+        /// </summary>
+        public static bool HandsStayDown = true;
         float sessionStart;
         bool hintVisible;
+        float hintAlpha;
 
         /// <summary>source, result, seconds held</summary>
         public event Action<SoundSource, CalResult, float> SessionEnded;
@@ -85,7 +97,8 @@ namespace Lulu
                 if (inRange && d < bestD) { best = s; bestD = d; }
             }
             Near = allowSessions ? best : null;
-            if (lulu.mode == MoveMode.Walk || lulu.mode == MoveMode.Boat)
+            if (HandsStayDown) { if (lulu.body.pose == HandPose.Raised || lulu.body.pose == HandPose.Cupped || lulu.body.pose == HandPose.Closed) lulu.body.pose = HandPose.Down; }
+            else if (lulu.mode == MoveMode.Walk || lulu.mode == MoveMode.Boat)
                 lulu.body.pose = Near != null ? HandPose.Raised : (lulu.body.pose == HandPose.Raised ? HandPose.Down : lulu.body.pose);
             hintVisible = Near != null && !HintShown;
 
@@ -118,7 +131,7 @@ namespace Lulu
             bool ground = s.transform.position.y < lulu.transform.position.y + 0.45f;
             if (!s.moving) { lulu.holdStill = true; lulu.FaceTowards(s.transform.position); }
             lulu.body.crouch = (!s.moving && ground) ? 1f : 0f;
-            lulu.body.pose = HandPose.Closed;
+            lulu.body.pose = HandsStayDown ? HandPose.Down : HandPose.Closed;
             if (cam != null) cam.SetFocus(FocusPose, Tuning.I.focusBlendIn);
             if (PostFX.I != null) PostFX.I.focus = 1f;
             LuluAudio.WorldDuckTarget = Tuning.I.worldDuck;
@@ -262,7 +275,8 @@ namespace Lulu
         {
             if (delay > 0f) yield return new WaitForSeconds(delay * 0.8f);
             Vector3 palm = lulu.body.PalmPoint;
-            var col = swarm.Find(s.kind);
+            // garden sounds share SoundKind.None, so each finds its own column by name
+            var col = string.IsNullOrEmpty(s.gardenId) ? swarm.Find(s.kind) : swarm.columns.Find(k => k.name == s.displayName);
             if (col != null && !col.absorbed) swarm.AddToColumn(col, palm);
             else swarm.AddColumn(s.displayName, s.kind, s.fireflyColor, 1, palm);
         }
@@ -304,14 +318,13 @@ namespace Lulu
             if (Game.Paused) return;
             if (GreyboxHints && Active != null && Current != null && Ctx != null && Ctx.special != CalSpecial.Summit) GreyboxHint(Current.Hint);
             else if (GreyboxHints && Time.time < bookHintUntil) GreyboxHint("Tab · Sound Book");
-            if (hintVisible && cam != null && lulu != null)
+            // (Roma 2026-11-25) the one prompt is the key itself (the mouse, its right button filled, held), no words; it
+            // fades in and out
+            if (Event.current.type == EventType.Repaint) hintAlpha = Mathf.MoveTowards(hintAlpha, hintVisible ? 1f : 0f, Time.unscaledDeltaTime * 2f);
+            if (hintAlpha > 0.001f && cam != null && lulu != null)
             {
-                Vector3 p = cam.Cam.WorldToScreenPoint(lulu.transform.position + Vector3.up * 1.0f + cam.transform.right * 0.45f);
-                if (p.z > 0)
-                {
-                    var st = UiStyle.Hint;
-                    GUI.Label(new Rect(p.x, Screen.height - p.y - 14, 260, 28), "Hold RMB · Listen", st);
-                }
+                Vector3 p = cam.Cam.WorldToScreenPoint(lulu.transform.position + Vector3.up * 1.15f + cam.transform.right * 0.6f);
+                if (p.z > 0) KeyCaps.Draw(new Vector2(p.x, Screen.height - p.y), "Hold RMB", hintAlpha);
             }
             if (showLabReadout && Active != null)
             {

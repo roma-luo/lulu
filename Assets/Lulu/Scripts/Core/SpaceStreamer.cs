@@ -12,16 +12,24 @@ namespace Lulu
     /// </summary>
     public class SpaceStreamer : MonoBehaviour
     {
-        public const string Wasteland = "10_Wasteland", Library = "20_Library", River = "30_River", HallTower = "40_HallTower";
+        public const string Wasteland = "10_Wasteland", Library = "20_Library", River = "30_River";
+        /// <summary>(2026-11-25, TECH_PLAN §3) The gorge (chapter 4) and the night desert (chapter 5). Listed in the build before
+        /// their scenes exist (BuildTools.GameScenes leaves missing files out); loading one that is not built does nothing.</summary>
+        public const string Gorge = "40_Gorge", NightDesert = "50_NightDesert";
+        /// <summary>Out of the flow since 2026-11-25: the concert hall and the tower. The scene file is kept; it is not in the build.</summary>
+        public const string HallTower = "40_HallTower";
 
         readonly HashSet<string> loading = new HashSet<string>();
+        readonly HashSet<string> warned = new HashSet<string>();
 
         public bool IsLoaded(string scene) => SceneManager.GetSceneByName(scene).isLoaded;
+        /// <summary>Is the scene in this build (so Load can stream it)?</summary>
+        public static bool InBuild(string scene) => Application.CanStreamedLevelBeLoaded(scene);
 
         public void Load(string scene)
         {
             if (IsLoaded(scene) || loading.Contains(scene)) return;
-            if (!Application.CanStreamedLevelBeLoaded(scene)) { Debug.LogWarning("[Lulu] scene not in build: " + scene); return; }
+            if (!InBuild(scene)) { if (warned.Add(scene)) Debug.LogWarning("[Lulu] scene not in build: " + scene); return; }
             StartCoroutine(LoadRoutine(scene));
         }
 
@@ -48,10 +56,11 @@ namespace Lulu
             return true;
         }
 
+        /// <summary>Streams the scene in and waits for it; a scene that is not in the build is skipped at once (a warning, no wait).</summary>
         public IEnumerator WaitLoaded(string scene)
         {
             Load(scene);
-            while (!IsLoaded(scene)) yield return null;
+            while (!IsLoaded(scene) && loading.Contains(scene)) yield return null;
         }
     }
 }

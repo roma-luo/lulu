@@ -341,7 +341,20 @@ namespace Lulu
                 {
                     bool others = k == 0;
                     foreach (var v in FindObjectsByType<Volume>(FindObjectsSortMode.None)) if (v != vol) v.weight = others ? 1f : 0f;
-                    for (int f = 0; f < 20; f++) yield return null;
+                    // (2026-12-01) the frame's cost here too: mean / worst frame (ms) over 60 frames, draw calls, the plants
+                    var dcRec = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Draw Calls Count");
+                    var spRec = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "SetPass Calls Count");
+                    float ftSum = 0f, ftMax = 0f; long dcMax = 0, spMax = 0;
+                    for (int f = 0; f < 60; f++)
+                    {
+                        yield return null;
+                        if (f < 10) continue;
+                        ftSum += Time.unscaledDeltaTime; ftMax = Mathf.Max(ftMax, Time.unscaledDeltaTime);
+                        if (dcRec.Valid) dcMax = System.Math.Max(dcMax, dcRec.LastValue);
+                        if (spRec.Valid) spMax = System.Math.Max(spMax, spRec.LastValue);
+                    }
+                    sb.Append($"cost {t.Item1}{(others ? "" : " onlyalpinevolume")}: frame mean {ftSum / 50f * 1000f:0.0} ms, worst {ftMax * 1000f:0.0} ms, draw calls {(dcRec.Valid ? dcMax.ToString() : "n/a")}, setpass {(spRec.Valid ? spMax.ToString() : "n/a")}, flora visible {(flora != null ? flora.VisibleInstances : 0)} / total {(flora != null ? flora.TotalInstances : 0)}\n");
+                    dcRec.Dispose(); spRec.Dispose();
                     yield return new WaitForEndOfFrame();
                     string name = $"game_{t.Item1}_start{(others ? "" : "_onlyalpinevolume")}.png";
                     ScreenCapture.CaptureScreenshot(Path.Combine(dir, name));
@@ -721,6 +734,52 @@ namespace Lulu
             var mb = P.V4("unity.flora.mask_bounds", new Vector4(P.F("masks_bounds.x_min", -198.047f), P.F("masks_bounds.x_max", 106f), P.F("masks_bounds.z_min", -420f), P.F("masks_bounds.z_max", 400f)));
             f.maskBounds = mb;
             f.heightRange = new Vector2(P.F("height_map.y_min", -263.228f), P.F("height_map.y_max", 196.982f));
+            // (2026-12-01, Roma: the meadow's edge and its colours; Docs/ALPINE_UNITY.md) the soft edge, the band beyond it,
+            // the palettes. edge_soft_on / edge_on / palette_on 0 = the meadow as it was (Tools/alpine/ch1_flora_legacy.json)
+            f.softEdge = P.F("unity.flora.edge_soft_on", 1f) > 0.5f;
+            f.edgeNoise = P.F("unity.flora.edge_noise", 7f);
+            f.edgeNoiseScale = P.F("unity.flora.edge_noise_scale", 16f);
+            f.edgeDither = P.F("unity.flora.edge_dither", 1.5f);
+            f.edgeSoft = P.F("unity.flora.edge_soft", 4f);
+            f.edgeThin = P.F("unity.flora.edge_thin", 0.45f);
+            f.edgeShrink = P.F("unity.flora.edge_shrink", 0.55f);
+            f.edgeOn = P.F("unity.flora.edge_on", 1f) > 0.5f;
+            f.edgeInset = P.F("unity.flora.edge_inset", 12f);
+            f.edgeInsetFade = P.F("unity.flora.edge_inset_fade", 15f);
+            f.edgeW = P.V3("unity.flora.edge_w", new Vector3(6f, 8f, 14f));
+            f.edgeWidthNoise = P.F("unity.flora.edge_width_noise", 0.5f);
+            f.edgeClump = P.F("unity.flora.edge_clump", 0.6f);
+            f.edgeClumpScale = P.F("unity.flora.edge_clump_scale", 9f);
+            f.edgeL1 = P.V2("unity.flora.edge_l1", new Vector2(0.75f, 0.55f));
+            f.edgeL2 = P.V2("unity.flora.edge_l2", new Vector2(0.55f, 0.1f));
+            f.edgeL3 = P.V2("unity.flora.edge_l3", new Vector2(0.35f, 0.03f));
+            f.edgeFlowerP = P.F("unity.flora.edge_flower_p", 0.35f);
+            f.edgeDark = P.V2("unity.flora.edge_dark", new Vector2(0.85f, 1f));
+            f.edgeScale = P.V2("unity.flora.edge_scale", new Vector2(1.4f, 1.2f));
+            f.edgeTall = P.V2("unity.flora.edge_tall", new Vector2(1.4f, 1.15f));
+            f.edgeSlopeMax = P.F("unity.flora.edge_slope_max", 40f);
+            f.edgeSlopeSoft = P.F("unity.flora.edge_slope_soft", 28f);
+            f.edgeHeightMap = P.F("unity.flora.edge_height_map", 1f) > 0.5f;
+            f.meadowHeightMap = P.F("unity.flora.meadow_height_map", 1f) > 0.5f;
+            f.edgeSlopeBand = P.F("unity.flora.edge_slope_band", 1f) > 0.5f;
+            f.edgeSlopeFrom = P.F("unity.flora.edge_slope_from", 16f);
+            f.edgeSlopeJitter = P.F("unity.flora.edge_slope_jitter", 5f);
+            f.edgeRockDensity = P.F("unity.flora.edge_rock_density", 0.09f);
+            f.edgeRockL2 = P.F("unity.flora.edge_rock_l2", 0.5f);
+            f.edgeRockBig = P.F("unity.flora.edge_rock_big", 0.4f);
+            f.edgeRockSize = P.V2("unity.flora.edge_rock_size", new Vector2(0.5f, 2.2f));
+            f.edgeRockBury = P.F("unity.flora.edge_rock_bury", 0.3f);
+            f.edgeRockShadows = P.F("unity.flora.edge_rock_shadows", 1f) > 0.5f;
+            f.paletteOn = P.F("unity.flora.palette_on", 1f) > 0.5f;
+            Vector4 Zone(string z, Vector4 def) => new Vector4(P.F("unity.flora." + z + ".pink", def.x), P.F("unity.flora." + z + ".white", def.y), P.F("unity.flora." + z + ".yellow", def.z), P.F("unity.flora." + z + ".lilac", def.w));
+            f.zoneA = Zone("zone_a", new Vector4(18f, 42f, 28f, 12f));
+            f.zoneB = Zone("zone_b", new Vector4(62f, 12f, 6f, 20f));
+            f.zoneS = P.V2("unity.flora.zone_s", new Vector2(120f, 180f));
+            f.patchScale = P.F("unity.flora.patch_scale", 30f);
+            f.patchContrast = P.F("unity.flora.patch_contrast", 3f);
+            f.patchWarp = P.F("unity.flora.patch_warp", 0.5f);
+            f.patchStretch = P.F("unity.flora.patch_stretch", 2.2f);
+            f.recolorShare = P.F("unity.flora.recolor_share", 0.5f);
             f.Prepare();
             f.Rebuild();
             SetPlantMaterials();
@@ -765,7 +824,10 @@ namespace Lulu
         {
             if (flora == null || flora.set == null) return;
             var done = new HashSet<Material>();
-            foreach (var pr in flora.set.protos)
+            // the set's own prototypes, then the ones AlpineFlora made (recoloured flowers "~lilac" etc., dark tufts "~edge")
+            var all = new List<AlpineFloraSet.Proto>(flora.set.protos);
+            all.AddRange(flora.ExtraProtos);
+            foreach (var pr in all)
             {
                 if (pr == null || pr.materials == null) continue;
                 foreach (var m in pr.materials)
@@ -775,7 +837,7 @@ namespace Lulu
                     string n = m.name;
                     if (m.shader != null && m.shader.name == "Lulu/AlpineBlade")
                     {
-                        if (n.Contains("blade")) SetBlade(m);
+                        if (n.Contains("blade")) { SetBlade(m); if (n.EndsWith("~edge")) EdgeBlade(m); }
                         else if (n.Contains("stem")) SetSimple(m, "stem", 1f, new Color(0.16f, 0.30f, 0.09f), new Color(0.62f, 0.85f, 0.30f), 0.72f, 0.35f, new Color(0.65f, 0.80f, 0.25f));
                         else SetSimple(m, "calyx", 2f, new Color(0.30f, 0.48f, 0.16f), new Color(0.45f, 0.85f, 0.25f), 0.75f, 0f, Color.white);
                     }
@@ -818,6 +880,17 @@ namespace Lulu
             m.SetFloat("_Bright", P.F(u + "bright", 1f));
         }
 
+        /// <summary>The band's dark tufts (AlpineFlora, layer 2 / 3 beyond the meadow's edge): the blade's colours x
+        /// unity.flora.edge_grass_tint (sRGB, multiplied per channel), its light tips x edge_grass_tip.</summary>
+        void EdgeBlade(Material m)
+        {
+            Color t = SrgbC("unity.flora.edge_grass_tint", new Color(0.58f, 0.74f, 0.64f));
+            float tip = P.F("unity.flora.edge_grass_tip", 0.5f);
+            foreach (var k in new[] { "_Base", "_Trans", "_Trans2", "_PatchCol", "_Ground", "_Ground2", "_Foot", "_BaseFoot", "_TipCol" })
+                if (m.HasProperty(k)) { var c = m.GetColor(k); m.SetColor(k, new Color(c.r * t.r, c.g * t.g, c.b * t.b, c.a)); }
+            if (m.HasProperty("_TipAmt")) m.SetFloat("_TipAmt", m.GetFloat("_TipAmt") * tip);
+        }
+
         void SetSimple(Material m, string name, float kind, Color bs, Color tr, float mix, float pass, Color tint)
         {
             string u = "unity." + name + ".";
@@ -842,12 +915,26 @@ namespace Lulu
 
         void SetPetal(Material m)
         {
-            // pink (coral / rose / crimson), white, yellow: FORMAT §5; unity.petal.<palette>.<key> overrides
-            string pal = m.name.Contains("white") ? "white" : m.name.Contains("yellow") ? "yellow" : "pink";
+            // pink (coral / rose / crimson), white, yellow: FORMAT §5; unity.petal.<palette>.<key> overrides.
+            // (2026-12-01) AlpineFlora's recoloured pink shapes carry their palette after a "~": petal_pink~lilac etc.
+            string pal;
+            int tilde = m.name.LastIndexOf('~');
+            if (tilde >= 0) pal = m.name.Substring(tilde + 1);
+            else pal = m.name.Contains("white") ? "white" : m.name.Contains("yellow") ? "yellow" : "pink";
             string u = "unity.petal." + pal + ".", g = "unity.petal.";
             Color C(string k, Color d) => SrgbC(u + k, d);
             float F(string k, float d) => P.F(u + k, P.F(g + k, d));
-            if (pal == "white")
+            if (pal == "lilac")
+            {
+                // a pale lavender to a violet (next to the pink, toward the sky's and the shadows' blue); never orange
+                // (round 2: the first set read as a cold blue-violet, blue at dawn: warmer, toward the pink)
+                m.SetColor("_TransCoral", C("trans_coral", new Color(0.93f, 0.80f, 0.97f))); m.SetColor("_TransRose", C("trans_rose", new Color(0.84f, 0.62f, 0.93f))); m.SetColor("_TransCrimson", C("trans_crimson", new Color(0.66f, 0.40f, 0.82f)));
+                m.SetColor("_BaseCoral", C("base_coral", new Color(0.84f, 0.70f, 0.90f))); m.SetColor("_BaseRose", C("base_rose", new Color(0.72f, 0.50f, 0.82f))); m.SetColor("_BaseCrimson", C("base_crimson", new Color(0.54f, 0.32f, 0.68f)));
+                m.SetColor("_Tip", C("tip", new Color(0.98f, 0.94f, 0.98f))); m.SetColor("_Root", C("root", new Color(0.52f, 0.28f, 0.58f)));
+                m.SetColor("_Rim", C("rim", new Color(0.99f, 0.95f, 0.99f))); m.SetColor("_RimCrimson", C("rim_crimson", new Color(0.88f, 0.68f, 0.94f)));
+                m.SetColor("_ThickCol", C("thick_col", new Color(0.50f, 0.30f, 0.60f))); m.SetColor("_ShadowTint", C("shadow_tint", new Color(0.90f, 0.80f, 0.96f)));
+            }
+            else if (pal == "white")
             {
                 m.SetColor("_TransCoral", C("trans_coral", new Color(0.99f, 0.95f, 0.88f))); m.SetColor("_TransRose", C("trans_rose", new Color(0.98f, 0.90f, 0.86f))); m.SetColor("_TransCrimson", C("trans_crimson", new Color(0.95f, 0.84f, 0.82f)));
                 m.SetColor("_BaseCoral", C("base_coral", new Color(0.90f, 0.88f, 0.84f))); m.SetColor("_BaseRose", C("base_rose", new Color(0.88f, 0.82f, 0.80f))); m.SetColor("_BaseCrimson", C("base_crimson", new Color(0.84f, 0.76f, 0.76f)));
@@ -878,6 +965,8 @@ namespace Lulu
             m.SetFloat("_Mix", F("mix", 0.62f)); m.SetFloat("_CrimsonPale", F("crimson_pale", 0.7f));
             m.SetFloat("_RimGlow", F("rim_glow", 0.5f)); m.SetFloat("_VarJitter", F("var_jitter", 0.25f));
             m.SetFloat("_VarOffset", F("var_offset", 0f));
+            // (2026-12-01) each flower a little lighter or darker, more or less saturated than its neighbours (+- these shares)
+            m.SetFloat("_ValJitter", F("val_jitter", 0.12f)); m.SetFloat("_SatJitter", F("sat_jitter", 0.15f));
             // the layer steps (no 'under' in the export): petals on the side of the head away from the sun go one / two
             // steps deeper; each step keeps under_pass x shadow_tint of the light
             m.SetFloat("_UnderK", F("under", 0.45f)); m.SetFloat("_UnderA", F("under_a", 0.15f)); m.SetFloat("_UnderB", F("under_b", 0.6f));
@@ -1121,13 +1210,16 @@ namespace Lulu
             Shader.SetGlobalVector("_AlpineGLTip", C("tip_col", new Color(0.88f, 0.94f, 0.52f)));
             Shader.SetGlobalVector("_AlpineGLGround", C("ground", new Color(0.36f, 0.56f, 0.20f)));
             Shader.SetGlobalVector("_AlpineGLGround2", C("ground2", new Color(0.26f, 0.44f, 0.17f)));
-            var from = P.V2(u + "from", new Vector2(12f, 45f));
+            // (2026-12-01: was 12..45 m and normal y 0.7..0.77 from the JSON's wall.params.grass_nz; nearer and on steeper
+            // ground now, so the rock's flat green foot gets the painted grass too. Legacy: unity.floor.grass_from [12, 45],
+            // unity.floor.grass_up [0.7, 0.77])
+            var from = P.V2(u + "from", new Vector2(5f, 22f));
             var strokeFade = P.V2(u + "stroke_fade", new Vector2(150f, 450f));
             Shader.SetGlobalVector("_AlpineGLK", new Vector4(P.F(u + "amount", 0.85f), P.F(u + "mix", 0.45f), P.F(u + "ground", 0.5f), P.F(u + "stroke", 0.6f)));
             Shader.SetGlobalVector("_AlpineGLP", new Vector4(P.F(u + "patch_scale", P.F("blade.patch_scale", 0.25f)), P.F("blade.patch_lo", 0.42f), P.F("blade.patch_hi", 0.6f), P.F("blade.patch_amt", 0.7f)));
             Shader.SetGlobalVector("_AlpineGLD", new Vector4(from.x, from.y, strokeFade.x, strokeFade.y));
             Shader.SetGlobalVector("_AlpineGLS", new Vector4(P.F(u + "stroke_across", 2.5f), P.F(u + "stroke_along", 0.12f), P.F(u + "shadow_ref", 1.1f), P.F(u + "shadow", 0.85f)));
-            var nz = P.V2(u + "up", P.V2("wall.params.grass_nz", new Vector2(0.7f, 0.77f)));
+            var nz = P.V2(u + "up", new Vector2(0.6f, 0.72f));
             Shader.SetGlobalVector("_AlpineGLM", new Vector4(nz.x, nz.y, P.F(u + "green_only", 0.5f), P.F(u + "patch_drop", 0.15f)));
         }
 

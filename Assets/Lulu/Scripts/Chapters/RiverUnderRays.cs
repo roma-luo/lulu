@@ -79,6 +79,13 @@ namespace Lulu
             var ray = (RiverLight.Current != null ? RiverLight.Current.Values("under.ray_colour") : null) ?? RiverLight.Static("under.ray_colour");
             Color col = new Color(ray[0], ray[1], ray[2]).linear * k;
             float t = Time.time;
+            // (§11.23) the eye is off the opening's middle (fall.up_side, fall.up_back): the shafts on its near side were nearer, wider and
+            // brighter on the screen than the far side's. Each is scaled by its distance from the eye against the ring's average
+            var cm = Camera.main;
+            Vector3 eye = cm != null ? cm.transform.position : c0;
+            float comp = F("under.ray_dist_comp"), avg = 0f;
+            for (int i = 0; i < rays.Length; i++) avg += Vector3.Distance(eye, c0 + new Vector3(rays[i].off.x, 0f, rays[i].off.y) * gr - toSun * (len * 0.4f));
+            avg = Mathf.Max(avg / Mathf.Max(rays.Length, 1), 0.1f);
             for (int i = 0; i < rays.Length; i++)
             {
                 var R = rays[i];
@@ -88,10 +95,12 @@ namespace Lulu
                 Vector3 down = (-toSun + outward * Mathf.Tan(fanDeg * Mathf.Deg2Rad)).normalized;
                 down = Quaternion.Euler(Mathf.Sin(t * 0.21f + R.phase) * sway, 0f, Mathf.Sin(t * 0.17f + R.phase * 1.7f) * sway) * down;
                 Vector3 o = c0 + new Vector3(R.off.x, 0f, R.off.y) * gr;
-                mpb.SetVector(OId, new Vector4(o.x, o.y, o.z, width * R.w));
+                float dk = Mathf.Pow(Mathf.Max(Vector3.Distance(eye, o + down * (len * R.len * 0.4f)), 0.1f) / avg, comp);
+                mpb.SetVector(OId, new Vector4(o.x, o.y, o.z, width * R.w * dk));
                 mpb.SetVector(DId, new Vector4(down.x, down.y, down.z, len * R.len));
                 float flick = 0.85f + 0.15f * Mathf.Sin(t * 0.33f + R.phase * 2.3f);
-                mpb.SetVector(CId, new Vector4(col.r * R.k * flick, col.g * R.k * flick, col.b * R.k * flick, spread));
+                float kk = R.k * flick * Mathf.Min(dk, 2f);
+                mpb.SetVector(CId, new Vector4(col.r * kk, col.g * kk, col.b * kk, spread));
                 mpb.SetVector(SId, new Vector4(F("under.ray_stripes"), R.phase, 0f, 0f));
                 Graphics.DrawMesh(quad, Matrix4x4.identity, mat, 0, null, 0, mpb, false, false, false);
             }

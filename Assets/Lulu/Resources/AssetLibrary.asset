@@ -17,6 +17,10 @@ MonoBehaviour:
     prefab: {fileID: 283126031149404857, guid: 861dd61551454314ab0d4f7aa605bc2a, type: 3}
   - id: char_xiaohe
     prefab: {fileID: 3514135994340743041, guid: 8c8d7800a4bec2a4bbbaac703072ffbc, type: 3}
+  - id: env_alpine_boulder_b
+    prefab: {fileID: 7919676884300596885, guid: e9ea669cd5962f54ab48809f66019e38, type: 3}
+  - id: env_alpine_stones
+    prefab: {fileID: 5308135432242256366, guid: cde1b8c4dcb48fb439ef0d60de4f97f1, type: 3}
   - id: env_bookshelf
     prefab: {fileID: 2362342786436308252, guid: 537f3e60912c8b34f8937fb961fc7459, type: 3}
   - id: env_bookshelf_b
@@ -27,6 +31,8 @@ MonoBehaviour:
     prefab: {fileID: 9168820636703935369, guid: 648fe7bb0330de54faf0c6cf34bd6242, type: 3}
   - id: env_dune_c
     prefab: {fileID: 7260815846070030861, guid: b6d92296fbf06254fa0c580942e0d733, type: 3}
+  - id: env_gorge_river_rock
+    prefab: {fileID: 1937133710294201486, guid: 38f4082e2fdd419428b13b2f76f94cd0, type: 3}
   - id: env_hall_steps
     prefab: {fileID: 6750107447737227963, guid: a345120851cce28478c05ddef0821512, type: 3}
   - id: env_library_rotunda
@@ -53,6 +59,12 @@ MonoBehaviour:
     prefab: {fileID: 4024047600888625370, guid: 2aa96910b7abe64409385dbf05a3cffd, type: 3}
   - id: fx_light_shaft
     prefab: {fileID: 2821979549656698229, guid: bf1e4c21e4fc0ec43a35e157d2d3bfc0, type: 3}
+  - id: plant_alpine_broadleaf
+    prefab: {fileID: 4109813647514204121, guid: 81af00a9473a5e14eb4ed9af1e4417f0, type: 3}
+  - id: plant_alpine_grass_tuft
+    prefab: {fileID: 6054077967328522052, guid: 6e53d03c8d9778549ad1e9ddb4bf1de3, type: 3}
+  - id: plant_alpine_shrub
+    prefab: {fileID: 2118585778493954495, guid: a28688733c0bf9a42b03742c5e168bf1, type: 3}
   - id: plant_bed_moss
     prefab: {fileID: 349497097127499109, guid: 0da2e566ef969b942a89bf1b75a56156, type: 3}
   - id: plant_bed_moss_b
@@ -71,6 +83,16 @@ MonoBehaviour:
     prefab: {fileID: 3754732113823440125, guid: 1229c31561cfa934aa2e6be754976eaa, type: 3}
   - id: plant_dry_grass_b
     prefab: {fileID: 3278856444740077883, guid: dc1e6138b94d46a498ed41ca021128e9, type: 3}
+  - id: plant_gorge_cliff_tree
+    prefab: {fileID: 6088121152444037626, guid: 3ef112f855f6e594da218b6e14faaa2d, type: 3}
+  - id: plant_gorge_dead_bush
+    prefab: {fileID: 4470380103003429727, guid: d3ed95fb9814055409c2f0605d8a2e22, type: 3}
+  - id: plant_gorge_reeds
+    prefab: {fileID: 527760448282539528, guid: c91113e8746f76d429f5545dbfa7a642, type: 3}
+  - id: plant_gorge_shrub_low
+    prefab: {fileID: 7463651243523536679, guid: 0ab07ba8688c307478c1d5a968934927, type: 3}
+  - id: plant_gorge_shrub_round
+    prefab: {fileID: 4073512982964442889, guid: b52293a2fb234e8428b5ed1f64383c74, type: 3}
   - id: plant_grass
     prefab: {fileID: 7643026727350536809, guid: 3d0b8c6a151e4894da676f44d5c4fbe3, type: 3}
   - id: plant_grass_b

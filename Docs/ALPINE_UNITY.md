@@ -175,6 +175,15 @@
 
 **注意：格子是启动时按这些数填好的，`-alpine-tune` 只在启动时读，改了重新跑 exe 即可，不用重新出包。**
 
+### 2.2a 草甸的边、边外的过渡带、花的调色板（2026-12-01）
+
+三个开关都关（`edge_soft_on`、`edge_on`、`palette_on` 为 0，再加 `unity.petal.val_jitter`/`sat_jitter` 0 和旧的 `unity.floor.grass_*`）就是改之前的样子：`Tools/alpine/ch1_flora_legacy.json`。
+
+- **软边**：遮罩的 A 在启动时变成「到草甸边的有符号距离」（米，里正外负），再加一层低频噪声（`edge_noise` 米，尺度 `edge_noise_scale`）和每点的随机抖动（`edge_dither` 米）。边里 `edge_soft` 米内植株从 `edge_thin` 的数量、`edge_shrink` 的高度长到满。
+- **过渡带**（边外，三层，宽 `edge_w`，宽度随噪声变 ±`edge_width_noise`，整体再乘一张成团的噪声 `edge_clump`/`edge_clump_scale`）：① 草甸的延伸，草为主（`edge_l1` = [草在外侧的保留, 花在内侧的保留]）；② 高而深的草丛（`edge_l2`；深色草的比例 `edge_dark.x`、尺度 `edge_scale.x`、高度 `edge_tall.x`，颜色 = 草叶颜色 × `edge_grass_tint`，亮尖 × `edge_grass_tip`）；③ 稀疏草丛和石头（`edge_l3`，`edge_dark.y` 等）。比 `edge_slope_soft` 度陡开始变稀，`edge_slope_max` 度以上不长。地面碰撞体没有地的地方用高度图（双线性）取高：`edge_height_map`。石头：`edge_rock_density`（每平方米，近处）、`edge_rock_l2`、`edge_rock_big`、`edge_rock_size`、`edge_rock_bury`、`edge_rock_shadows`。
+- **第二轮加的**（遮罩的边大多在岩石脚下甚至岩石里，只靠遮罩边，过渡带会被岩石盖住）：`edge_inset`（12 米，谷两侧的草甸在遮罩边以内这么多米就结束，过渡带的前两层落在岩石前面；只在路线可走半宽附近生效，往里 `edge_inset_fade` 15 米淡掉）；`edge_slope_band`（1）、`edge_slope_from`（16°）、`edge_slope_jitter`（±5°）：地面从 16° 陡到 `edge_slope_max` 的地方也按坡度分成三层；`meadow_height_map`（1）：草甸里碰撞体没有地的地方（谷两侧的坡，原来近处是光秃的平绿）也用高度图取高。
+- **调色板**：粉、白、黄、淡紫。白和黄除了自己的花，还把粉色的几种花形换色（占这个调色板的 `recolor_share`）；淡紫全是换色的。每个调色板乘一张自己的低频噪声场（`patch_scale` 米、`patch_contrast`：0 = 均匀混、`patch_warp` 弯曲、`patch_stretch` 拉成带）。配比沿路线变：`zone_a.<pink|white|yellow|lilac>`（s < `zone_s.x`）到 `zone_b.*`（s > `zone_s.y`）。淡紫的颜色 `unity.petal.lilac.<键>`（键同下面 2.3）。每朵花的明度、饱和度抖动 `unity.petal.val_jitter` / `sat_jitter`。
+
 ### 2.2b 地面上「画出来的远草」（unity.floor.grass_*）
 
 草实例铺不到的地方（远处、可走范围外的坡、山壁脚下的绿缓坡），地面着色器自己画草：颜色用草叶同一套「漫反射 + 透射」光照（一片朝着视线、略朝上的叶子，用 `blade.*` 的颜色和同一个 patch 噪声），逆光更亮更黄、顺光更深；再叠一层沿视线方向拉长的条纹当草叶笔触，条纹随距离变淡。烘焙图里的影子保留：烘焙色的亮度除以这张图的平均亮度当影子系数。用在 `floor`（`_GrassLayer` 1）和烘焙岩壁里朝上又是绿色的地方（`_GrassLayer` 2）。
@@ -182,13 +191,13 @@
 | 名字 | 默认 | 管什么 |
 | --- | --- | --- |
 | `unity.floor.grass_amount` | 0.85 | 画上去的草盖住烘焙色多少（0 = 关） |
-| `unity.floor.grass_from` | [12, 45] | 从多远开始出现（近处有真草，地面保持烘的草脚色） |
+| `unity.floor.grass_from` | [5, 22]（2026-12-01，原 [12, 45]） | 从多远开始出现（近处有真草，地面保持烘的草脚色）。调小 = 岩脚的绿坡近处也有画上去的草色变化 |
 | `unity.floor.grass_mix` | 0.45（主管第 2 轮） | 透射份额 |
 | `unity.floor.grass_ground` | 0.5（主管第 2 轮） | 混进去多少「草脚的地面色」（`blade.ground/ground2`） |
 | `unity.floor.grass_stroke` / `_stroke_across` / `_stroke_along` / `_stroke_fade` | 0.6 / 2.5 / 0.12 / [150, 450] | 笔触条纹：强度、横向频率（每米）、沿视线频率（每米）、淡出距离 |
 | `unity.floor.grass_patch_scale` / `_patch_drop` | `blade.patch_scale` 0.25 / 0.3 | 明暗斑噪声的尺度（每米，和草实例同一个）/ 深斑压暗 |
 | `unity.floor.grass_shadow_ref` / `_shadow` | 1.1 / 0.85 | 影子系数 = 烘焙亮度 /（这张图平均亮度 × ref）；影子用多少 |
-| `unity.floor.grass_up` | `wall.params.grass_nz` [0.7, 0.77] | 法线 y 从多少到多少才算朝上的草坡 |
+| `unity.floor.grass_up` | [0.6, 0.72]（2026-12-01，原取 `wall.params.grass_nz` [0.7, 0.77]） | 法线 y 从多少到多少才算朝上的草坡。调小 = 更陡的岩脚坡也画草 |
 | `unity.floor.grass_green_only` | 0.5 | floor 上只在烘焙色发绿的地方画的程度（岩壁上总是只画绿的地方） |
 
 ### 2.3 草叶、茎、花萼、花瓣的材质

@@ -65,6 +65,16 @@ Changed 2026-11-21 (Roma, DECISIONS_LOG 64): chapter 1 ends with a jump off the 
 
 Changed 2026-11-21 (Roma, DECISIONS_LOG 67 and 68): the library is out of the route and the next scene after the meadow is the stream (River). Roma wants the fall seen from start to finish, so **there is to be no hidden reposition: the fall is real.** For that the whole meadow with its sea of clouds is to be raised by about 120 m (cliff tip to about y +71, cloud top to about y +35, some 25 m over the stream's roof of leaves; the stream's water stays at y 4.95). Lulu falls about 66 m from the tip to the water (about 30 s at the chapter 1 descent speed of 2.2 m/s) while drifting about 106 m forward, from z 362 to the stream's start at z 468; the cloud is thin wisps round her, never a full white frame. She lands in the first stretch of the stream, which is dug to 8.5 m deep there. **Not yet done in the game:** the meadow's heights in the table above and the temporary reposition stand until chapter 1 is raised.
 
+Changed 2026-11-25 (Roma, DECISIONS_LOG 80): **the route is now meadow → stream (rowing stretch only) → gorge → night desert and lake.** The river's riding stretch, the rush to the tower, the hall, the tower and the epilogue are out of the route; `40_HallTower` leaves the build list and its code stays in place, unused, until Roma has decided where the "never cut" beats go. The tower is no longer a far landmark after chapter 1. **Not yet done in the game**; the table above stands for what is built today. The layout to build:
+
+| Space (scene) | Z range (m) | Notes |
+| --- | --- | --- |
+| River `30_River` | 468 – about 1000 | the rowing stretch only (`RiverCourse.RowEndZ` 970). The valley mesh and water run some 30 m past 970 so the seam is under the gorge's first leaves |
+| Gorge `40_Gorge` (new) | 970 – about 1570 | chapter 4. 600 m along its own centre line (s 0 at the stream's mouth; pool 0–150, shallows 150–300 where the boat grounds, dry 300–430, sink 430–570, mouth 600), swinging about ±30 m in x and climbing about 16 m from the water (y 4.95). Baked from `Tools/blender/gorge/scene_gorge.py` the way chapter 1 was (`Docs/ALPINE_UNITY.md`), with real-time light on the walls (`PAINTERLY_RECIPE.md` section 10). Time of day runs from evening to night with distance walked |
+| Night desert `50_NightDesert` (new) | about 1570 – 2200 | chapter 5. A 412 m route from the gorge mouth over a 34 m ridge down to a round lake of radius 220 m; from `Tools/blender/ending/desert_terrain.py` (height map; notes at the end of that file). The far dunes beyond are a matte |
+
+The exact offsets are fixed when the two Blender scenes are exported: both are built round their own origins and get one rigid transform each into this frame, the gorge's s 0 on `RiverCourse.Center(970)` and the desert's start on the gorge mouth. The chapter numbers and the `Chapter` enum values 4 and 5 are kept and renamed (`ConcertHall` → `Gorge`, `Tower` → `NightDesert`), so `-chapter 4` and `-chapter 5` jump to the new scenes.
+
 `SpaceStreamer` does the loading; `StreamTrigger` volumes in each scene call it. Time of day (`TimeOfDay`) is driven by a 0–1 progress value that each chapter sets, from dawn to night.
 
 ## 4. Fireflies

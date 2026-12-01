@@ -173,6 +173,7 @@ Shader "Lulu/AlpineBlade"
                 }
                 col *= _Bright;
                 col = ALNearDetail(col, u, i.uv.y, i.positionWS);
+                col *= 1.0 + LGMeadowGlow(i.origin);           // (Sound Garden, fluid: the gust bands' light, the wake's crest)
                 col = ALPlantFinish(col, i.positionWS, n);
                 return half4(col, 1);
             }

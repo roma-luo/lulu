@@ -44,6 +44,7 @@ Shader "Lulu/Flat"
         _NearFade ("Dissolves nearer than x metres to the eye, solid beyond y (0, 0 = never)", Vector) = (0.8, 2.2, 0, 0)
         _ScreenMatch ("Undo the Neutral tonemapper here (0: PostFX switches it off on the river instead)", Range(0, 1)) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 0
+        _ClipUnder ("(§11.28) Camera under the water: nothing of this below the water's top is drawn (the bank cattails' sunlit feet)", Float) = 0
         _LitKind ("Real light (§11): 0 = stays flat (the fish), 1 = a thin stem / blade (stem numbers), 2 = a petal (flower numbers), 3 = solid (the seed heads)", Float) = 1
     }
     SubShader
@@ -55,7 +56,7 @@ Shader "Lulu/Flat"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseColor, _Tone0, _Tone1, _Tone2, _Tone3, _KeyA, _KeyB, _KeyC, _OutA, _OutB, _OutC, _TipColour, _Toward, _NearFade;
             float _VColour, _ToneCount, _Remap, _TipAmount, _TipFrom, _TipTo, _TipLen, _Bow, _Bow2, _TowardAmount, _AirMax, _ScreenMatch, _Cull;
-            float _DarkK, _DarkStem, _LitKind;
+            float _DarkK, _DarkStem, _LitKind, _ClipUnder;
         CBUFFER_END
         float4 _LuluMist, _LuluAerial, _LuluAerialSun, _LuluSunDir;
         #include "LuluRiver.hlsl"
@@ -74,6 +75,49 @@ Shader "Lulu/Flat"
             t = saturate(t);
             return positionWS + (ax * cos(a1) + az * sin(a1)) * (k1 * len * sin(PI * t))
                               + (ax * cos(a2) + az * sin(a2)) * (k2 * len * sin(2.0 * PI * t));
+        }
+
+        // (Sound Garden, fluid: GrooveFluid.cs) a flower's or a bud's petals (_LitKind 2, no _Bow) woken by the frog
+        // (plants.slot) open and close slowly like a jellyfish: the further from the head's axis and the higher, the more and
+        // the later. _LuluGroovePetalA: x opening (share of the head's radius), y lag (cycles, base -> tip), z phase (cycles,
+        // CPU), w slot; _LuluGroovePetalB: xyz the head's axis in its mesh's own space, w its radius there (RiverLife sets it)
+        float4 _LuluGroovePetalA, _LuluGroovePetalB;
+        float3 GroovePetal(float3 positionWS)
+        {
+            if (_LuluGrooveFluid < 0.5 || _LuluGroovePetalA.x == 0.0 || _Bow > 0.0 || _Bow2 > 0.0 || _LitKind < 1.5 || _LitKind > 2.5) return positionWS;
+            float3 o = TransformObjectToWorld(float3(0, 0, 0));
+            float aw = LGAwake(LGSlot(_LuluGroovePetalA.w), o);
+            if (aw <= 0.0) return positionWS;
+            float3 axW = mul((float3x3)UNITY_MATRIX_M, _LuluGroovePetalB.xyz);
+            float sc = max(length(axW), 1e-5);
+            axW /= sc;
+            float R = max(_LuluGroovePetalB.w * sc, 1e-3);
+            float3 rel = positionWS - o;
+            float h = dot(rel, axW);
+            float3 pl = rel - axW * h;
+            float pr = length(pl);
+            if (pr < 1e-5) return positionWS;
+            float rn = saturate(pr / R), hn = saturate(h / R);
+            float b = LGBreath(_LuluGroovePetalA.z + LGFieldPhase(o.xz) - _LuluGroovePetalA.y * 0.5 * (rn + hn));
+            float d = _LuluGroovePetalA.x * aw * R * rn * (0.35 + 0.65 * hn) * b;
+            return positionWS + pl / pr * d;
+        }
+
+        // (§11.28) under the water (RiverLight: _RiverStemNear z 1 only while the camera is under): a stem whose nearest point (its
+        // straight line, less half its bow) is nearer the lens than y metres thins to its axis, WHOLE, gone by x metres; so a stem
+        // brushing the free camera goes away as one thing, never as two pieces with a hole where it is nearest. Stems only (_Bow)
+        float4 _RiverStemNear;
+        float3 StemNearThin(float3 positionWS, float3 positionOS)
+        {
+            if (_RiverStemNear.z < 0.5 || (_Bow <= 0.0 && _Bow2 <= 0.0)) return positionWS;
+            float3 o = TransformObjectToWorld(float3(0, 0, 0));
+            float3 ab = TransformObjectToWorld(float3(0, 1, 0)) - o;
+            float L2 = max(dot(ab, ab), 1e-6);
+            float u = saturate(dot(_WorldSpaceCameraPos - o, ab) / L2);
+            float d = distance(_WorldSpaceCameraPos, o + ab * u) - (_Bow + _Bow2) * sqrt(L2) * 0.5;
+            float k = smoothstep(_RiverStemNear.x, max(_RiverStemNear.y, _RiverStemNear.x + 1e-3), d);
+            float3 axis = TransformObjectToWorld(float3(0, positionOS.y, 0));
+            return axis + (positionWS - axis) * k;
         }
         ENDHLSL
 
@@ -104,7 +148,7 @@ Shader "Lulu/Flat"
             {
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(v);
-                float3 wsRaw = TransformObjectToWorld(v.positionOS.xyz);
+                float3 wsRaw = GroovePetal(TransformObjectToWorld(v.positionOS.xyz));
                 #if defined(_NEARFADE_ON)
                 {
                     // (§11.7) the real light: a stem thins to its axis near the eye, a head shrinks about its origin
@@ -122,6 +166,7 @@ Shader "Lulu/Flat"
                     }
                 }
                 #endif
+                wsRaw = StemNearThin(wsRaw, v.positionOS.xyz);
                 o.positionWS = BendStem(wsRaw, v.uv.y);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 o.color = v.color;
@@ -135,6 +180,9 @@ Shader "Lulu/Flat"
 
             half4 frag (Varyings i, bool front : SV_IsFrontFace) : SV_Target
             {
+                // (§11.28) the bank cattails' feet stand 0.35 m in the water in their sunlit ochre: from under it, a yellow curl floating
+                // by the bank (the "C" in the look-up pictures). Under the water only their part over the top is drawn
+                if (_ClipUnder > 0.5 && _RiverUnder > 0.5 && i.positionWS.y < _RiverUnderA.w - 0.01) clip(-1);
                 #if defined(_NEARFADE_ON)
                     if (LRNearDissolve()) LRNearFade(i.positionWS, i.positionCS, _NearFade.x, _NearFade.y);
                 #endif
@@ -214,7 +262,7 @@ Shader "Lulu/Flat"
             {
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(v);
-                float3 ws = BendStem(TransformObjectToWorld(v.positionOS.xyz), v.uv.y);
+                float3 ws = BendStem(StemNearThin(GroovePetal(TransformObjectToWorld(v.positionOS.xyz)), v.positionOS.xyz), v.uv.y);
                 float3 nws = TransformObjectToWorldNormal(v.normalOS);
                 float4 cs = TransformWorldToHClip(ApplyShadowBias(ws, nws, _LightDirection));
                 #if UNITY_REVERSED_Z
@@ -246,7 +294,7 @@ Shader "Lulu/Flat"
             {
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(v);
-                o.positionCS = TransformWorldToHClip(BendStem(TransformObjectToWorld(v.positionOS.xyz), v.uv.y));
+                o.positionCS = TransformWorldToHClip(BendStem(StemNearThin(GroovePetal(TransformObjectToWorld(v.positionOS.xyz)), v.positionOS.xyz), v.uv.y));
                 return o;
             }
             half4 frag (Varyings i) : SV_Target { return 0; }

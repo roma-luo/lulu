@@ -24,18 +24,16 @@ namespace Lulu
             new Place("Library door", new Vector3(0, 9, 400)),
             new Place("Library back door", new Vector3(0, 9, 458)),
             new Place("Dock", new Vector3(0, 7, 471)),
-            new Place("White disc", new Vector3(0, 6, 1680)),
-            new Place("Stair foot", new Vector3(0, 6, 1908)),
-            new Place("Summit", new Vector3(0, 322, 1924)),
+            new Place("End of the rowing stretch", new Vector3(0, 8, RiverCourse.RowEndZ)),
         };
-        // for the strip map: where each space runs along the world's length
+        // for the strip map: where each space runs along the world's length (2026-11-25, TECH_PLAN §3)
         static readonly (string name, float z0, float z1, Color c)[] spaces =
         {
             ("Meadow", -30, 362, new Color(0.45f, 0.62f, 0.32f)),
             ("Library", 360, 468, new Color(0.85f, 0.82f, 0.72f)),
-            ("River", 468, 1672, new Color(0.3f, 0.55f, 0.7f)),
-            ("Hall", 1672, 1880, new Color(0.9f, 0.9f, 0.9f)),
-            ("Tower", 1880, 2160, new Color(1f, 1f, 1f)),
+            ("River", 468, RiverCourse.EndZ, new Color(0.3f, 0.55f, 0.7f)),
+            ("Gorge", RiverCourse.EndZ, 1570, new Color(0.78f, 0.6f, 0.42f)),
+            ("Night desert", 1570, 2200, new Color(0.2f, 0.24f, 0.4f)),
         };
 
         Game G => Game.I;
@@ -52,7 +50,9 @@ namespace Lulu
             yield return G.streamer.WaitLoaded(SpaceStreamer.Wasteland);
             yield return G.streamer.WaitLoaded(SpaceStreamer.Library);
             yield return G.streamer.WaitLoaded(SpaceStreamer.River);
-            yield return G.streamer.WaitLoaded(SpaceStreamer.HallTower);
+            // (2026-11-25: the gorge and the night desert in place of the hall and the tower; each is skipped while it is not built)
+            yield return G.streamer.WaitLoaded(SpaceStreamer.Gorge);
+            yield return G.streamer.WaitLoaded(SpaceStreamer.NightDesert);
             // every story gate opens: the world is one walk from end to end
             foreach (var t in FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 if (t.name.StartsWith("StoryGate")) t.gameObject.SetActive(false);
@@ -125,7 +125,7 @@ namespace Lulu
         static string SpaceAt(float z)
         {
             foreach (var s in spaces) if (z < s.z1) return s.name;
-            return "Tower";
+            return "Night desert";
         }
 
         void OnDestroy() { log?.Dispose(); }

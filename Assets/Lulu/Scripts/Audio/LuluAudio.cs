@@ -97,6 +97,22 @@ namespace Lulu
             return s;
         }
 
+        /// <summary>Like Play (2D), but starting at a dspTime: sample-accurate beside the synth's notes (the Sound Garden's
+        /// real sound on the woodblock's beat).</summary>
+        public static AudioSource PlayScheduled(AudioClip clip, double dspTime, float vol = 1f, Bus bus = Bus.Sfx)
+        {
+            if (clip == null) return null;
+            var a = I;
+            var s = a.NewSource();
+            s.transform.SetParent(a.transform, false);
+            s.spatialBlend = 0f;
+            s.clip = clip; s.loop = false; s.pitch = 1f;
+            s.ignoreListenerPause = true;
+            a.Register(s, bus, vol, true);
+            s.PlayScheduled(dspTime);
+            return s;
+        }
+
         public static AudioSource Loop(AudioClip clip, Transform parent, float vol, Bus bus, bool spatial = true, float minDist = 2f, float maxDist = 40f)
         {
             if (clip == null) return null;

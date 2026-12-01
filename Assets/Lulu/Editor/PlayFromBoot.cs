@@ -30,7 +30,8 @@ namespace Lulu.EditorTools
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             EditorSceneManager.OpenScene(Boot, OpenSceneMode.Single);
-            foreach (var n in new[] { "10_Wasteland", "20_Library", "30_River", "40_HallTower" })
+            foreach (var n in BuildTools.Existing(BuildTools.GameScenes))
+                if (n != "00_Boot")
                 EditorSceneManager.OpenScene("Assets/Lulu/Scenes/" + n + ".unity", OpenSceneMode.Additive);
             var view = SceneView.lastActiveSceneView;
             if (view != null)

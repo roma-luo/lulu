@@ -147,21 +147,33 @@
   "fire.count": 14, "fire.colour": [1.0, 0.55, 0.18], "fire.brightness": 1.0, "fire.heart_k": 1.5, "fire.heart_range": 1.6, "fire.heart_time": 1.2,
   "fire.emerge_time": 1.6, "fire.emerge_speed": 0.5, "fire.orbit_time": 4, "fire.gather_r": 0.45, "fire.gather_speed": 1.4, "fire.gather_time": 3,
   "fire.light_k": 0.8, "fire.light_range": 3.2, "fire.light_down": 0.35,
-  "memory.seconds": 45, "memory.below": 0.02, "memory.side": 0.1, "memory.reach": 1.3, "memory.warm": [1.0, 0.78, 0.5], "memory.hand_alpha": 0.8,
+  "memory.seconds": 45, "memory.below": 0.02, "memory.side": 0.1, "memory.reach": 1.3, "memory.drift_speed": 1.2, "memory.boat_under": 1, "memory.boat_base": [0.17, 0.10, 0.065], "memory.boat_wood": [0.75, 0.62, 0.50], "memory.boat_light_col": [1.0, 0.72, 0.45], "memory.boat_light_k": 0.7, "memory.boat_light_r": 0.38, "memory.queue": 1, "memory.oars": 1, "memory.above": 0.5, "memory.refract": 0.2, "memory.fly_head": 0.35, "memory.boat_planks": [0.13, 0.45, 0.12], "memory.boat_fog": [0.18, 5], "memory.defocus": 0.6, "memory.boat_size": [0.95, 0.06, 0.2], "memory.boat_fade": 1.2, "memory.ripples": 0, "memory.fly_soft": 0.3, "under.cattail_clip": 0, "memory.leave_after": 6, "memory.leave_hold": 1, "memory.warm": [1.0, 0.78, 0.5], "memory.hand_alpha": 0.8,
   "memory.wash": [1.0, 0.6, 0.25], "memory.wash_alpha": 0.25, "memory.cam_side": 1.2, "memory.cam_down": 1.0, "memory.cam_fov": 42,
   "fall.flower_petal_len": 0.35, "fall.flower_through": 0.45,
   "fire.size": 1.8, "fire.halo": 4, "fire.halo_k": 0.22, "fire.glow_colour": [1.0, 0.62, 0.26], "fire.glow_k": 1.1, "fire.glow_r": 0.55,
   "fire.plank_w": 0.13, "fire.seam_dark": 0.7, "fire.heart_glow_r": 0.16,
   // (11th pass) coming from chapter 1 through the clouds
   "fall.height_from_clouds": 10, "fall.from_clouds_blend": 2.5, "fall.cloud_hold": 0.6, "fall.cloud_clear": 3.0,
-  "fall.up_k": 1, "fall.up_down": 4.4, "fall.up_back": 3.2, "fall.up_side": 0.8, "fall.up_ahead": 3.0, "fall.up_pitch": 52, "fall.up_yaw": -8, "under.pad_through": 0.6, "under.ring_pads": 16, "under.ring_pads_r": [2.2, 6.5], "under.ring_pads_size": [0.22, 0.5],
+  "fall.up_k": 1, "fall.up_down": 4.4, "fall.up_back": 3.2, "fall.up_side": 0, "fall.up_ahead": 3.0, "fall.up_pitch": 52, "fall.up_yaw": -8, "under.pad_through": 0.6, "under.ring_pads": 16, "under.ring_pads_r": [2.2, 6.5], "under.ring_pads_size": [0.22, 0.5],
   "fall.up_fov": 65, "fall.up_in": 2.0, "fall.up_out": 2.5,
   "fall.boat_side": 2.2, "fall.boat_turn": 40,
+  // (Eva 2026-11-23) from the clouds; him sinking on, lying back (Chapter3River.Fall; RiverLife clears stems down to fall.sink + sink_more_max)
+  "fall.clouds_back": 4, "fall.sink_more": 0.09, "fall.sink_more_max": 1.5, "fall.sink_floor": 1.3, "fall.up_clear": 1.8, "fall.lie_deg": 68, "fall.lie_time": 9, "fall.swim_rise": 1.2, "fall.board_prompt_r": 3.2, "fall.board_prompt_deep": 3.0,
+  "fall.draw_pin_back": 2, "fall.swim_hint_after": 0, "fall.swim_cam_in": 3.5, "fall.under_boat_memory": 0, "fall.oranges_fade": 2,
+  "fall.clear_from": 3.2, "fall.clear_to": 1.1, "under.clear_shallow": [0.22, 0.55, 0.56], "under.clear_visibility": 14, "under.clear_darken": 0.35,
+  "fall.board_rise": 1.1, "fall.board_cam_back": 4.5, "fall.board_cam_up": 1.6,
+  "fall.orbit_deg": 90, "fall.orbit_time": 25, "fall.orbit_delay": 0, "fall.orbit_r": 4, "fall.orbit_focus": 0.45,
   // (13th pass) the top seen from below: ripples; many thin shafts round the opening
   "under.rip_scale": 5.5, "under.rip_stretch": 3.4, "under.rip_dir": 0, "under.rip_turn": 24, "under.rip_drift": 0.25,
   "under.rip_thr": 0.57, "under.rip_soft": 0.03, "under.rip_bite": 0.12, "under.rip_warp": 0.0025,
   "under.rip_edge": 0.8, "under.rip_in": 0.05, "under.rip_out": 0.05, "under.rip_ring": 0.8, "under.rip_ring_w": 0.22, "under.rip_mid": 0.35, "under.rip_far": 1.4,
-  "under.ray_ring": 1, "under.ray_ring_jitter": 0.18, "under.ray_vary_w": [0.35, 1.4], "under.ray_vary_len": [0.5, 1.15], "under.ray_vary_k": [0.35, 1.1], "under.ray_stripes": 0,
+  "under.ray_ring": 1, "under.ray_ring_jitter": 0.18, "under.ray_vary_w": [0.35, 1.4], "under.ray_vary_len": [0.5, 1.15], "under.ray_vary_k": [0.35, 1.1], "under.ray_stripes": 0, "under.ray_dist_comp": 1, "under.stem_root_zone": 40, "under.near_off": 0, "under.stem_cam_clear": 4.5, "under.stem_cam_path_clear": 1.0, "under.stem_orbit_clear": 1.5, "under.stem_near_fade": [1.0, 1.8], "under.pool_bare_top": 2, "under.cattail_roots": 3, "under.stem_lulu_clear": 1.0, "under.stem_lulu_pads": 1, "under.ground_fog_min": 0, "under.ground_lift": 0, "under.ground_lift_h": 2.5, "under.ground_deep": 0, "under.ground_mottle": 0, "under.ground_mottle_scale": 0.6,
+  // (14th pass) the flower under the water, its heart, the fireflies out of it
+  "fall.petal_col": [1.0, 0.36, 0.22], "fall.petal_col_mix": 0.75, "fall.petal_through_col": [1.0, 0.55, 0.28], "fall.petal_through_k": 1.6,
+  "fall.petal_light": 2.2, "fall.heart_r": 0.35, "fall.petal_fog": 0.35, "fall.petal_cap": 0.9, "fall.heart_col": [1.0, 0.78, 0.38], "fall.heart_top": 0.15, "fall.heart_deep": 1.0, "fall.heart_depth": 5,
+  "fall.heart_on_petals": 1.2, "fall.heart_dot": 0.9, "fall.heart_dot_size": 3.5, "fall.heart_dot_halo": 3.5, "fall.heart_dot_halo_k": 0.25,
+  "fire.emerge_gap": 0.5, "fire.emerge_out": 0.9, "fire.emerge_r": 0.45, "fire.orbit_r": 1.2, "fire.orbit_turns": 1.3, "fire.rise": 1.4,
+  "fire.chain_gap": 0.3, "fire.size_under": 6.5, "fire.halo_under": 5, "fire.heart_boost": 1.2,
   "river.dog": 0,
   "fish.deep_dark": 0.65,            // a fish's brightness at full depth
   "fish.see": 1, "fish.see_depth": 1.8, "fish.see_blur": 4,   // a fish shows through the water by its own curve (apart from the shallows)

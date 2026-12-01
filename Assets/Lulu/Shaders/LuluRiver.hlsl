@@ -98,15 +98,77 @@ float3 LRNeutralInverse(float3 y)
 // matrix fixed (RiverLife's static buckets, 2026-11-14 stage 3a). A small turn of the vertex about the leaf's own origin:
 // about world x by the sway, and 0.4 of it about world z. _LuluLeafSway (global) is 0 on the old per-frame path.
 float _LuluLeafSway, _LuluWindBend, _LuluTime;
-float3 LRSway(float3 positionWS, float3 originWS, float swayDeg)
+// the Sound Garden (SoundGarden.cs): z = share of the breathing held back before the scene's sounds are collected,
+// w = degrees of the dance on the beat, y = its phase. Declared in AlpinePlant.hlsl too: guard against a double declaration
+#ifndef LULU_GROOVE_DECLARED
+#define LULU_GROOVE_DECLARED
+float4 _LuluGroove;
+#endif
+#include "LuluGroove.hlsl"
+
+// the breathing and the wind (and Eva's dance, eva = true), the wind's two terms scaled by `windK` (1 = as they always were)
+float3 LRSwayCore(float3 positionWS, float3 originWS, float swayDeg, float windK, bool eva)
 {
-    float k = swayDeg * _LuluLeafSway;
-    if (k <= 0.0) return positionWS;
-    float a = (sin(_LuluTime * 0.6 + originWS.z * 0.11 + originWS.x * 0.07) * k + _LuluWindBend * 10.0 * _LuluLeafSway) * 0.0174533;
+    // (the share held back before collecting: Eva's in her version, the json's general.hold in the fluid one; equal by default)
+    float k = swayDeg * _LuluLeafSway * (1.0 - saturate(eva ? _LuluGroove.z : _LuluGrooveT.z)) * windK;
+    float groove = (eva && swayDeg > 0.0) ? _LuluGroove.w * sin(_LuluGroove.y + (originWS.z * 0.11 + originWS.x * 0.07) * 2.2) : 0.0;
+    if (k <= 0.0 && groove == 0.0) return positionWS;
+    float a = (sin(_LuluTime * 0.6 + originWS.z * 0.11 + originWS.x * 0.07) * k + _LuluWindBend * 10.0 * _LuluLeafSway * windK + groove) * 0.0174533;
     float3 r = positionWS - originWS;
     r = float3(r.x, r.y - a * r.z, r.z + a * r.y);                // about x
     r = float3(r.x - 0.4 * a * r.y, r.y + 0.4 * a * r.x, r.z);    // about z
     return originWS + r;
+}
+
+// (Sound Garden, fluid: GrooveFluid.cs; PAINTERLY_RECIPE §11) the leaves woken by the lapping water (leaves.slot):
+//   A x radial wave (share of the radius, at the rim), y the two-lobe wave round the rim (share), z tilt (degrees), w slot
+//   B x phase (cycles, CPU), y lag navel -> rim (cycles), z the rim's lobes' turn (cycles, CPU), w a pad's rim wave (m)
+//   C x how much of the wind gives way as it wakes, y crest gain (motion x (1 + crest y)), z crest colour lift, w -
+float4 _LuluGrooveLeafA, _LuluGrooveLeafB, _LuluGrooveLeafC;
+// the vertical movement of one point of a woken leaf; keeps the reach (the edge rising pulls in a little)
+float3 LRLeafFluid(float3 p, float3 origin, float swayDeg, float awake, float crest)
+{
+    float3x3 m = (float3x3)UNITY_MATRIX_M;
+    float3 cx = float3(m[0][0], m[1][0], m[2][0]), cy = float3(m[0][1], m[1][1], m[2][1]), cz = float3(m[0][2], m[1][2], m[2][2]);
+    float R = max(length(cx), 1e-3);
+    float3 up = normalize(cy), ax = cx / R, az = normalize(cz);
+    float3 rel = p - origin;
+    float h = dot(rel, up);
+    float3 pl = rel - up * h;
+    float pr = length(pl);
+    float rn = saturate(pr / R);
+    float ang = atan2(dot(pl, az), dot(pl, ax));
+    float ph = _LuluGrooveLeafB.x + LGFieldPhase(origin.xz);
+    float b = LGBreath(ph - _LuluGrooveLeafB.y * rn);
+    float lobes = sin(2.0 * ang + 6.2831853 * _LuluGrooveLeafB.z) * (0.6 + 0.4 * b);
+    float dy;
+    if (swayDeg > 0.0)
+    {
+        float tiltDir = LRhash3(origin, 5u) * 6.2831853;
+        dy = _LuluGrooveLeafA.x * R * rn * rn * b
+           + _LuluGrooveLeafA.y * R * rn * rn * rn * lobes
+           + tan(radians(_LuluGrooveLeafA.z)) * pr * cos(ang - tiltDir) * LGBreath(ph + 0.25);
+    }
+    else dy = _LuluGrooveLeafB.w * rn * rn * rn * lobes;
+    dy *= awake * (1.0 + crest * _LuluGrooveLeafC.y);
+    float keep = pr > 1e-5 ? sqrt(max(pr * pr - dy * dy, 0.0)) / pr : 1.0;
+    return origin + up * (h + dy) + pl * keep;
+}
+
+float3 LRSway(float3 positionWS, float3 originWS, float swayDeg)
+{
+    if (_LuluGrooveFluid < 0.5) return LRSwayCore(positionWS, originWS, swayDeg, 1.0, true);
+    int slot = LGSlot(_LuluGrooveLeafA.w);
+    float awake = LGAwake(slot, originWS);
+    float3 p = LRSwayCore(positionWS, originWS, swayDeg, 1.0 - awake * saturate(_LuluGrooveLeafC.x), false);
+    if (awake <= 0.0) return p;
+    return LRLeafFluid(p, originWS, swayDeg, awake, LGCrest(slot, originWS));
+}
+// the faint lift of a woken leaf's colour while the wake's crest passes it (0 = none)
+float LRLeafGlow(float3 originWS)
+{
+    if (_LuluGrooveFluid < 0.5 || _LuluGrooveLeafC.z <= 0.0) return 0.0;
+    return LGCrest(LGSlot(_LuluGrooveLeafA.w), originWS) * _LuluGrooveLeafC.z;
 }
 
 // Near the eye a leaf or a flower dissolves (an ordered dither, clip()), so the camera riding behind the boat through
@@ -177,16 +239,19 @@ float LRNearMask(float3 positionWS)
     return 1.0 - smoothstep(1.0 - _LuluNearShape.z, 1.0, length(e));
 }
 // the scale (1 = whole) for something whose nearest part is dNear metres from the eye, its middle at `at`
+// (§11.24) under the water the near thinning and the near dissolve are off (RiverLight: _RiverUnder x under.near_off): a stem passing
+// close to the look-up camera thinned to nothing where it was nearest and was left as two pieces, its lower end hanging in the water
+float _RiverNearOff;
 float LRNearScale(float dNear, float3 at)
 {
-    if (_RiverNear.x <= 1e-3) return 1.0;
+    if (_RiverNear.x <= 1e-3 || _RiverNearOff > 0.5) return 1.0;
     float m = LRNearMask(at);
     float a = lerp(_RiverNearB.x, _RiverNear.y, m), b = lerp(_RiverNearB.y, _RiverNear.z, m);
     float k = saturate((dNear - a) / max(b - a, 1e-3));
     k = 1.0 - pow(max(1.0 - k * k * (3.0 - 2.0 * k), 0.0), max(_RiverNearB.w, 0.1));
     return lerp(1.0, lerp(_RiverNear.w, 1.0, k), saturate(_RiverNear.x));
 }
-bool LRNearDissolve() { return _RiverNear.x < 0.5; }
+bool LRNearDissolve() { return _RiverNear.x < 0.5 && _RiverNearOff <= 0.5; }
 
 // (§11.7, U2) the banks' humps: RiverCourse.BankRollAt, the same numbers (RiverLight hands over RiverCourse.Roll*):
 // _RiverRollA x height (m, 0 = flat), y size (m), z metres past the shore line where they begin; _RiverRollZ: Wild's z ramps
@@ -402,7 +467,16 @@ float3 LRUnderColour(float3 dir, float z)
 }
 
 // objK: how much of a thing's own colour is kept under the water (it is lit by the water, not by the sun); fogK: x the fog's rate
-float3 LRUnderCore(float3 col, float3 positionWS, float objK, float fogK)
+// (§11.23) the glide flower under the water (Lulu/Toon with _PetalHead): its own colour, light through its thin edges, how much
+// water it lets over it and how bright it may stay. Col: rgb petal colour (linear), a how much of it instead of the texture's;
+// Thru: rgb light through (linear), a strength; E: x fog (x the water's), y the brightness cap under water (luminance), z the heart's
+// light on the petals' inner side (x), w how bright the water's light makes them (x its luminance)
+float4 _RiverPetalCol, _RiverPetalThru, _RiverPetalE;
+
+float3 LRUnderCoreCap(float3 col, float3 positionWS, float objK, float fogK, float cap);
+float3 LRUnderCore(float3 col, float3 positionWS, float objK, float fogK) { return LRUnderCoreCap(col, positionWS, objK, fogK, _RiverUnderG.y); }
+
+float3 LRUnderCoreCap(float3 col, float3 positionWS, float objK, float fogK, float cap)
 {
     float3 cam = _WorldSpaceCameraPos;
     float3 v = positionWS - cam;
@@ -416,7 +490,7 @@ float3 LRUnderCore(float3 col, float3 positionWS, float objK, float fogK)
     // (§11.15) under the water nothing is lit by the sun above as brightly as over it: a thing's light is capped (under.obj_cap),
     // softly (the foot of a sunlit reed just under the top read as a white needle)
     float cl = dot(c, float3(0.3, 0.59, 0.11));
-    c *= lerp(1.0, min(1.0, _RiverUnderG.y / max(cl, 1e-4)), under);
+    c *= lerp(1.0, min(1.0, cap / max(cl, 1e-4)), under);
     c *= lerp(1.0, 1.0 - _RiverUnderA.z, saturate((top - min(positionWS.y, top)) / max(_RiverUnderA.y, 0.1)));
     // things over the water (the leaves, the sky through the top) keep more of their own colour (§11.14: their light through)
     float f = 1.0 - exp(-distW * fogK * lerp(1.0, _RiverUnderF.y, 1.0 - under) / max(_RiverUnderA.x, 0.1));
@@ -452,10 +526,25 @@ float3 LRUnder(float3 col, float3 positionWS)
     return lerp(col, LRUnderCore(col, positionWS, _RiverUnderD.x, 1.0), _RiverUnder);
 }
 // the bed and the banks: thicker water (they melt into it a few metres off)
+// (§11.25) the bed and the pool's sides seen from under the water: they took the water's colour for the eye's direction alone, so a
+// near side wall was one flat dark block. H: x the least of the water's colour on them, y lift near the top (x the up colour), z how far
+// under the top the lift reaches (m), w extra dark with depth; I: x unevenness (a slow mottle on the lift and the dark), y its size (per m)
+float4 _RiverUnderH, _RiverUnderI;
 float3 LRUnderBed(float3 col, float3 positionWS)
 {
     if (_RiverUnder <= 0.001) return col;
-    return lerp(col, LRUnderCore(col, positionWS, _RiverUnderD.x, max(_RiverUnderE.x, 0.1)), _RiverUnder);
+    float3 c = LRUnderCore(col, positionWS, _RiverUnderD.x, max(_RiverUnderE.x, 0.1));
+    if (_RiverUnderH.x + _RiverUnderH.y + _RiverUnderH.w > 0.0001)
+    {
+        float3 dir = normalize(positionWS - _WorldSpaceCameraPos);
+        float top = _RiverUnderA.w, depth = max(top - positionWS.y, 0.0);
+        float mott = _RiverUnderI.x > 0.0 ? (LRnoise(float3(positionWS.xz * _RiverUnderI.y, positionWS.y * _RiverUnderI.y * 0.7), 1.0) - 0.5) * 2.0 * _RiverUnderI.x : 0.0;
+        c = lerp(c, LRUnderColour(dir, -depth), _RiverUnderH.x);                                       // at least this much water
+        float lift = saturate(1.0 - depth / max(_RiverUnderH.z, 0.1) + mott);                          // brighter near the top (ragged)
+        c += _RiverUnderUp.rgb * _RiverUnderH.y * lift * lift;
+        c *= 1.0 - _RiverUnderH.w * saturate(depth / max(_RiverUnderA.y, 0.1) - mott * 0.5);           // down into the dark
+    }
+    return lerp(col, c, _RiverUnder);
 }
 
 

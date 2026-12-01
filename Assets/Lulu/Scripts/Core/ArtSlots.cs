@@ -19,6 +19,10 @@ namespace Lulu
         [Tooltip("char_xiaohe_vN: for the three memories (scaled to 6, 8, 10 years old)")]
         public GameObject xiaohe;
         public RuntimeAnimatorController luluAnimator;
+        [Tooltip("Lulu in the leaf boat (Assets/Art/Boat/Lulu_Boat.fbx, Generic): played on her bones by LuluBoatPose, not by the Animator")]
+        public AnimationClip luluBoard, luluRowIdle, luluRow;
+        [Tooltip("Lulu_Idle / Lulu_Walk as Generic clips (Assets/Art/Locomotion/Generic): played on her bones by LuluLocoPose over the Animator's Humanoid ones")]
+        public AnimationClip luluIdleGeneric, luluWalkGeneric;
         [Tooltip("Eva's flower glide (Assets/Art/Glide/Lulu_FlowerGlide.fbx): Lulu + a flower on her right hand, Glide_Jump/Loop/Land; its flower is held by the game Lulu through GlideFlower")]
         public GameObject luluGlide;
         [Tooltip("The robot Lulu (v03 on) is rigid metal: no bending the spine, thigh forward ≤ 28°, knee ≤ 40°, " +

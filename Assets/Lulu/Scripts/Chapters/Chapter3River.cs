@@ -8,6 +8,9 @@ namespace Lulu
     /// 三 · 河 · 中午 (about 8 min). Row the boat and join sounds without straightening them (no standard, no
     /// failure, a phrase instead of the ding-dong); orange fireflies multiply into a ribbon that drives the
     /// boat; the reflection memory; the wind he holds and does not calibrate; the rush to the tower.
+    /// (2026-11-25, 〔J11〕: the chapter ends at the end of the rowing stretch, slowEndZ = RiverCourse.RowEndZ 970, where
+    /// Chapter4Gorge takes the boat over. The ride, the memory on the water, the wind and the rush are out of the flow:
+    /// OldRideAndRush. windZ and endZ are that old river's; endZ still sets the day's ramp over the river, Update.)
     /// </summary>
     public partial class Chapter3River : ChapterScript
     {
@@ -50,20 +53,36 @@ namespace Lulu
             Music.Set("ch3_strings", 1f, 2f); Music.Set("ch3_guitar", 0.8f, 3f);
             G.timeOfDay.goal = 0.45f;
             G.streamer.Unload(SpaceStreamer.Wasteland);
-            water = LuluAudio.Loop(Synth.WaterLoop, boat.transform, 0.4f, Bus.World, true, 2f, 30f);
+            // (Eva 2026-11-30) the lotus river's water is the Sound Garden's real recording now (Resources/Music/garden_amb_s2,
+            // SoundGarden turns it on): the synth water under the boat (brown noise, almost all below 100 Hz) was a steady
+            // low hum once the scene starts from its ambience alone. Kept for when that recording is not there.
+            if (Resources.Load<AudioClip>("Music/garden_amb_s2") == null)
+                water = LuluAudio.Loop(Synth.WaterLoop, boat.transform, 0.4f, Bus.World, true, 2f, 30f);
+            // (Eva 2026-11-30) and the library's sounds left behind fall silent as the river begins: their synth loops (the
+            // conversation by the back door, a steady buzzing "deng" 10 m from where the river starts) were heard over the
+            // river's ambience. Collected ones are silent already; the library unloads 150 m on anyway.
+            foreach (var ls in FindObjectsByType<SoundSource>(FindObjectsSortMode.None))
+                if (ls.gameObject.scene.name == SpaceStreamer.Library) { ls.rawVolume = 0f; ls.SetRawVolume(0f); }
             foreach (var s in sources) s.special = CalSpecial.Join;
             boat.rowSpeed = Tuning.I.rowSpeed; boat.bonusPerSound = Tuning.I.rowBonusPerSound; boat.rideSpeed = Tuning.I.rideSpeed;
             Cal.overrideSuccess = OnJoined;
             if (Dog != null) { Dog.mode = DogMode.Guide; Dog.route.Clear(); Dog.route.Add(boat.bow.position); Dog.routeIndex = 0; }
 
             // (§11.13, test only for now: -river-fall) he comes down out of the sky into the drop stretch, sinks, swims up to the boat
-            if (FallMode || FromClouds != null) yield return Fall();
-            else yield return new WaitUntil(() => boatZone.Inside);
-
-            // aboard: he sits, the dog hops onto the bow
-            Lulu.Attach(boat.seat, MoveMode.Boat);
-            Body.sitting = true;
-            Body.seatHeight = 0.25f;                  // the bench, above the seat point
+            if (FallMode || FromClouds != null)
+            {
+                yield return Fall();
+                // (Eva 2026-11-23, leaf boat v4) out of the water: straight to her seat, hands on the oars (Lulu_RowIdle);
+                // Boat_Climb (from the water up over the leaf's edge) replaces the placeholder arc in Fall()
+                yield return SitFromWater();
+            }
+            else
+            {
+                // at the jetty, the player clicks the boat: she gets in
+                yield return new WaitUntil(() => boatZone.Inside && (ClickedBoat() || Autopilot.I != null));   // (the autopilot cannot click)
+                // aboard: he jumps in from the jetty, sits on the thwart and takes the oars (Lulu_Board); the dog hops onto the bow
+                yield return Board();
+            }
             if (Dog != null) { Dog.mode = DogMode.Ride; }
             // The rowing camera is the reference scene's (lotus_river.blend: 5.5 m behind the boat, 2.2 m above the
             // water, looking almost level through a 28 mm lens, which is a 40-degree field of view). Low and level,
@@ -77,22 +96,54 @@ namespace Lulu
             // (test only: -perf-pitch N, to measure what the lower camera costs)
             var pa = System.Environment.GetCommandLineArgs();
             for (int i = 0; i < pa.Length - 1; i++) if (pa[i] == "-perf-pitch" && float.TryParse(pa[i + 1], out float pp)) rowPitch = pp;
-            Cam.SetProfile(new CamProfile { distance = 5.4f, shoulder = 0.25f, pivotHeight = 1.35f, pitch = rowPitch, fov = 44f, minPitch = -20f, maxPitch = 70f }, 1.5f);
+            Cam.SetProfile(RowingCam(rowPitch), 1.5f);
             boat.state = Boat.State.Rowing;
             Swarm.cloudTarget = (i, t) => boat.transform.position + Quaternion.Euler(0, t * 30f + i * 13f, 0) * new Vector3(0, 1f + (i % 9) * 0.25f, 1.5f + (i % 7) * 0.6f);
             bool libraryUnloaded = false;
 
-            // rowing until the 500 m mark or six sounds, whichever first (J01)
-            while (boat.transform.position.z < slowEndZ && joined < Tuning.I.soundsForRibbon)
+            // rowing to the end of the rowing stretch (J01). (2026-11-25, J11: all the way, whatever has been joined; it was
+            // "the 500 m mark or six sounds, whichever first", and six sounds started the ride early. Joined sounds now only
+            // add rowing speed: Boat.bonusPerSound.)
+            while (boat.transform.position.z < slowEndZ)
             {
                 if (!libraryUnloaded && boat.transform.position.z > dock.z + 150f) { libraryUnloaded = true; G.streamer.Unload(SpaceStreamer.Library); }
+                if (boat.transform.position.z > slowEndZ - GorgePreloadBefore) G.streamer.Load(SpaceStreamer.Gorge);   // (skipped, with a warning, while 40_Gorge is not built)
                 yield return null;
             }
             if (!libraryUnloaded) G.streamer.Unload(SpaceStreamer.Library);
 
+            // 〔J11〕 out from under the leaves: the boat does not speed up, the oars and A/D go on working, no cut, no stop.
+            // The gorge (chapter 4) takes the boat over here: the still water between the rock walls is its first station.
+            // (The ride, the reflection memory, the wind, the rush and the white disc, J01's ribbon to J06, are out of the
+            // flow: OldRideAndRush below, kept as it was.)
+            Cal.overrideSuccess = null;
+            if (Autopilot.I != null) Autopilot.I.BeatShot("river_handoff");
+            yield return G.streamer.WaitLoaded(SpaceStreamer.Gorge);          // at once if the scene is not built yet
+            var gorge = Chapter4Gorge.FindOrMake();
+            gorge.boat = boat;
+            Done = true;
+            gorge.Begin();
+        }
+
+        /// <summary>Metres before the end of the rowing stretch at which 40_Gorge starts streaming in.</summary>
+        const float GorgePreloadBefore = 150f;
+
+        /// <summary>The rowing camera (see Run), shared with chapter 4 while she is still in the boat.</summary>
+        // (Eva 2026-11-30) minPitch -20 -> 6: looking up from the boat (river into the gorge) the water left the picture entirely
+        public static CamProfile RowingCam(float pitch) => new CamProfile { distance = 5.4f, shoulder = 0.25f, pivotHeight = 1.35f, pitch = pitch, fov = 44f, minPitch = 6f, maxPitch = 70f };
+
+        /// <summary>
+        /// (Out of the flow since 2026-11-25, J11 and DECISIONS_LOG 80/81: nothing calls it.) The river's back half as it was:
+        /// the ribbon ride (J01), the reflection memory (J04), the wind (J05), the rush and the white disc (J06), then the old
+        /// chapter 4 (Chapter4Hall in 40_HallTower). Kept whole so it can come back; it needs RiverCourse.EndZ back at 1672.
+        /// </summary>
+        IEnumerator OldRideAndRush()
+        {
             // the ribbon: oranges push the boat, it rides by itself; only A/D and the camera
             riding = true;
-            Cal.allowSessions = false;                // riding: holding RMB past a sound joins it by itself
+            // riding: a sound is held like any other (Eva 2026-11-25): its rhythm is played and tapped back, and the
+            // boat stops for it (boat.hold). Was: holding RMB past a sound joined it by itself
+            Cal.allowSessions = true;
             boat.state = Boat.State.Riding;
             boat.targetRide = Tuning.I.rideSpeed;
             Swarm.SetCloudCount(Swarm.cloudCount + 250);
@@ -140,6 +191,7 @@ namespace Lulu
             Cal.overrideSuccess = null;
             Cal.allowSessions = true;
             Swarm.cloudBrightness = 1f; Swarm.orangeBrightness = 1f;
+            Body.rowing = false;                      // she stays seated with the oars; chapter 4 takes her off the boat
             Done = true;
             var next = FindAnyObjectByType<Chapter4Hall>();
             while (next == null) { G.streamer.Load(SpaceStreamer.HallTower); yield return null; next = FindAnyObjectByType<Chapter4Hall>(); }
@@ -148,6 +200,87 @@ namespace Lulu
         }
 
         const float SpaceStreamerHallPreloadZ = 1180f; // 60 % of the river
+
+        // ---- boarding (Lulu_Boat.fbx, played by LuluBoatPose: Lulu_Board 3.3 s: jump, land on her feet, sit down, take the oars; then Lulu_RowIdle / Lulu_Row; Docs/LULU_BOAT.md)
+        const float BoardGripAt = 2.76f;     // her fists close on the resting oars here
+        const float BoardSwitchAt = 3.18f;   // 3.15..3.30 the clip holds the first frame of Lulu_RowIdle (same pose)
+        const float BoardTakeOff = 0.62f, BoardLand = 1.30f;   // the camera follows the jump between these
+
+        /// <summary>A left click on the leaf boat (the screen centre while the cursor is locked, else the mouse).</summary>
+        bool ClickedBoat()
+        {
+            if (!LuluInput.Live || !LuluInput.LmbDown || boat == null) return false;
+            var cam = Camera.main;
+            if (cam == null) return true;
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            Ray r = Cursor.lockState == CursorLockMode.Locked || mouse == null
+                ? cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f))
+                : cam.ScreenPointToRay(mouse.position.ReadValue());
+            Vector3 c = boat.transform.TransformPoint(new Vector3(0f, 0.25f, -0.05f));     // middle of the leaf
+            float along = Vector3.Dot(c - r.origin, r.direction);
+            return along > 0f && Vector3.Distance(r.origin + r.direction * along, c) < 1.4f;
+        }
+
+        IEnumerator Board()
+        {
+            var model = Body.Model;
+            var pose = Body.BoatPose;
+            var spot = boat.boardSpot;
+            bool animated = model != null && model.animator != null && pose != null && spot != null;
+            if (animated)
+            {
+                // on foot to the jetty edge, then settle exactly onto the spot, facing the boat
+                Lulu.WalkTo(spot.position, 1.2f);
+                yield return WaitUntilOr(() => Lulu.ScriptedArrived, 6f);
+                Lulu.mode = MoveMode.Locked;
+                Vector3 p0 = Lulu.transform.position; Quaternion r0 = Lulu.transform.rotation;
+                yield return Tween(0.35f, u => { float e = u * u * (3f - 2f * u); Lulu.Place(Vector3.Lerp(p0, spot.position, e), Quaternion.Slerp(r0, spot.rotation, e)); });
+                // the clip is authored in the spot's frame: the body jumps from here into the boat
+                Lulu.Attach(spot, MoveMode.Boat);
+                boat.AttachGrips(model.animator, Lulu);
+                boat.grip = 0f; boat.slide = 0f;
+                pose.Board(0.2f);
+                // the camera follows a point that travels with the jump and ends on the seat, so it does not lurch
+                // when her GameObject moves from the spot to the seat
+                var follow = new GameObject("BoardCamFollow").transform;
+                var camTarget = Cam.target;
+                follow.SetPositionAndRotation(spot.position, Lulu.transform.rotation);
+                Cam.target = follow;
+                while (pose.BoardTime < BoardSwitchAt)
+                {
+                    float t = pose.BoardTime;
+                    if (t >= BoardGripAt) boat.grip = 1f;
+                    float w = Mathf.InverseLerp(BoardTakeOff, BoardLand, t); w = w * w * (3f - 2f * w);
+                    // (the leaf sits boat.sink lower than the clip was made for: the jump starts on the jetty and comes down that much more onto the leaf)
+                    spot.localPosition = boat.boardSpotLocal + Vector3.up * (boat.sink * (1f - w));
+                    follow.SetPositionAndRotation(Vector3.Lerp(spot.position, boat.seat.position, w), Quaternion.Slerp(spot.rotation, boat.seat.rotation, w));
+                    yield return null;
+                }
+                follow.SetPositionAndRotation(boat.seat.position, boat.seat.rotation);
+                boardCamRestore = () => { Cam.target = camTarget; Destroy(follow.gameObject); };
+            }
+            // same pose, other frame: from the spot to the seat, and from Lulu_Board's last frame to Lulu_RowIdle
+            // (all in this one step, before this frame's LateUpdates: nothing moves on screen)
+            boat.SeatAboard(Lulu);
+            boardCamRestore?.Invoke(); boardCamRestore = null;
+        }
+        System.Action boardCamRestore;
+
+        /// <summary>(Eva 2026-11-23, leaf boat v4) The end of the fall: she has come up out of the water onto the leaf
+        /// (Fall(), S05). The second half of Board(): on her seat, hands on the oars (Lulu_RowIdle), fading in from
+        /// whatever the climb ended on.</summary>
+        bool seatedFromWater;
+        IEnumerator SitFromWater()
+        {
+            // (Eva 2026-11-24) the fall seats her itself, in the frame its camera comes out of the water: nothing to do again here
+            if (seatedFromWater) { seatedFromWater = false; yield break; }
+            SeatFromWater();
+            yield return null;
+        }
+
+        /// <summary>(Eva 2026-11-24) At once: on the seat, the oars in her hands, Lulu_RowIdle from its first frame (no fade: the
+        /// camera has just come up out of the water and sees her).</summary>
+        void SeatFromWater() => boat.SeatAboard(Lulu);
 
         Vector3 Ribbon(int i, float t)
         {
@@ -290,6 +423,10 @@ namespace Lulu
         void Update()
         {
             if (!Running || Done || boat == null) return;
+            // in the boat: any of W/A/S/D rows (Lulu_Row, over and over while held), otherwise she sits holding the oars (Lulu_RowIdle). Her hands leave the
+            // oars whenever the story needs them (cupped for a sound, reaching to the water): LuluBoatPose opens her
+            // fists, the oars slide out to their pegs and stay there, then her arms go; and back.
+            boat.SyncRower(Lulu);
             // the dog rides on the bow and barks at the nearest sound
             if (Dog != null && Dog.mode == DogMode.Ride)
             {
@@ -301,12 +438,9 @@ namespace Lulu
             // slow down beside a sound so it can be held (J01)
             var s = NearestUncollected(boat.transform.position, 3.5f);
             boat.slowNear = s != null && s.special == CalSpecial.Join ? 1f : 0f;
-            // riding: holding RMB past a sound joins it by itself
-            if (riding && s != null && s.special == CalSpecial.Join && LuluInput.RmbHeld && !Cal.Busy)
-            {
-                Body.pose = HandPose.Cupped;
-                Join(s, s.transform.position);
-            }
+            // holding a sound, rowing or riding: the boat stops until it is done (Eva 2026-11-25; the old riding join,
+            // RMB held past a sound joined it by itself with no rhythm, is gone: CalibrationManager holds it instead)
+            boat.hold = Cal.Busy && (riding || boat.state == Boat.State.Rowing);
             G.timeOfDay.goal = Mathf.Max(G.timeOfDay.goal, Mathf.Lerp(0.42f, 0.5f, Mathf.InverseLerp(470f, endZ, boat.transform.position.z)));
         }
     }

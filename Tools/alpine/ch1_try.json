@@ -1,0 +1,9 @@
+{
+ "unity.flora.zone_b.pink": 62, "unity.flora.zone_b.white": 12, "unity.flora.zone_b.yellow": 6, "unity.flora.zone_b.lilac": 20,
+ "unity.flora.zone_a.pink": 18, "unity.flora.zone_a.white": 42, "unity.flora.zone_a.yellow": 28, "unity.flora.zone_a.lilac": 12,
+ "unity.flora.patch_scale": 30, "unity.flora.patch_contrast": 3.0, "unity.flora.patch_stretch": 2.2,
+ "unity.flora.flower_base": 0.22,
+ "unity.flora.edge_grass_tint": [0.58, 0.74, 0.64], "unity.flora.edge_grass_tip": 0.5,
+ "unity.flora.edge_dark": [0.85, 1.0], "unity.flora.edge_scale": [1.4, 1.2], "unity.flora.edge_tall": [1.4, 1.15],
+ "unity.flora.edge_rock_density": 0.09, "unity.flora.edge_rock_size": [0.5, 2.2], "unity.flora.edge_rock_big": 0.4, "unity.flora.edge_rock_l2": 0.5
+}

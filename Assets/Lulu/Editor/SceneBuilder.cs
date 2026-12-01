@@ -29,15 +29,26 @@ namespace Lulu.EditorTools
             BuildWasteland();
             BuildLibrary();
             BuildRiver();
-            BuildHallTower();
+            // (2026-11-25: the hall and the tower are out of the flow; BuildHallTower stays, run it from its menu item)
             SetBuildList();
             AssetDatabase.SaveAssets();
             Debug.Log("[Lulu] all scenes built");
         }
 
+        /// <summary>Only 30_River (and the build list), for when only the river's builder changed: BuildAll also rebuilds
+        /// chapter 1 and runs AssetTool.Sync. Batch: -executeMethod Lulu.EditorTools.SceneBuilder.BuildRiverOnly</summary>
+        public static void BuildRiverOnly()
+        {
+            GB.Dirs();
+            BuildRiver();
+            SetBuildList();
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Lulu] river built");
+        }
+
         public static void SetBuildList()
         {
-            var names = new[] { "00_Boot", "10_Wasteland", "20_Library", "30_River", "40_HallTower", "90_CalibrationLab" };
+            var names = BuildTools.GameScenes.Concat(new[] { "90_CalibrationLab" }).ToArray();
             EditorBuildSettings.scenes = names
                 .Select(n => "Assets/Lulu/Scenes/" + n + ".unity")
                 .Where(p => System.IO.File.Exists(p))

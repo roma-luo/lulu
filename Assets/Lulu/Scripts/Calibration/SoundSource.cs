@@ -16,6 +16,8 @@ namespace Lulu
         public SoundKind kind = SoundKind.Hum;
         public Color fireflyColor = new Color(0.82f, 0.9f, 1f);
         public bool optional;
+        [Tooltip("Sound Garden element (RhythmBook id, e.g. s2_frog): its rhythm, name, music layer and real recordings. Empty = an older sound.")]
+        public string gardenId = "";
 
         [Header("Behaviour")]
         public CalSpecial special = CalSpecial.Normal;
@@ -75,7 +77,8 @@ namespace Lulu
             glow = g;
             if (glowMat == null) return;
             float pulse = 0.75f + 0.25f * Mathf.Sin(Time.time * pulseRate * Mathf.PI * 2f);
-            glowMat.color = new Color(fireflyColor.r, fireflyColor.g, fireflyColor.b, Mathf.Clamp01(g * pulse));
+            // (Eva 2026-11-30) every sound waiting to be collected glows the same white (its colour stays its firefly's)
+            glowMat.color = new Color(1f, 1f, 1f, Mathf.Clamp01(g * pulse));
             glowBall.localScale = Vector3.one * (0.12f + 0.25f * g);
         }
 

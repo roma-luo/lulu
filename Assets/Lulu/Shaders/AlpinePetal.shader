@@ -33,6 +33,8 @@ Shader "Lulu/AlpinePetal"
         _RimGlow ("Rim glow", Range(0, 2)) = 0.5
         _VarJitter ("Variant jitter per flower", Range(0, 1)) = 0.25
         _VarOffset ("Variant offset (tuning)", Range(-1, 1)) = 0
+        _ValJitter ("Per flower: lighter / darker by +- this share", Range(0, 1)) = 0
+        _SatJitter ("Per flower: more / less saturated by +- this share", Range(0, 1)) = 0
         _UnderK ("Layers: how much of the step darkening is used (0 = none)", Range(0, 1)) = 1
         _UnderA ("Layers: away-from-the-sun share where the 2nd layer starts", Range(0, 1)) = 0.15
         _UnderB ("Layers: ... where the 3rd layer starts", Range(0, 1)) = 0.6
@@ -53,6 +55,7 @@ Shader "Lulu/AlpinePetal"
             float4 _TransCoral, _TransRose, _TransCrimson, _BaseCoral, _BaseRose, _BaseCrimson, _Tip, _Rim, _RimCrimson, _Root, _ThickCol, _ShadowTint;
             float _UnderA, _UnderB, _UnderSoft, _UnderPass;
             float _RimBoost, _ShadowPass, _TipAmt, _TipFrom, _RimAmt, _RimW, _RootAmt, _RootLen, _Mix, _CrimsonPale, _RimGlow, _VarJitter, _VarOffset, _UnderK, _Bright;
+            float _ValJitter, _SatJitter;
         CBUFFER_END
         #include "AlpinePlant.hlsl"
         float _AlpinePetalK;      // global: the flowers' brightness x (tuning)
@@ -79,7 +82,7 @@ Shader "Lulu/AlpinePetal"
             struct Varyings
             {
                 float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 normalWS : TEXCOORD1;
-                float2 uv : TEXCOORD2; float4 attr : TEXCOORD3; nointerpolation float jitter : TEXCOORD4;
+                float2 uv : TEXCOORD2; float4 attr : TEXCOORD3; nointerpolation float3 jitter : TEXCOORD4;   // x variant, y saturation, z value (-0.5..0.5 per flower)
                 float away : TEXCOORD5;    // 0..1: how far this part of the head lies on the side away from the sun
                 nointerpolation float2 bloom : TEXCOORD6;   // x 0 a closed bud .. 1 open; y on the flower road (chapter 1)
             };
@@ -90,7 +93,7 @@ Shader "Lulu/AlpinePetal"
                 UNITY_SETUP_INSTANCE_ID(v);
                 float3 origin = TransformObjectToWorld(float3(0, 0, 0));
                 float2 bl = ALBloom(origin);
-                float3 ws = TransformObjectToWorld(ALRoadHead(ALBud(v.positionOS.xyz, _HeadCenter.xyz, bl.x, _AlpineBloomShape.xy), _HeadCenter.xyz, bl.y));
+                float3 ws = TransformObjectToWorld(ALPetalBreath(ALRoadHead(ALBud(v.positionOS.xyz, _HeadCenter.xyz, bl.x, _AlpineBloomShape.xy), _HeadCenter.xyz, bl.y), _HeadCenter.xyz, bl.x, origin));
                 o.bloom = bl;
                 ws = ALShrink(ALFocus(ALClear(ws, origin, 1.0), origin), origin);
                 o.positionWS = ALWind(ws, origin, ws.y - origin.y);
@@ -98,7 +101,7 @@ Shader "Lulu/AlpinePetal"
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.uv = v.uv;
                 o.attr = v.color;
-                o.jitter = ALhash(origin * 2.3) - 0.5;
+                o.jitter = float3(ALhash(origin * 2.3), ALhash(origin * 5.17 + 1.3), ALhash(origin * 3.91 + 7.7)) - 0.5;
                 // the light reaching a petal on the far side of the head from the sun has crossed the near-side
                 // petals first (Blender: real layered geometry + translucent shadow rays): a step deeper per layer
                 float3 c = TransformObjectToWorld(_HeadCenter.xyz);
@@ -112,7 +115,7 @@ Shader "Lulu/AlpinePetal"
             {
                 ALDistClip(i.positionWS, i.positionCS);
                 float t = saturate(i.uv.x), v = saturate(i.uv.y);
-                float variant = saturate(i.attr.g + i.jitter * _VarJitter + _VarOffset);
+                float variant = saturate(i.attr.g + i.jitter.x * _VarJitter + _VarOffset);
                 float open01 = saturate(i.bloom.x);
                 variant = lerp(saturate(variant + 0.25), variant, open01);     // a bud is a deeper rose (one step, not crimson-black)
                 float thick = saturate(_UnderK), rimboost = _RimBoost, rimside = i.attr.r;
@@ -144,6 +147,11 @@ Shader "Lulu/AlpinePetal"
                 float gl = ALsmooth(1.0 - _RimW * 0.6, 1.0, across) * rimboost * rimside * ALsmooth(0.3, 0.6, t) * _RimGlow;
                 col += _RimCrimson.rgb * gl;
                 col *= _Bright * (_AlpinePetalK > 0.0 ? _AlpinePetalK : 1.0);
+                // (2026-12-01) neighbours not all alike: per flower a little more / less saturated, lighter / darker
+                {
+                    float jl = dot(col, float3(0.2126, 0.7152, 0.0722));
+                    col = lerp(jl.xxx, col, max(0.0, 1.0 + i.jitter.y * 2.0 * _SatJitter)) * (1.0 + i.jitter.z * 2.0 * _ValJitter);
+                }
                 if (_AlpineBloomOn > 0.5)
                 {
                     col *= lerp(_AlpineBloomShape.z, 1.0, open01);       // and darker, closed
@@ -159,6 +167,7 @@ Shader "Lulu/AlpinePetal"
                     float l = ALlum(col);
                     col = lerp(l.xxx, col, lerp(1.0, _AlpinePetalDawn.x, _AlpineDawn)) * lerp(1.0, _AlpinePetalDawn.y, _AlpineDawn);
                 }
+                col *= 1.0 + LGMeadowGlow(i.positionWS);       // (Sound Garden, fluid: the gust bands' light, the wake's crest)
                 col = ALPlantFinish(col, i.positionWS, n);
                 return half4(col, 1);
             }
@@ -184,7 +193,7 @@ Shader "Lulu/AlpinePetal"
                 UNITY_SETUP_INSTANCE_ID(v);
                 float3 origin = TransformObjectToWorld(float3(0, 0, 0));
                 float2 bl = ALBloom(origin);
-                float3 ws = TransformObjectToWorld(ALRoadHead(ALBud(v.positionOS.xyz, _HeadCenter.xyz, bl.x, _AlpineBloomShape.xy), _HeadCenter.xyz, bl.y));
+                float3 ws = TransformObjectToWorld(ALPetalBreath(ALRoadHead(ALBud(v.positionOS.xyz, _HeadCenter.xyz, bl.x, _AlpineBloomShape.xy), _HeadCenter.xyz, bl.y), _HeadCenter.xyz, bl.x, origin));
                 ws = ALShrink(ALFocus(ALClear(ws, origin, 1.0), origin), origin);
                 o.positionWS = ALWind(ws, origin, ws.y - origin.y);
                 o.positionCS = TransformWorldToHClip(o.positionWS);

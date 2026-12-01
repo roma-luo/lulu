@@ -1,0 +1,4 @@
+{
+  // Chapter 1's invisible wall drawn (faint red, 1.5 m up and down from the ground line where he stops)
+  "unity.ch1.wallDebug": 1
+}

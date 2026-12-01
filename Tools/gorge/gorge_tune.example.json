@@ -1,0 +1,2272 @@
+// -gorge-tune example: every key the gorge's tuning file can set, at its default (Lulu.exe -gorgeshot "<abs dir>" -gorge-tune "<abs>.json").
+// Keep only the lines you change. Also any key of gorge_scene.json (flattened: "time.sampled.25.sun.strength"), and "global._Name" for a shader global.
+// Colours of Color properties are sRGB (Unity linearises them); Vector properties are raw (multipliers are Vectors).
+{
+  // t fixed (0 .. 1) instead of by walking; -1 = by walking
+  "gorge.t_force": -1,
+  // s -> t between the stations' keys: 0 linear .. 1 each stretch eased in and out
+  "gorge.t_smooth": 0.5,
+  // the most t may move in a second (live play; shots set it at once)
+  "gorge.t_speed": 0.05,
+  // anything of the export (walls, floor, water) with s under this is not drawn: it lies over the river's own stretch (the river's valley and water run to s ~30)
+  "gorge.clip_s": 0,
+  // seconds the gorge's light takes over from the river's when chapter 4 starts
+  "gorge.activate_fade": 2.5,
+  // x the key light on the gorge's shaders (strength / pi x colour)
+  "gorge.sun_k": 1,
+  // x the URP light's intensity (= strength / pi x this): Lulu, the boat (Lulu/Toon)
+  "gorge.light_k": 1,
+  // the sun's jump (t 0.40 -> 0.42, az -140 -> 60): its strength goes down from x to 0 at y, stays 0 to z, back up by w
+  "gorge.sun_dip": [0.385, 0.398, 0.422, 0.435],
+  // x the moon as the key light (MOON_LIGHT x MOONLIGHT_FADE) once the sun is under
+  "gorge.moon_k": 1,
+  // x the fill light (FILL_*)
+  "gorge.fill_k": 1,
+  // x the cold key on the walls (SC_NIGHT_KEY)
+  "gorge.night_key_k": 1,
+  // x the sky's light on everything
+  "gorge.sky_k": 1,
+  // the sky light on a face looking up: horizon (0) .. zenith (1); 0.84 = the cosine-weighted mean of the export's gradient (SKY_GRAD 0.7)
+  "gorge.sky_up_mix": 0.84,
+  // the same for a vertical face (it sees the upper half of its hemisphere's sky, mostly low)
+  "gorge.sky_side_mix": 0.35,
+  // sRGB: the floor seen from below (the light from beneath)
+  "gorge.ground_colour": [0.62, 0.55, 0.44],
+  // the share of the floor seen from the walls that is sunlit sand (the rest is water, shade, the other wall): x the sun on it + the sky
+  "gorge.ground_k": 0.2,
+  // sRGB: the warm light bounced up off the sand and the lit walls
+  "gorge.bounce_colour": [1, 0.8, 0.58],
+  // x the sun on the floor: the bounce's strength
+  "gorge.bounce_k": 0.18,
+  // metres over the floor the bounce fades over (63 %)
+  "gorge.bounce_h": 25,
+  // URP shadow distance while the gorge owns the light (m)
+  "gorge.shadow_distance": 400,
+  // URP shadow cascades (1 .. 4)
+  "gorge.shadow_cascades": 4,
+  // the 4-cascade splits (shares of the distance)
+  "gorge.shadow_split": [0.04, 0.14, 0.38],
+  // how much the cast shadows count (0 none)
+  "gorge.shadow_strength": 1,
+  // m the shadow lookup moves off the surface
+  "gorge.shadow_offset": 0.08,
+  // penumbra radius (m); SUN_ANGLE 0.8 deg is small
+  "gorge.shadow_soft": 0.12,
+  // taps for the penumbra (1 = one hard lookup)
+  "gorge.shadow_taps": 4,
+  // x the day haze's amount (HAZE_KEYS)
+  "gorge.haze_k": 1,
+  // HAZE_LOW_BELOW: the low air starts this far under the camera
+  "gorge.haze_low_below": 5,
+  // t: the day haze turns into the night's air (HAZE_NIGHT_T 0.9) between x and y
+  "gorge.night_air_t": [0.86, 0.92],
+  // stops added to EXPOSURE_KEYS (Volume Post Exposure)
+  "gorge.exposure": 0,
+  // x EXPOSURE_KEYS
+  "gorge.exposure_k": 1,
+  // 0 none (Blender's Standard), 1 Neutral, 2 ACES
+  "gorge.tonemap": 0,
+  // bloom intensity
+  "gorge.bloom": 0,
+  // x the OLD painterly filter of the other chapters (Lulu/Painterly, square Kuwahara: it only rounds; 2026-11-25 off, gorge.kuwahara replaces it)
+  "gorge.paint": 0,
+  // t: the painterly filters (both) fade out from x to y (10.3)
+  "gorge.paint_fade": [0.78, 0.92],
+  // _LuluPainterlyRadius (px at 1080 high; 6 made squares in chapter 1)
+  "gorge.paint_radius": 2.5,
+  // the gorge's own painting filter (GorgePaint: anisotropic Kuwahara, Blender's PAINT_FILTER): its mix, x the export's paint by t, x paint_fade. This is what straightens the creases' 1 m stairs and pulls the stroke noise into long hard-edged strokes in the Blender frame. 0 = off
+  "gorge.kuwahara": 1,
+  // PAINT_SIZE: the brush's radius, px at 960 wide (scaled with the screen's width: 5.7 px at 1376)
+  "gorge.kuwahara_size": 4,
+  // q: how decisively the calmest sector wins (more = harder edges between the patches; Kyprianidis 8)
+  "gorge.kuwahara_sharp": 8,
+  // PAINT_ECCENTRICITY: how far the brush stretches along the edges (more = longer strokes)
+  "gorge.kuwahara_ecc": 1,
+  // the uniformity: blur radius of the edge directions, px at 960 wide (more = straighter, calmer strokes)
+  "gorge.kuwahara_uniformity": 4,
+  // the planar mirror (GorgeReflection): strength 0 .. 1 (0 = off: the water falls back to the screen-space march)
+  "gorge.refl": 1,
+  // its texture's size, share of the screen each way
+  "gorge.refl_res": 0.75,
+  // cast shadows in the mirror (1) or not (0; cheaper)
+  "gorge.refl_shadows": 1,
+  // m over the water under which nothing is mirrored (the bed)
+  "gorge.refl_clip": 0.03,
+  // t over which gorge.kuwahara comes in. The default keeps pool (t 0) as it was (the lead has not decided on pool); [-2, -1] = on from the start, as Blender (its pool frame is filtered too)
+  "gorge.kuwahara_in": [0.05, 0.15],
+  // x: 1 = the far peaks the export marks for one station only (massif_2 shallows, massif_3 dry) are seen only near that station's t (Blender hides them elsewhere), 0 = all always; y: t either side over which they fade; z: under this t nothing is hidden (keeps pool, t 0, as it was; -1 = as Blender at pool too)
+  "gorge.far_shots_only": [1, 0.08, 0.1],
+  // the same for the cloud / mist cards (the day clouds: shallows .. mouth; the night's: sink). z -1: at pool too, as Blender (pool had faint soft clouds before; with the new crisp clouds they would be a new thing in that approved frame)
+  "gorge.cards_shots_only": [1, 0.08, -1],
+  // URP main light shadow map resolution while the gorge owns the light (1024 .. 8192)
+  "gorge.shadow_res": 4096,
+  // x the stars (TimeOfDay's particles) by STAR_FADE
+  "gorge.stars_k": 1,
+  // MOON_BRIGHT: the moon disc in the sky
+  "gorge.moon_bright": 6,
+  // MOON_RADIUS (deg)
+  "gorge.moon_radius": 1,
+  // MOON_CUT_OFFSET, MOON_CUT_SIZE: the crescent's bite
+  "gorge.moon_cut": [0.45, 0.95],
+  // the cloud / mist cards (0 = hidden)
+  "gorge.cards_on": 1,
+  // x their opacity (2026-11-25: 1, Blender's; 0.6 was for the old soft heaps)
+  "gorge.cards_alpha": 1,
+  // keep the river's real light on the lotus (_LuluRiverLit) in the gorge
+  "gorge.lotus_river_lit": 1,
+  // give the river's shaders the gorge's key light (_RiverSunDir / _RiverSunCol)
+  "gorge.lotus_drive_sun": 1,
+  // x that light on them
+  "gorge.lotus_sun_k": 1,
+  // Lulu/Toon's shadow colour (_LuluShadeColor) = the sky's side light x this
+  "gorge.lulu_shade_k": 1,
+  // the camera's far plane while owning (the far peaks are 8 km off)
+  "gorge.camera_far": 12000,
+  // hide Boot's far white tower while owning
+  "gorge.hide_tower": 1,
+  // s past which the river (30_River) is unloaded, the boat moved to the persistent scene first
+  "gorge.unload_river_s": 330,
+  // the gorge's own lotus instances (leaves, flowers, reeds, pads from the export; not the river's) shown
+  "gorge.lotus_on": 1,
+  // the generated props (bushes, trees, reeds, river rocks) shown
+  "gorge.scenery_on": 1,
+  // the rock (walls, boulders, back walls, upland) shown
+  "gorge.walls_on": 1,
+  // the grass blades (0 = off: the floor's painted grass as before)
+  "gorge.grass_on": 1,
+  // tufts per m2 near the camera (chapter 1: 60; each tuft 8-13 blades)
+  "gorge.grass_density": 55,
+  // x: tufts out to this many m from the camera; y: full density within this radius, beyond it falls with 1/r^2
+  "gorge.grass_dist": [90, 14],
+  // x: x the density at the near radius beyond it; y: from this distance (m) the tufts thin to z of the density and grow by 1/sqrt(z) (the same cover, fewer draws)
+  "gorge.grass_far": [3, 45, 0.45],
+  // a tuft's height (m), lowest .. tallest (chapter 1's were 0.25-0.5: the dry gorge's are lower)
+  "gorge.grass_height": [0.22, 0.42],
+  // farther tufts bigger: x (1 + distance / this)
+  "gorge.grass_grow": 70,
+  // x: the ragged edge: the floor's cover from (_GrassCut - x) no tufts .. (_GrassCut + x) all of them; y: tufts at the very edge are this share as tall
+  "gorge.grass_edge": [0.025, 0.5],
+  // no tufts where the floor's normal y is under this (the steep sand under the walls)
+  "gorge.grass_min_up": 0.78,
+  // ms a frame spent filling the cells round the camera (0 = all at once)
+  "gorge.grass_build_ms": 4,
+  // the tufts sink into the ground between these distances (m), so the stand has no far edge
+  "gorge.grass_fade": [60, 90],
+  // x: sway (m at 1 m high), y: speed
+  "gorge.grass_wind": [0.02, 1.3],
+  // the tips' fade: 0 dithered on the screen (as chapter 1; crawls over the blades when the camera moves), 1 each blade cut at its own height (stable)
+  "gorge.grass_tip_mode": 1,
+  // against the far shimmer: from x to y m the blades go over to the stand's seen-as-a-whole colour, by z (0 = off)
+  "gorge.grass_far_flat": [12, 40, 0.8],
+  // (a check) 1 = a filled cell is never refilled when the camera's distance band changes (no density / size pops; the far bands stay as dense as they were filled)
+  "gorge.grass_freeze": 0,
+  // the translucent share of a blade's light (TASTE grass 6)
+  "gorge.grass_trans_share": 0.7,
+  // the blade's lower share that IS the ground's colour (TASTE grass 1)
+  "gorge.grass_ground_len": 0.55,
+  // how much of the shadow's dark the ground part ignores (0 = the walls' and Lulu's shadows in full; chapter 1 0.75, but there the blades cast shadows, here they cast none)
+  "gorge.grass_ground_flat": 0.25,
+  // x: the tip fades out (dithered) by this much, y: from this share of the blade (TASTE grass 5)
+  "gorge.grass_tip_fade": [0.6, 0.7],
+  // x: the foot's length (share of the blade), y: how far it goes to the foot colour
+  "gorge.grass_foot": [0.4, 0.45],
+  // x: the tip colour from this share of the blade, y: how much
+  "gorge.grass_tip": [0.55, 0.3],
+  // the big light / deep patches (TASTE grass 2; blades and floor read the same): x noise scale (per m), y..z its lo..hi, w how far to the patch colour
+  "gorge.grass_patch": [0.25, 0.42, 0.6, 0.7],
+  // the patches and tips read with the sun behind the eye too: x light patches lifted, y deep ones dropped, z tip colour share on the diffuse side
+  "gorge.grass_front": [0.15, 0.25, 0.4],
+  // the share of the open sky the grass sees in the canyon
+  "gorge.grass_sky": 0.7,
+  // the sun's share still coming through a shadow onto the blades
+  "gorge.grass_shadow_pass": 0.5,
+  // x the grass (blades and the floor's grass)
+  "gorge.grass_bright": 1,
+  // the floor's grass turns toward the stand seen as a whole by x, from y to z m (where the tufts sink away)
+  "gorge.grass_avg": [0.6, 50, 90],
+  // the most it dries toward straw along the gorge (from the floor's _GrassS z..w)
+  "gorge.grass_dry_k": 1,
+  // sRGB: the light through a blade (olive-yellow, not fluorescent)
+  "gorge.grass_col_trans": [0.82, 0.8, 0.4],
+  // sRGB: the same, the other end of the blades' random
+  "gorge.grass_col_trans2": [0.64, 0.67, 0.29],
+  // sRGB: a blade's face toward the eye
+  "gorge.grass_col_base": [0.48, 0.54, 0.24],
+  // sRGB: the foot, light through
+  "gorge.grass_col_foot": [0.4, 0.47, 0.19],
+  // sRGB: the foot, face
+  "gorge.grass_col_base_foot": [0.26, 0.32, 0.13],
+  // sRGB: the deep patches' colour
+  "gorge.grass_col_patch": [0.44, 0.49, 0.19],
+  // sRGB: the lit tip
+  "gorge.grass_col_tip": [0.88, 0.84, 0.5],
+  // sRGB: the ground under the stand (= the blades' feet), light patches
+  "gorge.grass_col_ground": [0.52, 0.56, 0.27],
+  // sRGB: the same, deep patches
+  "gorge.grass_col_ground2": [0.41, 0.47, 0.21],
+  // sRGB: dried, light through
+  "gorge.grass_col_dry_trans": [0.8, 0.7, 0.42],
+  // sRGB: dried, the ground and faces
+  "gorge.grass_col_dry_ground": [0.58, 0.5, 0.32],
+  // the key light goes over from the sun to the moon as the sun sinks: the sun in full above x deg of elevation, the moon in full under y; between, one fades out to nothing before the other comes in (no swing of the shadows). Blender lights sink (sun 0.7 deg, x 1.0) with the moon only to the eye; the sun as the one key made the sand on the left warm brown-red
+  "gorge.moon_key_el": [3, 0.5],
+  // t over which the night sand comes in (NightSand.hlsl on the floor: ripples, sheen, glitter, specks, rim; where: the export's ripk / glitk by s). Before x: none
+  "gorge.night_sand_t": [0.6, 0.72],
+  // t over which the walls go over to night (mat._NightStrata: the layers' bands, lines, lips and ledge sand thinned; mat._NightLift: the turned-down faces lifted, the crease band thinned)
+  "gorge.night_rock_t": [0.6, 0.74],
+  // SC_MOON_GLOW: x opacity, y radius (deg), z brightness of the soft glow round the moon (in the sky shader; x night_layers_k). 0 = none
+  "gorge.moon_glow": [0.6, 7, 0.9],
+  // sRGB: its colour (SC_MOON_GLOW[3]; cold, not the old warm halo card)
+  "gorge.moon_glow_colour": [0.62, 0.72, 1],
+  // 1 = the night's cards (the saddle's mist, the heaps) stay on from their station (sink) to the end (Blender: sink only; mouth had none)
+  "gorge.night_cards_hold": 1,
+  // the old halo card round the moon (warm, flat): 0 = hidden (the sky's moon glow replaces it), 1 = shown
+  "gorge.night_halo_card": 0,
+  // the night heaps (sc_vheap_*: Blender's volume clouds SC_VCLOUD_HEAPS as painted cards) shown
+  "gorge.night_heaps": 1,
+  // x the night heaps' width, height (each about its base middle; their domes are made anew)
+  "gorge.heap_size": [1, 1],
+  // x: metres the night heaps' bases are raised; y: degrees they are all turned about the sink camera (+ = to the right)
+  "gorge.heap_lift": [0, 0],
+  // SC_VCLOUD_KEY: the heaps' own key (azimuth, elevation deg; z x their lit colour): lit top-left, shaded right and under
+  "gorge.heap_key": [-70, 40, 1],
+  // ======== material gorge_rock (Lulu/GorgeRock)
+  // x: s of the ramp's first texel, y: metres per texel, z: texels
+  "mat.gorge_rock._RampS": [-330, 2, 1166, 0],
+  // x the own colour (PEAK_TINT on the peak ranks)
+  "mat.gorge_rock._Tint": [1, 1, 1, 1],
+  // ROCK_PATCH (m)
+  "mat.gorge_rock._PatchSize": 70,
+  // ROCK_VAR (0 = off)
+  "mat.gorge_rock._PatchVar": 0.7,
+  // ROCK_DARK
+  "mat.gorge_rock._PatchDark": 0.78,
+  // ROCK_STREAK (0 = off)
+  "mat.gorge_rock._Streak": 0.35,
+  // ROCK_STREAK_SIZE (m)
+  "mat.gorge_rock._StreakSize": 18,
+  // ROCK_STREAK_DARK
+  "mat.gorge_rock._StreakDark": 0.85,
+  // SLAB: the slab colours' strength (0 = every slab alike)
+  "mat.gorge_rock._Slab": 1,
+  // BRUSH (0 = off)
+  "mat.gorge_rock._Brush": 1,
+  // BRUSH_LEN (m)
+  "mat.gorge_rock._BrushLen": 16,
+  // BRUSH_W (m)
+  "mat.gorge_rock._BrushW": 2.2,
+  // noise under this: the dark tone
+  "mat.gorge_rock._BrushLo": 0.44,
+  // noise over this: the light tone
+  "mat.gorge_rock._BrushHi": 0.56,
+  // BRUSH_EDGE (how soft the tones' edges)
+  "mat.gorge_rock._BrushEdge": 0.03,
+  // BRUSH_VALUE (each tone, +- of the colour)
+  "mat.gorge_rock._BrushValue": 0.14,
+  // BRUSH_HUE (light warmer, dark cooler)
+  "mat.gorge_rock._BrushHue": 0.6,
+  // BRUSH_WARM (x)
+  "mat.gorge_rock._BrushWarm": [1.06, 0.98, 0.9, 1],
+  // BRUSH_COOL (x)
+  "mat.gorge_rock._BrushCool": [0.92, 0.94, 1.06, 1],
+  // BRUSH_FADE: full nearer than x m, none past y m
+  "mat.gorge_rock._BrushFade": [60, 260, 0, 0],
+  // the strokes' noise: 0 the old value noise (round soft spots), 1 Blender's Perlin fBm (long streaks; Gorge.hlsl GZfbmB)
+  "mat.gorge_rock._BrushNoise": 1,
+  // BRUSH_DETAIL (octaves of that noise; Blender 1.5)
+  "mat.gorge_rock._BrushDetail": 1.5,
+  // RECESS (0 = off)
+  "mat.gorge_rock._Recess": 0.65,
+  // RECESS_RANGE (m stood back into the rock: none .. all)
+  "mat.gorge_rock._RecessRange": [0, 7, 0, 0],
+  // RECESS_TINT (x)
+  "mat.gorge_rock._RecessTint": [0.8, 0.82, 0.95, 1],
+  // RECESS_UNDER: faces turned down count as this much recess
+  "mat.gorge_rock._RecessUnder": 0.5,
+  // joints (0 = off)
+  "mat.gorge_rock._Joint": 1,
+  // JOINTS[0]: angle (deg), spacing (m), weight
+  "mat.gorge_rock._Joint0": [58, 46, 1, 0],
+  // JOINTS[1]
+  "mat.gorge_rock._Joint1": [-70, 70, 0.6, 0],
+  // JOINTS[2]
+  "mat.gorge_rock._Joint2": [8, 60, 0.3, 0],
+  // JOINT_WIDTH (m)
+  "mat.gorge_rock._JointWidth": 0.6,
+  // JOINT_DARK
+  "mat.gorge_rock._JointDark": 0.38,
+  // JOINT_TINT (x 0.35 at the crack's middle)
+  "mat.gorge_rock._JointTint": [0.86, 0.88, 1, 1],
+  // JOINT_WARP
+  "mat.gorge_rock._JointWarp": 0.05,
+  // x JOINT_SEG_LEN (m), y JOINT_SEG_CUT
+  "mat.gorge_rock._JointSeg": [45, 0.42, 0, 0],
+  // JOINT_STEEP: |n.y| full at x, none at y
+  "mat.gorge_rock._JointSteep": [0.7, 0.4, 0, 0],
+  // JOINT_FADE: full nearer than x m, none past y
+  "mat.gorge_rock._JointFade": [80, 450, 0, 0],
+  // JOINT_S: s full at x, at y down to z
+  "mat.gorge_rock._JointS": [300, 600, 0.6, 0],
+  // JOINT_FREE: share away from slab edges and clefts
+  "mat.gorge_rock._JointFree": 0.3,
+  // JOINT_SEED
+  "mat.gorge_rock._JointSeed": 3,
+  // moss (0 = off)
+  "mat.gorge_rock._Moss": 1,
+  // MOSS_COVER (down = more moss)
+  "mat.gorge_rock._MossCover": 0.34,
+  // MOSS_EDGE_SOFT
+  "mat.gorge_rock._MossEdgeSoft": 0.03,
+  // MOSS_EDGE: ledges kept to slab edges
+  "mat.gorge_rock._MossEdge": 0.6,
+  // MOSS_NZ: n.y none at x, full at y
+  "mat.gorge_rock._MossNZ": [0.12, 0.45, 0, 0],
+  // MOSS_H: hf full under x m, none over y m
+  "mat.gorge_rock._MossH": [45, 105, 0, 0],
+  // MOSS_S: s full before x, none past y
+  "mat.gorge_rock._MossS": [285, 338, 0, 0],
+  // MOSS_CLEFT
+  "mat.gorge_rock._MossCleft": 0.9,
+  // MOSS_CLEFT_RANGE (recess m)
+  "mat.gorge_rock._MossCleftRange": [2.5, 6, 0, 0],
+  // x MOSS_MASS_SIZE (m), y MOSS_MASS_STRETCH (up), z MOSS_CUT
+  "mat.gorge_rock._MossMass": [15, 0.45, 0.42, 0],
+  // x MOSS_RAG, y MOSS_RAG_SIZE (m)
+  "mat.gorge_rock._MossRag": [0.2, 2.5, 0, 0],
+  // MOSS_TONE_SIZE (m)
+  "mat.gorge_rock._MossTone": 4,
+  // MOSS_COLOUR
+  "mat.gorge_rock._MossColour": [0.56, 0.6, 0.14, 1],
+  // MOSS_DARK
+  "mat.gorge_rock._MossDark": [0.3, 0.46, 0.18, 1],
+  // sand on ledges (0 = off)
+  "mat.gorge_rock._Sand": 1,
+  // SAND_NZ: n.y none at x, full at y
+  "mat.gorge_rock._SandNZ": [0.55, 0.85, 0, 0],
+  // SAND_LEDGE_S: s none at x, full at y
+  "mat.gorge_rock._SandS": [280, 480, 0, 0],
+  // strata (0 = off: the rock as before)
+  "mat.gorge_rock._Strata": 1,
+  // the bedding plane's normal, the export's own coordinates (y up; normalised): x / z tilt the layers
+  "mat.gorge_rock._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander up and down, y: over this size (m), z: thick and thin layers (0 = all one thickness; under 0.5)
+  "mat.gorge_rock._StrataWarp": [4, 70, 0.35, 0],
+  // x: major layer thickness, y: minor (m) (chapter 1: 34, 9 on 170-380 m walls)
+  "mat.gorge_rock._StrataStep": [13, 3.2, 0, 0],
+  // x: how far a hard major layer stands out, y: a minor one (m) (chapter 1: 7, 1.8)
+  "mat.gorge_rock._StrataAmp": [2.6, 0.7, 0, 0],
+  // x: share of hard layers, y: soft ones sink by this x amp, z: a ledge rises over this share of its layer, w: its lip (share)
+  "mat.gorge_rock._StrataShape": [0.45, 0.35, 0.12, 0.03],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_rock._StrataLipMin": 0.5,
+  // gullies: x spacing, y length down the face (m), z sharpness (up = narrower), w depth (m)
+  "mat.gorge_rock._StrataGully": [24, 220, 0.86, 1.8],
+  // broad ribs: x spacing, y length (m), z height (m)
+  "mat.gorge_rock._StrataButtress": [70, 260, 2.5, 0],
+  // x: faces with n.y under this fully carved, y: over this gentle, z: the share a gentle face keeps
+  "mat.gorge_rock._StrataSteep": [0.6, 0.88, 0.2, 0],
+  // the light turns with the carved form: lit tops, dark undersides (0 = paint only)
+  "mat.gorge_rock._StrataBump": 1,
+  // the ledges' own shadow on the layers under them: x amount (0 off), y march steps, z softness (m)
+  "mat.gorge_rock._StrataShadow": [1, 6, 0.25, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_rock._StrataCav": 0.6,
+  // (x) the deep cool there
+  "mat.gorge_rock._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_rock._StrataColour": 1,
+  // major layer tint 1 (x the rock's own, linear): warm ochre
+  "mat.gorge_rock._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2: rust, darker
+  "mat.gorge_rock._StrataTintB": [0.92, 0.76, 0.7, 1],
+  // major layer tint 3: cool pale
+  "mat.gorge_rock._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_rock._StrataLight": [1.3, 1.18, 1, 1],
+  // x: hard layers toward the pale band, y: +- brightness per minor layer
+  "mat.gorge_rock._StrataHard": [0.45, 0.12, 0, 0],
+  // the gullies' darker, cooler rock (x)
+  "mat.gorge_rock._StrataGullyTint": [0.68, 0.68, 0.84, 1],
+  // how far the gullies go to it
+  "mat.gorge_rock._StrataGullyDark": 0.35,
+  // the thin lines along each layer's top: x amount, y width (m), z major lines x wider
+  "mat.gorge_rock._StrataLine": [0.45, 0.12, 2, 0],
+  // their colour (x)
+  "mat.gorge_rock._StrataLineTint": [0.55, 0.55, 0.78, 1],
+  // how far the slab colours and the strokes give way to the strata (0 = not at all, 1 = slab x 0.35, strokes x 0.4)
+  "mat.gorge_rock._StrataLead": 0.7,
+  // at full night, what is kept of: x the layers' colour bands, y the lines along their tops, z the carved bump (lit lips), w the sand on the ledges (1 = as by day)
+  "mat.gorge_rock._NightStrata": [0.4, 0.1, 0.35, 0.1],
+  // at full night: x the faces turned down see the sky as a vertical face does (0 = as by day: black under the overhangs and past the shoulder), y the smoothed band along the creases kept (1 = as by day)
+  "mat.gorge_rock._NightLift": [0.8, 0.3, 0, 0],
+  // light wrap (0 = Lambert)
+  "mat.gorge_rock._Wrap": 0.02,
+  // the cavity occlusion (colour A) on the sky light
+  "mat.gorge_rock._AO": 1,
+  // its curve (up = darker clefts)
+  "mat.gorge_rock._AOPow": 1.5,
+  // the warm bounce up from the floor and the lit walls
+  "mat.gorge_rock._Bounce": 1,
+  // SC_NIGHT_KEY on these faces
+  "mat.gorge_rock._NightKey": 1,
+  // cast shadows received (0 = none)
+  "mat.gorge_rock._ShadowK": 1,
+  // x all
+  "mat.gorge_rock._Bright": 1,
+  // the air on it (x)
+  "mat.gorge_rock._Haze": 1,
+  // 0 wall, 1 back wall / upland (no moss or joints, broad strokes), 2 peak rank
+  "mat.gorge_rock._Kind": 0,
+  // discard where s < the clip s (_GorgeLayers.w)
+  "mat.gorge_rock._ClipOn": 1,
+  // x: the export's edge field (0 mid-plane .. 0.5 on the crease) over which the light turns with the smoothed normal (UV4) instead of the triangles' own; y: softness; z: amount (0 = the plain hard edges, 1 = the smoothed band)
+  "mat.gorge_rock._Crease": [0.42, 0.03, 1, 0],
+  // the canyon's own walls hide part of the sky: 0 = open sky everywhere, 1 = the slot's share (see Gorge.hlsl GZCanyon)
+  "mat.gorge_rock._Canyon": 1,
+  // debug: 0 off, 1 slab RGB, 2 occlusion, 3 s, 4 hf, 5 recess, 6 strokes, 7 joints, 8 moss, 9 normal (as used), 10 light only (white), 11 sun's shadow, 12 the crease band, 13 the triangles' own normal, 14 canyon sky share, 15 strata height, 16 strata ledge shadow, 17 strata colour, 18 light only x the strata shadow, 19 gullies
+  "mat.gorge_rock._Debug": 0,
+  // Cull
+  "mat.gorge_rock._Cull": 2,
+  // ======== material gorge_rock_back (Lulu/GorgeRock)
+  // x: s of the ramp's first texel, y: metres per texel, z: texels
+  "mat.gorge_rock_back._RampS": [-330, 2, 1166, 0],
+  // x the own colour (PEAK_TINT on the peak ranks)
+  "mat.gorge_rock_back._Tint": [1, 1, 1, 1],
+  // ROCK_PATCH (m)
+  "mat.gorge_rock_back._PatchSize": 70,
+  // ROCK_VAR (0 = off)
+  "mat.gorge_rock_back._PatchVar": 0.7,
+  // ROCK_DARK
+  "mat.gorge_rock_back._PatchDark": 0.78,
+  // ROCK_STREAK (0 = off)
+  "mat.gorge_rock_back._Streak": 0.35,
+  // ROCK_STREAK_SIZE (m)
+  "mat.gorge_rock_back._StreakSize": 18,
+  // ROCK_STREAK_DARK
+  "mat.gorge_rock_back._StreakDark": 0.85,
+  // SLAB: the slab colours' strength (0 = every slab alike)
+  "mat.gorge_rock_back._Slab": 1,
+  // BRUSH (0 = off)
+  "mat.gorge_rock_back._Brush": 1,
+  // BRUSH_LEN (m)
+  "mat.gorge_rock_back._BrushLen": 16,
+  // BRUSH_W (m)
+  "mat.gorge_rock_back._BrushW": 2.2,
+  // noise under this: the dark tone
+  "mat.gorge_rock_back._BrushLo": 0.44,
+  // noise over this: the light tone
+  "mat.gorge_rock_back._BrushHi": 0.56,
+  // BRUSH_EDGE (how soft the tones' edges)
+  "mat.gorge_rock_back._BrushEdge": 0.03,
+  // BRUSH_VALUE (each tone, +- of the colour)
+  "mat.gorge_rock_back._BrushValue": 0.14,
+  // BRUSH_HUE (light warmer, dark cooler)
+  "mat.gorge_rock_back._BrushHue": 0.6,
+  // BRUSH_WARM (x)
+  "mat.gorge_rock_back._BrushWarm": [1.06, 0.98, 0.9, 1],
+  // BRUSH_COOL (x)
+  "mat.gorge_rock_back._BrushCool": [0.92, 0.94, 1.06, 1],
+  // BRUSH_FADE: full nearer than x m, none past y m
+  "mat.gorge_rock_back._BrushFade": [60, 260, 0, 0],
+  // the strokes' noise: 0 the old value noise (round soft spots), 1 Blender's Perlin fBm (long streaks; Gorge.hlsl GZfbmB)
+  "mat.gorge_rock_back._BrushNoise": 1,
+  // BRUSH_DETAIL (octaves of that noise; Blender 1.5)
+  "mat.gorge_rock_back._BrushDetail": 1.5,
+  // RECESS (0 = off)
+  "mat.gorge_rock_back._Recess": 0.65,
+  // RECESS_RANGE (m stood back into the rock: none .. all)
+  "mat.gorge_rock_back._RecessRange": [0, 7, 0, 0],
+  // RECESS_TINT (x)
+  "mat.gorge_rock_back._RecessTint": [0.8, 0.82, 0.95, 1],
+  // RECESS_UNDER: faces turned down count as this much recess
+  "mat.gorge_rock_back._RecessUnder": 0.5,
+  // joints (0 = off)
+  "mat.gorge_rock_back._Joint": 0,
+  // JOINTS[0]: angle (deg), spacing (m), weight
+  "mat.gorge_rock_back._Joint0": [58, 46, 1, 0],
+  // JOINTS[1]
+  "mat.gorge_rock_back._Joint1": [-70, 70, 0.6, 0],
+  // JOINTS[2]
+  "mat.gorge_rock_back._Joint2": [8, 60, 0.3, 0],
+  // JOINT_WIDTH (m)
+  "mat.gorge_rock_back._JointWidth": 0.6,
+  // JOINT_DARK
+  "mat.gorge_rock_back._JointDark": 0.38,
+  // JOINT_TINT (x 0.35 at the crack's middle)
+  "mat.gorge_rock_back._JointTint": [0.86, 0.88, 1, 1],
+  // JOINT_WARP
+  "mat.gorge_rock_back._JointWarp": 0.05,
+  // x JOINT_SEG_LEN (m), y JOINT_SEG_CUT
+  "mat.gorge_rock_back._JointSeg": [45, 0.42, 0, 0],
+  // JOINT_STEEP: |n.y| full at x, none at y
+  "mat.gorge_rock_back._JointSteep": [0.7, 0.4, 0, 0],
+  // JOINT_FADE: full nearer than x m, none past y
+  "mat.gorge_rock_back._JointFade": [80, 450, 0, 0],
+  // JOINT_S: s full at x, at y down to z
+  "mat.gorge_rock_back._JointS": [300, 600, 0.6, 0],
+  // JOINT_FREE: share away from slab edges and clefts
+  "mat.gorge_rock_back._JointFree": 0.3,
+  // JOINT_SEED
+  "mat.gorge_rock_back._JointSeed": 3,
+  // moss (0 = off)
+  "mat.gorge_rock_back._Moss": 0,
+  // MOSS_COVER (down = more moss)
+  "mat.gorge_rock_back._MossCover": 0.34,
+  // MOSS_EDGE_SOFT
+  "mat.gorge_rock_back._MossEdgeSoft": 0.03,
+  // MOSS_EDGE: ledges kept to slab edges
+  "mat.gorge_rock_back._MossEdge": 0.6,
+  // MOSS_NZ: n.y none at x, full at y
+  "mat.gorge_rock_back._MossNZ": [0.12, 0.45, 0, 0],
+  // MOSS_H: hf full under x m, none over y m
+  "mat.gorge_rock_back._MossH": [45, 105, 0, 0],
+  // MOSS_S: s full before x, none past y
+  "mat.gorge_rock_back._MossS": [285, 338, 0, 0],
+  // MOSS_CLEFT
+  "mat.gorge_rock_back._MossCleft": 0.9,
+  // MOSS_CLEFT_RANGE (recess m)
+  "mat.gorge_rock_back._MossCleftRange": [2.5, 6, 0, 0],
+  // x MOSS_MASS_SIZE (m), y MOSS_MASS_STRETCH (up), z MOSS_CUT
+  "mat.gorge_rock_back._MossMass": [15, 0.45, 0.42, 0],
+  // x MOSS_RAG, y MOSS_RAG_SIZE (m)
+  "mat.gorge_rock_back._MossRag": [0.2, 2.5, 0, 0],
+  // MOSS_TONE_SIZE (m)
+  "mat.gorge_rock_back._MossTone": 4,
+  // MOSS_COLOUR
+  "mat.gorge_rock_back._MossColour": [0.56, 0.6, 0.14, 1],
+  // MOSS_DARK
+  "mat.gorge_rock_back._MossDark": [0.3, 0.46, 0.18, 1],
+  // sand on ledges (0 = off)
+  "mat.gorge_rock_back._Sand": 1,
+  // SAND_NZ: n.y none at x, full at y
+  "mat.gorge_rock_back._SandNZ": [0.55, 0.85, 0, 0],
+  // SAND_LEDGE_S: s none at x, full at y
+  "mat.gorge_rock_back._SandS": [280, 480, 0, 0],
+  // strata (0 = off: the rock as before)
+  "mat.gorge_rock_back._Strata": 1,
+  // the bedding plane's normal, the export's own coordinates (y up; normalised): x / z tilt the layers
+  "mat.gorge_rock_back._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander up and down, y: over this size (m), z: thick and thin layers (0 = all one thickness; under 0.5)
+  "mat.gorge_rock_back._StrataWarp": [6.8, 119, 0.35, 0],
+  // x: major layer thickness, y: minor (m) (chapter 1: 34, 9 on 170-380 m walls)
+  "mat.gorge_rock_back._StrataStep": [22.1, 5.44, 0, 0],
+  // x: how far a hard major layer stands out, y: a minor one (m) (chapter 1: 7, 1.8)
+  "mat.gorge_rock_back._StrataAmp": [4.42, 1.19, 0, 0],
+  // x: share of hard layers, y: soft ones sink by this x amp, z: a ledge rises over this share of its layer, w: its lip (share)
+  "mat.gorge_rock_back._StrataShape": [0.45, 0.35, 0.12, 0.03],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_rock_back._StrataLipMin": 0.85,
+  // gullies: x spacing, y length down the face (m), z sharpness (up = narrower), w depth (m)
+  "mat.gorge_rock_back._StrataGully": [40.8, 374, 0.86, 3.06],
+  // broad ribs: x spacing, y length (m), z height (m)
+  "mat.gorge_rock_back._StrataButtress": [119, 442, 4.25, 0],
+  // x: faces with n.y under this fully carved, y: over this gentle, z: the share a gentle face keeps
+  "mat.gorge_rock_back._StrataSteep": [0.6, 0.88, 0.2, 0],
+  // the light turns with the carved form: lit tops, dark undersides (0 = paint only)
+  "mat.gorge_rock_back._StrataBump": 1,
+  // the ledges' own shadow on the layers under them: x amount (0 off), y march steps, z softness (m)
+  "mat.gorge_rock_back._StrataShadow": [1, 4, 0.425, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_rock_back._StrataCav": 0.6,
+  // (x) the deep cool there
+  "mat.gorge_rock_back._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_rock_back._StrataColour": 1,
+  // major layer tint 1 (x the rock's own, linear): warm ochre
+  "mat.gorge_rock_back._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2: rust, darker
+  "mat.gorge_rock_back._StrataTintB": [0.92, 0.76, 0.7, 1],
+  // major layer tint 3: cool pale
+  "mat.gorge_rock_back._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_rock_back._StrataLight": [1.3, 1.18, 1, 1],
+  // x: hard layers toward the pale band, y: +- brightness per minor layer
+  "mat.gorge_rock_back._StrataHard": [0.45, 0.12, 0, 0],
+  // the gullies' darker, cooler rock (x)
+  "mat.gorge_rock_back._StrataGullyTint": [0.68, 0.68, 0.84, 1],
+  // how far the gullies go to it
+  "mat.gorge_rock_back._StrataGullyDark": 0.35,
+  // the thin lines along each layer's top: x amount, y width (m), z major lines x wider
+  "mat.gorge_rock_back._StrataLine": [0.4, 0.204, 2, 0],
+  // their colour (x)
+  "mat.gorge_rock_back._StrataLineTint": [0.55, 0.55, 0.78, 1],
+  // how far the slab colours and the strokes give way to the strata (0 = not at all, 1 = slab x 0.35, strokes x 0.4)
+  "mat.gorge_rock_back._StrataLead": 0.7,
+  // at full night, what is kept of: x the layers' colour bands, y the lines along their tops, z the carved bump (lit lips), w the sand on the ledges (1 = as by day)
+  "mat.gorge_rock_back._NightStrata": [0.4, 0.1, 0.35, 0.1],
+  // at full night: x the faces turned down see the sky as a vertical face does (0 = as by day: black under the overhangs and past the shoulder), y the smoothed band along the creases kept (1 = as by day)
+  "mat.gorge_rock_back._NightLift": [0.8, 0.3, 0, 0],
+  // light wrap (0 = Lambert)
+  "mat.gorge_rock_back._Wrap": 0.02,
+  // the cavity occlusion (colour A) on the sky light
+  "mat.gorge_rock_back._AO": 1,
+  // its curve (up = darker clefts)
+  "mat.gorge_rock_back._AOPow": 1.5,
+  // the warm bounce up from the floor and the lit walls
+  "mat.gorge_rock_back._Bounce": 1,
+  // SC_NIGHT_KEY on these faces
+  "mat.gorge_rock_back._NightKey": 1,
+  // cast shadows received (0 = none)
+  "mat.gorge_rock_back._ShadowK": 1,
+  // x all
+  "mat.gorge_rock_back._Bright": 1,
+  // the air on it (x)
+  "mat.gorge_rock_back._Haze": 1,
+  // 0 wall, 1 back wall / upland (no moss or joints, broad strokes), 2 peak rank
+  "mat.gorge_rock_back._Kind": 1,
+  // discard where s < the clip s (_GorgeLayers.w)
+  "mat.gorge_rock_back._ClipOn": 0,
+  // x: the export's edge field (0 mid-plane .. 0.5 on the crease) over which the light turns with the smoothed normal (UV4) instead of the triangles' own; y: softness; z: amount (0 = the plain hard edges, 1 = the smoothed band)
+  "mat.gorge_rock_back._Crease": [0.42, 0.03, 1, 0],
+  // the canyon's own walls hide part of the sky: 0 = open sky everywhere, 1 = the slot's share (see Gorge.hlsl GZCanyon)
+  "mat.gorge_rock_back._Canyon": 1,
+  // debug: 0 off, 1 slab RGB, 2 occlusion, 3 s, 4 hf, 5 recess, 6 strokes, 7 joints, 8 moss, 9 normal (as used), 10 light only (white), 11 sun's shadow, 12 the crease band, 13 the triangles' own normal, 14 canyon sky share, 15 strata height, 16 strata ledge shadow, 17 strata colour, 18 light only x the strata shadow, 19 gullies
+  "mat.gorge_rock_back._Debug": 0,
+  // Cull
+  "mat.gorge_rock_back._Cull": 2,
+  // ======== material gorge_rock_peak (Lulu/GorgeRock)
+  // x: s of the ramp's first texel, y: metres per texel, z: texels
+  "mat.gorge_rock_peak._RampS": [-330, 2, 1166, 0],
+  // x the own colour (PEAK_TINT on the peak ranks)
+  "mat.gorge_rock_peak._Tint": [0.92, 0.92, 1, 1],
+  // ROCK_PATCH (m)
+  "mat.gorge_rock_peak._PatchSize": 70,
+  // ROCK_VAR (0 = off)
+  "mat.gorge_rock_peak._PatchVar": 0.7,
+  // ROCK_DARK
+  "mat.gorge_rock_peak._PatchDark": 0.78,
+  // ROCK_STREAK (0 = off)
+  "mat.gorge_rock_peak._Streak": 0.35,
+  // ROCK_STREAK_SIZE (m)
+  "mat.gorge_rock_peak._StreakSize": 18,
+  // ROCK_STREAK_DARK
+  "mat.gorge_rock_peak._StreakDark": 0.85,
+  // SLAB: the slab colours' strength (0 = every slab alike)
+  "mat.gorge_rock_peak._Slab": 1,
+  // BRUSH (0 = off)
+  "mat.gorge_rock_peak._Brush": 1,
+  // BRUSH_LEN (m)
+  "mat.gorge_rock_peak._BrushLen": 16,
+  // BRUSH_W (m)
+  "mat.gorge_rock_peak._BrushW": 2.2,
+  // noise under this: the dark tone
+  "mat.gorge_rock_peak._BrushLo": 0.44,
+  // noise over this: the light tone
+  "mat.gorge_rock_peak._BrushHi": 0.56,
+  // BRUSH_EDGE (how soft the tones' edges)
+  "mat.gorge_rock_peak._BrushEdge": 0.03,
+  // BRUSH_VALUE (each tone, +- of the colour)
+  "mat.gorge_rock_peak._BrushValue": 0.14,
+  // BRUSH_HUE (light warmer, dark cooler)
+  "mat.gorge_rock_peak._BrushHue": 0.6,
+  // BRUSH_WARM (x)
+  "mat.gorge_rock_peak._BrushWarm": [1.06, 0.98, 0.9, 1],
+  // BRUSH_COOL (x)
+  "mat.gorge_rock_peak._BrushCool": [0.92, 0.94, 1.06, 1],
+  // BRUSH_FADE: full nearer than x m, none past y m
+  "mat.gorge_rock_peak._BrushFade": [60, 260, 0, 0],
+  // the strokes' noise: 0 the old value noise (round soft spots), 1 Blender's Perlin fBm (long streaks; Gorge.hlsl GZfbmB)
+  "mat.gorge_rock_peak._BrushNoise": 1,
+  // BRUSH_DETAIL (octaves of that noise; Blender 1.5)
+  "mat.gorge_rock_peak._BrushDetail": 1.5,
+  // RECESS (0 = off)
+  "mat.gorge_rock_peak._Recess": 0.65,
+  // RECESS_RANGE (m stood back into the rock: none .. all)
+  "mat.gorge_rock_peak._RecessRange": [0, 7, 0, 0],
+  // RECESS_TINT (x)
+  "mat.gorge_rock_peak._RecessTint": [0.8, 0.82, 0.95, 1],
+  // RECESS_UNDER: faces turned down count as this much recess
+  "mat.gorge_rock_peak._RecessUnder": 0.5,
+  // joints (0 = off)
+  "mat.gorge_rock_peak._Joint": 0,
+  // JOINTS[0]: angle (deg), spacing (m), weight
+  "mat.gorge_rock_peak._Joint0": [58, 46, 1, 0],
+  // JOINTS[1]
+  "mat.gorge_rock_peak._Joint1": [-70, 70, 0.6, 0],
+  // JOINTS[2]
+  "mat.gorge_rock_peak._Joint2": [8, 60, 0.3, 0],
+  // JOINT_WIDTH (m)
+  "mat.gorge_rock_peak._JointWidth": 0.6,
+  // JOINT_DARK
+  "mat.gorge_rock_peak._JointDark": 0.38,
+  // JOINT_TINT (x 0.35 at the crack's middle)
+  "mat.gorge_rock_peak._JointTint": [0.86, 0.88, 1, 1],
+  // JOINT_WARP
+  "mat.gorge_rock_peak._JointWarp": 0.05,
+  // x JOINT_SEG_LEN (m), y JOINT_SEG_CUT
+  "mat.gorge_rock_peak._JointSeg": [45, 0.42, 0, 0],
+  // JOINT_STEEP: |n.y| full at x, none at y
+  "mat.gorge_rock_peak._JointSteep": [0.7, 0.4, 0, 0],
+  // JOINT_FADE: full nearer than x m, none past y
+  "mat.gorge_rock_peak._JointFade": [80, 450, 0, 0],
+  // JOINT_S: s full at x, at y down to z
+  "mat.gorge_rock_peak._JointS": [300, 600, 0.6, 0],
+  // JOINT_FREE: share away from slab edges and clefts
+  "mat.gorge_rock_peak._JointFree": 0.3,
+  // JOINT_SEED
+  "mat.gorge_rock_peak._JointSeed": 3,
+  // moss (0 = off)
+  "mat.gorge_rock_peak._Moss": 0,
+  // MOSS_COVER (down = more moss)
+  "mat.gorge_rock_peak._MossCover": 0.34,
+  // MOSS_EDGE_SOFT
+  "mat.gorge_rock_peak._MossEdgeSoft": 0.03,
+  // MOSS_EDGE: ledges kept to slab edges
+  "mat.gorge_rock_peak._MossEdge": 0.6,
+  // MOSS_NZ: n.y none at x, full at y
+  "mat.gorge_rock_peak._MossNZ": [0.12, 0.45, 0, 0],
+  // MOSS_H: hf full under x m, none over y m
+  "mat.gorge_rock_peak._MossH": [45, 105, 0, 0],
+  // MOSS_S: s full before x, none past y
+  "mat.gorge_rock_peak._MossS": [285, 338, 0, 0],
+  // MOSS_CLEFT
+  "mat.gorge_rock_peak._MossCleft": 0.9,
+  // MOSS_CLEFT_RANGE (recess m)
+  "mat.gorge_rock_peak._MossCleftRange": [2.5, 6, 0, 0],
+  // x MOSS_MASS_SIZE (m), y MOSS_MASS_STRETCH (up), z MOSS_CUT
+  "mat.gorge_rock_peak._MossMass": [15, 0.45, 0.42, 0],
+  // x MOSS_RAG, y MOSS_RAG_SIZE (m)
+  "mat.gorge_rock_peak._MossRag": [0.2, 2.5, 0, 0],
+  // MOSS_TONE_SIZE (m)
+  "mat.gorge_rock_peak._MossTone": 4,
+  // MOSS_COLOUR
+  "mat.gorge_rock_peak._MossColour": [0.56, 0.6, 0.14, 1],
+  // MOSS_DARK
+  "mat.gorge_rock_peak._MossDark": [0.3, 0.46, 0.18, 1],
+  // sand on ledges (0 = off)
+  "mat.gorge_rock_peak._Sand": 1,
+  // SAND_NZ: n.y none at x, full at y
+  "mat.gorge_rock_peak._SandNZ": [0.55, 0.85, 0, 0],
+  // SAND_LEDGE_S: s none at x, full at y
+  "mat.gorge_rock_peak._SandS": [280, 480, 0, 0],
+  // strata (0 = off: the rock as before)
+  "mat.gorge_rock_peak._Strata": 1,
+  // the bedding plane's normal, the export's own coordinates (y up; normalised): x / z tilt the layers
+  "mat.gorge_rock_peak._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander up and down, y: over this size (m), z: thick and thin layers (0 = all one thickness; under 0.5)
+  "mat.gorge_rock_peak._StrataWarp": [10.4, 182, 0.35, 0],
+  // x: major layer thickness, y: minor (m) (chapter 1: 34, 9 on 170-380 m walls)
+  "mat.gorge_rock_peak._StrataStep": [33.8, 8.32, 0, 0],
+  // x: how far a hard major layer stands out, y: a minor one (m) (chapter 1: 7, 1.8)
+  "mat.gorge_rock_peak._StrataAmp": [6.76, 1.82, 0, 0],
+  // x: share of hard layers, y: soft ones sink by this x amp, z: a ledge rises over this share of its layer, w: its lip (share)
+  "mat.gorge_rock_peak._StrataShape": [0.45, 0.35, 0.12, 0.03],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_rock_peak._StrataLipMin": 1.3,
+  // gullies: x spacing, y length down the face (m), z sharpness (up = narrower), w depth (m)
+  "mat.gorge_rock_peak._StrataGully": [62.4, 572, 0.86, 4.68],
+  // broad ribs: x spacing, y length (m), z height (m)
+  "mat.gorge_rock_peak._StrataButtress": [182, 676, 6.5, 0],
+  // x: faces with n.y under this fully carved, y: over this gentle, z: the share a gentle face keeps
+  "mat.gorge_rock_peak._StrataSteep": [0.6, 0.88, 0.2, 0],
+  // the light turns with the carved form: lit tops, dark undersides (0 = paint only)
+  "mat.gorge_rock_peak._StrataBump": 1,
+  // the ledges' own shadow on the layers under them: x amount (0 off), y march steps, z softness (m)
+  "mat.gorge_rock_peak._StrataShadow": [1, 4, 0.65, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_rock_peak._StrataCav": 0.6,
+  // (x) the deep cool there
+  "mat.gorge_rock_peak._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_rock_peak._StrataColour": 1,
+  // major layer tint 1 (x the rock's own, linear): warm ochre
+  "mat.gorge_rock_peak._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2: rust, darker
+  "mat.gorge_rock_peak._StrataTintB": [0.92, 0.76, 0.7, 1],
+  // major layer tint 3: cool pale
+  "mat.gorge_rock_peak._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_rock_peak._StrataLight": [1.3, 1.18, 1, 1],
+  // x: hard layers toward the pale band, y: +- brightness per minor layer
+  "mat.gorge_rock_peak._StrataHard": [0.45, 0.12, 0, 0],
+  // the gullies' darker, cooler rock (x)
+  "mat.gorge_rock_peak._StrataGullyTint": [0.68, 0.68, 0.84, 1],
+  // how far the gullies go to it
+  "mat.gorge_rock_peak._StrataGullyDark": 0.35,
+  // the thin lines along each layer's top: x amount, y width (m), z major lines x wider
+  "mat.gorge_rock_peak._StrataLine": [0.4, 0.312, 2, 0],
+  // their colour (x)
+  "mat.gorge_rock_peak._StrataLineTint": [0.55, 0.55, 0.78, 1],
+  // how far the slab colours and the strokes give way to the strata (0 = not at all, 1 = slab x 0.35, strokes x 0.4)
+  "mat.gorge_rock_peak._StrataLead": 0.7,
+  // at full night, what is kept of: x the layers' colour bands, y the lines along their tops, z the carved bump (lit lips), w the sand on the ledges (1 = as by day)
+  "mat.gorge_rock_peak._NightStrata": [0.4, 0.1, 0.35, 0.1],
+  // at full night: x the faces turned down see the sky as a vertical face does (0 = as by day: black under the overhangs and past the shoulder), y the smoothed band along the creases kept (1 = as by day)
+  "mat.gorge_rock_peak._NightLift": [0.8, 0.3, 0, 0],
+  // light wrap (0 = Lambert)
+  "mat.gorge_rock_peak._Wrap": 0.02,
+  // the cavity occlusion (colour A) on the sky light
+  "mat.gorge_rock_peak._AO": 1,
+  // its curve (up = darker clefts)
+  "mat.gorge_rock_peak._AOPow": 1.5,
+  // the warm bounce up from the floor and the lit walls
+  "mat.gorge_rock_peak._Bounce": 1,
+  // SC_NIGHT_KEY on these faces
+  "mat.gorge_rock_peak._NightKey": 1,
+  // cast shadows received (0 = none)
+  "mat.gorge_rock_peak._ShadowK": 0,
+  // x all
+  "mat.gorge_rock_peak._Bright": 1,
+  // the air on it (x)
+  "mat.gorge_rock_peak._Haze": 1,
+  // 0 wall, 1 back wall / upland (no moss or joints, broad strokes), 2 peak rank
+  "mat.gorge_rock_peak._Kind": 2,
+  // discard where s < the clip s (_GorgeLayers.w)
+  "mat.gorge_rock_peak._ClipOn": 0,
+  // x: the export's edge field (0 mid-plane .. 0.5 on the crease) over which the light turns with the smoothed normal (UV4) instead of the triangles' own; y: softness; z: amount (0 = the plain hard edges, 1 = the smoothed band)
+  "mat.gorge_rock_peak._Crease": [0.42, 0.03, 1, 0],
+  // the canyon's own walls hide part of the sky: 0 = open sky everywhere, 1 = the slot's share (see Gorge.hlsl GZCanyon)
+  "mat.gorge_rock_peak._Canyon": 1,
+  // debug: 0 off, 1 slab RGB, 2 occlusion, 3 s, 4 hf, 5 recess, 6 strokes, 7 joints, 8 moss, 9 normal (as used), 10 light only (white), 11 sun's shadow, 12 the crease band, 13 the triangles' own normal, 14 canyon sky share, 15 strata height, 16 strata ledge shadow, 17 strata colour, 18 light only x the strata shadow, 19 gullies
+  "mat.gorge_rock_peak._Debug": 0,
+  // Cull
+  "mat.gorge_rock_peak._Cull": 2,
+  // ======== material gorge_ground (Lulu/GorgeGround)
+  // x: s of the first texel, y: metres per texel, z: texels
+  "mat.gorge_ground._RampS": [-330, 2, 1166, 0],
+  // GROUND_VARIATION: lighter and darker patches (0 = off)
+  "mat.gorge_ground._Patch": 0.6,
+  // SAND_PATCH_SCALE (per m)
+  "mat.gorge_ground._PatchScale": 0.09,
+  // SAND_DARK
+  "mat.gorge_ground._SandDark": 0.74,
+  // WET_DARK (0 = off)
+  "mat.gorge_ground._WetDark": 0.2,
+  // wet sand x
+  "mat.gorge_ground._WetTint": [0.86, 0.9, 0.95, 1],
+  // floor moss (0 = off)
+  "mat.gorge_ground._FloorMoss": 1,
+  // FLOOR_MOSS_CUT
+  "mat.gorge_ground._FloorMossCut": 0.42,
+  // FLOOR_MOSS_COLOUR
+  "mat.gorge_ground._FloorMossColour": [0.3, 0.38, 0.17, 1],
+  // SC_GRASS (0 = off)
+  "mat.gorge_ground._Grass": 1,
+  // SC_GRASS_S: in from x..y, straw from z..w
+  "mat.gorge_ground._GrassS": [150, 165, 268, 298],
+  // SC_GRASS_S[4]: gone by this s
+  "mat.gorge_ground._GrassGone": 322,
+  // SC_GRASS_ABOVE: m over the water: none at x, full at y
+  "mat.gorge_ground._GrassAbove": [0.18, 0.5, 0, 0],
+  // SC_GRASS_PATCH (m)
+  "mat.gorge_ground._GrassPatch": 26,
+  // SC_GRASS_SLOPE (more on the foot slopes)
+  "mat.gorge_ground._GrassSlope": 0.15,
+  // SC_GRASS_RAG: x amount, y size (m)
+  "mat.gorge_ground._GrassRag": [0.3, 1.6, 0, 0],
+  // SC_GRASS_CUT
+  "mat.gorge_ground._GrassCut": 0.6,
+  // SC_GRASS_TONE_SIZE (m)
+  "mat.gorge_ground._GrassToneSize": 9,
+  // SC_GRASS_TONES[0]
+  "mat.gorge_ground._GrassDark": [0.16, 0.3, 0.2, 1],
+  // SC_GRASS_TONES[1]
+  "mat.gorge_ground._GrassMid": [0.4, 0.54, 0.18, 1],
+  // SC_GRASS_TONES[2]
+  "mat.gorge_ground._GrassLight": [0.7, 0.72, 0.28, 1],
+  // SC_GRASS_DRY
+  "mat.gorge_ground._GrassDry": [0.72, 0.62, 0.4, 1],
+  // the water's height in the gorge's own y (0) for 'above the water'
+  "mat.gorge_ground._WaterY": 0,
+  // SC_BRUSH_GRASS: x len, y wide (m), z value, w hue
+  "mat.gorge_ground._BrushGrass": [4.5, 1.2, 0.18, 0.5],
+  // SC_BRUSH_SAND: x len, y wide (m), z value, w hue
+  "mat.gorge_ground._BrushSand": [7, 2.2, 0.04, 0.5],
+  // SC_BRUSH_GROUND_FADE: full nearer than x, none past y
+  "mat.gorge_ground._BrushFade": [50, 220, 0, 0],
+  // SC_BRUSH_WARM
+  "mat.gorge_ground._BrushWarm": [1.06, 0.98, 0.9, 1],
+  // SC_BRUSH_COOL
+  "mat.gorge_ground._BrushCool": [0.92, 0.94, 1.06, 1],
+  // x the whole night sand (ripples, glints, specks, rim; 0 = off); it also needs the night's weight by t (gorge.night_sand_t)
+  "mat.gorge_ground._NightSand": 1,
+  // SAND_RIPPLE: x height (m), y crest to crest (m), z direction they march (deg, 0 = +x, 90 = +z), w SAND_RIPPLE_CONTOUR (bend to the slopes' contours)
+  "mat.gorge_ground._NSRipple": [0.045, 0.55, 70, 1.6],
+  // x, y: SAND_RIPPLE_WAVY (m sideways, over m); z, w: SAND_RIPPLE_FADE (full until, gone by; m from the camera)
+  "mat.gorge_ground._NSRippleWavy": [1.6, 7, 10, 45],
+  // SAND_RIPPLE2, the broad ones into the distance: x height (m), y length (m), z direction (deg); w the patches' seed (moves where the bare patches lie; Blender's hash is not ours; 0 left sink's valley floor bare)
+  "mat.gorge_ground._NSRipple2": [0.12, 2.6, 58, 5],
+  // SAND_RIPPLE2_WAVY (m, over m)
+  "mat.gorge_ground._NSRipple2Wavy": [5, 22, 0, 0],
+  // SAND_RIPPLE2_FADE (m): in from, full by, full until, gone by
+  "mat.gorge_ground._NSRipple2Fade": [15, 40, 150, 380],
+  // x SAND_RIPPLE_IRREG (kinks, joins, breaks), y SAND_RIPPLE_PATCH_SIZE (m), z..w SAND_RIPPLE_PATCH_CUT
+  "mat.gorge_ground._NSIrreg": [0.45, 45, 0.43, 0.53],
+  // x SAND_RIPPLE_PATCH (they come and go in patches), y x every ripple's height, z the fewest pixels a ripple may span before it fades, w x the grain
+  "mat.gorge_ground._NSRippleK": [0.7, 1, 4, 1],
+  // SAND_GRAIN: x height (m), y per m, z..w full until, gone by (m)
+  "mat.gorge_ground._NSGrain": [0.012, 60, 3, 30],
+  // x SAND_SHINE (the moon glancing off the sand towards the eye), y its tightness, z GROUND_SHEEN (grazing brightening, x nf)
+  "mat.gorge_ground._NSShine": [0.35, 40, 0.2, 0],
+  // SAND_SHINE_COLOUR
+  "mat.gorge_ground._NSShineCol": [0.42, 0.52, 1, 1],
+  // x GLITTER, y GLITTER_SPREAD, z GLITTER_POW, w GLITTER_SIZE
+  "mat.gorge_ground._NSGlitter": [0.8, 0.7, 120, 0.3],
+  // GLITTER_LAYERS 0 and 1: (grains per m, brightness) x2
+  "mat.gorge_ground._NSGlitA": [70, 22, 16, 16],
+  // GLITTER_LAYERS 2: (grains per m, brightness)
+  "mat.gorge_ground._NSGlitB": [3.5, 12, 0, 0],
+  // layer 0, m from the camera: in from, full by, full until, gone by
+  "mat.gorge_ground._NSGlitR0": [0, 0, 8, 22],
+  // layer 1
+  "mat.gorge_ground._NSGlitR1": [6, 16, 45, 110],
+  // layer 2
+  "mat.gorge_ground._NSGlitR2": [40, 90, 260, 520],
+  // the specks (SPARK_*): x per m, y share of cells, z radius (share of a cell), w brightness
+  "mat.gorge_ground._NSSpark": [34, 0.5, 0.22, 7],
+  // x SPARK_MOON (keep to the moonlit slopes), y SPARK_FACING, z SPARK_STRIP (m), w the moon's elevation (deg)
+  "mat.gorge_ground._NSSparkK": [0.9, 0.06, 6.5, 16.6],
+  // SPARK_FADE: full until, gone by (m)
+  "mat.gorge_ground._NSSparkFade": [6, 24, 0, 0],
+  // the farther specks (SPARK2_*): per m, share, radius, brightness
+  "mat.gorge_ground._NSSpark2": [6, 0.4, 0.2, 4],
+  // SPARK2_RANGE: in from, full by, gone by (m)
+  "mat.gorge_ground._NSSpark2R": [14, 30, 220, 0],
+  // SPARK_COLOUR (also the glitter's)
+  "mat.gorge_ground._NSSparkCol": [0.62, 0.68, 1, 1],
+  // GROUND_RIM: x amount, y width, z..w none nearer than, full by (m)
+  "mat.gorge_ground._NSRim": [0.6, 0.08, 8, 20],
+  // GROUND_RIM_COLOUR
+  "mat.gorge_ground._NSRimCol": [0.45, 0.52, 1, 1],
+  // restraint: x the sheen + glitter, y the specks, z the rim, w the grazing sheen (1 = Blender's)
+  "mat.gorge_ground._NSMaster": [0.4, 0.35, 1, 1],
+  // light wrap
+  "mat.gorge_ground._Wrap": 0.05,
+  // occlusion (colour A) on the sky light
+  "mat.gorge_ground._AO": 1,
+  // cast shadows received
+  "mat.gorge_ground._ShadowK": 1,
+  // x all
+  "mat.gorge_ground._Bright": 1,
+  // the air on it (x)
+  "mat.gorge_ground._Haze": 1,
+  // discard where s < the clip s
+  "mat.gorge_ground._ClipOn": 1,
+  // the canyon's walls hide part of the sky (0 = open sky)
+  "mat.gorge_ground._Canyon": 1,
+  // debug: 0 off, 1 wet/mossy/ripk, 2 occlusion, 3 s, 4 depth, 5 grass mask, 6 light only (white), 7 sun's shadow, 8 normal, 9 canyon sky share, 10 night ripples (R height, G shown, B ripk), 11 the rippled normal, 12 the moon's glints only
+  "mat.gorge_ground._Debug": 0,
+  // ======== material gorge_water (Lulu/GorgeWater)
+  // WATER_TINT: what is seen through it
+  "mat.gorge_water._StreamTint": [0.8, 0.95, 0.9, 1],
+  // WATER_DEEP
+  "mat.gorge_water._StreamDeep": [0.2, 0.64, 0.52, 1],
+  // WATER_CLEAR_DEPTH (m to 63 %)
+  "mat.gorge_water._StreamClear": 3,
+  // WATER_OPAQUE
+  "mat.gorge_water._StreamOpaque": 0.8,
+  // WATER_GLOSS (reflection, the old water)
+  "mat.gorge_water._StreamGloss": 0.3,
+  // SC_WATER_TINT
+  "mat.gorge_water._OpenTint": [0.95, 0.97, 0.9, 1],
+  // SC_WATER_DEEP
+  "mat.gorge_water._OpenDeep": [0.34, 0.62, 0.62, 1],
+  // SC_WATER_CLEAR (m)
+  "mat.gorge_water._OpenClear": 1.4,
+  // SC_WATER_OPAQUE
+  "mat.gorge_water._OpenOpaque": 0.6,
+  // SC_WATER_REFL: x straight down, y grazing
+  "mat.gorge_water._OpenRefl": [0.3, 1, 0, 0],
+  // SC_WATER_FRESNEL: the Layer Weight blend
+  "mat.gorge_water._Fresnel": 0.55,
+  // LOTUS_WATER_S: old water to the gorge's from x to y
+  "mat.gorge_water._LotusS": [55, 110, 0, 0],
+  // SC_WATER_S: to the mirror from x to y
+  "mat.gorge_water._OpenS": [150, 175, 0, 0],
+  // WATER_NIGHT_DEEP
+  "mat.gorge_water._NightDeep": [0.016, 0.018, 0.09, 1],
+  // night reflection (NIGHT WATER_REFLECT)
+  "mat.gorge_water._NightRefl": 0.38,
+  // screen-space reflection of what is on screen (walls, banks, Lulu): 0 = sky only
+  "mat.gorge_water._SSR": 1,
+  // its march: steps
+  "mat.gorge_water._SSRSteps": 28,
+  // first step (m)
+  "mat.gorge_water._SSRStart": 1.5,
+  // each step x this
+  "mat.gorge_water._SSRGrow": 1.28,
+  // a hit counts if the ray is behind the surface by under this share of the step's distance
+  "mat.gorge_water._SSRThick": 0.6,
+  // fade to the sky this close to the screen's edges (share)
+  "mat.gorge_water._SSREdge": 0.08,
+  // x what the reflection shows (the water's own colour on it)
+  "mat.gorge_water._ReflTint": [0.92, 0.96, 0.98, 1],
+  // off by default: the old stand-in, walls below an elevation (sRGB x the light)
+  "mat.gorge_water._ReflWall": [0.45, 0.38, 0.36, 1],
+  // the old stand-in on where the march finds nothing (0 = sky)
+  "mat.gorge_water._ReflWallOn": 0,
+  // the walls fill the reflection below this elevation (sin)
+  "mat.gorge_water._ReflWallEl": 0.35,
+  // how soft their top edge
+  "mat.gorge_water._ReflWallSoft": 0.12,
+  // x the reflection
+  "mat.gorge_water._ReflK": 1,
+  // the planar mirror (GorgeReflection's _GorgeReflTex) instead of the sky / march: 0 off .. 1
+  "mat.gorge_water._ReflTexOn": 1,
+  // where: full while s < x, gone by s y (the thread of the dry bed lies above the mirror's plane)
+  "mat.gorge_water._ReflTexS": [270, 290, 0, 0],
+  // how far the ripples bend the mirror (screen share per unit of the tipped normal)
+  "mat.gorge_water._ReflTexBend": 0.01,
+  // sun glint
+  "mat.gorge_water._Glint": 1,
+  // glint sharpness
+  "mat.gorge_water._GlintPow": 400,
+  // small ripples on the normal
+  "mat.gorge_water._Ripple": 0.005,
+  // ripples per m
+  "mat.gorge_water._RippleScale": 0.6,
+  // in a cast shadow: x
+  "mat.gorge_water._ShadowDark": 0.55,
+  // depth (m) over which the water fades in at its edge
+  "mat.gorge_water._EdgeFade": 0.08,
+  // the air on it (x)
+  "mat.gorge_water._Haze": 1,
+  // discard where s < the clip s
+  "mat.gorge_water._ClipOn": 1,
+  // the water's own body hides the bed over the hand over (the river's bed and the gorge's floor meet there at different heights and colours): none before s x, full y .. z, none after w
+  "mat.gorge_water._VeilS": [-1000, -999, -998, -997],
+  // how much of the bed it hides there (the body's share at least this)
+  "mat.gorge_water._VeilK": 0,
+  // the lotus sheet over the river's own water (it is drawn after it): see-through (alpha 0) at s x, whole at s y; the river's water ends at s 30 (z 1000) under it. Off: x = y = -1000
+  "mat.gorge_water._FadeInS": [-1000, -999, 0, 0],
+  // ======== material gorge_water_lotus (Lulu/GorgeWater)
+  // WATER_TINT: what is seen through it
+  "mat.gorge_water_lotus._StreamTint": [0.8, 0.95, 0.9, 1],
+  // WATER_DEEP
+  "mat.gorge_water_lotus._StreamDeep": [0.2, 0.64, 0.52, 1],
+  // WATER_CLEAR_DEPTH (m to 63 %)
+  "mat.gorge_water_lotus._StreamClear": 3,
+  // WATER_OPAQUE
+  "mat.gorge_water_lotus._StreamOpaque": 0.8,
+  // WATER_GLOSS (reflection, the old water)
+  "mat.gorge_water_lotus._StreamGloss": 0.3,
+  // SC_WATER_TINT
+  "mat.gorge_water_lotus._OpenTint": [0.95, 0.97, 0.9, 1],
+  // SC_WATER_DEEP
+  "mat.gorge_water_lotus._OpenDeep": [0.34, 0.62, 0.62, 1],
+  // SC_WATER_CLEAR (m)
+  "mat.gorge_water_lotus._OpenClear": 1.4,
+  // SC_WATER_OPAQUE
+  "mat.gorge_water_lotus._OpenOpaque": 0.6,
+  // SC_WATER_REFL: x straight down, y grazing
+  "mat.gorge_water_lotus._OpenRefl": [0.3, 1, 0, 0],
+  // SC_WATER_FRESNEL: the Layer Weight blend
+  "mat.gorge_water_lotus._Fresnel": 0.55,
+  // LOTUS_WATER_S: old water to the gorge's from x to y
+  "mat.gorge_water_lotus._LotusS": [55, 110, 0, 0],
+  // SC_WATER_S: to the mirror from x to y
+  "mat.gorge_water_lotus._OpenS": [150, 175, 0, 0],
+  // WATER_NIGHT_DEEP
+  "mat.gorge_water_lotus._NightDeep": [0.016, 0.018, 0.09, 1],
+  // night reflection (NIGHT WATER_REFLECT)
+  "mat.gorge_water_lotus._NightRefl": 0.38,
+  // screen-space reflection of what is on screen (walls, banks, Lulu): 0 = sky only
+  "mat.gorge_water_lotus._SSR": 1,
+  // its march: steps
+  "mat.gorge_water_lotus._SSRSteps": 28,
+  // first step (m)
+  "mat.gorge_water_lotus._SSRStart": 1.5,
+  // each step x this
+  "mat.gorge_water_lotus._SSRGrow": 1.28,
+  // a hit counts if the ray is behind the surface by under this share of the step's distance
+  "mat.gorge_water_lotus._SSRThick": 0.6,
+  // fade to the sky this close to the screen's edges (share)
+  "mat.gorge_water_lotus._SSREdge": 0.08,
+  // x what the reflection shows (the water's own colour on it)
+  "mat.gorge_water_lotus._ReflTint": [0.92, 0.96, 0.98, 1],
+  // off by default: the old stand-in, walls below an elevation (sRGB x the light)
+  "mat.gorge_water_lotus._ReflWall": [0.45, 0.38, 0.36, 1],
+  // the old stand-in on where the march finds nothing (0 = sky)
+  "mat.gorge_water_lotus._ReflWallOn": 0,
+  // the walls fill the reflection below this elevation (sin)
+  "mat.gorge_water_lotus._ReflWallEl": 0.35,
+  // how soft their top edge
+  "mat.gorge_water_lotus._ReflWallSoft": 0.12,
+  // x the reflection
+  "mat.gorge_water_lotus._ReflK": 1,
+  // the planar mirror (GorgeReflection's _GorgeReflTex) instead of the sky / march: 0 off .. 1
+  "mat.gorge_water_lotus._ReflTexOn": 1,
+  // where: full while s < x, gone by s y (the thread of the dry bed lies above the mirror's plane)
+  "mat.gorge_water_lotus._ReflTexS": [270, 290, 0, 0],
+  // how far the ripples bend the mirror (screen share per unit of the tipped normal)
+  "mat.gorge_water_lotus._ReflTexBend": 0.01,
+  // sun glint
+  "mat.gorge_water_lotus._Glint": 1,
+  // glint sharpness
+  "mat.gorge_water_lotus._GlintPow": 400,
+  // small ripples on the normal
+  "mat.gorge_water_lotus._Ripple": 0.005,
+  // ripples per m
+  "mat.gorge_water_lotus._RippleScale": 0.6,
+  // in a cast shadow: x
+  "mat.gorge_water_lotus._ShadowDark": 0.55,
+  // depth (m) over which the water fades in at its edge
+  "mat.gorge_water_lotus._EdgeFade": 0.08,
+  // the air on it (x)
+  "mat.gorge_water_lotus._Haze": 1,
+  // discard where s < the clip s
+  "mat.gorge_water_lotus._ClipOn": 1,
+  // the water's own body hides the bed over the hand over (the river's bed and the gorge's floor meet there at different heights and colours): none before s x, full y .. z, none after w
+  "mat.gorge_water_lotus._VeilS": [8, 22, 36, 64],
+  // how much of the bed it hides there (the body's share at least this)
+  "mat.gorge_water_lotus._VeilK": 1,
+  // the lotus sheet over the river's own water (it is drawn after it): see-through (alpha 0) at s x, whole at s y; the river's water ends at s 30 (z 1000) under it. Off: x = y = -1000
+  "mat.gorge_water_lotus._FadeInS": [12, 28, 0, 0],
+  // ======== material gorge_far_massif_0 (Lulu/GorgeFar)
+  // SC_FAR_COLOUR (sRGB here, linear in the shader)
+  "mat.gorge_far_massif_0._Colour": [0.66, 0.6, 0.6, 1],
+  // SC_FAR_VAR: big lighter / darker patches
+  "mat.gorge_far_massif_0._Var": 0.1,
+  // SC_FAR_FORM: the cold on the faces away from the sun (0 = off)
+  "mat.gorge_far_massif_0._Form": 1,
+  // SC_FAR_FORM_TINT (x, a multiplier)
+  "mat.gorge_far_massif_0._FormTint": [0.3, 0.32, 0.62, 1],
+  // SC_FAR_FORM_PULL: the sun pulled sideways for the form
+  "mat.gorge_far_massif_0._FormPull": 0.15,
+  // SC_BRUSH_FAR: x len, y wide (m), z value, w hue
+  "mat.gorge_far_massif_0._Brush": [170, 45, 0.16, 0.6],
+  // strokes (0 = off)
+  "mat.gorge_far_massif_0._BrushOn": 1,
+  // SC_BRUSH_WARM
+  "mat.gorge_far_massif_0._BrushWarm": [1.06, 0.98, 0.9, 1],
+  // SC_BRUSH_COOL
+  "mat.gorge_far_massif_0._BrushCool": [0.92, 0.94, 1.06, 1],
+  // x the sun on it
+  "mat.gorge_far_massif_0._SunK": 1,
+  // x the sky light on it
+  "mat.gorge_far_massif_0._SkyK": 1,
+  // SC_FAR_HAZE_NEAR: x the scene's haze
+  "mat.gorge_far_massif_0._HazeNear": 0.28,
+  // SC_FAR_HAZE: x from (m), y to 63 % (m), z most
+  "mat.gorge_far_massif_0._HazeFar": [2000, 4000, 0.7, 0],
+  // SC_FAR_HAZE_FOOT: x at the foot, y fades up over (m)
+  "mat.gorge_far_massif_0._HazeFoot": [0.35, 320, 0, 0],
+  // SC_FAR_HAZE_VALUE: the haze colour x (else the far peaks are white)
+  "mat.gorge_far_massif_0._HazeValue": 0.76,
+  // this object's own extra air (0 .. 1)
+  "mat.gorge_far_massif_0._LayerHaze": 0,
+  // 0 a day layer (fades with _GorgeLayers.x), 1 a night ridge (comes with .y), 2 always
+  "mat.gorge_far_massif_0._Night": 0,
+  // night ridges: melted into the horizon's colour (fade_into_horizon)
+  "mat.gorge_far_massif_0._Melt": 0,
+  // x all
+  "mat.gorge_far_massif_0._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_massif_0._Strata": 1,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_massif_0._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_massif_0._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_massif_0._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_massif_0._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_massif_0._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_massif_0._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_massif_0._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_massif_0._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_massif_0._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_massif_0._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_massif_0._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_massif_0._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_massif_0._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_massif_0._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_massif_0._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_massif_0._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_massif_0._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_massif_0._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_massif_0._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_massif_0._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_massif_0._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_massif_0._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_massif_0._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_massif_0._StrataLead": 0.6,
+  // ======== material gorge_far_massif_1 (Lulu/GorgeFar)
+  // SC_FAR_COLOUR (sRGB here, linear in the shader)
+  "mat.gorge_far_massif_1._Colour": [0.66, 0.6, 0.6, 1],
+  // SC_FAR_VAR: big lighter / darker patches
+  "mat.gorge_far_massif_1._Var": 0.1,
+  // SC_FAR_FORM: the cold on the faces away from the sun (0 = off)
+  "mat.gorge_far_massif_1._Form": 1,
+  // SC_FAR_FORM_TINT (x, a multiplier)
+  "mat.gorge_far_massif_1._FormTint": [0.3, 0.32, 0.62, 1],
+  // SC_FAR_FORM_PULL: the sun pulled sideways for the form
+  "mat.gorge_far_massif_1._FormPull": 0.15,
+  // SC_BRUSH_FAR: x len, y wide (m), z value, w hue
+  "mat.gorge_far_massif_1._Brush": [170, 45, 0.16, 0.6],
+  // strokes (0 = off)
+  "mat.gorge_far_massif_1._BrushOn": 1,
+  // SC_BRUSH_WARM
+  "mat.gorge_far_massif_1._BrushWarm": [1.06, 0.98, 0.9, 1],
+  // SC_BRUSH_COOL
+  "mat.gorge_far_massif_1._BrushCool": [0.92, 0.94, 1.06, 1],
+  // x the sun on it
+  "mat.gorge_far_massif_1._SunK": 1,
+  // x the sky light on it
+  "mat.gorge_far_massif_1._SkyK": 1,
+  // SC_FAR_HAZE_NEAR: x the scene's haze
+  "mat.gorge_far_massif_1._HazeNear": 0.28,
+  // SC_FAR_HAZE: x from (m), y to 63 % (m), z most
+  "mat.gorge_far_massif_1._HazeFar": [2000, 4000, 0.7, 0],
+  // SC_FAR_HAZE_FOOT: x at the foot, y fades up over (m)
+  "mat.gorge_far_massif_1._HazeFoot": [0.35, 320, 0, 0],
+  // SC_FAR_HAZE_VALUE: the haze colour x (else the far peaks are white)
+  "mat.gorge_far_massif_1._HazeValue": 0.76,
+  // this object's own extra air (0 .. 1)
+  "mat.gorge_far_massif_1._LayerHaze": 0,
+  // 0 a day layer (fades with _GorgeLayers.x), 1 a night ridge (comes with .y), 2 always
+  "mat.gorge_far_massif_1._Night": 0,
+  // night ridges: melted into the horizon's colour (fade_into_horizon)
+  "mat.gorge_far_massif_1._Melt": 0,
+  // x all
+  "mat.gorge_far_massif_1._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_massif_1._Strata": 1,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_massif_1._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_massif_1._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_massif_1._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_massif_1._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_massif_1._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_massif_1._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_massif_1._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_massif_1._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_massif_1._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_massif_1._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_massif_1._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_massif_1._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_massif_1._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_massif_1._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_massif_1._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_massif_1._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_massif_1._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_massif_1._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_massif_1._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_massif_1._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_massif_1._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_massif_1._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_massif_1._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_massif_1._StrataLead": 0.6,
+  // ======== material gorge_far_massif_2 (Lulu/GorgeFar)
+  // SC_FAR_COLOUR (sRGB here, linear in the shader)
+  "mat.gorge_far_massif_2._Colour": [0.66, 0.6, 0.6, 1],
+  // SC_FAR_VAR: big lighter / darker patches
+  "mat.gorge_far_massif_2._Var": 0.1,
+  // SC_FAR_FORM: the cold on the faces away from the sun (0 = off)
+  "mat.gorge_far_massif_2._Form": 1,
+  // SC_FAR_FORM_TINT (x, a multiplier)
+  "mat.gorge_far_massif_2._FormTint": [0.3, 0.32, 0.62, 1],
+  // SC_FAR_FORM_PULL: the sun pulled sideways for the form
+  "mat.gorge_far_massif_2._FormPull": 0.15,
+  // SC_BRUSH_FAR: x len, y wide (m), z value, w hue
+  "mat.gorge_far_massif_2._Brush": [170, 45, 0.16, 0.6],
+  // strokes (0 = off)
+  "mat.gorge_far_massif_2._BrushOn": 1,
+  // SC_BRUSH_WARM
+  "mat.gorge_far_massif_2._BrushWarm": [1.06, 0.98, 0.9, 1],
+  // SC_BRUSH_COOL
+  "mat.gorge_far_massif_2._BrushCool": [0.92, 0.94, 1.06, 1],
+  // x the sun on it
+  "mat.gorge_far_massif_2._SunK": 1,
+  // x the sky light on it
+  "mat.gorge_far_massif_2._SkyK": 1,
+  // SC_FAR_HAZE_NEAR: x the scene's haze
+  "mat.gorge_far_massif_2._HazeNear": 0.28,
+  // SC_FAR_HAZE: x from (m), y to 63 % (m), z most
+  "mat.gorge_far_massif_2._HazeFar": [2000, 4000, 0.7, 0],
+  // SC_FAR_HAZE_FOOT: x at the foot, y fades up over (m)
+  "mat.gorge_far_massif_2._HazeFoot": [0.35, 320, 0, 0],
+  // SC_FAR_HAZE_VALUE: the haze colour x (else the far peaks are white)
+  "mat.gorge_far_massif_2._HazeValue": 0.76,
+  // this object's own extra air (0 .. 1)
+  "mat.gorge_far_massif_2._LayerHaze": 0,
+  // 0 a day layer (fades with _GorgeLayers.x), 1 a night ridge (comes with .y), 2 always
+  "mat.gorge_far_massif_2._Night": 0,
+  // night ridges: melted into the horizon's colour (fade_into_horizon)
+  "mat.gorge_far_massif_2._Melt": 0,
+  // x all
+  "mat.gorge_far_massif_2._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_massif_2._Strata": 1,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_massif_2._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_massif_2._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_massif_2._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_massif_2._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_massif_2._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_massif_2._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_massif_2._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_massif_2._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_massif_2._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_massif_2._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_massif_2._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_massif_2._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_massif_2._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_massif_2._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_massif_2._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_massif_2._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_massif_2._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_massif_2._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_massif_2._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_massif_2._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_massif_2._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_massif_2._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_massif_2._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_massif_2._StrataLead": 0.6,
+  // ======== material gorge_far_massif_3 (Lulu/GorgeFar)
+  // SC_FAR_COLOUR (sRGB here, linear in the shader)
+  "mat.gorge_far_massif_3._Colour": [0.66, 0.6, 0.6, 1],
+  // SC_FAR_VAR: big lighter / darker patches
+  "mat.gorge_far_massif_3._Var": 0.1,
+  // SC_FAR_FORM: the cold on the faces away from the sun (0 = off)
+  "mat.gorge_far_massif_3._Form": 1,
+  // SC_FAR_FORM_TINT (x, a multiplier)
+  "mat.gorge_far_massif_3._FormTint": [0.3, 0.32, 0.62, 1],
+  // SC_FAR_FORM_PULL: the sun pulled sideways for the form
+  "mat.gorge_far_massif_3._FormPull": 0.15,
+  // SC_BRUSH_FAR: x len, y wide (m), z value, w hue
+  "mat.gorge_far_massif_3._Brush": [170, 45, 0.16, 0.6],
+  // strokes (0 = off)
+  "mat.gorge_far_massif_3._BrushOn": 1,
+  // SC_BRUSH_WARM
+  "mat.gorge_far_massif_3._BrushWarm": [1.06, 0.98, 0.9, 1],
+  // SC_BRUSH_COOL
+  "mat.gorge_far_massif_3._BrushCool": [0.92, 0.94, 1.06, 1],
+  // x the sun on it
+  "mat.gorge_far_massif_3._SunK": 1,
+  // x the sky light on it
+  "mat.gorge_far_massif_3._SkyK": 1,
+  // SC_FAR_HAZE_NEAR: x the scene's haze
+  "mat.gorge_far_massif_3._HazeNear": 0.28,
+  // SC_FAR_HAZE: x from (m), y to 63 % (m), z most
+  "mat.gorge_far_massif_3._HazeFar": [2000, 4000, 0.7, 0],
+  // SC_FAR_HAZE_FOOT: x at the foot, y fades up over (m)
+  "mat.gorge_far_massif_3._HazeFoot": [0.35, 320, 0, 0],
+  // SC_FAR_HAZE_VALUE: the haze colour x (else the far peaks are white)
+  "mat.gorge_far_massif_3._HazeValue": 0.76,
+  // this object's own extra air (0 .. 1)
+  "mat.gorge_far_massif_3._LayerHaze": 0,
+  // 0 a day layer (fades with _GorgeLayers.x), 1 a night ridge (comes with .y), 2 always
+  "mat.gorge_far_massif_3._Night": 0,
+  // night ridges: melted into the horizon's colour (fade_into_horizon)
+  "mat.gorge_far_massif_3._Melt": 0,
+  // x all
+  "mat.gorge_far_massif_3._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_massif_3._Strata": 1,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_massif_3._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_massif_3._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_massif_3._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_massif_3._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_massif_3._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_massif_3._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_massif_3._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_massif_3._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_massif_3._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_massif_3._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_massif_3._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_massif_3._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_massif_3._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_massif_3._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_massif_3._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_massif_3._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_massif_3._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_massif_3._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_massif_3._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_massif_3._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_massif_3._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_massif_3._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_massif_3._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_massif_3._StrataLead": 0.6,
+  // ======== material gorge_far_massif_4 (Lulu/GorgeFar)
+  // SC_FAR_COLOUR (sRGB here, linear in the shader)
+  "mat.gorge_far_massif_4._Colour": [0.66, 0.6, 0.6, 1],
+  // SC_FAR_VAR: big lighter / darker patches
+  "mat.gorge_far_massif_4._Var": 0.1,
+  // SC_FAR_FORM: the cold on the faces away from the sun (0 = off)
+  "mat.gorge_far_massif_4._Form": 1,
+  // SC_FAR_FORM_TINT (x, a multiplier)
+  "mat.gorge_far_massif_4._FormTint": [0.3, 0.32, 0.62, 1],
+  // SC_FAR_FORM_PULL: the sun pulled sideways for the form
+  "mat.gorge_far_massif_4._FormPull": 0.15,
+  // SC_BRUSH_FAR: x len, y wide (m), z value, w hue
+  "mat.gorge_far_massif_4._Brush": [170, 45, 0.16, 0.6],
+  // strokes (0 = off)
+  "mat.gorge_far_massif_4._BrushOn": 1,
+  // SC_BRUSH_WARM
+  "mat.gorge_far_massif_4._BrushWarm": [1.06, 0.98, 0.9, 1],
+  // SC_BRUSH_COOL
+  "mat.gorge_far_massif_4._BrushCool": [0.92, 0.94, 1.06, 1],
+  // x the sun on it
+  "mat.gorge_far_massif_4._SunK": 1,
+  // x the sky light on it
+  "mat.gorge_far_massif_4._SkyK": 1,
+  // SC_FAR_HAZE_NEAR: x the scene's haze
+  "mat.gorge_far_massif_4._HazeNear": 0.28,
+  // SC_FAR_HAZE: x from (m), y to 63 % (m), z most
+  "mat.gorge_far_massif_4._HazeFar": [2000, 4000, 0.7, 0],
+  // SC_FAR_HAZE_FOOT: x at the foot, y fades up over (m)
+  "mat.gorge_far_massif_4._HazeFoot": [0.35, 320, 0, 0],
+  // SC_FAR_HAZE_VALUE: the haze colour x (else the far peaks are white)
+  "mat.gorge_far_massif_4._HazeValue": 0.76,
+  // this object's own extra air (0 .. 1)
+  "mat.gorge_far_massif_4._LayerHaze": 0,
+  // 0 a day layer (fades with _GorgeLayers.x), 1 a night ridge (comes with .y), 2 always
+  "mat.gorge_far_massif_4._Night": 0,
+  // night ridges: melted into the horizon's colour (fade_into_horizon)
+  "mat.gorge_far_massif_4._Melt": 0,
+  // x all
+  "mat.gorge_far_massif_4._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_massif_4._Strata": 1,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_massif_4._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_massif_4._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_massif_4._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_massif_4._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_massif_4._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_massif_4._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_massif_4._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_massif_4._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_massif_4._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_massif_4._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_massif_4._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_massif_4._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_massif_4._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_massif_4._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_massif_4._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_massif_4._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_massif_4._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_massif_4._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_massif_4._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_massif_4._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_massif_4._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_massif_4._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_massif_4._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_massif_4._StrataLead": 0.6,
+  // ======== material gorge_far_massif_5 (Lulu/GorgeFar)
+  // SC_FAR_COLOUR (sRGB here, linear in the shader)
+  "mat.gorge_far_massif_5._Colour": [0.66, 0.6, 0.6, 1],
+  // SC_FAR_VAR: big lighter / darker patches
+  "mat.gorge_far_massif_5._Var": 0.1,
+  // SC_FAR_FORM: the cold on the faces away from the sun (0 = off)
+  "mat.gorge_far_massif_5._Form": 1,
+  // SC_FAR_FORM_TINT (x, a multiplier)
+  "mat.gorge_far_massif_5._FormTint": [0.3, 0.32, 0.62, 1],
+  // SC_FAR_FORM_PULL: the sun pulled sideways for the form
+  "mat.gorge_far_massif_5._FormPull": 0.15,
+  // SC_BRUSH_FAR: x len, y wide (m), z value, w hue
+  "mat.gorge_far_massif_5._Brush": [170, 45, 0.16, 0.6],
+  // strokes (0 = off)
+  "mat.gorge_far_massif_5._BrushOn": 1,
+  // SC_BRUSH_WARM
+  "mat.gorge_far_massif_5._BrushWarm": [1.06, 0.98, 0.9, 1],
+  // SC_BRUSH_COOL
+  "mat.gorge_far_massif_5._BrushCool": [0.92, 0.94, 1.06, 1],
+  // x the sun on it
+  "mat.gorge_far_massif_5._SunK": 1,
+  // x the sky light on it
+  "mat.gorge_far_massif_5._SkyK": 1,
+  // SC_FAR_HAZE_NEAR: x the scene's haze
+  "mat.gorge_far_massif_5._HazeNear": 0.28,
+  // SC_FAR_HAZE: x from (m), y to 63 % (m), z most
+  "mat.gorge_far_massif_5._HazeFar": [2000, 4000, 0.7, 0],
+  // SC_FAR_HAZE_FOOT: x at the foot, y fades up over (m)
+  "mat.gorge_far_massif_5._HazeFoot": [0.35, 320, 0, 0],
+  // SC_FAR_HAZE_VALUE: the haze colour x (else the far peaks are white)
+  "mat.gorge_far_massif_5._HazeValue": 0.76,
+  // this object's own extra air (0 .. 1)
+  "mat.gorge_far_massif_5._LayerHaze": 0,
+  // 0 a day layer (fades with _GorgeLayers.x), 1 a night ridge (comes with .y), 2 always
+  "mat.gorge_far_massif_5._Night": 0,
+  // night ridges: melted into the horizon's colour (fade_into_horizon)
+  "mat.gorge_far_massif_5._Melt": 0,
+  // x all
+  "mat.gorge_far_massif_5._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_massif_5._Strata": 1,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_massif_5._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_massif_5._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_massif_5._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_massif_5._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_massif_5._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_massif_5._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_massif_5._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_massif_5._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_massif_5._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_massif_5._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_massif_5._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_massif_5._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_massif_5._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_massif_5._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_massif_5._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_massif_5._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_massif_5._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_massif_5._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_massif_5._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_massif_5._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_massif_5._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_massif_5._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_massif_5._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_massif_5._StrataLead": 0.6,
+  // ======== material gorge_far_massif_6 (Lulu/GorgeFar)
+  // SC_FAR_COLOUR (sRGB here, linear in the shader)
+  "mat.gorge_far_massif_6._Colour": [0.66, 0.6, 0.6, 1],
+  // SC_FAR_VAR: big lighter / darker patches
+  "mat.gorge_far_massif_6._Var": 0.1,
+  // SC_FAR_FORM: the cold on the faces away from the sun (0 = off)
+  "mat.gorge_far_massif_6._Form": 1,
+  // SC_FAR_FORM_TINT (x, a multiplier)
+  "mat.gorge_far_massif_6._FormTint": [0.3, 0.32, 0.62, 1],
+  // SC_FAR_FORM_PULL: the sun pulled sideways for the form
+  "mat.gorge_far_massif_6._FormPull": 0.15,
+  // SC_BRUSH_FAR: x len, y wide (m), z value, w hue
+  "mat.gorge_far_massif_6._Brush": [170, 45, 0.16, 0.6],
+  // strokes (0 = off)
+  "mat.gorge_far_massif_6._BrushOn": 1,
+  // SC_BRUSH_WARM
+  "mat.gorge_far_massif_6._BrushWarm": [1.06, 0.98, 0.9, 1],
+  // SC_BRUSH_COOL
+  "mat.gorge_far_massif_6._BrushCool": [0.92, 0.94, 1.06, 1],
+  // x the sun on it
+  "mat.gorge_far_massif_6._SunK": 1,
+  // x the sky light on it
+  "mat.gorge_far_massif_6._SkyK": 1,
+  // SC_FAR_HAZE_NEAR: x the scene's haze
+  "mat.gorge_far_massif_6._HazeNear": 0.28,
+  // SC_FAR_HAZE: x from (m), y to 63 % (m), z most
+  "mat.gorge_far_massif_6._HazeFar": [2000, 4000, 0.7, 0],
+  // SC_FAR_HAZE_FOOT: x at the foot, y fades up over (m)
+  "mat.gorge_far_massif_6._HazeFoot": [0.35, 320, 0, 0],
+  // SC_FAR_HAZE_VALUE: the haze colour x (else the far peaks are white)
+  "mat.gorge_far_massif_6._HazeValue": 0.76,
+  // this object's own extra air (0 .. 1)
+  "mat.gorge_far_massif_6._LayerHaze": 0,
+  // 0 a day layer (fades with _GorgeLayers.x), 1 a night ridge (comes with .y), 2 always
+  "mat.gorge_far_massif_6._Night": 0,
+  // night ridges: melted into the horizon's colour (fade_into_horizon)
+  "mat.gorge_far_massif_6._Melt": 0,
+  // x all
+  "mat.gorge_far_massif_6._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_massif_6._Strata": 1,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_massif_6._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_massif_6._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_massif_6._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_massif_6._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_massif_6._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_massif_6._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_massif_6._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_massif_6._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_massif_6._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_massif_6._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_massif_6._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_massif_6._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_massif_6._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_massif_6._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_massif_6._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_massif_6._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_massif_6._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_massif_6._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_massif_6._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_massif_6._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_massif_6._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_massif_6._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_massif_6._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_massif_6._StrataLead": 0.6,
+  // ======== material gorge_far_massif_7 (Lulu/GorgeFar)
+  // SC_FAR_COLOUR (sRGB here, linear in the shader)
+  "mat.gorge_far_massif_7._Colour": [0.66, 0.6, 0.6, 1],
+  // SC_FAR_VAR: big lighter / darker patches
+  "mat.gorge_far_massif_7._Var": 0.1,
+  // SC_FAR_FORM: the cold on the faces away from the sun (0 = off)
+  "mat.gorge_far_massif_7._Form": 1,
+  // SC_FAR_FORM_TINT (x, a multiplier)
+  "mat.gorge_far_massif_7._FormTint": [0.3, 0.32, 0.62, 1],
+  // SC_FAR_FORM_PULL: the sun pulled sideways for the form
+  "mat.gorge_far_massif_7._FormPull": 0.15,
+  // SC_BRUSH_FAR: x len, y wide (m), z value, w hue
+  "mat.gorge_far_massif_7._Brush": [170, 45, 0.16, 0.6],
+  // strokes (0 = off)
+  "mat.gorge_far_massif_7._BrushOn": 1,
+  // SC_BRUSH_WARM
+  "mat.gorge_far_massif_7._BrushWarm": [1.06, 0.98, 0.9, 1],
+  // SC_BRUSH_COOL
+  "mat.gorge_far_massif_7._BrushCool": [0.92, 0.94, 1.06, 1],
+  // x the sun on it
+  "mat.gorge_far_massif_7._SunK": 1,
+  // x the sky light on it
+  "mat.gorge_far_massif_7._SkyK": 1,
+  // SC_FAR_HAZE_NEAR: x the scene's haze
+  "mat.gorge_far_massif_7._HazeNear": 0.28,
+  // SC_FAR_HAZE: x from (m), y to 63 % (m), z most
+  "mat.gorge_far_massif_7._HazeFar": [2000, 4000, 0.7, 0],
+  // SC_FAR_HAZE_FOOT: x at the foot, y fades up over (m)
+  "mat.gorge_far_massif_7._HazeFoot": [0.35, 320, 0, 0],
+  // SC_FAR_HAZE_VALUE: the haze colour x (else the far peaks are white)
+  "mat.gorge_far_massif_7._HazeValue": 0.76,
+  // this object's own extra air (0 .. 1)
+  "mat.gorge_far_massif_7._LayerHaze": 0,
+  // 0 a day layer (fades with _GorgeLayers.x), 1 a night ridge (comes with .y), 2 always
+  "mat.gorge_far_massif_7._Night": 0,
+  // night ridges: melted into the horizon's colour (fade_into_horizon)
+  "mat.gorge_far_massif_7._Melt": 0,
+  // x all
+  "mat.gorge_far_massif_7._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_massif_7._Strata": 1,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_massif_7._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_massif_7._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_massif_7._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_massif_7._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_massif_7._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_massif_7._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_massif_7._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_massif_7._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_massif_7._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_massif_7._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_massif_7._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_massif_7._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_massif_7._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_massif_7._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_massif_7._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_massif_7._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_massif_7._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_massif_7._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_massif_7._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_massif_7._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_massif_7._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_massif_7._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_massif_7._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_massif_7._StrataLead": 0.6,
+  // ======== material gorge_far_night_ridge_100 (Lulu/GorgeFar)
+  // SC_FAR_COLOUR (sRGB here, linear in the shader)
+  "mat.gorge_far_night_ridge_100._Colour": [0.34, 0.38, 0.7, 1],
+  // SC_FAR_VAR: big lighter / darker patches
+  "mat.gorge_far_night_ridge_100._Var": 0.1,
+  // SC_FAR_FORM: the cold on the faces away from the sun (0 = off)
+  "mat.gorge_far_night_ridge_100._Form": 1,
+  // SC_FAR_FORM_TINT (x, a multiplier)
+  "mat.gorge_far_night_ridge_100._FormTint": [0.3, 0.32, 0.62, 1],
+  // SC_FAR_FORM_PULL: the sun pulled sideways for the form
+  "mat.gorge_far_night_ridge_100._FormPull": 0.15,
+  // SC_BRUSH_FAR: x len, y wide (m), z value, w hue
+  "mat.gorge_far_night_ridge_100._Brush": [170, 45, 0.16, 0.6],
+  // strokes (0 = off)
+  "mat.gorge_far_night_ridge_100._BrushOn": 1,
+  // SC_BRUSH_WARM
+  "mat.gorge_far_night_ridge_100._BrushWarm": [1.06, 0.98, 0.9, 1],
+  // SC_BRUSH_COOL
+  "mat.gorge_far_night_ridge_100._BrushCool": [0.92, 0.94, 1.06, 1],
+  // x the sun on it
+  "mat.gorge_far_night_ridge_100._SunK": 1,
+  // x the sky light on it
+  "mat.gorge_far_night_ridge_100._SkyK": 1,
+  // SC_FAR_HAZE_NEAR: x the scene's haze
+  "mat.gorge_far_night_ridge_100._HazeNear": 0.28,
+  // SC_FAR_HAZE: x from (m), y to 63 % (m), z most
+  "mat.gorge_far_night_ridge_100._HazeFar": [2000, 4000, 0.7, 0],
+  // SC_FAR_HAZE_FOOT: x at the foot, y fades up over (m)
+  "mat.gorge_far_night_ridge_100._HazeFoot": [0.35, 320, 0, 0],
+  // SC_FAR_HAZE_VALUE: the haze colour x (else the far peaks are white)
+  "mat.gorge_far_night_ridge_100._HazeValue": 0.76,
+  // this object's own extra air (0 .. 1)
+  "mat.gorge_far_night_ridge_100._LayerHaze": 0,
+  // 0 a day layer (fades with _GorgeLayers.x), 1 a night ridge (comes with .y), 2 always
+  "mat.gorge_far_night_ridge_100._Night": 1,
+  // night ridges: melted into the horizon's colour (fade_into_horizon)
+  "mat.gorge_far_night_ridge_100._Melt": 0.22,
+  // x all
+  "mat.gorge_far_night_ridge_100._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_night_ridge_100._Strata": 0,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_night_ridge_100._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_night_ridge_100._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_night_ridge_100._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_night_ridge_100._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_night_ridge_100._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_night_ridge_100._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_night_ridge_100._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_night_ridge_100._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_night_ridge_100._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_night_ridge_100._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_night_ridge_100._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_night_ridge_100._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_night_ridge_100._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_night_ridge_100._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_night_ridge_100._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_night_ridge_100._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_night_ridge_100._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_night_ridge_100._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_night_ridge_100._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_night_ridge_100._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_night_ridge_100._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_night_ridge_100._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_night_ridge_100._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_night_ridge_100._StrataLead": 0.6,
+  // ======== material gorge_far_night_ridge_101 (Lulu/GorgeFar)
+  // SC_FAR_COLOUR (sRGB here, linear in the shader)
+  "mat.gorge_far_night_ridge_101._Colour": [0.34, 0.38, 0.7, 1],
+  // SC_FAR_VAR: big lighter / darker patches
+  "mat.gorge_far_night_ridge_101._Var": 0.1,
+  // SC_FAR_FORM: the cold on the faces away from the sun (0 = off)
+  "mat.gorge_far_night_ridge_101._Form": 1,
+  // SC_FAR_FORM_TINT (x, a multiplier)
+  "mat.gorge_far_night_ridge_101._FormTint": [0.3, 0.32, 0.62, 1],
+  // SC_FAR_FORM_PULL: the sun pulled sideways for the form
+  "mat.gorge_far_night_ridge_101._FormPull": 0.15,
+  // SC_BRUSH_FAR: x len, y wide (m), z value, w hue
+  "mat.gorge_far_night_ridge_101._Brush": [170, 45, 0.16, 0.6],
+  // strokes (0 = off)
+  "mat.gorge_far_night_ridge_101._BrushOn": 1,
+  // SC_BRUSH_WARM
+  "mat.gorge_far_night_ridge_101._BrushWarm": [1.06, 0.98, 0.9, 1],
+  // SC_BRUSH_COOL
+  "mat.gorge_far_night_ridge_101._BrushCool": [0.92, 0.94, 1.06, 1],
+  // x the sun on it
+  "mat.gorge_far_night_ridge_101._SunK": 1,
+  // x the sky light on it
+  "mat.gorge_far_night_ridge_101._SkyK": 1,
+  // SC_FAR_HAZE_NEAR: x the scene's haze
+  "mat.gorge_far_night_ridge_101._HazeNear": 0.28,
+  // SC_FAR_HAZE: x from (m), y to 63 % (m), z most
+  "mat.gorge_far_night_ridge_101._HazeFar": [2000, 4000, 0.7, 0],
+  // SC_FAR_HAZE_FOOT: x at the foot, y fades up over (m)
+  "mat.gorge_far_night_ridge_101._HazeFoot": [0.35, 320, 0, 0],
+  // SC_FAR_HAZE_VALUE: the haze colour x (else the far peaks are white)
+  "mat.gorge_far_night_ridge_101._HazeValue": 0.76,
+  // this object's own extra air (0 .. 1)
+  "mat.gorge_far_night_ridge_101._LayerHaze": 0,
+  // 0 a day layer (fades with _GorgeLayers.x), 1 a night ridge (comes with .y), 2 always
+  "mat.gorge_far_night_ridge_101._Night": 1,
+  // night ridges: melted into the horizon's colour (fade_into_horizon)
+  "mat.gorge_far_night_ridge_101._Melt": 0.42,
+  // x all
+  "mat.gorge_far_night_ridge_101._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_night_ridge_101._Strata": 0,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_night_ridge_101._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_night_ridge_101._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_night_ridge_101._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_night_ridge_101._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_night_ridge_101._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_night_ridge_101._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_night_ridge_101._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_night_ridge_101._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_night_ridge_101._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_night_ridge_101._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_night_ridge_101._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_night_ridge_101._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_night_ridge_101._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_night_ridge_101._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_night_ridge_101._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_night_ridge_101._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_night_ridge_101._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_night_ridge_101._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_night_ridge_101._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_night_ridge_101._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_night_ridge_101._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_night_ridge_101._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_night_ridge_101._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_night_ridge_101._StrataLead": 0.6,
+  // ======== material gorge_far_night_ridge_102 (Lulu/GorgeFar)
+  // SC_FAR_COLOUR (sRGB here, linear in the shader)
+  "mat.gorge_far_night_ridge_102._Colour": [0.34, 0.38, 0.7, 1],
+  // SC_FAR_VAR: big lighter / darker patches
+  "mat.gorge_far_night_ridge_102._Var": 0.1,
+  // SC_FAR_FORM: the cold on the faces away from the sun (0 = off)
+  "mat.gorge_far_night_ridge_102._Form": 1,
+  // SC_FAR_FORM_TINT (x, a multiplier)
+  "mat.gorge_far_night_ridge_102._FormTint": [0.3, 0.32, 0.62, 1],
+  // SC_FAR_FORM_PULL: the sun pulled sideways for the form
+  "mat.gorge_far_night_ridge_102._FormPull": 0.15,
+  // SC_BRUSH_FAR: x len, y wide (m), z value, w hue
+  "mat.gorge_far_night_ridge_102._Brush": [170, 45, 0.16, 0.6],
+  // strokes (0 = off)
+  "mat.gorge_far_night_ridge_102._BrushOn": 1,
+  // SC_BRUSH_WARM
+  "mat.gorge_far_night_ridge_102._BrushWarm": [1.06, 0.98, 0.9, 1],
+  // SC_BRUSH_COOL
+  "mat.gorge_far_night_ridge_102._BrushCool": [0.92, 0.94, 1.06, 1],
+  // x the sun on it
+  "mat.gorge_far_night_ridge_102._SunK": 1,
+  // x the sky light on it
+  "mat.gorge_far_night_ridge_102._SkyK": 1,
+  // SC_FAR_HAZE_NEAR: x the scene's haze
+  "mat.gorge_far_night_ridge_102._HazeNear": 0.28,
+  // SC_FAR_HAZE: x from (m), y to 63 % (m), z most
+  "mat.gorge_far_night_ridge_102._HazeFar": [2000, 4000, 0.7, 0],
+  // SC_FAR_HAZE_FOOT: x at the foot, y fades up over (m)
+  "mat.gorge_far_night_ridge_102._HazeFoot": [0.35, 320, 0, 0],
+  // SC_FAR_HAZE_VALUE: the haze colour x (else the far peaks are white)
+  "mat.gorge_far_night_ridge_102._HazeValue": 0.76,
+  // this object's own extra air (0 .. 1)
+  "mat.gorge_far_night_ridge_102._LayerHaze": 0,
+  // 0 a day layer (fades with _GorgeLayers.x), 1 a night ridge (comes with .y), 2 always
+  "mat.gorge_far_night_ridge_102._Night": 1,
+  // night ridges: melted into the horizon's colour (fade_into_horizon)
+  "mat.gorge_far_night_ridge_102._Melt": 0.65,
+  // x all
+  "mat.gorge_far_night_ridge_102._Bright": 1,
+  // strata (0 = off)
+  "mat.gorge_far_night_ridge_102._Strata": 0,
+  // the bedding plane's normal (object space, y up; normalised)
+  "mat.gorge_far_night_ridge_102._StrataTilt": [0.07, 1, 0.03, 0],
+  // x: metres the layers wander, y: over this size (m), z: thick and thin layers (under 0.5)
+  "mat.gorge_far_night_ridge_102._StrataWarp": [12, 350, 0.3, 0],
+  // x: major layer thickness, y: minor (m)
+  "mat.gorge_far_night_ridge_102._StrataStep": [60, 16, 0, 0],
+  // x: major, y: minor: how far a hard layer stands out (m)
+  "mat.gorge_far_night_ridge_102._StrataAmp": [10, 2.6, 0, 0],
+  // x: hard share, y: soft sink, z: rise share, w: lip share
+  "mat.gorge_far_night_ridge_102._StrataShape": [0.45, 0.35, 0.12, 0.04],
+  // no rise or lip narrower than this (m)
+  "mat.gorge_far_night_ridge_102._StrataLipMin": 2,
+  // gullies: x spacing, y length (m), z sharpness, w depth (m)
+  "mat.gorge_far_night_ridge_102._StrataGully": [110, 900, 0.86, 7],
+  // broad ribs: x spacing, y length, z height (m)
+  "mat.gorge_far_night_ridge_102._StrataButtress": [300, 1100, 10, 0],
+  // x: n.y under it fully carved, y: over it gentle, z: the share a gentle face keeps
+  "mat.gorge_far_night_ridge_102._StrataSteep": [0.55, 0.85, 0.25, 0],
+  // the light turns with the carved form (0 = paint only)
+  "mat.gorge_far_night_ridge_102._StrataBump": 1,
+  // x amount, y steps, z softness (m): the ledges' own shadow
+  "mat.gorge_far_night_ridge_102._StrataShadow": [1, 4, 1.2, 0],
+  // the sunk layers and gullies: their sky light x _StrataCavTint by this
+  "mat.gorge_far_night_ridge_102._StrataCav": 0.5,
+  // (x)
+  "mat.gorge_far_night_ridge_102._StrataCavTint": [0.55, 0.58, 0.9, 1],
+  // the layers' colour bands (0 = off)
+  "mat.gorge_far_night_ridge_102._StrataColour": 1,
+  // major layer tint 1 (x)
+  "mat.gorge_far_night_ridge_102._StrataTintA": [1.08, 1, 0.88, 1],
+  // major layer tint 2
+  "mat.gorge_far_night_ridge_102._StrataTintB": [0.92, 0.78, 0.74, 1],
+  // major layer tint 3
+  "mat.gorge_far_night_ridge_102._StrataTintC": [0.97, 0.98, 1.08, 1],
+  // the hard layers' pale band (x)
+  "mat.gorge_far_night_ridge_102._StrataLight": [1.25, 1.15, 1, 1],
+  // x: hard layers toward the pale band, y: +- per minor layer
+  "mat.gorge_far_night_ridge_102._StrataHard": [0.4, 0.1, 0, 0],
+  // the gullies (x)
+  "mat.gorge_far_night_ridge_102._StrataGullyTint": [0.72, 0.72, 0.86, 1],
+  // how far the gullies go to it
+  "mat.gorge_far_night_ridge_102._StrataGullyDark": 0.3,
+  // x amount, y width (m), z major x wider
+  "mat.gorge_far_night_ridge_102._StrataLine": [0.35, 0.6, 2, 0],
+  // (x)
+  "mat.gorge_far_night_ridge_102._StrataLineTint": [0.6, 0.6, 0.8, 1],
+  // how far the broad strokes give way (0 = not, 1 = x 0.4)
+  "mat.gorge_far_night_ridge_102._StrataLead": 0.6,
+  // ======== material gorge_prop_plant (Lulu/GorgeProp)
+  // x the own colour
+  "mat.gorge_prop_plant._Tint": [1, 1, 1, 1],
+  // 1 = a plant (two-sided, light through), 0 = a stone
+  "mat.gorge_prop_plant._Plant": 1,
+  // plants: the sun through the leaves from behind (SC_VEG_TRANS)
+  "mat.gorge_prop_plant._Trans": 0.22,
+  // the colour the light comes through as (x)
+  "mat.gorge_prop_plant._TransTint": [0.9, 1, 0.55, 1],
+  // plants: the dry colour (SC_VEG_DRY end)
+  "mat.gorge_prop_plant._DryColour": [0.62, 0.58, 0.3, 1],
+  // x the instance's dryness
+  "mat.gorge_prop_plant._DryK": 1,
+  // stones: the instance colour over the vertex colour
+  "mat.gorge_prop_plant._StoneMix": 0.6,
+  // stones: moss on top
+  "mat.gorge_prop_plant._MossColour": [0.42, 0.52, 0.16, 1],
+  // stones: moss where n.y over x, full at y
+  "mat.gorge_prop_plant._MossUp": [0.3, 0.7, 0, 0],
+  // light wrap
+  "mat.gorge_prop_plant._Wrap": 0.4,
+  // darker low down (x height share)
+  "mat.gorge_prop_plant._AO": 0.35,
+  // the share of the open sky they see in the canyon (the walls' and floor's is worked out per point; props are small)
+  "mat.gorge_prop_plant._SkyShare": 0.6,
+  // cast shadows received
+  "mat.gorge_prop_plant._ShadowK": 1,
+  // x all
+  "mat.gorge_prop_plant._Bright": 1,
+  // the air on it (x)
+  "mat.gorge_prop_plant._Haze": 1,
+  // the light turns with a round normal out from the object's middle instead of the decimated, crumpled surface's own (0 = its own, 1 = one round mass; foliage's usual trick, PAINTERLY_RECIPE 2.4)
+  "mat.gorge_prop_plant._NormalSphere": 0.5,
+  // x: the middle's height (share of the object's height), y: how flat the round normal is (1 round, under 1 flatter: tops wider)
+  "mat.gorge_prop_plant._SphereCentre": [0.42, 0.8, 0, 0],
+  // the vertex colour's own light and dark (Tripo baked the concept's top light into it) pulled toward one value, so the real light models it (0 = as baked)
+  "mat.gorge_prop_plant._OwnFlat": 0.4,
+  // that value (linear luminance)
+  "mat.gorge_prop_plant._OwnRef": 0.12,
+  // plants: a leafy fringe cut into the silhouette where the surface turns away (0 = the closed smooth outline)
+  "mat.gorge_prop_plant._Rag": 0,
+  // its leaf size (m)
+  "mat.gorge_prop_plant._RagSize": 0.12,
+  // Cull
+  "mat.gorge_prop_plant._Cull": 0,
+  // ======== material gorge_prop_stone (Lulu/GorgeProp)
+  // x the own colour
+  "mat.gorge_prop_stone._Tint": [1, 1, 1, 1],
+  // 1 = a plant (two-sided, light through), 0 = a stone
+  "mat.gorge_prop_stone._Plant": 0,
+  // plants: the sun through the leaves from behind (SC_VEG_TRANS)
+  "mat.gorge_prop_stone._Trans": 0,
+  // the colour the light comes through as (x)
+  "mat.gorge_prop_stone._TransTint": [0.9, 1, 0.55, 1],
+  // plants: the dry colour (SC_VEG_DRY end)
+  "mat.gorge_prop_stone._DryColour": [0.62, 0.58, 0.3, 1],
+  // x the instance's dryness
+  "mat.gorge_prop_stone._DryK": 1,
+  // stones: the instance colour over the vertex colour
+  "mat.gorge_prop_stone._StoneMix": 0.6,
+  // stones: moss on top
+  "mat.gorge_prop_stone._MossColour": [0.42, 0.52, 0.16, 1],
+  // stones: moss where n.y over x, full at y
+  "mat.gorge_prop_stone._MossUp": [0.3, 0.7, 0, 0],
+  // light wrap
+  "mat.gorge_prop_stone._Wrap": 0.25,
+  // darker low down (x height share)
+  "mat.gorge_prop_stone._AO": 0.35,
+  // the share of the open sky they see in the canyon (the walls' and floor's is worked out per point; props are small)
+  "mat.gorge_prop_stone._SkyShare": 0.6,
+  // cast shadows received
+  "mat.gorge_prop_stone._ShadowK": 1,
+  // x all
+  "mat.gorge_prop_stone._Bright": 1,
+  // the air on it (x)
+  "mat.gorge_prop_stone._Haze": 1,
+  // the light turns with a round normal out from the object's middle instead of the decimated, crumpled surface's own (0 = its own, 1 = one round mass; foliage's usual trick, PAINTERLY_RECIPE 2.4)
+  "mat.gorge_prop_stone._NormalSphere": 0.25,
+  // x: the middle's height (share of the object's height), y: how flat the round normal is (1 round, under 1 flatter: tops wider)
+  "mat.gorge_prop_stone._SphereCentre": [0.42, 0.8, 0, 0],
+  // the vertex colour's own light and dark (Tripo baked the concept's top light into it) pulled toward one value, so the real light models it (0 = as baked)
+  "mat.gorge_prop_stone._OwnFlat": 0.25,
+  // that value (linear luminance)
+  "mat.gorge_prop_stone._OwnRef": 0.12,
+  // plants: a leafy fringe cut into the silhouette where the surface turns away (0 = the closed smooth outline)
+  "mat.gorge_prop_stone._Rag": 0,
+  // its leaf size (m)
+  "mat.gorge_prop_stone._RagSize": 0.12,
+  // Cull
+  "mat.gorge_prop_stone._Cull": 2,
+  // ======== material gorge_sky (Lulu/GorgeSky)
+  // x the sky
+  "mat.gorge_sky._SkyK": 1,
+  // x the moon
+  "mat.gorge_sky._MoonK": 1,
+  // below the horizon: the horizon's colour x
+  "mat.gorge_sky._Below": 0.85,
+  // ======== material gorge_card (Lulu/GorgeCard)
+  // the lit top x the key light (+ sky)
+  "mat.gorge_card._Lit": [1, 0.97, 0.92, 1],
+  // the belly (x the sky light)
+  "mat.gorge_card._Shade": [0.62, 0.66, 0.86, 1],
+  // edge softness
+  "mat.gorge_card._Soft": 0.22,
+  // lumps on the edge
+  "mat.gorge_card._Lump": 0.45,
+  // x the scene's air on it (bank, wisp, gbank, nbank; Blender puts none on any)
+  "mat.gorge_card._Air": 0,
+  // x the opacity
+  "mat.gorge_card._Alpha": 1,
+  // (night bank) how the opacity falls from the middle to the edge
+  "mat.gorge_card._Core": 0.8,
+  // (night bank) how much of that is upward
+  "mat.gorge_card._CoreHeight": 0.5,
+  // metres over which a card fades where it meets what is behind it (the ground, the walls)
+  "mat.gorge_card._SoftDepth": 18,
+  // SC_CLOUD_LIT: the lit top x the horizon's brightness
+  "mat.gorge_card._CloudLit": 2.2,
+  // SC_CLOUD_SUN: how far the lit top takes the sun's colour
+  "mat.gorge_card._CloudSun": 0.55,
+  // SC_CLOUD_SHADE: the belly x the haze's cool colour
+  "mat.gorge_card._CloudShade": 0.5,
+  // SC_CLOUD_SHADE_WARM: the belly pulled to the horizon's colour
+  "mat.gorge_card._CloudShadeWarm": 0.2,
+  // SC_CUMULUS_SHADE: x the shade for the sky clouds
+  "mat.gorge_card._CumulusShade": 1.2,
+  // x SC_GMIST_LIT (lit, in the gorge), y SC_GMIST_OPA, z SC_GMIST_TOP, w SC_GMIST_VALUE
+  "mat.gorge_card._GMist": [0.6, 0.4, 0.55, 1.05],
+  // SC_SKYC_WARP
+  "mat.gorge_card._SkyWarp": 0.22,
+  // SC_SKYC_TATTER
+  "mat.gorge_card._SkyTatter": 0.7,
+  // SC_SKYC_EDGE: how far the edge melts where it is soft (it is hard, 0.015, elsewhere)
+  "mat.gorge_card._SkyEdge": 0.2,
+  // the hard edge's width (card heights; Blender 0.015)
+  "mat.gorge_card._SkyEdgeMin": 0.015,
+  // SC_SKYC_BRUSH: the wobble on the tone blocks' borders
+  "mat.gorge_card._SkyBrush": 0.35,
+  // SC_SKYC_BANDS x shade -> mid, y mid -> lit, z SC_SKYC_MID, w the blocks' border width
+  "mat.gorge_card._SkyBands": [0.32, 0.58, 0.5, 0.02],
+  // SC_SKYC_DUSK_T
+  "mat.gorge_card._SkyDuskT": [0.35, 0.45, 0, 0],
+  // SC_SKYC_DUSK_SHADE (sRGB)
+  "mat.gorge_card._SkyDuskShade": [0.45, 0.36, 0.62, 1],
+  // SC_SKYC_DUSK_LIT (sRGB)
+  "mat.gorge_card._SkyDuskLit": [1, 0.72, 0.62, 1],
+  // SC_SKYC_DUSK_K
+  "mat.gorge_card._SkyDuskK": 0.9,
+  // SC_CLOUD_SOFT: share of the card, the soft edge
+  "mat.gorge_card._BankSoft": 0.05,
+  // SC_CLOUD_BILLOW
+  "mat.gorge_card._BankBillow": 0.24,
+  // SC_CLOUD_LUMP
+  "mat.gorge_card._BankLump": 0.3,
+  // SC_CLOUD_DEPTH
+  "mat.gorge_card._BankDepth": 0.55,
+  // SC_NMIST_COLOUR (its moonlit colour)
+  "mat.gorge_card._NMistCol": [0.48, 0.58, 1, 1],
+  // SC_NMIST_K: x the colour (emission)
+  "mat.gorge_card._NMistK": 0.14,
+  // SC_VCLOUD_LIT: the side lit by the clouds' own key (gorge.heap_key)
+  "mat.gorge_card._HeapLit": [0.55, 0.65, 1, 1],
+  // x that colour (emission)
+  "mat.gorge_card._HeapLitK": 0.55,
+  // SC_NCLOUD_BODY: the shaded sides and the core
+  "mat.gorge_card._HeapBody": [0.12, 0.15, 0.38, 1],
+  // x that colour
+  "mat.gorge_card._HeapBodyK": 1.6,
+  // SC_NCLOUD_RIM: the silver edge towards the moon (backlit)
+  "mat.gorge_card._HeapRim": [0.48, 0.58, 0.92, 1],
+  // x amount, y width (share of a dome's depth), z how far round from the moon's side it reaches (0 = only the edge facing it), w the opacity left at the very edge (thin, the sky through it)
+  "mat.gorge_card._HeapRimK": [1.2, 0.18, 0.35, 0.5],
+  // x the edge's softness (card heights), y the inner lumps' light, z their size (card heights), w the outline's scallops
+  "mat.gorge_card._HeapShape": [0.07, 0.25, 0.09, 0.06],
+  // x the mound's height (card heights), y a dome's depth as a share of its radius (SC_VCLOUD_ROUND), z light wrap, w the outline's warp
+  "mat.gorge_card._HeapForm": [0.5, 0.75, 0.6, 0.12],
+  // x the night air on them
+  "mat.gorge_card._HeapAir": 0.3
+}

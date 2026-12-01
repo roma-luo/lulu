@@ -13,7 +13,7 @@ namespace Lulu
     /// </summary>
     public class Chapter5Tower : ChapterScript
     {
-        public override Chapter Id => Chapter.Tower;
+        public override Chapter Id => Chapter.OldTower;     // (2026-11-25: out of the flow; Chapter.NightDesert is the new chapter 5)
 
         public StairClimb stair;
         public SilenceRipples ripples;

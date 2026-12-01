@@ -60,6 +60,15 @@ namespace Lulu
             Schedule(AudioSettings.dspTime + 0.02, inst, midi, vel, dur, pan);
         }
 
+        /// <summary>Diagnostics: the voices sounding right now (instrument, Hz).</summary>
+        public string ActiveVoices()
+        {
+            var sb = new System.Text.StringBuilder();
+            int n = 0;
+            for (int i = 0; i < MaxVoices; i++) if (voices[i].on) { n++; sb.Append($"{voices[i].inst} {voices[i].hz:F0}Hz; "); }
+            return $"{n} synth voices: {sb}";
+        }
+
         public void StopAll()
         {
             lock (lockObj)

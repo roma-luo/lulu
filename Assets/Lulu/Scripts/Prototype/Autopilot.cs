@@ -91,7 +91,7 @@ namespace Lulu
         bool human, withOptional, noRiverSounds;
         Vector2 humanCmd, humanMouse;
         SoundSource shotSource;
-        int bookStage; float bookTimer;
+        int bookStage, bookRetries; float bookTimer;
 
         /// <summary>Everything a hand would do, sent as device events, so LuluInput.Poll reads it like the real thing.</summary>
         void SendDevices(bool tab)
@@ -118,7 +118,15 @@ namespace Lulu
                 case 0: tab = true; bookStage = 1; bookTimer = 0f; Log("pressing Tab"); break;
                 case 1: if (bookTimer > 1.5f) { Log($"book open: {GameUI.I.Open}, paused: {Game.Paused}"); StartCoroutine(Shot("book")); bookStage = 2; bookTimer = 0f; } break;
                 case 2: if (bookTimer > 1f) { tab = true; bookStage = 3; bookTimer = 0f; Log("pressing Tab again"); } break;
-                case 3: if (bookTimer > 1f) { Log($"book open: {GameUI.I.Open}, paused: {Game.Paused}"); bookStage = 4; } break;
+                case 3:
+                    if (bookTimer > 1f)
+                    {
+                        Log($"book open: {GameUI.I.Open}, paused: {Game.Paused}");
+                        // (§11.27: run join44 stayed in the open book, paused, for the whole run: the closing Tab was not read) again, a few times
+                        if (GameUI.I.Open && bookRetries++ < 3) { bookStage = 2; bookTimer = 0f; Log("the book is still open: Tab again"); }
+                        else bookStage = 4;
+                    }
+                    break;
             }
             return tab;
         }
@@ -142,10 +150,13 @@ namespace Lulu
                 Log($"where: {G.lulu.transform.position} mode {G.lulu.mode} grounded {(cc != null && cc.isGrounded)} ({phase})");
             }
             // (§11.14, measuring) the river in stretches: every 5 s of real time, the frame rate and where Lulu is
-            if (G.chapter == Chapter.River)
+            if (G.chapter == Chapter.River || G.chapter == Chapter.Gorge || G.chapter == Chapter.NightDesert)
             {
                 segFrames++; segSum += ft;
-                if (segSum > 5f) { Log($"fps stretch z {G.lulu.transform.position.z:F0} ({phase}): {segFrames / segSum:F0}"); segFrames = 0; segSum = 0f; }
+                // (2026-11-25: the gorge too, with how far along its line he is and its time of day)
+                string where = G.chapter == Chapter.Gorge && GorgeDirector.Current != null ? $"gorge s {GorgeDirector.Current.CurrentS:F0} t {GorgeDirector.Current.T:F2}"
+                    : G.chapter == Chapter.NightDesert && NightDesertDirector.Current != null ? $"desert s {NightDesertDirector.Current.CurrentS:F0}" : $"z {G.lulu.transform.position.z:F0}";
+                if (segSum > 5f) { Log($"fps stretch {where} ({phase}): {segFrames / segSum:F0}"); segFrames = 0; segSum = 0f; }
             }
             if (ft > 0.1f && frames > 30) Log($"hitch {ft * 1000f:F0} ms ({phase}, scenes loaded {UnityEngine.SceneManagement.SceneManager.sceneCount})");
             if (G.chapter != lastChapter)
@@ -166,7 +177,7 @@ namespace Lulu
             // the only screens the game has, once each: pause and settings early on, the sound book once the hall has emptied a page
             if (!menusShot && !human && G.chapter == Chapter.Wasteland && G.swarm.Find(SoundKind.Hum) != null && !G.calibration.Busy && !LuluInput.Blocked)
             { menusShot = true; StartCoroutine(ShootScreens(false)); }
-            if (!bookShot && G.chapter == Chapter.ConcertHall && GameUI.I.FirstEmptyPage() >= 0 && !Game.Paused)
+            if (!bookShot && G.chapter == Chapter.OldHall && GameUI.I.FirstEmptyPage() >= 0 && !Game.Paused)
             { bookShot = true; StartCoroutine(ShootScreens(true)); }
 
             KeyframeShots();
@@ -174,6 +185,8 @@ namespace Lulu
             wantRmb = wantLmb = wantJog = wantW = false;
             target = null;
             Decide();
+            // (test only, -grooveshots-hold) a garden sound is listened to only inside its hold, after its 'before' frames
+            if (HoldMode && !HoldListen && !G.calibration.Busy && IsGardenNear(G.lulu.transform.position)) wantRmb = false;
             if (phase != lastPhase) { Log($"phase: {phase}  at {G.lulu.transform.position}  mode {G.lulu.mode}"); lastPhase = phase; }
             Drive();
         }
@@ -192,7 +205,7 @@ namespace Lulu
             // sets him down above the clouds (flow notes, chapter 5). Taken four seconds in, when the wide shot has
             // finished blending in; by then he is already holding the summit's sound, so this one is taken whether
             // or not the camera is "free".
-            bool onSummit = G.chapter == Chapter.Tower && G.lulu.mode == MoveMode.Walk && l.y > World.TowerHeight - 2f;
+            bool onSummit = G.chapter == Chapter.OldTower && G.lulu.mode == MoveMode.Walk && l.y > World.TowerHeight - 2f;
             if (onSummit && summitSince < 0f) summitSince = Time.time;
             if (!summitShot && onSummit && Time.time - summitSince > 4f && !Game.Paused)
             {
@@ -219,10 +232,15 @@ namespace Lulu
             if (!keyDone[1] && G.chapter == Chapter.Library && l.z > 411f && l.z < 425f && Mathf.Abs(l.x) < 4f) Take(1, "library_hall");
             // 3 · rowing under the lotus roof
             if (!keyDone[2] && G.chapter == Chapter.River && G.lulu.mode == MoveMode.Boat && l.z > 585f) Take(2, "river_rowing");
+            // (2026-11-25) the end of the rowing stretch, as the boat comes up to it
+            if (!riverEndShot && G.chapter == Chapter.River && G.lulu.mode == MoveMode.Boat && l.z > 900f) { riverEndShot = true; StartCoroutine(Shot("river_z900")); Log("shot: river_z900"); }
+            // and the seam: the boat coming up to the river's end (the valley and the water stop at RiverCourse.EndZ)
+            if (!seamShot && G.chapter == Chapter.Gorge && G.lulu.mode == MoveMode.Boat && l.z > RiverCourse.EndZ - 6f) { seamShot = true; StartCoroutine(Shot("gorge_river_end")); Log("shot: gorge_river_end"); }
             // 4 · arriving at the white disc: shallow water, the colonnade, the sunken hall
-            if (!keyDone[3] && G.chapter == Chapter.ConcertHall && G.lulu.mode == MoveMode.Walk && l.z > 1684f) Take(3, "tower_base");      // ten metres out, still in the wide arrival shot
+            // (4 and 5 are out of the flow since 2026-11-25; the gorge's frames are beats Chapter4Gorge asks for, BeatShot)
+            if (!keyDone[3] && G.chapter == Chapter.OldHall && G.lulu.mode == MoveMode.Walk && l.z > 1684f) Take(3, "tower_base");      // ten metres out, still in the wide arrival shot
             // 5 · the climb at night, the silencing ripples coming down
-            if (!keyDone[4] && G.chapter == Chapter.Tower && G.lulu.mode == MoveMode.Climb && l.y > World.DiscY + 9f) Take(4, "climb");
+            if (!keyDone[4] && G.chapter == Chapter.OldTower && G.lulu.mode == MoveMode.Climb && l.y > World.DiscY + 9f) Take(4, "climb");
             // (§10, test only) -autopilot-compare nearfade: also whenever a leaf is in the way between the eye and Lulu, 1.2 to
             // 4.5 m out (up to six times, 6 s apart), so the settings can be compared on the frames they are for
             if (compareMode == "nearfade" && nearBlockShots < 6 && Time.time > nextNearBlock && G.chapter == Chapter.River
@@ -237,7 +255,7 @@ namespace Lulu
 
         int nearBlockShots;
         float nextNearBlock;
-        bool summitShot, seedShot, seedApproachShot;
+        bool summitShot, seedShot, seedApproachShot, riverEndShot, seamShot;
         float summitSince = -1f, seedSince = -1f;
 
         bool menusShot, bookShot;
@@ -263,6 +281,12 @@ namespace Lulu
 
         /// <summary>The run now (null outside -autopilot): story scripts can ask for a picture at a beat (the river fall, §11.13).</summary>
         public static Autopilot I { get; private set; }
+        /// <summary>(Test only, GrooveShots -grooveshots-hold) the run waits where it is; HoldListen: it may listen to HoldSource.</summary>
+        public static bool HoldStill, HoldListen;
+        public static SoundSource HoldSource;
+        /// <summary>(Test only) -grooveshots-hold is on: the run never listens by itself, only while GrooveShots lets it (HoldListen).</summary>
+        public static bool HoldMode;
+        Boat holdBoat;
         public void BeatShot(string name) { StartCoroutine(Shot(name)); Log("beat " + name); }
 
         IEnumerator Shot(string name)
@@ -401,14 +425,41 @@ namespace Lulu
                 phase = "calibrating " + a.displayName;
                 return;
             }
+            if (Chapter4Gorge.Priming) { phase = "priming the river's light for chapter 4"; return; }
+            // (2026-11-30, test only: GrooveShots -grooveshots-hold) wait where it is: the boat neither rowed nor steered, Lulu
+            // not walking; listening to the held sound only once its 'before' frames are taken
+            if (HoldStill)
+            {
+                phase = HoldListen ? "groove hold: listening" : "groove hold: waiting";
+                target = null;
+                var gs = Groove.Fx.shots;
+                bool far = HoldSource != null && HoldSource.FlatDistance(l) > gs.holdNear;
+                if (G.lulu.mode == MoveMode.Boat)
+                {
+                    // creep up to the sound (it must be in reach), then nothing: no rowing, no steering
+                    moveOverride = Vector2.zero;
+                    if (holdBoat == null) holdBoat = FindAnyObjectByType<Boat>();
+                    if (far && holdBoat != null)
+                    {
+                        Vector3 to = Flat(HoldSource.transform.position - holdBoat.transform.position);
+                        float steer = to.sqrMagnitude > 0.04f ? Mathf.Clamp(Vector3.SignedAngle(holdBoat.transform.forward, to, Vector3.up) / 18f, -1f, 1f) : 0f;
+                        moveOverride = new Vector2(steer, holdBoat.state == Boat.State.Rowing ? Mathf.Clamp01(gs.holdRow) : 0f);
+                    }
+                }
+                else if (far) target = HoldSource.transform.position;
+                if (HoldListen && HoldSource != null && !HoldSource.collected) wantRmb = Time.frameCount % 30 < 24;
+                return;
+            }
             switch (G.chapter)
             {
                 case Chapter.Title: wantW = Time.frameCount % 60 == 0; break;
                 case Chapter.Wasteland: Wasteland(l); break;
                 case Chapter.Library: Library(l); break;
                 case Chapter.River: River(l); break;
-                case Chapter.ConcertHall: Hall(l); break;
-                case Chapter.Tower: Tower(l); break;
+                case Chapter.Gorge: Gorge(l); break;
+                case Chapter.NightDesert: NightDesert(l); break;
+                case Chapter.OldHall: Hall(l); break;
+                case Chapter.OldTower: Tower(l); break;
                 case Chapter.Epilogue: wantW = Time.frameCount % 90 == 0; break;
                 case Chapter.Explore: ExploreWalk(l); break;
             }
@@ -439,6 +490,8 @@ namespace Lulu
             Chapter.Wasteland => SpaceStreamer.Wasteland,
             Chapter.Library => SpaceStreamer.Library,
             Chapter.River => SpaceStreamer.River,
+            Chapter.Gorge => SpaceStreamer.Gorge,
+            Chapter.NightDesert => SpaceStreamer.NightDesert,
             _ => SpaceStreamer.HallTower
         };
 
@@ -585,7 +638,7 @@ namespace Lulu
         {
             var c3 = FindAnyObjectByType<Chapter3River>();
             // (§11.13, -river-fall) the fall into the water drives itself; while swimming the chapter steers (AutoSwim)
-            if (c3 != null && c3.FallActive) { target = null; phase = "fall " + c3.FallBeat; var sw = c3.AutoSwim(); if (sw.HasValue) moveOverride = sw; return; }
+            if (c3 != null && c3.FallActive) { target = null; phase = "fall " + c3.FallBeat; var sw = c3.AutoSwim(); if (sw.HasValue) moveOverride = sw; if (c3.FallWantsLmb) wantLmb = true; return; }
             if (G.lulu.mode != MoveMode.Boat) { target = new Vector3(0, 5.5f, 476f); targetName = "boat"; phase = "to boat"; return; }
             var boat = c3.boat;
             phase = "boat " + boat.state;
@@ -596,7 +649,7 @@ namespace Lulu
             Vector3 aim = RiverCourse.Center(bp.z + 7f);
             if (s != null && s.transform.position.z > bp.z - 1f && s.transform.position.z < bp.z + 22f)
                 aim = Vector3.Lerp(RiverCourse.Center(s.transform.position.z), s.transform.position, 0.75f);
-            Vector3 to = Flat(aim - bp);
+            Vector3 to = Flat(AroundRocks(boat, bp, aim) - bp);
             float steer = to.sqrMagnitude > 0.04f ? Mathf.Clamp(Vector3.SignedAngle(boat.transform.forward, to, Vector3.up) / 18f, -1f, 1f) : 0f;
             moveOverride = new Vector2(steer, boat.state == Boat.State.Rowing ? 1f : 0f);
             if (s != null && s.FlatDistance(l) < 3f) wantRmb = Time.frameCount % 30 < 24;
@@ -604,26 +657,149 @@ namespace Lulu
 
         Vector2? moveOverride;
 
+        /// <summary>(2026-11-25) The boat's rocks (Boat.obstacles) between it and `aim`: aim past the nearest one on its far side
+        /// from the line (the side still in the water), else `aim` as it is. (BoatContact slides it round anyway; this keeps the
+        /// route from knocking on every rock in the shallows.)</summary>
+        static Vector3 AroundRocks(Boat boat, Vector3 bp, Vector3 aim)
+        {
+            var obs = boat.obstacles;
+            if (obs == null || obs.Count == 0) return aim;
+            Vector3 d = Flat(aim - bp);
+            float len = d.magnitude;
+            if (len < 0.1f) return aim;
+            d /= len;
+            Vector3 r = new Vector3(d.z, 0f, -d.x);
+            float clear = Tuning.I.boatHullRadius + 0.6f;
+            int hit = -1; float bestT = float.MaxValue, hitLat = 0f;
+            for (int i = 0; i < obs.Count; i++)
+            {
+                if (obs[i].soft) continue;      // (stems are brushed past)
+                Vector3 rel = Flat(obs[i].At(bp.y) - bp);
+                float t = Vector3.Dot(rel, d);
+                if (t < -0.5f || t > len + obs[i].r) continue;
+                float lat = Vector3.Dot(rel, r);
+                if (Mathf.Abs(lat) > obs[i].r + clear) continue;
+                if (t < bestT) { bestT = t; hit = i; hitLat = lat; }
+            }
+            if (hit < 0) return aim;
+            var o = obs[hit];
+            var L = boat.Lane;
+            float side = hitLat > 0f ? -1f : 1f;      // the rock right of the line: pass on its left
+            Vector3 pass = o.At(aim.y) + r * side * (o.r + clear + 0.3f);
+            float ps = L.Along(pass), pa = L.Across(pass);
+            if (Mathf.Abs(pa) > L.SideWidth(ps, pa < 0f ? -1 : 1) - BoatContact.BankMargin)
+                pass = o.At(aim.y) - r * side * (o.r + clear + 0.3f);
+            return pass;
+        }
+
+        /// <summary>(2026-11-30) Only with -autopilot-optional: an uncollected Sound Garden sound of this chapter within
+        /// gardenReach metres (they stand 2–3 m beside the way on foot), the nearest. Without the flag: never (as before).</summary>
+        bool GardenOnTheWay(Vector3 l, out SoundSource s)
+        {
+            s = null;
+            if (!withOptional) return false;
+            var n = NextSource(l, true);
+            if (n == null || string.IsNullOrEmpty(n.gardenId) || n.FlatDistance(l) > gardenReach) return false;
+            if (SoundGarden.I != null && SoundGarden.I.Collected(RhythmBook.Get(n.gardenId))) return false;
+            s = n;
+            return true;
+        }
+        const float gardenReach = 14f;
+
+        /// <summary>A Sound Garden sound not yet collected within 12 m (the -grooveshots-hold rule: only those wait for their hold).</summary>
+        bool IsGardenNear(Vector3 l)
+        {
+            foreach (var s in CalibrationManager.Sources)
+            {
+                if (s == null || s.collected) continue;
+                var e = RhythmBook.For(s);
+                if (e == null || (SoundGarden.I != null && SoundGarden.I.Collected(e))) continue;
+                if (s.FlatDistance(l) < 12f) return true;
+            }
+            return false;
+        }
+
+        // (2026-11-25) chapter 4, the gorge: in the boat, down the middle of the lane (Boat.Lane) with W held until it runs
+        // aground; on foot, along the chapter's way on foot to the gorge mouth; the beats in between drive themselves
+        void Gorge(Vector3 l)
+        {
+            var c4 = FindAnyObjectByType<Chapter4Gorge>();
+            if (c4 == null) { phase = "gorge (no script)"; return; }
+            if (G.lulu.mode == MoveMode.Boat && c4.boat != null)
+            {
+                var boat = c4.boat;
+                var lane = boat.Lane;
+                phase = "gorge boat " + boat.state + " (" + c4.Beat + ")";
+                Vector3 bp = boat.transform.position;
+                Vector3 to = Flat(AroundRocks(boat, bp, lane.Center(lane.Along(bp) + 7f)) - bp);
+                float steer = to.sqrMagnitude > 0.04f ? Mathf.Clamp(Vector3.SignedAngle(boat.transform.forward, to, Vector3.up) / 18f, -1f, 1f) : 0f;
+                moveOverride = new Vector2(steer, boat.state == Boat.State.Rowing ? 1f : 0f);
+                return;
+            }
+            if (G.lulu.mode == MoveMode.Walk && c4.Walking)
+            {
+                // (2026-11-30, -autopilot-optional) the Sound Garden's sounds beside the way are collected on the way
+                if (GardenOnTheWay(l, out var gs)) { Engage(gs, l); phase = "gorge garden " + gs.gardenId; return; }
+                target = c4.WalkAhead(l, 6f); targetName = $"gorge walk {c4.WalkProgress(l):0}/{c4.WalkLength:0} m";
+                phase = "gorge walk";
+                return;
+            }
+            phase = "gorge " + c4.Beat;
+        }
+
+        // (2026-11-25) chapter 5, the night desert: on foot along the chapter's walk to the water's edge; the crest's held view
+        // and the end drive themselves. Logs the height every 5 s of real time (the ridge's 36 deg slip face).
+        float nextNdLog;
+        void NightDesert(Vector3 l)
+        {
+            var c5 = Chapter5NightDesert.Current;
+            if (c5 == null) { phase = "night desert (no script)"; return; }
+            if (G.lulu.mode == MoveMode.Walk && c5.Walking && GardenOnTheWay(l, out var gs)) { Engage(gs, l); phase = "night desert garden " + gs.gardenId; }
+            else if (G.lulu.mode == MoveMode.Walk && c5.Walking)
+            {
+                target = c5.WalkAhead(l, 6f); targetName = $"night desert walk {c5.WalkProgress(l):0}/{c5.WalkLength:0} m";
+                phase = "night desert walk";
+            }
+            else phase = "night desert " + c5.Beat;
+            if (Time.unscaledTime > nextNdLog)
+            {
+                nextNdLog = Time.unscaledTime + 5f;
+                var nd = NightDesertDirector.Current;
+                var cc = G.lulu.GetComponent<CharacterController>();
+                Log($"night desert: walk {c5.WalkProgress(l):0} m, desert s {(nd != null ? nd.CurrentS : 0f):0}, at {l}, grounded {(cc != null && cc.isGrounded)}");
+            }
+        }
+
+        /// <summary>A chapter has reached the end of what is built (2026-11-25: the gorge mouth, chapter 5 not built yet):
+        /// log the run as complete and quit, as the return to the title does.</summary>
+        public void RouteComplete(string where)
+        {
+            if (quitting) return;
+            Log($"minutes {ChapterTimer.Current} so far: {ChapterTimer.CurrentMinutes:F2}");
+            Log($"route complete ({where})");
+            StartCoroutine(QuitSoon());
+        }
+
         // explore: end to end on foot, to prove the world is one continuous walk
+        // (2026-11-25: to the river's end; the hall, the tower and their stair are out of the flow)
         static readonly Vector3[] walkRoute =
         {
             new Vector3(0, 0, 200), new Vector3(0, 8, 403), new Vector3(0, 8, 433), new Vector3(0, 8, 462), new Vector3(0, 6, 472),
-            new Vector3(30, 6, 480), new Vector3(30, 6, 1000), new Vector3(30, 6, 1668), new Vector3(0, 5, 1700), new Vector3(0, -10, 1830),
-            new Vector3(0, 5, 1900), new Vector3(60, 5, 1990), new Vector3(0, 5, 2120), new Vector3(-150, 5, 2000), new Vector3(-70, 5, 1900), new Vector3(-3, 5, 1880)
+            new Vector3(30, 6, 480), new Vector3(30, 6, RiverCourse.EndZ - 8f)
         };
         int walkIndex;
 
         void ExploreWalk(Vector3 l)
         {
-            // after the ground route, up the spiral stair on foot
+            // after the ground route, up the spiral stair on foot (if there is one: not since 2026-11-25)
             int stairStep = (walkIndex - walkRoute.Length) * 2;
-            if (stairStep > 100)
+            var stair = FindAnyObjectByType<StairClimb>();
+            if (stairStep > 100 || (stairStep >= 0 && stair == null))
             {
                 Log($"explore walk complete at {l}");
                 Application.Quit();
                 return;
             }
-            var stair = FindAnyObjectByType<StairClimb>();
             Vector3 w = walkIndex < walkRoute.Length ? walkRoute[walkIndex] : stair.StepPos(stairStep);
             target = w; targetName = "route " + walkIndex;
             phase = "explore leg " + walkIndex;

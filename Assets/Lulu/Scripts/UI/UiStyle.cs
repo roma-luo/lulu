@@ -10,6 +10,22 @@ namespace Lulu
 
         static float S => Screen.height / 1080f;
 
+        static Font font; static bool fontTried;
+
+        /// <summary>(2026-11-26) The one typeface of everything on screen: Quicksand (OFL, Resources/Fonts). Null if it is
+        /// missing: the styles then keep Unity's own font.</summary>
+        public static Font Font
+        {
+            get
+            {
+                if (!fontTried) { fontTried = true; font = Resources.Load<Font>("Fonts/Quicksand"); if (font == null) Debug.LogWarning("[Lulu] UiStyle: Resources/Fonts/Quicksand not found, using the built-in font"); }
+                return font;
+            }
+        }
+
+        /// <summary>Gives a style the game's typeface.</summary>
+        public static GUIStyle Face(GUIStyle s) { if (Font != null) s.font = Font; return s; }
+
         static void Check()
         {
             if (lastH == Screen.height && hint != null) return;
@@ -29,6 +45,7 @@ namespace Lulu
             button = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(26 * S) };
             credits = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(28 * S), alignment = TextAnchor.UpperCenter, wordWrap = true };
             credits.normal.textColor = new Color(1, 1, 1, 0.9f);
+            foreach (var s in new[] { hint, small, title, big, page, pageSmall, button, credits }) Face(s);
         }
 
         public static GUIStyle Hint { get { Check(); return hint; } }

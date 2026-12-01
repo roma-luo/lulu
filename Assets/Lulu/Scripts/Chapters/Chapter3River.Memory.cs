@@ -36,8 +36,9 @@ namespace Lulu
         }
         void SpotB(Vector3 at, float k)
         {
-            Color c = FC("fire.glow_colour").linear * (FS("fire.heart_k") * k);
-            Shader.SetGlobalVector(SpotBId, new Vector4(at.x, at.y, at.z, k > 0f ? FS("fire.heart_glow_r") : 0f));
+            Color c = FC("fall.heart_col").linear * (FS("fire.heart_k") * k);
+            float hr = FS("fall.heart_r") > 0f ? FS("fall.heart_r") : FS("fire.heart_glow_r");
+            Shader.SetGlobalVector(SpotBId, new Vector4(at.x, at.y, at.z, k > 0f ? hr : 0f));
             Shader.SetGlobalVector(SpotBCId, new Vector4(c.r, c.g, c.b, 0f));
         }
         Transform heartAt;
@@ -68,69 +69,118 @@ namespace Lulu
         }
 
         /// <summary>S04: out of the flower, once round him, up under the boat.</summary>
+        float heartBoost;
+        OrangeFly heartFly;
+
+        /// <summary>(§11.23) The flower's heart from the moment he lets go until he is aboard: a warm light, brighter the deeper it is
+        /// (fall.heart_top .. fall.heart_deep by fall.heart_depth), flaring while the fireflies come out (heartBoost), lighting the petals
+        /// round it (SpotB, Lulu/Toon) and itself a small soft light (one of the swarm's orange lights, fall.heart_dot*).</summary>
+        IEnumerator HeartGlow()
+        {
+            float top = RiverCourse.WaterTop;
+            if (FS("fall.heart_dot") > 0f)
+            {
+                heartFly = Swarm.AddOrange(heartAt != null ? heartAt.position : Lulu.transform.position, OrangeMode.Perch);
+                heartFly.color = FC("fall.heart_col"); heartFly.steady = true;
+            }
+            while (FallActive && heartAt != null)
+            {
+                float depth = top - heartAt.position.y;
+                float k = Mathf.Lerp(FS("fall.heart_top"), FS("fall.heart_deep"), Mathf.Clamp01(depth / Mathf.Max(FS("fall.heart_depth"), 0.1f)));
+                k *= 1f + heartBoost * FS("fire.heart_boost");
+                SpotB(heartAt.position, k);
+                if (heartFly != null)
+                {
+                    heartFly.target = heartAt.position; heartFly.pos = heartAt.position;
+                    heartFly.brightness = k * FS("fall.heart_dot");
+                    heartFly.size = FS("fall.heart_dot_size"); heartFly.halo = FS("fall.heart_dot_halo"); heartFly.haloK = FS("fall.heart_dot_halo_k");
+                }
+                yield return null;
+            }
+            if (heartFly != null) { heartFly.alive = false; heartFly = null; }
+        }
+
+        /// <summary>S04 (§11.23): one after another out of the heart, round the flower and him, rising; then a string up to the boat.</summary>
         IEnumerator FireflyBirth(Vector3 at)
         {
             int n = Mathf.Clamp(Mathf.RoundToInt(FS("fire.count")), 1, 30);
             while (fallOranges.Count < n) { var o = Swarm.AddOrange(at, OrangeMode.FlyTo); o.brightness = 0f; fallOranges.Add(o); }
-            // the heart lights up
             Vector3 Heart() => heartAt != null ? heartAt.position : at;
-            float heartT = Mathf.Max(FS("fire.heart_time"), 0.1f);
-            for (float t = 0f; t < heartT; t += Time.deltaTime) { SpotB(Heart(), Mathf.SmoothStep(0f, 1f, t / heartT)); yield return null; }
-            // out from between the petals, one after another
             var rnd = new System.Random(19);
             float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
-            for (int i = 0; i < fallOranges.Count; i++)
+            // the heart flares
+            float heartT = Mathf.Max(FS("fire.heart_time"), 0.1f);
+            for (float t = 0f; t < heartT; t += Time.deltaTime) { heartBoost = Mathf.SmoothStep(0f, 1f, t / heartT); yield return null; }
+            int m = fallOranges.Count;
+            float gap = FS("fire.emerge_gap"), outT = Mathf.Max(FS("fire.emerge_out"), 0.1f), outR = FS("fire.emerge_r");
+            float orbR = FS("fire.orbit_r"), turns = FS("fire.orbit_turns"), rise = FS("fire.rise");
+            float orbitT = Mathf.Max(FS("fire.orbit_time"), 0.1f);
+            float sz = FS("fire.size_under"), halo = FS("fire.halo_under"), bright = FS("fire.brightness");
+            var ang0 = new float[m]; var rad = new float[m]; var hgt = new float[m];
+            for (int i = 0; i < m; i++)
             {
                 var o = fallOranges[i];
-                o.color = FC("fire.colour");
-                o.size = FS("fire.size"); o.halo = FS("fire.halo"); o.haloK = FS("fire.halo_k"); o.steady = true;
-                o.pos = at + new Vector3(R(-0.06f, 0.06f), R(0f, 0.06f), R(-0.06f, 0.06f));
-                float a = i / (float)fallOranges.Count * Mathf.PI * 2f + R(-0.3f, 0.3f);
-                o.mode = OrangeMode.FlyTo; o.speed = FS("fire.emerge_speed");
-                o.target = at + new Vector3(Mathf.Cos(a), R(0.1f, 0.5f), Mathf.Sin(a)) * R(0.35f, 0.6f);
-                o.brightness = 0f;
+                o.color = FC("fire.colour"); o.size = sz; o.halo = halo; o.haloK = FS("fire.halo_k"); o.steady = true;
+                o.pos = Heart(); o.mode = OrangeMode.FlyTo; o.speed = 2f; o.target = o.pos; o.brightness = 0f;
+                ang0[i] = i / (float)m * Mathf.PI * 2f * 0.37f + R(-0.2f, 0.2f);      // (they come out on one side, then fan round)
+                rad[i] = orbR * R(0.8f, 1.2f); hgt[i] = R(-0.3f, 0.5f);
             }
-            float emerge = Mathf.Max(FS("fire.emerge_time"), 0.1f);
-            for (float t = 0f; t < emerge; t += Time.deltaTime)
+            float total = (m - 1) * gap + outT + orbitT;
+            bool shotOut = false, shotRound = false;
+            for (float t = 0f; t < total; t += Time.deltaTime)
             {
-                SpotB(Heart(), 1f);
-                for (int i = 0; i < fallOranges.Count; i++)
-                    fallOranges[i].brightness = Mathf.SmoothStep(0f, FS("fire.brightness"), (t - i * emerge * 0.5f / fallOranges.Count) / (emerge * 0.5f));
+                Vector3 h = Heart();
+                Vector3 centre = (h + Lulu.transform.position + Vector3.up * 0.6f) * 0.5f;
+                for (int i = 0; i < m; i++)
+                {
+                    var o = fallOranges[i];
+                    float tl = t - i * gap;
+                    if (tl < 0f) { o.pos = h; o.brightness = 0f; continue; }
+                    if (tl < outT)
+                    {
+                        // out of the heart, lighting up
+                        float u = tl / outT;
+                        Vector3 dir = new Vector3(Mathf.Cos(ang0[i]), 0.6f, Mathf.Sin(ang0[i])).normalized;
+                        o.mode = OrangeMode.FlyTo; o.speed = outR / outT * 1.5f;
+                        o.target = h + dir * outR;
+                        o.brightness = bright * Mathf.SmoothStep(0f, 1f, u);
+                        continue;
+                    }
+                    // round the flower and him, rising
+                    float v = Mathf.Clamp01((tl - outT) / orbitT);
+                    float a = ang0[i] + v * turns * Mathf.PI * 2f;
+                    o.mode = OrangeMode.Guide; o.speed = 3f; o.brightness = bright;
+                    o.target = centre + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * Mathf.Lerp(outR + 0.3f, rad[i], Mathf.SmoothStep(0f, 1f, v * 3f))
+                               + Vector3.up * (hgt[i] + rise * Mathf.SmoothStep(0f, 1f, v));
+                }
+                heartBoost = 1f - Mathf.SmoothStep(0f, 1f, (t - (m - 1) * gap) / Mathf.Max(orbitT, 0.1f));
+                if (!shotOut && t > m * 0.5f * gap + outT) { shotOut = true; BeatShotOnly("fireflies_out"); }
+                if (!shotRound && t > total * 0.85f) { shotRound = true; BeatShotOnly("fireflies_round"); }
                 yield return null;
             }
-            foreach (var o in fallOranges) o.brightness = FS("fire.brightness");
-            // once round him, all the same way
-            float orbitT = Mathf.Max(FS("fire.orbit_time"), 0.1f);
-            foreach (var o in fallOranges)
-            {
-                o.mode = OrangeMode.Orbit; o.speed = 3f;
-                o.orbitRadius = R(0.7f, 1.3f); o.orbitHeight = R(0.3f, 1.4f);
-                o.orbitSpeed = 360f / orbitT * R(0.85f, 1.15f);
-            }
-            for (float t = 0f; t < orbitT; t += Time.deltaTime)
-            {
-                SpotB(Heart(), 1f - Mathf.SmoothStep(0f, 1f, t / orbitT));
-                yield return null;
-            }
-            SpotB(Vector3.zero, 0f);
-            // up under the boat: it lights warm (the planks show in the light)
+            heartBoost = 0f;
+            // up to the boat, one after another: a string
             Vector3 bottom = BoatBottom();
-            float gr = FS("fire.gather_r");
-            foreach (var o in fallOranges)
-            {
-                float a = R(0f, Mathf.PI * 2f), d = Mathf.Sqrt(R(0f, 1f)) * gr;
-                o.mode = OrangeMode.Guide; o.speed = FS("fire.gather_speed");
-                o.target = bottom + new Vector3(Mathf.Cos(a) * d, -R(0.12f, 0.4f), Mathf.Sin(a) * d * 1.6f);
-            }
+            float gr = FS("fire.gather_r"), chain = FS("fire.chain_gap");
             gatherAt = Time.time;
             Vector3 spot = bottom + Vector3.down * FS("fire.light_down");
-            float gT = Mathf.Max(FS("fire.gather_time"), 0.1f);
+            float gT = Mathf.Max(FS("fire.gather_time"), 0.1f) + (m - 1) * chain;
             bool shot = false;
+            var left = new bool[m];
             for (float t = 0f; t < gT; t += Time.deltaTime)
             {
-                // the light grows as they come: it is theirs (its middle where they are)
+                for (int i = 0; i < m; i++)
+                {
+                    if (left[i] || t < i * chain) continue;
+                    left[i] = true;
+                    var o = fallOranges[i];
+                    float a = R(0f, Mathf.PI * 2f), d = Mathf.Sqrt(R(0f, 1f)) * gr;
+                    o.mode = OrangeMode.Guide; o.speed = FS("fire.gather_speed");
+                    o.target = bottom + new Vector3(Mathf.Cos(a) * d, -R(0.12f, 0.4f), Mathf.Sin(a) * d * 1.6f);
+                }
                 Vector3 mid = Vector3.zero; foreach (var o in fallOranges) mid += o.pos; mid /= Mathf.Max(fallOranges.Count, 1);
-                SpotA(Vector3.Lerp(mid, spot, Mathf.SmoothStep(0f, 1f, t / gT)), Mathf.SmoothStep(0f, 1f, t / gT));
+                float k = Mathf.SmoothStep(0f, 1f, t / gT);
+                SpotA(Vector3.Lerp(mid, spot, k), k);
                 if (!shot && t > gT * 0.75f) { shot = true; BeatShotOnly("fireflies"); }
                 yield return null;
             }
@@ -197,6 +247,101 @@ namespace Lulu
             return go.transform;
         }
 
+        // ---- (§11.28) the boat's underside during the memory (Lulu/MemoryUnder, Resources/River/memory_under.shader)
+        // The boat floats with its bottom 5 cm under the top (join48: bottom y 4.95, the top 5.00), so from under the water it was seen
+        // through the water's underside: streaked by the ripples' bending, greyed by the fog on things over the water, no warm light on
+        // it (the oranges' SpotA only reads on what is under the top). This layer, just under the top over the boat's outline, is what
+        // the memory's camera sees instead: a readable warm-dark plank surface lit by the fireflies themselves.
+        Transform memUnder; Material memUnderMat; float memUnderK;
+        Transform memHead;
+        static readonly int MemFliesId = Shader.PropertyToID("_MemFlies"), MemFlyCountId = Shader.PropertyToID("_MemFlyCount"),
+            MemBoatRId = Shader.PropertyToID("_MemBoatR"), MemBoatCId = Shader.PropertyToID("_MemBoatC"), MemFogColId = Shader.PropertyToID("_MemFogCol"),
+            RiverUnderShallowId = Shader.PropertyToID("_RiverUnderShallow");
+        readonly Vector4[] memFlies = new Vector4[16];
+
+        void MemUnderMake()
+        {
+            if (FS("memory.boat_under") < 0.5f || memUnder != null) return;
+            var sh = Resources.Load<Shader>("River/memory_under");
+            if (sh == null) { Debug.LogWarning("[Lulu] memory: Resources/River/memory_under.shader is missing; the boat's underside as it was"); return; }
+            Transform bt = boat.transform;
+            Vector3 R = bt.right; R.y = 0f; R = R.sqrMagnitude > 1e-6f ? R.normalized : Vector3.right;
+            Vector3 F = bt.forward; F.y = 0f; F = F.sqrMagnitude > 1e-6f ? F.normalized : Vector3.forward;
+            // its outline: the boat's meshes (not the oars), in the boat's own axes
+            Vector3 c = bt.position; float hx = 0.3f, hz = 0.3f;
+            foreach (var mf in boat.GetComponentsInChildren<MeshFilter>())
+            {
+                if (mf.sharedMesh == null) continue;
+                bool oar = false; for (var t = mf.transform; t != null && t != bt; t = t.parent) if (t.name.Contains("Oar")) { oar = true; break; }
+                if (oar) continue;
+                var mb = mf.sharedMesh.bounds;
+                for (int k = 0; k < 8; k++)
+                {
+                    Vector3 w = mf.transform.TransformPoint(new Vector3((k & 1) == 0 ? mb.min.x : mb.max.x, (k & 2) == 0 ? mb.min.y : mb.max.y, (k & 4) == 0 ? mb.min.z : mb.max.z));
+                    hx = Mathf.Max(hx, Mathf.Abs(Vector3.Dot(w - c, R))); hz = Mathf.Max(hz, Mathf.Abs(Vector3.Dot(w - c, F)));
+                }
+            }
+            var sz = RiverLight.Static("memory.boat_size");
+            float y = Mathf.Min(BoatBottom().y, RiverCourse.WaterTop) - sz[1];
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Destroy(go.GetComponent<Collider>());
+            go.name = "Memory_BoatUnder";
+            go.transform.SetPositionAndRotation(new Vector3(c.x, y, c.z), Quaternion.LookRotation(Vector3.up, F));
+            go.transform.localScale = new Vector3(2f * hx * sz[0], 2f * hz * sz[0], 1f);
+            memUnderMat = new Material(sh) { name = "memory_under" };
+            var rd = go.GetComponent<Renderer>();
+            rd.sharedMaterial = memUnderMat;
+            rd.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; rd.receiveShadows = false;
+            memUnder = go.transform; memUnderK = 0f;
+            Shader.SetGlobalVector(MemBoatRId, R); Shader.SetGlobalVector(MemBoatCId, c);
+            Debug.Log($"[Lulu] memory: the boat's underside layer at {go.transform.position}, {2f * hx * sz[0]:0.00} x {2f * hz * sz[0]:0.00} m (the boat's bottom {BoatBottom().y:0.00}, the top {RiverCourse.WaterTop:0.00})");
+        }
+
+        /// <summary>Its colours and light from the tune file, the fireflies where they are now, faded towards `target`.</summary>
+        void MemUnderUpdate(float target, float dt)
+        {
+            if (memUnder == null || memUnderMat == null) return;
+            memUnderK = Mathf.MoveTowards(memUnderK, target, dt / Mathf.Max(FS("memory.boat_fade"), 0.05f));
+            var m = memUnderMat;
+            m.SetColor("_Base", FC("memory.boat_base").linear);
+            m.SetColor("_Wood", FC("memory.boat_wood").linear);
+            m.SetColor("_LightCol", FC("memory.boat_light_col").linear * FS("memory.boat_light_k"));
+            m.SetFloat("_LightR", FS("memory.boat_light_r"));
+            var pl = RiverLight.Static("memory.boat_planks");
+            m.SetVector("_Planks", new Vector4(pl[0], pl.Length > 1 ? pl[1] : 0.45f, pl.Length > 2 ? pl[2] : 0.12f, FS("memory.defocus")));
+            var fg = RiverLight.Static("memory.boat_fog");
+            m.SetVector("_Fog", new Vector4(fg[0], fg.Length > 1 ? fg[1] : 5f, 0f, 0f));
+            var sz = RiverLight.Static("memory.boat_size");
+            m.SetVector("_Edge", new Vector4(sz.Length > 2 ? sz[2] : 0.3f, memUnderK, 0f, 0f));
+            int n = 0;
+            foreach (var o in fallOranges)
+            {
+                if (n >= 16) break;
+                if (!o.alive || o.brightness <= 0.01f) continue;
+                memFlies[n++] = new Vector4(o.pos.x, o.pos.y, o.pos.z, o.brightness);
+            }
+            for (int k = n; k < 16; k++) memFlies[k] = Vector4.zero;
+            Shader.SetGlobalVectorArray(MemFliesId, memFlies);
+            Shader.SetGlobalFloat(MemFlyCountId, n);
+            Shader.SetGlobalVector(MemFogColId, Shader.GetGlobalVector(RiverUnderShallowId));
+        }
+
+        IEnumerator MemUnderOut()
+        {
+            while (memUnder != null && memUnderK > 0f) { MemUnderUpdate(0f, Time.deltaTime); yield return null; }
+            if (memUnder != null) Destroy(memUnder.gameObject);
+            memUnder = null;
+        }
+
+        /// <summary>(§11.28) the fireflies' glows soft where they meet a surface (FireflyAdditive _Soft), on the swarm's own materials.</summary>
+        void FlySoft(float metres)
+        {
+            if (Swarm == null) return;
+            foreach (var r in Swarm.GetComponentsInChildren<ParticleSystemRenderer>(true))
+                foreach (var mm in r.sharedMaterials)
+                    if (mm != null && mm.HasProperty("_Soft")) mm.SetFloat("_Soft", metres);
+        }
+
         /// <summary>E02–E04 under the boat (the library memory's beat; see the class comment). lp: where he is; returns where he ends.</summary>
         IEnumerator UnderBoatMemory(System.Action<Vector3> placed, Vector3 lp)
         {
@@ -224,10 +369,31 @@ namespace Lulu
             // he drifts to under it, his hand up to the planks
             Vector3 from = lp, to = mem.position + Vector3.down * FS("memory.reach") - bt.right * 0.12f;
             Quaternion rot0 = Lulu.transform.rotation, rot1 = Quaternion.LookRotation(bt.forward);
-            for (float t = 0f; t < 1.2f; t += Time.deltaTime) { float u = Mathf.SmoothStep(0f, 1f, t / 1.2f); placed(Vector3.Lerp(from, to, u)); Lulu.Place(Vector3.Lerp(from, to, u), Quaternion.Slerp(rot0, rot1, u)); yield return null; }
+            // (§11.26) no faster than memory.drift_speed: it can take him from the boat's side now, not only from under it
+            float driftT = Mathf.Max(1.2f, Vector3.Distance(from, to) / Mathf.Max(FS("memory.drift_speed"), 0.1f));
+            memoryLive = true; memoryClock = 0f;
+            for (float t = 0f; t < driftT; t += Time.deltaTime) { float u = Mathf.SmoothStep(0f, 1f, t / driftT); placed(Vector3.Lerp(from, to, u)); Lulu.Place(Vector3.Lerp(from, to, u), Quaternion.Slerp(rot0, rot1, u)); yield return null; }
             lp = to;
 
             PostFX.I.memory = 1f;
+            // (§11.28) the boat's underside as its own layer, the ripples' lines off the top, the glows soft, out of focus as asked
+            MemUnderMake();
+            RiverLight.MemoryK = 1f;
+            FlySoft(FS("memory.fly_soft"));
+            var memAn = Body.Model != null ? Body.Model.animator : null;
+            memHead = memAn != null && memAn.isHuman ? memAn.GetBoneTransform(HumanBodyBones.Head) : null;
+            float focus0 = PostFX.I.focus;
+            PostFX.I.focus = Mathf.Max(focus0, FS("memory.defocus"));
+            // (the white queue behind her passed by this camera as a white dashed line across the right of the picture)
+            float white0 = Swarm != null ? Swarm.whiteBrightness : 1f;
+            if (Swarm != null) Swarm.whiteBrightness = white0 * FS("memory.queue");
+            // (§11.28) the right oar lies 1.3 m straight over the memory's camera (memory.cam_side puts it under the boat's right side):
+            // seen up through the rippled top it was the white dashed line down the right of the picture. The camera is under the
+            // water all through the memory, so over the water nothing shows of this
+            var oarsOff = new List<Renderer>();
+            if (FS("memory.oars") < 0.5f)
+                foreach (var oar in new[] { boat.oarLeft, boat.oarRight })
+                    if (oar != null) foreach (var r in oar.GetComponentsInChildren<Renderer>()) if (r.enabled) { r.enabled = false; oarsOff.Add(r); }
             Music.Set("theme", 1f, 1.5f);                         // her motif (the cue point; the music is Roma's)
             // the camera comes in close: the planks in the orange light and his raised hand, from his side and below
             Vector3 camOff = bt.right * FS("memory.cam_side") + Vector3.down * FS("memory.cam_down") - bt.forward * 0.15f;
@@ -237,13 +403,39 @@ namespace Lulu
             float t2 = 0f, sinceTap = 0f, waitStart = 0f, secs = FS("memory.seconds");
             int word = 0; bool started = false, laughed = false, shot = false;
             Vector2 pull = Vector2.zero;
+            // (§11.26) a way out for the player: after memory.leave_after s, swimming (WASD, pressed afresh: not the key still held from
+            // swimming in) for memory.leave_hold s lets go of it. And memory.seconds at most, as before
+            string why = "time";
+            bool moveFresh = !(LuluInput.Live && LuluInput.Move.sqrMagnitude > 0.04f);
+            float leaveAfter = FS("memory.leave_after"), leaveHold = FS("memory.leave_hold"), leaving = 0f;
             Vector3 handPos = hand.localPosition;
             while (t2 < secs)
             {
                 float dt = Time.deltaTime; t2 += dt;
+                MemUnderUpdate(1f, dt);
+                // (§11.28) the gathered fireflies hang 0.1-0.4 m under the planks, where her head is: one inside it drew its glow over her
+                // face from the memory's camera (join47: the orange patch on her head). None nearer her head's middle than memory.fly_head
+                float flyHead = FS("memory.fly_head");
+                if (flyHead > 0f && memHead != null)
+                {
+                    Vector3 hc = memHead.position + memHead.up * 0.12f;
+                    foreach (var o in fallOranges)
+                    {
+                        if (!o.alive) continue;
+                        Vector3 d = o.pos - hc;
+                        if (d.sqrMagnitude < flyHead * flyHead) o.pos = hc + (d.sqrMagnitude > 1e-6f ? d.normalized : Vector3.up) * flyHead;
+                        Vector3 dt2 = o.target - hc;
+                        if (dt2.sqrMagnitude < flyHead * flyHead) o.target = hc + (dt2.sqrMagnitude > 1e-6f ? dt2.normalized : Vector3.up) * flyHead;
+                    }
+                }
                 bool held = LuluInput.LmbHeld && LuluInput.Live;
                 if (!started) { waitStart += dt; if (held || waitStart > 8f) started = true; }
-                if (started && LuluInput.LmbUp && t2 > 6f) break;
+                memoryClock = t2;
+                if (started && LuluInput.LmbUp && t2 > 6f) { why = "let go of LMB"; break; }
+                bool mv = LuluInput.Live && LuluInput.Move.sqrMagnitude > 0.04f;
+                if (!mv) moveFresh = true;
+                leaving = mv && moveFresh && t2 > leaveAfter ? leaving + dt : 0f;
+                if (leaving > leaveHold) { why = "swam off"; break; }
                 Vector3 goal = words[word] + new Vector3(0, 0.04f, -0.06f);
                 if (started)
                 {
@@ -256,17 +448,33 @@ namespace Lulu
                     pull = Vector2.Lerp(pull, Vector2.zero, dt * 1.5f);
                     goal += new Vector3(pull.x, 0, pull.y);
                     if (!laughed && t2 > 20f) { laughed = true; LuluAudio.Play(Synth.Laugh, mem.position, 0.5f, Bus.Voice); }
-                    if (!shot && sinceTap > 0.05f && sinceTap < 0.15f && t2 > 4f) { shot = true; BeatShotOnly("memory"); }
+                    if (!shot && sinceTap > 0.05f && sinceTap < 0.15f && t2 > 4f)
+                    {
+                        shot = true; BeatShotOnly("memory");
+                        // (§11.28, test runs) what is in that picture: the dashed line, the wedges, her head, the grey sheets
+                        DiagFrame("memory", new Vector2(0.80f, 0.25f), new Vector2(0.81f, 0.12f), new Vector2(0.30f, 0.92f), new Vector2(0.85f, 0.35f),
+                            new Vector2(0.49f, 0.31f), new Vector2(0.50f, 0.85f), new Vector2(0.30f, 0.75f), new Vector2(0.90f, 0.90f), new Vector2(0.65f, 0.65f), new Vector2(0.20f, 0.97f));
+                        if (RiverLife.Current != null && Camera.main != null) RiverLife.Current.LogStemsAlong(Camera.main, new Vector2(0.78f, 0.42f), new Vector2(0.83f, 0.05f), 0.03f, "memory dashed line");
+                        Debug.Log($"[Lulu] diag memory: mem {mem.position} up {mem.up} boat {boat.transform.position} bottom {BoatBottom()} right {bt.right} fwd {bt.forward}");
+                    }
                 }
                 handPos = Vector3.Lerp(handPos, goal, dt * 4f);
                 hand.localPosition = handPos;
                 Body.reachTarget = started ? hand.position + Vector3.down * 0.03f : mem.TransformPoint(words[0] + new Vector3(0, 0.08f, -0.1f));
+                if (Autopilot.I != null && Mathf.Repeat(t2, 2f) < dt) Debug.Log($"[Lulu] memory: {t2:0.0} s, started {started}, held {held}, move {LuluInput.Move}, blocked {LuluInput.Blocked}, at {Lulu.transform.position}");
                 // he hangs there, a breath of drift
                 Lulu.Place(lp + Vector3.up * Mathf.Sin(t2 * 0.9f) * 0.02f, rot1);
                 yield return null;
             }
-            Debug.Log($"[Lulu] river fall: the memory ended after {t2:F1} s ({(started ? "she led" : "never started")})");
+            Debug.Log($"[Lulu] river fall: the memory ended after {t2:F1} s ({why}; {(started ? "she led" : "never started")})");
+            memoryLive = false;
             PostFX.I.memory = 0f;
+            RiverLight.MemoryK = 0f;
+            FlySoft(0f);
+            PostFX.I.focus = focus0;
+            if (Swarm != null) Swarm.whiteBrightness = white0;
+            foreach (var r in oarsOff) if (r != null) r.enabled = true;
+            StartCoroutine(MemUnderOut());
             Music.Set("theme", 0.3f, 4f);
             Cam.ClearOverride(1.5f);
             Body.pose = HandPose.Down;

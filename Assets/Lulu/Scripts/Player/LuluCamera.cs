@@ -66,6 +66,22 @@ namespace Lulu
         [System.NonSerialized] public Func<CamPose> basePoseOverride;
         public float shake;
 
+        /// <summary>
+        /// (2026-11-25, the night desert) A space may give the height of its ground at a world point (world y). While it is
+        /// set, the final pose (after the focus and the overrides) is kept groundMargin m over the ground, and so is the line
+        /// from Lulu's pivot to the camera (four points along it, the margin growing from 0 at the pivot): when the ground
+        /// would swallow the camera (down a dune's slip face the slope behind her is higher than the camera) the camera is
+        /// lifted, smoothly (groundLiftUp / groundLiftDown per second), and turned to keep looking at the same point, so she
+        /// stays in frame and the view looks down past her. Null everywhere else: then nothing in this camera changes.
+        /// </summary>
+        [System.NonSerialized] public Func<Vector3, float> groundHeight;
+        /// <summary>(with groundHeight) colliders under this transform do not pull the camera in: the ground they stand for is
+        /// kept under the camera by groundHeight instead, smoothly (the sphere cast against a coarse dune collider snapped the
+        /// camera in by half a metre in a frame over a crest). Null everywhere else.</summary>
+        [System.NonSerialized] public Transform collisionIgnore;
+        public float groundMargin = 0.8f, groundMaxLift = 10f, groundLiftUp = 10f, groundLiftDown = 2.5f, groundMaxBelow = 12f;
+        float groundLift;
+
         Func<CamPose> overrideFn;
         CamPose lastOverride, xPrev;
         float xT = 1f, xSpeed = 1f;
@@ -104,8 +120,19 @@ namespace Lulu
             init = true;
         }
 
+        /// <summary>(Roma 2026-11-26: the camera moves into a shot too briskly; it should drift in, slowly) Every blend into
+        /// and out of a shot, and between profiles, takes this many times the seconds its caller asked for; the close-up on
+        /// the hands (0.4 s in, 0.5 s out as asked) its own factor. A blend of 0 is still a snap. 1 = as before.</summary>
+        public static float BlendSlow = 1.8f, FocusSlow = 2.4f;
+
+        /// <summary>(Roma 2026-11-26: a wider view of the land) With Settings.View (0..1): the camera's own view (not the
+        /// scripted shots) is this many degrees wider at 1, and the default third-person camera this much further back
+        /// (a factor on its distance, at 1).</summary>
+        public static float ViewFovGain = 18f, ViewDistGain = 0.5f;
+
         public void SetProfile(CamProfile p, float blendSeconds)
         {
+            blendSeconds *= BlendSlow;
             goalProfile = p;
             profileBlendSpeed = blendSeconds <= 0 ? 1000f : 1f / blendSeconds;
             if (blendSeconds <= 0) profile = p;
@@ -114,6 +141,7 @@ namespace Lulu
         /// <summary>Blend an absolute pose in over `blend` seconds. The function is evaluated every frame.</summary>
         public void SetOverride(Func<CamPose> fn, float blend)
         {
+            blend *= BlendSlow;
             if (overrideFn == null) lastOverride = FinalPose;
             else if (overrideW > 0f && blend > 0f)
             {
@@ -126,6 +154,7 @@ namespace Lulu
 
         public void ClearOverride(float blend)
         {
+            blend *= BlendSlow;
             // blend out from where the shot last was: the shot's subject may be destroyed right after this call
             var last = lastOverride;
             if (overrideFn != null) overrideFn = () => last;
@@ -136,10 +165,10 @@ namespace Lulu
         /// <summary>The calibration close-up on the hands (pushes in; releases within 0.5 s).</summary>
         public void SetFocus(Func<CamPose> fn, float blendIn = 0.4f)
         {
-            focusFn = fn; focusTarget = 1f; focusSpeed = 1f / Mathf.Max(0.01f, blendIn);
+            focusFn = fn; focusTarget = 1f; focusSpeed = 1f / Mathf.Max(0.01f, blendIn * FocusSlow);
         }
 
-        public void ClearFocus(float blendOut = 0.5f) { focusTarget = 0f; focusSpeed = 1f / Mathf.Max(0.01f, blendOut); }
+        public void ClearFocus(float blendOut = 0.5f) { focusTarget = 0f; focusSpeed = 1f / Mathf.Max(0.01f, blendOut * FocusSlow); }
 
         void LateUpdate()
         {
@@ -164,7 +193,8 @@ namespace Lulu
 
             Quaternion rot = Quaternion.Euler(pitch, yaw, 0);
             Vector3 shoulderPt = pivotSmoothed + rot * new Vector3(profile.shoulder, 0, 0);
-            float wantDist = profile.distance + extraDistance;
+            float view = Mathf.Clamp01(Settings.View);
+            float wantDist = profile.distance * (1f + ViewDistGain * view) + extraDistance;
             float dist = wantDist;
             Vector3 back = rot * Vector3.back;
             var hits = Physics.SphereCastAll(pivotSmoothed, collisionRadius, (shoulderPt + back * wantDist - pivotSmoothed).normalized,
@@ -173,6 +203,7 @@ namespace Lulu
             foreach (var h in hits)
             {
                 if (h.collider.transform.IsChildOf(target) || h.distance <= 0f) continue;
+                if (collisionIgnore != null && h.collider.transform.IsChildOf(collisionIgnore)) continue;
                 if (h.distance < best) best = h.distance;
             }
             Vector3 camPos;
@@ -190,6 +221,7 @@ namespace Lulu
             }
             var pose = new CamPose(camPos, rot, profile.fov);
             if (basePoseOverride != null) pose = basePoseOverride();     // (chapter 1 only; see basePoseOverride)
+            pose.fov = Mathf.Min(pose.fov + ViewFovGain * view, 95f);
             BasePose = pose;
 
             focusW = Mathf.MoveTowards(focusW, focusTarget, dt * focusSpeed);
@@ -206,6 +238,9 @@ namespace Lulu
             }
             if (overrideW <= 0f && overrideTarget <= 0f) overrideFn = null;
 
+            if (groundHeight != null) pose = KeepOverGround(pose, dt);
+            else { groundLift = 0f; LastGroundLift = 0f; }
+
             if (shake > 0f)
             {
                 float t = Time.unscaledTime * 18f;
@@ -218,6 +253,47 @@ namespace Lulu
         }
 
         static float Smooth(float t) => t * t * (3f - 2f * t);
+
+        /// <summary>groundHeight's lift (see there). The lift needed: the most any of four points from the pivot to the camera
+        /// is under the ground + its share of the margin, divided by its share (lifting the camera by L lifts the point at
+        /// share f by f L). Smoothed; never under the ground + 0.3 m even while smoothing up.</summary>
+        CamPose KeepOverGround(CamPose pose, float dt)
+        {
+            Vector3 pivot = target.position + Vector3.up * profile.pivotHeight;
+            Vector3 cp = pose.pos;
+            float need = 0f;
+            for (int k = 1; k <= 4; k++)
+            {
+                float f = k / 4f;
+                Vector3 q = Vector3.Lerp(pivot, cp, f);
+                float g = groundHeight(q);
+                need = Mathf.Max(need, (g + groundMargin * f - q.y) / f);
+            }
+            need = Mathf.Clamp(need, 0f, groundMaxLift);
+            float rate = need > groundLift ? groundLiftUp : groundLiftDown;
+            groundLift = dt > 0f ? Mathf.Lerp(groundLift, need, 1f - Mathf.Exp(-dt * rate)) : need;
+            // the camera itself never under ground + margin, at once (the ground is smooth: no jolt; the smoothing above is
+            // for the sightline's share, which can change quickly over a crest)
+            float hard = groundHeight(cp) + groundMargin - cp.y;
+            float lift = Mathf.Max(groundLift, hard);
+            LastGroundLift = Mathf.Max(lift, 0f);
+            if (lift <= 1e-4f) return pose;
+            Vector3 np = cp + Vector3.up * lift;
+            // the view keeps its own pitch (the lake ahead stays where it was in the frame) and tips down only as far as
+            // keeps her pivot within groundMaxBelow deg under the frame's centre
+            Quaternion rot = pose.rot;
+            Vector3 fwd = rot * Vector3.forward, toP = pivot - np;
+            if (toP.sqrMagnitude > 1e-4f)
+            {
+                float below = Mathf.Asin(Mathf.Clamp(fwd.y, -1f, 1f)) * Mathf.Rad2Deg - Mathf.Asin(Mathf.Clamp(toP.normalized.y, -1f, 1f)) * Mathf.Rad2Deg;
+                float extra = below - groundMaxBelow;
+                if (extra > 0f) rot = Quaternion.AngleAxis(extra, rot * Vector3.right) * rot;
+            }
+            return new CamPose(np, rot, pose.fov);
+        }
+
+        /// <summary>The lift KeepOverGround gave the last frame (m; for the shots' logs).</summary>
+        public float LastGroundLift { get; private set; }
 
         /// <summary>Yaw so that the camera looks along the given direction (e.g. back at the queue).</summary>
         public void LookAlong(Vector3 dir)

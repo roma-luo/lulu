@@ -19,6 +19,9 @@ namespace Lulu
         public float baseLevel = 0.05f;
         /// <summary>Chapter 5: the whole harmony is pushed away with distance.</summary>
         public float distanceFade = 1f;
+        /// <summary>(Eva 2026-11-30) Sound Garden: 0 while a scene's own music grows from its ambience alone (the lotus
+        /// river), where this steady D-major chord was heard under the water as one held "deng". SoundGarden fades it.</summary>
+        public float gardenMute = 1f;
 
         static readonly int[] chordNotes = { 50, 57, 62, 66, 69, 74, 78, 81, 54, 64, 71, 76 };
 
@@ -33,7 +36,7 @@ namespace Lulu
 
         void Update()
         {
-            master = LuluAudio.BusVolume(Bus.World) * baseLevel * distanceFade;
+            master = LuluAudio.BusVolume(Bus.World) * baseLevel * distanceFade * gardenMute;
         }
 
         /// <summary>Voice i on (column present) or off (column absorbed).</summary>

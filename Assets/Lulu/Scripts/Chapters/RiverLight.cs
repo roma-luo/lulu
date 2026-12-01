@@ -219,6 +219,7 @@ namespace Lulu
             ("fire.count", new[] { 14f }, "orange fireflies out of the flower (the swarm's own: the jump-in's are reused)"),
             ("fire.colour", new[] { 1.0f, 0.55f, 0.18f }, "sRGB: their light (and the lamps')"),
             ("fire.brightness", new[] { 1.0f }, "their brightness (x the swarm's)"),
+            ("fire.heart_boost", new[] { 1.2f }, "the heart flares while they come out (x)"),
             ("fire.heart_k", new[] { 1.5f }, "the flower's heart lighting up: lamp intensity"),
             ("fire.heart_range", new[] { 1.6f }, "m: its reach"),
             ("fire.heart_time", new[] { 1.2f }, "s it takes to light"),
@@ -255,7 +256,35 @@ namespace Lulu
             ("under.ray_vary_len", new[] { 0.5f, 1.15f }, "its length: x under.ray_len, from .. to"),
             ("under.ray_vary_k", new[] { 0.35f, 1.1f }, "its brightness: x under.ray_k, from .. to"),
             ("under.ray_stripes", new[] { 0f }, "thin light and dark lines along each shaft (0 = none, 2-3 = a few)"),
+            ("under.ray_dist_comp", new[] { 1f }, "(11.23) 0..1: a shaft further from the eye is made wider and brighter by this much of the distance ratio (the near side's shafts no longer outshine the far side's)"),
+            ("under.cattail_roots", new[] { 3f }, "(11.24, at load) stems from the bed up into each bank cattail clump standing in the deep water (0 = none)"),
+            ("under.stem_cam_clear", new[] { 4.5f }, "(11.24, 11.28: 4.5 Roma) m: no pool stem (as drawn) passes nearer than this to the look-up camera (moved whole; 0 = off)"),
+            ("under.stem_cam_path_clear", new[] { 1.0f }, "(11.27, at load) m: no pool stem (as drawn, bowed) nearer than this to the way the camera comes down into the look-up place (from the water's top; 0 = only the place itself)"),
+            ("under.stem_orbit_clear", new[] { 1.5f }, "(11.28, at load) m: no pool stem (as drawn) nearer than this to the look-up camera's way round to her left (fall.orbit_*) and where it stops (0 = not looked at)"),
+            ("under.stem_near_fade", new[] { 1.0f, 1.8f }, "(11.28) the camera under the water only: a stem whose nearest point is nearer than x m to it is not drawn, thinning away whole from y m (0, 0 = off; over the water never)"),
+            ("under.pool_bare_top", new[] { 2f }, "(11.27, at load) the pool's bare stems (no pad), which end up to 0.6 m under the water: 0 as they were; 1 up to the water's top; 2 a small pad on each (in the boat's lane as 1)"),
+            ("under.stem_lulu_clear", new[] { 1.0f }, "(11.25, at load) m at her distance: no pool stem in the look-up camera's sight of Lulu on her way down (its foot is moved; 0 = off)"),
+            // (11.25) the bed and the pool's sides from under the water (live; all 0 = as before)
+            ("under.ground_fog_min", new[] { 0f }, "the least of the water's colour on the bed and sides (0..1)"),
+            ("under.ground_lift", new[] { 0f }, "the sides brighter near the top, in the opening's teal-green (x the up colour)"),
+            ("under.ground_lift_h", new[] { 2.5f }, "m under the top that lift reaches (fading down)"),
+            ("under.ground_deep", new[] { 0f }, "extra dark going down (0..1 at under.fog_depth)"),
+            ("under.ground_mottle", new[] { 0f }, "unevenness on the lift and the dark (a slow mottle; breaks the straight edge of the lit part)"),
+            ("under.ground_mottle_scale", new[] { 0.6f }, "its size: per m"),
+            ("under.stem_lulu_pads", new[] { 1f }, "(11.25, at load) 1 = a stem whose pad holds it in her sight is moved with its pad (sideways on the water: changes the picture over the water a little); 0 = only feet"),
+            ("under.near_off", new[] { 0f }, "(11.24) 1 = under the water nothing near the eye is thinned or dissolved (near.*). Off: it was not what cut the stems (that was their feet), and on, a stem right at the lens filled a corner"),
+            ("under.stem_root_zone", new[] { 40f }, "(11.24, at load) m beyond the drop stretch within which every stem goes down to the bed (0 = only the pool)"),
             ("under.ray_fan", new[] { 7f }, "degrees the shafts fan apart from the sun's line"),
+            // (11.23) out of the flower, one after another; round the flower and him; up to the boat in a string
+            ("fire.emerge_gap", new[] { 0.5f }, "s between one and the next coming out of the heart"),
+            ("fire.emerge_out", new[] { 0.9f }, "s each takes to come out (and light up)"),
+            ("fire.emerge_r", new[] { 0.45f }, "m out from the heart it comes"),
+            ("fire.orbit_r", new[] { 1.2f }, "m: the circle round the flower and him (each ±20 %)"),
+            ("fire.orbit_turns", new[] { 1.3f }, "how many times round"),
+            ("fire.rise", new[] { 1.4f }, "m they rise while they go round"),
+            ("fire.chain_gap", new[] { 0.3f }, "s between one and the next leaving for the boat (a string, not a swarm)"),
+            ("fire.size_under", new[] { 6.5f }, "under the water their size (x the swarm's orange size; was fire.size)"),
+            ("fire.halo_under", new[] { 5f }, "and their halo (x their size)"),
             ("fire.size", new[] { 1.8f }, "under the water: their size (x the swarm's orange size)"),
             ("fire.halo", new[] { 4f }, "their soft halo (x their size; 0 = none)"),
             ("fire.halo_k", new[] { 0.22f }, "its brightness"),
@@ -272,6 +301,28 @@ namespace Lulu
             ("memory.seconds", new[] { 45f }, "s at most (letting go of LMB after 6 s ends it sooner)"),
             ("memory.below", new[] { 0.02f }, "m under the planks the projection lies"),
             ("memory.side", new[] { 0.1f }, "m to the boat's right of its middle"),
+            ("memory.boat_under", new[] { 1f }, "(11.28) 1 = during the memory the boat's underside is a layer of its own just under the top (Lulu/MemoryUnder): a warm-dark plank surface lit by the fireflies, not the boat bent and greyed through the water's underside; 0 = as before"),
+            ("memory.boat_base", new[] { 0.17f, 0.10f, 0.065f }, "(11.28) the underside's own colour where no light reaches (sRGB): dark warm"),
+            ("memory.boat_wood", new[] { 0.75f, 0.62f, 0.50f }, "(11.28) the wood's colour that the fireflies' light shows (sRGB)"),
+            ("memory.boat_light_col", new[] { 1.0f, 0.72f, 0.45f }, "(11.28) the fireflies' light on it (sRGB)"),
+            ("memory.boat_light_k", new[] { 0.7f }, "(11.28) how strongly the fireflies light it (x memory.boat_light_col)"),
+            ("memory.boat_light_r", new[] { 0.38f }, "(11.28) m: how far each firefly's light reaches on it (near: bright; beyond: back to the dark)"),
+            ("memory.oars", new[] { 1f }, "(11.28) 0 = the oars are not drawn during the memory (the camera is under the water all through it); 1 = as before (tried 0 in join51 for the white dashed line: it was not them)"),
+            ("memory.above", new[] { 0.5f }, "(11.28) during the memory: what is over the water seen up through the top (x under.surface_gain)"),
+            ("memory.refract", new[] { 0.2f }, "(11.28) during the memory: how much the ripples bend what is seen through the top (x under.refract and under.rip_warp; the bending broke a stem over the water into the white dashes)"),
+            ("memory.fly_head", new[] { 0.35f }, "(11.28) m: during the memory no firefly comes nearer her head's middle than this (one inside her head drew its glow over her face; 0 = off)"),
+            ("memory.queue", new[] { 1f }, "(11.28) the white fireflies' queue behind her during the memory (x their brightness; 1 = as before. Tried 0 in join50 for the white dashed line: it was not them)"),
+            ("memory.boat_planks", new[] { 0.13f, 0.45f, 0.12f }, "(11.28) the planks: width (m), the seams' darkness (0..1), how much one plank differs from the next"),
+            ("memory.boat_fog", new[] { 0.18f, 5f }, "(11.28) the water between it and the eye during the memory: how much of the fog (0..1), visibility (m)"),
+            ("memory.defocus", new[] { 0.6f }, "(11.28) out of focus, 0..1: the planks' seams and grain melt, and the picture's depth of field (PostFX focus; 0.6 = as the memory had)"),
+            ("memory.boat_size", new[] { 0.95f, 0.06f, 0.2f }, "(11.28) the layer: its size (x the boat's outline), m under the water's top, how soft its outline (share of its radius)"),
+            ("memory.boat_fade", new[] { 1.2f }, "(11.28) s it fades in when the memory starts and out when it ends"),
+            ("memory.ripples", new[] { 0f }, "(11.28) the ripples' lines on the top seen from below during the memory (x under.ripple_k; 0 = none)"),
+            ("memory.fly_soft", new[] { 0.3f }, "(11.28) m: during the memory a firefly's glow fades out where it meets what is in front of it (her head), instead of a hard disc (0 = off)"),
+            ("under.cattail_clip", new[] { 0f }, "(11.28, at load) 1 = under the water the bank cattails' feet are not drawn and their roots go up to the water's top; 0 = as before (tried for the yellow C in join49: it was not them)"),
+            ("memory.drift_speed", new[] { 1.2f }, "(11.26) m/s at most he drifts in to under the planks (at least 1.2 s)"),
+            ("memory.leave_after", new[] { 6f }, "(11.26) s into the memory before swimming lets go of it (as letting go of LMB)"),
+            ("memory.leave_hold", new[] { 1f }, "(11.26) s of swimming (a key pressed afresh) that ends it"),
             ("memory.reach", new[] { 1.3f }, "m from the projection down to his feet (his raised hand at the planks)"),
             ("memory.warm", new[] { 1.0f, 0.78f, 0.5f }, "sRGB: her hand"),
             ("memory.hand_alpha", new[] { 0.8f }, "how much of it"),
@@ -280,6 +331,24 @@ namespace Lulu
             ("memory.cam_side", new[] { 1.2f }, "m: the camera to the boat's right of the projection"),
             ("memory.cam_down", new[] { 1.0f }, "m: and under it"),
             ("memory.cam_fov", new[] { 42f }, "degrees"),
+            // (11.23) the glide flower under the water (live)
+            ("fall.petal_col", new[] { 1.0f, 0.36f, 0.22f }, "sRGB: its petals' own colour under the water (coral red)"),
+            ("fall.petal_col_mix", new[] { 0.75f }, "how much of that instead of the texture's colour"),
+            ("fall.petal_through_col", new[] { 1.0f, 0.55f, 0.28f }, "sRGB: the light through its thin edges and tips, backlit (coral to orange)"),
+            ("fall.petal_through_k", new[] { 1.6f }, "its strength"),
+            ("fall.petal_light", new[] { 2.2f }, "how bright the water's light makes the petals (x its brightness; their colour is their own)"),
+            ("fall.heart_r", new[] { 0.35f }, "m: how far the heart's light reaches on the petals (0 = fire.heart_glow_r)"),
+            ("fall.petal_fog", new[] { 0.35f }, "x the water's fog on it (it stays the warmest, most saturated thing in the water)"),
+            ("fall.petal_cap", new[] { 0.9f }, "the most light it keeps under the water (luminance; everything else: under.obj_cap)"),
+            ("fall.heart_col", new[] { 1.0f, 0.78f, 0.38f }, "sRGB: the flower's heart (warm yellow to orange)"),
+            ("fall.heart_top", new[] { 0.15f }, "the heart's light just under the top (x fire.heart_k)"),
+            ("fall.heart_deep", new[] { 1.0f }, "and at fall.heart_depth and below"),
+            ("fall.heart_depth", new[] { 5f }, "m under the top where it is at its brightest"),
+            ("fall.heart_on_petals", new[] { 1.2f }, "how much the heart lights the petals round it (their inner side most)"),
+            ("fall.heart_dot", new[] { 0.9f }, "a small warm light at the heart itself (0 = none; one of the swarm's orange lights, its brightness)"),
+            ("fall.heart_dot_size", new[] { 3.5f }, "its size (x the swarm's orange size)"),
+            ("fall.heart_dot_halo", new[] { 3.5f }, "its halo (x its size)"),
+            ("fall.heart_dot_halo_k", new[] { 0.25f }, "the halo's brightness"),
             ("fall.flower_petal_len", new[] { 0.35f }, "m from the flower's heart to its petals' tips (the under-water light's root-to-tip)"),
             ("under.up", new[] { 0.22f, 0.66f, 0.62f }, "sRGB: the water looking up (towards the bright top)"),
             ("under.obj_k", new[] { 0.45f }, "how much of a thing's own light is kept under the water (leaves, stems, fish: the rest is the water's)"),
@@ -330,13 +399,42 @@ namespace Lulu
             ("fall.up_k", new[] { 1f }, "(11.17) 1 = the look-up camera while he sinks and hangs, 0 = the swim camera at once"),
             ("fall.up_down", new[] { 2.0f }, "m the camera is below where he comes to hang"),
             ("fall.up_back", new[] { 2.5f }, "m behind him (against the stream's direction)"),
-            ("fall.up_side", new[] { 1.0f }, "m to his right"),
+            ("fall.up_side", new[] { 0f }, "m to his right"),
             ("fall.up_ahead", new[] { 2.5f }, "m ahead of where he went in: the point on the water's top the camera looks at (the boat is fall.boat_ahead)"),
             ("fall.up_fov", new[] { 65f }, "degrees"),
             ("fall.up_pitch", new[] { 52f }, "degrees up the camera is aimed (the Blender frame: 52); 0 = aimed at the fall.up_ahead point instead"),
             ("fall.up_yaw", new[] { -8f }, "degrees from the stream's direction, + = turned to the right (the Blender frame: -8)"),
             ("fall.boat_side", new[] { 0f }, "(11.17) m the waiting boat lies to the right of the stream's middle"),
             ("fall.boat_turn", new[] { 0f }, "degrees it is swung from lying along the stream (the Blender frame: 40)"),
+            // (Eva 2026-11-23) the way down from the clouds, and him in the water before he swims
+            ("fall.clouds_back", new[] { 4f }, "m: from the clouds he comes down at most this far back from over the drop point"),
+            ("fall.sink_more", new[] { 0.09f }, "m/s: after the first sink he goes on down, slowly"),
+            ("fall.sink_more_max", new[] { 1.5f }, "m: at most this much further (RiverLife clears the stems off his way down to here)"),
+            ("fall.sink_floor", new[] { 1.3f }, "m: and never nearer the bed than this"),
+            ("fall.up_clear", new[] { 1.8f }, "m: nor nearer the look-up camera's height than this (he stays in its frame)"),
+            ("fall.lie_deg", new[] { 68f }, "degrees he lies back by as he sinks (about the hips)"),
+            ("fall.lie_time", new[] { 9f }, "s to lie back"),
+            ("fall.draw_pin_back", new[] { 2f }, "m before the drop point: the river is drawn round here for the whole fall (no steps)"),
+            ("fall.swim_hint_after", new[] { 0f }, "s after the look-up camera's turn before WASD · Swim shows (the player can swim from then)"),
+            ("fall.swim_cam_in", new[] { 3.5f }, "s the swim camera takes to come in from the look-up camera's place"),
+            ("fall.under_boat_memory", new[] { 0f }, "(Eva 2026-11-30: back to 0, as her a4577c5: she swims freely to the boat and boards with LMB) 1 = the memory on the boat's bottom (E02-E04) takes him when he comes to the boat (where the board prompt would show, or under it), then the prompt; 0 = straight to the prompt (player and autopilot alike)"),
+            ("fall.oranges_fade", new[] { 2f }, "s the fireflies take to fade out when he is near the boat"),
+            ("fall.clear_from", new[] { 3.2f }, "m under the top where the water starts to clear as he comes up"),
+            ("fall.clear_to", new[] { 1.1f }, "m under the top where it is clearest"),
+            ("under.clear_shallow", new[] { 0.22f, 0.55f, 0.56f }, "sRGB: the water's colour near the top when clearest (under.shallow is 0.02 0.19 0.25)"),
+            ("under.clear_visibility", new[] { 14f }, "m seen through when clearest (under.visibility 6)"),
+            ("under.clear_darken", new[] { 0.35f }, "the darkening with depth when clearest (under.depth_darken 0.8)"),
+            ("fall.board_rise", new[] { 1.1f }, "s the camera takes up out of the water to the boat when he boards (he is seated as it breaks the top)"),
+            ("fall.board_cam_back", new[] { 4.5f }, "m behind the seat it ends"),
+            ("fall.board_cam_up", new[] { 1.6f }, "m over the seat it ends"),
+            ("fall.board_prompt_r", new[] { 3.2f }, "m (across the water) from the boat where \"LMB · Board\" shows and a click boards"),
+            ("fall.board_prompt_deep", new[] { 3.0f }, "m: and no deeper under the top than this"),
+            ("fall.swim_rise", new[] { 1.2f }, "s from lying back to the swimming pose when the player first moves"),
+            ("fall.orbit_deg", new[] { 90f }, "degrees the look-up camera goes round him to his left (from the fireflies' coming out)"),
+            ("fall.orbit_time", new[] { 25f }, "s it takes (slowly, eased)"),
+            ("fall.orbit_delay", new[] { 0f }, "s after the fireflies come out before it starts"),
+            ("fall.orbit_r", new[] { 4f }, "m from the line under him at the end (0 = as it starts)"),
+            ("fall.orbit_focus", new[] { 0.45f }, "where it looks at the end: 0 him .. 1 the boat"),
             ("fall.up_in", new[] { 2.0f }, "s to blend into it"),
             ("fall.up_out", new[] { 2.5f }, "s to blend back to the swim camera when he starts to swim"),
             ("fall.cam_dist", new[] { 6f }, "m: the camera behind him while he drifts down"),
@@ -417,6 +515,8 @@ namespace Lulu
         public float F(string name) => P.TryGetValue(name, out var v) && v.Length > 0 ? v[0] : 0f;
         Color Srgb(string name) { var v = P.TryGetValue(name, out var a) ? a : null; return v != null && v.Length >= 3 ? new Color(v[0], v[1], v[2], 1f) : Color.white; }
         Color Lin(string name) => Srgb(name).linear;
+        Vector2 V2(string name) { var v = Values(name); return v != null && v.Length >= 2 ? new Vector2(v[0], v[1]) : (v != null && v.Length == 1 ? new Vector2(v[0], v[0]) : Vector2.zero); }
+        static readonly int StemNearId = Shader.PropertyToID("_RiverStemNear");
 
         void ResetDefaults()
         {
@@ -632,7 +732,7 @@ namespace Lulu
             BounceWaterId = Shader.PropertyToID("_RiverBounceWater"), BounceBId = Shader.PropertyToID("_RiverBounceB"),
             WaterBId = Shader.PropertyToID("_RiverWaterB"), WaterDeepId = Shader.PropertyToID("_RiverWaterDeep"), KeySoftId = Shader.PropertyToID("_RiverFlowerKeySoft"), AbyssId = Shader.PropertyToID("_RiverWaterAbyss"), AbyssDepthId = Shader.PropertyToID("_RiverWaterAbyssDepth"), FaceSoftId = Shader.PropertyToID("_RiverFaceSoft"),
             NearId = Shader.PropertyToID("_RiverNear"), NearBId = Shader.PropertyToID("_RiverNearB"), WaterCId = Shader.PropertyToID("_RiverWaterC"), ToonRiverId = Shader.PropertyToID("_LuluToonRiver"),
-            RollAId = Shader.PropertyToID("_RiverRollA"), UnderId = Shader.PropertyToID("_RiverUnder"), UnderShallowId = Shader.PropertyToID("_RiverUnderShallow"), UnderDeepId = Shader.PropertyToID("_RiverUnderDeep"), UnderAId = Shader.PropertyToID("_RiverUnderA"), UnderGlowId = Shader.PropertyToID("_RiverUnderGlow"), UnderSunId = Shader.PropertyToID("_RiverUnderSun"), UnderShaftId = Shader.PropertyToID("_RiverUnderShaft"), UnderBId = Shader.PropertyToID("_RiverUnderB"), UnderCId = Shader.PropertyToID("_RiverUnderC"), UnderOpenId = Shader.PropertyToID("_RiverUnderOpen"), UnderBedId = Shader.PropertyToID("_RiverUnderBed"), UnderUpId = Shader.PropertyToID("_RiverUnderUp"), UnderDId = Shader.PropertyToID("_RiverUnderD"), UnderEId = Shader.PropertyToID("_RiverUnderE"), UnderGapId = Shader.PropertyToID("_RiverUnderGap"), UnderFId = Shader.PropertyToID("_RiverUnderF"), UnderGId = Shader.PropertyToID("_RiverUnderG"), RipAId = Shader.PropertyToID("_RiverUnderRipA"), RipBId = Shader.PropertyToID("_RiverUnderRipB"), RipCId = Shader.PropertyToID("_RiverUnderRipC"), RipDId = Shader.PropertyToID("_RiverUnderRipD"), RollZId = Shader.PropertyToID("_RiverRollZ"),
+            RollAId = Shader.PropertyToID("_RiverRollA"), UnderId = Shader.PropertyToID("_RiverUnder"), NearOffId = Shader.PropertyToID("_RiverNearOff"), UnderShallowId = Shader.PropertyToID("_RiverUnderShallow"), UnderDeepId = Shader.PropertyToID("_RiverUnderDeep"), UnderAId = Shader.PropertyToID("_RiverUnderA"), UnderGlowId = Shader.PropertyToID("_RiverUnderGlow"), UnderSunId = Shader.PropertyToID("_RiverUnderSun"), UnderShaftId = Shader.PropertyToID("_RiverUnderShaft"), UnderBId = Shader.PropertyToID("_RiverUnderB"), UnderCId = Shader.PropertyToID("_RiverUnderC"), UnderOpenId = Shader.PropertyToID("_RiverUnderOpen"), UnderBedId = Shader.PropertyToID("_RiverUnderBed"), UnderUpId = Shader.PropertyToID("_RiverUnderUp"), UnderDId = Shader.PropertyToID("_RiverUnderD"), UnderEId = Shader.PropertyToID("_RiverUnderE"), UnderGapId = Shader.PropertyToID("_RiverUnderGap"), UnderFId = Shader.PropertyToID("_RiverUnderF"), UnderGId = Shader.PropertyToID("_RiverUnderG"), RipAId = Shader.PropertyToID("_RiverUnderRipA"), PetalColId = Shader.PropertyToID("_RiverPetalCol"), GroundHId = Shader.PropertyToID("_RiverUnderH"), GroundIId = Shader.PropertyToID("_RiverUnderI"), PetalThruId = Shader.PropertyToID("_RiverPetalThru"), PetalEId = Shader.PropertyToID("_RiverPetalE"), RipBId = Shader.PropertyToID("_RiverUnderRipB"), RipCId = Shader.PropertyToID("_RiverUnderRipC"), RipDId = Shader.PropertyToID("_RiverUnderRipD"), RollZId = Shader.PropertyToID("_RiverRollZ"),
             FishAId = Shader.PropertyToID("_RiverFishA"), FishBId = Shader.PropertyToID("_RiverFishB"), FishCId = Shader.PropertyToID("_RiverFishC"), FishWaterId = Shader.PropertyToID("_RiverFishWater"), WaterDId = Shader.PropertyToID("_RiverWaterD"), WaterEId = Shader.PropertyToID("_RiverWaterE");
 
         static Vector4 V(Color c, float w = 0f) => new Vector4(c.r, c.g, c.b, w);
@@ -653,6 +753,10 @@ namespace Lulu
         float under;
         /// <summary>(11.13) 0..1: the camera is under the water (in the river chapter only).</summary>
         public static float Under => Current != null ? Current.under : 0f;
+        /// <summary>(Eva 2026-11-24) 0..1, set by Chapter3River's fall: how far towards the clear water near the top (under.clear_*).</summary>
+        public static float ClearK;
+        /// <summary>(§11.28) 0..1 while the memory under the boat plays (Chapter3River.Memory).</summary>
+        public static float MemoryK;
 
         void LateUpdate()
         {
@@ -681,26 +785,46 @@ namespace Lulu
             float topY = RiverCourse.WaterTop;
             under = F("under.on") > 0.5f && cm != null && g != null && g.chapter == Chapter.River ? Mathf.InverseLerp(topY + 0.02f, topY - 0.1f, cm.transform.position.y) : 0f;
             Shader.SetGlobalFloat(UnderId, under);
+            Shader.SetGlobalFloat(NearOffId, under * F("under.near_off"));      // (§11.24)
+            // (§11.28) under the water a stem near the lens thins away whole (Lulu/Flat StemNearThin); over the water z is 0: nothing
+            {
+                var nf = V2("under.stem_near_fade");
+                Shader.SetGlobalVector(StemNearId, new Vector4(nf.x, nf.y, under > 0.5f && nf.y > 0f ? 1f : 0f, 0f));
+            }
             if (under > 0f)
             {
-                Shader.SetGlobalVector(UnderShallowId, V(Lin("under.shallow")));
+                // (Eva 2026-11-24) ClearK (Chapter3River's fall, as he comes up): the water lighter and clearer
+                float ck = Mathf.Clamp01(ClearK);
+                Shader.SetGlobalVector(UnderShallowId, V(Color.Lerp(Lin("under.shallow"), Lin("under.clear_shallow"), ck)));
                 Shader.SetGlobalVector(UnderDeepId, V(Lin("under.deep")));
-                Shader.SetGlobalVector(UnderAId, new Vector4(F("under.visibility"), F("under.fog_depth"), F("under.depth_darken"), topY));
+                Shader.SetGlobalVector(UnderAId, new Vector4(Mathf.Lerp(F("under.visibility"), F("under.clear_visibility"), ck), F("under.fog_depth"), Mathf.Lerp(F("under.depth_darken"), F("under.clear_darken"), ck), topY));
                 Shader.SetGlobalVector(UnderGlowId, V(Lin("under.glow") * F("under.glow_k"), F("under.glow_width")));
                 Vector3 us = Dir(F("under.sun_elev"), F("under.sun_az"));
                 Shader.SetGlobalVector(UnderSunId, new Vector4(us.x, us.y, us.z, 0f));
                 Shader.SetGlobalVector(UnderShaftId, V(Lin("under.shaft") * F("under.shaft_k")));
                 Shader.SetGlobalVector(UnderBId, new Vector4(F("under.shaft_reach"), F("under.shaft_fall"), F("under.shaft_open"), F("under.beam_scale")));
-                Shader.SetGlobalVector(UnderCId, new Vector4(F("under.window"), F("under.surface_gain"), F("under.surface_blur"), F("under.refract")));
+                // (§11.28) during the memory: what is over the water, seen up through the top, dimmer (memory.above) and less bent by the
+                // ripples (memory.refract): a stem standing out of the water by the boat was a white dashed line down the right of its picture
+                float mk = Mathf.Clamp01(MemoryK);
+                float bendK = Mathf.Lerp(1f, F("memory.refract"), mk);
+                Shader.SetGlobalVector(UnderCId, new Vector4(F("under.window"), F("under.surface_gain") * Mathf.Lerp(1f, F("memory.above"), mk), F("under.surface_blur"), F("under.refract") * bendK));
                 Shader.SetGlobalVector(UnderOpenId, V(Lin("under.opening") * F("under.opening_k"), 1f));
                 Shader.SetGlobalVector(UnderBedId, V(Lin("under.bed")));
                 Shader.SetGlobalVector(UnderUpId, V(Lin("under.up")));
+                Shader.SetGlobalVector(GroundHId, new Vector4(F("under.ground_fog_min"), F("under.ground_lift"), F("under.ground_lift_h"), F("under.ground_deep")));
+                Shader.SetGlobalVector(GroundIId, new Vector4(F("under.ground_mottle"), F("under.ground_mottle_scale"), 0f, 0f));
+                Shader.SetGlobalVector(PetalColId, V(Lin("fall.petal_col"), F("fall.petal_col_mix")));
+                Shader.SetGlobalVector(PetalThruId, V(Lin("fall.petal_through_col"), F("fall.petal_through_k")));
+                Shader.SetGlobalVector(PetalEId, new Vector4(F("fall.petal_fog"), F("fall.petal_cap"), F("fall.heart_on_petals"), F("fall.petal_light")));
                 Shader.SetGlobalVector(RipAId, new Vector4(F("under.rip_scale"), F("under.rip_stretch"), F("under.rip_dir"), F("under.rip_drift")));
-                Shader.SetGlobalVector(RipBId, new Vector4(F("under.rip_thr"), F("under.rip_soft"), F("under.rip_bite"), F("under.rip_warp")));
+                Shader.SetGlobalVector(RipBId, new Vector4(F("under.rip_thr"), F("under.rip_soft"), F("under.rip_bite"), F("under.rip_warp") * bendK));
                 Shader.SetGlobalVector(RipCId, new Vector4(F("under.rip_edge"), F("under.rip_in"), F("under.rip_out"), F("under.rip_ring")));
                 Shader.SetGlobalVector(RipDId, new Vector4(F("under.rip_ring_w"), F("under.rip_mid"), F("under.rip_far"), F("under.rip_turn")));
                 Shader.SetGlobalVector(UnderGId, new Vector4(F("under.stem_above"), F("under.obj_cap"), F("fall.petal_root"), F("under.pad_through")));
-                Shader.SetGlobalVector(UnderFId, new Vector4(F("under.ripple_k"), F("under.top_fog"), F("under.leaf_through"), F("under.leaf_mix")));
+                // (§11.28) during the memory under the boat (MemoryK, Chapter3River) the ripples' and the wake's lines on the top, seen
+                // from below, go to memory.ripples of themselves (one ran across the memory's picture as a white dashed line)
+                float ripK = Mathf.Lerp(1f, F("memory.ripples"), Mathf.Clamp01(MemoryK));
+                Shader.SetGlobalVector(UnderFId, new Vector4(F("under.ripple_k") * ripK, F("under.top_fog"), F("under.leaf_through"), F("under.leaf_mix")));
                 Shader.SetGlobalVector(UnderDId, new Vector4(F("under.obj_k"), F("under.toon_amb"), F("under.toon_top"), F("under.toon_rim")));
                 Shader.SetGlobalVector(UnderEId, new Vector4(F("under.bed_fog"), F("under.toon_through"), F("under.gap_glow_w"), F("under.gap_glow_k")));
                 Vector3 gc = RiverCourse.DropPoint; gc.y = topY;
@@ -823,7 +947,7 @@ namespace Lulu
             Shader.SetGlobalVector(RollAId, Vector4.zero);
             Shader.SetGlobalVector(WaterDId, Vector4.zero);
             Shader.SetGlobalVector(WaterEId, Vector4.zero);
-            Shader.SetGlobalFloat(UnderId, 0f); under = 0f;
+            Shader.SetGlobalFloat(UnderId, 0f); under = 0f; Shader.SetGlobalFloat(NearOffId, 0f);
             if (vol != null) vol.weight = 0f;
             RestoreShared();
         }
