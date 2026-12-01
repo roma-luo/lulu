@@ -13,6 +13,10 @@ namespace Lulu
         public bool show;
         [Tooltip("Beside the dot, in the same style as \"Hold RMB · Listen\" (UiStyle.Hint); empty = the dot alone")] public string label = "";
         [Range(0, 1)] public float maxAlpha = 0.55f;
+        [Tooltip("(Eva 2026-11-30) Not yet: the key shown faint and still, a line under it and a dot per thing still to do")]
+        public bool locked;
+        public string lockText = "";
+        public int have, need;
         public float size = 18f;               // px at 1080 lines
 
         float alpha;
@@ -53,6 +57,30 @@ namespace Lulu
             Vector3 sp = cam.WorldToScreenPoint(target.position + offset);
             if (sp.z <= 0f) return;
             // (Roma 2026-11-25) with a label: the key itself, as a key, pressing; no words, no dot (KeyCaps)
+            if (locked)
+            {
+                float S = Screen.height / 1080f;
+                Vector2 at = new Vector2(sp.x, Screen.height - sp.y - KeyCaps.Look.size * 0.8f * S);
+                KeyCaps.DrawMouse(at, true, alpha * 0.4f, 0f);
+                var st = UiStyle.Hint;
+                var keep = GUI.color;
+                var r = new Rect(at.x - 400f * S, at.y + 38f * S, 800f * S, 34f * S);
+                var col = st.normal.textColor;
+                st.normal.textColor = new Color(0f, 0f, 0f, 0.5f * alpha);
+                GUI.Label(new Rect(r.x + 1.5f * S, r.y + 1.5f * S, r.width, r.height), lockText, st);
+                st.normal.textColor = new Color(1f, 1f, 1f, 0.95f * alpha);
+                GUI.Label(r, lockText, st);
+                st.normal.textColor = col;
+                // one dot per sound: filled = collected
+                float ds = 14f * S, gap = 10f * S, x0 = at.x - (need * ds + (need - 1) * gap) * 0.5f;
+                for (int i = 0; i < need; i++)
+                {
+                    GUI.color = new Color(1f, 1f, 1f, alpha * (i < have ? 0.95f : 0.3f));
+                    GUI.DrawTexture(new Rect(x0 + i * (ds + gap), r.yMax + 6f * S, ds, ds), Dot());
+                }
+                GUI.color = keep;
+                return;
+            }
             if (!string.IsNullOrEmpty(label))
             {
                 // (just above the point, so the key does not sit on the thing it is about)

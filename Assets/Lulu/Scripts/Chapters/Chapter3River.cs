@@ -129,7 +129,8 @@ namespace Lulu
         const float GorgePreloadBefore = 150f;
 
         /// <summary>The rowing camera (see Run), shared with chapter 4 while she is still in the boat.</summary>
-        public static CamProfile RowingCam(float pitch) => new CamProfile { distance = 5.4f, shoulder = 0.25f, pivotHeight = 1.35f, pitch = pitch, fov = 44f, minPitch = -20f, maxPitch = 70f };
+        // (Eva 2026-11-30) minPitch -20 -> 6: looking up from the boat (river into the gorge) the water left the picture entirely
+        public static CamProfile RowingCam(float pitch) => new CamProfile { distance = 5.4f, shoulder = 0.25f, pivotHeight = 1.35f, pitch = pitch, fov = 44f, minPitch = 6f, maxPitch = 70f };
 
         /// <summary>
         /// (Out of the flow since 2026-11-25, J11 and DECISIONS_LOG 80/81: nothing calls it.) The river's back half as it was:

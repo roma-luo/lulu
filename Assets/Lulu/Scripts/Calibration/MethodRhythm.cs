@@ -96,6 +96,19 @@ namespace Lulu
 
         void Set(Phase p, CalContext c) { phase = p; phaseStart = c.time; }
 
+        /// <summary>
+        /// (Eva 2026-11-30) Letting go once the rhythm is right collects it: it used to count as a cancel while the hands
+        /// closed (CloseSeconds), so a player who let go at once lost the sound (and its music never came in).
+        /// </summary>
+        public override CalResult Release(CalContext c)
+        {
+            if (phase == Phase.Solved && c.special != CalSpecial.Impossible && c.special != CalSpecial.Wind) return CalResult.Success;
+            return base.Release(c);
+        }
+
+        /// <summary>The time of each beat of the demonstration (for the tutorial's key cap), and the player's taps.</summary>
+        public IReadOnlyList<float> TapTimes => taps;
+
         double Spb => el.BeatLen;
 
         // ------------------------------------------------------------------ the flow
@@ -317,6 +330,8 @@ namespace Lulu
         {
             var lulu = Game.I != null ? Game.I.lulu : null;
             if (lulu == null || lulu.body == null || c.special == CalSpecial.Summit) return;
+            // (Eva 2026-11-30) no cupping or closing: the hands bent out of shape; they stay at his sides
+            if (CalibrationManager.HandsStayDown) { lulu.body.pose = HandPose.Down; return; }
             lulu.body.pose = phase == Phase.Solved ? HandPose.Closed : HandPose.Cupped;
         }
 

@@ -159,7 +159,7 @@
   "fall.boat_side": 2.2, "fall.boat_turn": 40,
   // (Eva 2026-11-23) from the clouds; him sinking on, lying back (Chapter3River.Fall; RiverLife clears stems down to fall.sink + sink_more_max)
   "fall.clouds_back": 4, "fall.sink_more": 0.09, "fall.sink_more_max": 1.5, "fall.sink_floor": 1.3, "fall.up_clear": 1.8, "fall.lie_deg": 68, "fall.lie_time": 9, "fall.swim_rise": 1.2, "fall.board_prompt_r": 3.2, "fall.board_prompt_deep": 3.0,
-  "fall.draw_pin_back": 2, "fall.swim_hint_after": 0, "fall.swim_cam_in": 3.5, "fall.under_boat_memory": 1, "fall.oranges_fade": 2,
+  "fall.draw_pin_back": 2, "fall.swim_hint_after": 0, "fall.swim_cam_in": 3.5, "fall.under_boat_memory": 0, "fall.oranges_fade": 2,
   "fall.clear_from": 3.2, "fall.clear_to": 1.1, "under.clear_shallow": [0.22, 0.55, 0.56], "under.clear_visibility": 14, "under.clear_darken": 0.35,
   "fall.board_rise": 1.1, "fall.board_cam_back": 4.5, "fall.board_cam_up": 1.6,
   "fall.orbit_deg": 90, "fall.orbit_time": 25, "fall.orbit_delay": 0, "fall.orbit_r": 4, "fall.orbit_focus": 0.45,

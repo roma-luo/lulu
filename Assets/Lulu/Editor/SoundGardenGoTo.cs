@@ -28,6 +28,30 @@ namespace Lulu.EditorTools
 
         [MenuItem(Root + "Next uncollected (nearest)", true)] static bool CanGo() => Application.isPlaying;
 
+        /// <summary>Testing the music: collect the nearest uncollected garden sound as if its rhythm had been tapped back.</summary>
+        [MenuItem("Lulu/Sound Garden/Collect nearest sound (Play, test)")]
+        static void CollectNearest()
+        {
+            var g = Game.I;
+            if (!Application.isPlaying || g == null || g.lulu == null || SoundGarden.I == null) { Debug.LogWarning("[Lulu] garden: press Play first"); return; }
+            Vector3 lp = g.lulu.transform.position;
+            SoundSource best = null; float bestD = float.MaxValue;
+            foreach (var s in Object.FindObjectsByType<SoundSource>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                var e = RhythmBook.For(s);
+                if (e == null || s.collected || SoundGarden.I.Collected(e)) continue;
+                float d = Vector3.Distance(s.transform.position, lp);
+                if (d < bestD) { bestD = d; best = s; }
+            }
+            if (best == null) { Debug.LogWarning("[Lulu] garden: no uncollected garden sound loaded"); return; }
+            SoundGarden.I.CollectForTest(best);
+            Debug.Log($"[Lulu] garden: collected {RhythmBook.For(best).id} for the test ({bestD:0} m away)");
+        }
+
+        const string OrbMenu = "Lulu/Sound Garden/Big test orbs";
+        [MenuItem(OrbMenu)] static void ToggleOrbs() { SoundGarden.TestOrbs = !SoundGarden.TestOrbs; Debug.Log("[Lulu] garden: big test orbs " + (SoundGarden.TestOrbs ? "on" : "off")); }
+        [MenuItem(OrbMenu, true)] static bool ToggleOrbsCheck() { Menu.SetChecked(OrbMenu, SoundGarden.TestOrbs); return true; }
+
         static void Go(string id)
         {
             var g = Game.I;
