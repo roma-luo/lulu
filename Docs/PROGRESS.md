@@ -6,7 +6,7 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 
 ## 现状（会过期的事实都写在这里，每次收工更新；`CLAUDE.md` 里不写这些）
 
-更新于 2026-11-17。**下面这一段和「等 Roma 的」是 11-14 写的，已经过时；以这一行下面的两张表和接力段 11-16 的几条为准。** 新流程已经在河上走完一遍；河有锚点图 `target_river_final.png`；Tripo Studio 余额 15050；11-16 的改动 11-17 已提交，`cli/build` 上的提交都没推送。
+**更新于 2026-12-01 夜：最新的现状写在接力段第一条（分支、流程、Eva 在做结局、等 Roma 验收的九条）。** 以下是 11-17 的旧内容。**下面这一段和「等 Roma 的」是 11-14 写的，已经过时；以这一行下面的两张表和接力段 11-16 的几条为准。** 新流程已经在河上走完一遍；河有锚点图 `target_river_final.png`；Tripo Studio 余额 15050；11-16 的改动 11-17 已提交，`cli/build` 上的提交都没推送。
 
 **两个会话同时在跑（2026-11-17 起，Roma 定的）。** 会话 A 管图书馆、音乐厅、塔三个场景（第 1 轮概念图在等 Roma 打分）；会话 B 管荒原（第一章）的重做或细修。规则：
 - **会话 B 先只做 §8.3 第 1、2 步**：用现有的 `Builds/Lulu/Lulu.exe` 截图审视现状、出概念图打分、Blender。**不跑 Unity batchmode（编译、重建场景、测试、出包都不跑）**，因为同一个工程一次只能开一个 Unity，`Builds/Lulu/` 也只有一份。到第 3 步要进 Unity 时，先停下来问 Roma 怎么排（排队，或者开 git worktree）。
@@ -48,6 +48,21 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 **下一步（Roma 定了场景以后）：** 按 `CLAUDE.md` §8.3 第 1 步审视这个场景的现状，给出保留、局部改还是推翻重做的结论。
 
 ## 接力段（下一次会话从这里读）
+
+**2026-12-01 夜 · 整合和检查（Roma 的九条，无人值守一轮）：做完，等 Roma 早上验收**
+
+- 现状：分支 `cli/build`，PR #7 到 `main` 开着没动。流程 草甸（`-chapter 1`）→ 荷花河（3）→ 峡谷（4）→ 夜沙漠的湖（5）。Roma 的九条原话在 `TASTE.md` 第 1 节最后一行，我定的事在 DECISIONS_LOG 90 到 94。
+- **Eva 12-01 夜里在做结局（夜沙漠的湖），早上会交一个分支。这一轮没有改她的文件**（`Chapter5NightDesert.cs`、`NightDesert*.cs`、`NightSand*`、`LuluNightDesert*`、`50_NightDesert.unity`）。会波及那一章画面的全局改动：镜头的平滑、声音的光、萤火虫的光晕。合她的分支时注意 `SoundGarden.cs`、`MethodRhythm.cs`、`Autopilot.cs`、`GameFlow.cs`、`GameUI.cs` 这几个我们改过的共用文件。
+- **镜头**（`Player/CamFeel.cs`，在 `Tuning.camFeel`；`LuluCamera.cs`、`PostFX.cs`、`CalibrationManager.cs`、`AlpineDirector.FollowPose`）：调参不用出包 `Lulu.exe -camfeel "<绝对路径 json>"`（存盘即重读，`-camfeel-dump` 写出模板）；`-cam-legacy` 回到旧行为。录连续帧：`-camshots "<绝对目录>" -ch1-end`（或 `-chapter 1/3/4`），加 `-camshots-collect` 录收集那一刻（只在走路时）。做法和出处在 `PAINTERLY_RECIPE.md` 第 12 节。
+- **声音的光和萤火虫**（`SoundGarden/SoundLightFx.cs` 在 `Tuning.soundLight`，`SoundLight.cs`，`Resources/Shaders/LuluSoundLight*.shader`、`LuluFireflyGlow.shader`；`SoundSource.cs`、`SoundGarden.cs` 的 beacon 和测试光球、`MethodRhythm.DrawSoft`、`PalmDraw.SoftRing`、`FireflySwarm.DrawGlow`）：`-lightfx "<绝对路径 json>"` 调，`-light-legacy` 旧画法，`-lightshots "<绝对目录>" -chapter 1` 录四段连续帧。Eva 的测试光球代码和 `TestOrbs` 默认值没动，`overTestOrbs` true 时在同一位置画新的光。
+- **开始页面**（`UI/StartMenu.cs`，`GameUI.OpenSettingsFromStart`、`GameUI.StartButton`，`GameFlow.Start`）：不带测试参数或带 `-autopilot` 从头开始时出；`-no-start-menu` 跳过；截图 `-start-menu-shot "<绝对目录>"`。片名开关 `StartMenu.ShowTitle`（false）。
+- **空气墙**（`Chapter1Wasteland.BuildFloorSkirt`、`WallReach`、`WallSegOk`；键 `unity.ch1.wallOut / wallMaxSlope / wallDropTol / wallGuard / floorSkirt*`，说明在 `ALPINE_UNITY.md`「地面裙边」）：`-ch1-walltest "<绝对目录>"` 现在是 33 处撞墙加 22 处「草地不该被挡」，结果在 `walltest.txt` 头四行。
+- **文字开关**：`Tuning.showSoundNames`（默认 false）；`Lulu.exe -sound-names` 临时打开。只有 `MethodRhythm.ShowName` 读它。
+- **白荷叶**：DECISIONS_LOG 94。`Tools/diag/stale_overrides.py`（只读，数各场景失效的 Prefab 覆盖）、`remap_overrides.py <工程根> dbbb312~1 [--yes]`（把场景里的旧 id 换成新的，**没执行过写入**）。下次谁再跑 `Lulu/Art/Sync Generated Assets` 还会坏一次，`AssetTool.cs` 该改成原地换 mesh。
+- **打包**：`BuildTools.ApplyPackaging`（出包前自动调）设图标、关 Unity 启动画面；`python Tools/package_playtest.py <日期>` 打 `Builds/Lulu_playtest_<日期>.zip`（已存在就停下，不覆盖）。
+- 对比图的工具：`C:/Users/romal/anaconda3/python.exe Tools/diag/shots_compare.py <旧目录> <新目录> <前缀> <绝对输出，不带扩展名> [--fps 60] [--csv] [--crop x0,y0,x1,y1]` 出并排 mp4、帧条和曲线；`Tools/diag/pair_sheet.py` 拼前后对照。
+- **没做、没验证的**见汇报；最要紧的三件：真人没试过镜头手感（`PLAYTEST_ASKS.md` 末尾）；厚涂滤镜和细草在镜头转动时的闪没有修；`Builds/` 里的旧试玩包和旧整包（`Lulu_before_*`、`Playtest/`、`Lulu_playtest_20261111.zip`）没有删除命令可用，没删。
+- 坑：新 `.cs` 多的时候出包日志里会先出现一批过时的 `error CS0246`，以最后一行 `[Lulu] build ... 0 errors` 为准；EditMode 测试里 `PalmDraw` 没有 `Awake`，材质是空的。
 
 **2026-12-01 · 第一幕的谷边和花色、空气墙、溪流的波纹（单独的会话）：做完，等 Roma 验收**
 

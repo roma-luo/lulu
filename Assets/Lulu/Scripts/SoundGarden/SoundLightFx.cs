@@ -139,7 +139,7 @@ namespace Lulu
             [Tooltip("... its width at the start and at the end (palm units)")] public Vector2 waveWidth = new Vector2(0.08f, 0.45f);
             [Tooltip("Right: the opening ring's brightness (a soft widening wave; the old was a hard line at 1.6)")] public float bloomGain = 0.9f;
             [Tooltip("Right: the ring takes the sound's colour over this long (s)")] public float solvedAttack = 0.3f;
-            [Tooltip("The row's lights: a soft glow round each, its brightness")] public float dotHalo = 0.45f;
+            [Tooltip("The row's lights: a soft glow round each, its brightness")] public float dotHalo = 0f;      // (0.45 drew a wedge across each light: a line wider than its ring's radius folds over itself)
             [Tooltip("... its width (x the light's radius)")] public float dotHaloWidth = 1.6f;
             [Tooltip("The row's lights: a flash rises over this long (s) instead of in one frame")] public float flashAttack = 0.05f;
         }
