@@ -15,6 +15,9 @@ namespace Lulu
     {
         /// <summary>SessionState key set by the editor menu before it presses Play.</summary>
         public const string Key = "lulu.testEnding";
+        /// <summary>SessionState key: record the ending to a video as well (Lulu/Test/Record ending video (Play)).</summary>
+        public const string RecordKey = "lulu.recordEnding";
+        static bool record;
         static readonly string[] Night = { "s4_insects", "s4_nightbird", "s4_ripples" };
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -22,6 +25,8 @@ namespace Lulu
         {
             if (!UnityEditor.SessionState.GetBool(Key, false)) return;
             UnityEditor.SessionState.SetBool(Key, false);
+            record = UnityEditor.SessionState.GetBool(RecordKey, false);
+            UnityEditor.SessionState.SetBool(RecordKey, false);
             // (after every Awake, before GameFlow.Start reads it: the running Game only, the scene file is not changed)
             if (Game.I != null) Game.I.startChapter = Chapter.NightDesert;
             Begin();
@@ -67,6 +72,7 @@ namespace Lulu
             // (Eva 2026-12-01: in the game she comes to the lake with many little lights following her) started straight in
             // the night desert she has none: she is given the queue she starts the game with, so the ending is seen as played
             if (g.swarm != null && g.swarm.columns.Count == 0) { Story.StartingQueue(g.swarm); Debug.Log("[Lulu] ending test: she is given the starting queue of lights"); }
+            if (record) { record = false; EndingRecorder.Begin(); }
             yield return new WaitForSeconds(1f);
             // the night's three sounds collected, one after another (the music grows as in the game); the chapter then sees
             // the last one home and the ending plays

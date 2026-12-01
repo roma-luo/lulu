@@ -25,5 +25,16 @@ namespace Lulu.EditorTools
             SessionState.SetBool(EndingTestRunner.Key, true);
             EditorApplication.EnterPlaymode();
         }
+
+        /// <summary>(Eva 2026-12-01) The same, recorded: frames and sound go to &lt;project&gt;/Recordings (EndingRecorder),
+        /// stopping by itself once LULU is up.</summary>
+        [MenuItem("Lulu/Test/Record ending video (Play)", false, 31)]
+        static void Record()
+        {
+            if (Application.isPlaying) { Debug.LogWarning("[Lulu] ending recording: stop Play first, then choose it again"); return; }
+            SessionState.SetBool(EndingTestRunner.Key, true);
+            SessionState.SetBool(EndingTestRunner.RecordKey, true);
+            EditorApplication.EnterPlaymode();
+        }
     }
 }

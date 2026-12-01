@@ -57,6 +57,20 @@ namespace Lulu
             return found ? best : p.y;
         }
 
+        /// <summary>(Eva 2026-12-01: 「他坐下之后突然就升到空中了」) The sand right under her: looked for from just above her
+        /// feet downwards, so nothing over her (the shore's invisible wall, a dune's collider reaching over her) is taken
+        /// for the ground. Her own height if nothing is found.</summary>
+        float GroundUnder(Vector3 p)
+        {
+            float best = float.NegativeInfinity;
+            foreach (var h in Physics.RaycastAll(p + Vector3.up * 0.4f, Vector3.down, 3f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (h.collider.GetComponentInParent<LuluController>() != null) continue;
+                if (h.point.y > best) best = h.point.y;
+            }
+            return float.IsNegativeInfinity(best) ? p.y : best;
+        }
+
         /// <summary>The water's edge straight on from where she is along `dir`: the first point whose sand is down at the
         /// lake's water (_NDWaterY), stepped back shortOfWater.</summary>
         Vector3 Edge(Vector3 from, Vector3 dir)
@@ -200,7 +214,7 @@ namespace Lulu
             // so moving her does not change what is measured) and smoothed (her skin's bounds lag a frame and jitter by a
             // few millimetres; followed raw they made her twitch, tested 2026-12-01); once she is down it is held still.
             Transform t = lulu.transform;
-            float gy = Ground(t.position, out _);
+            float gy = GroundUnder(t.position);
             float y0 = t.position.y, s0 = Time.time;
             float rel = LowestBelowOrigin(skins), relF = rel;
             float y = y0;
@@ -211,7 +225,8 @@ namespace Lulu
                 relF = Mathf.Lerp(relF, rel, 1f - Mathf.Exp(-Time.deltaTime / 0.15f));
                 // (from where the walk left her into the measured place over the first half second: no step at the start)
                 float ease = Mathf.SmoothStep(0f, 1f, (Time.time - s0) / 0.5f);
-                y = Mathf.Lerp(y0, gy + 0.005f - relF, ease);
+                // (never more than a little up, or further down than sitting takes: whatever is measured, she stays on the sand)
+                y = Mathf.Lerp(y0, Mathf.Clamp(gy + 0.005f - relF, y0 - 0.6f, y0 + 0.08f), ease);
                 Vector3 p = t.position; p.y = y; t.position = p;
             }
             Debug.Log($"[Lulu] finale: she sits by the water ({(y0 - y) * 100f:0.0} cm down with her sitting; her lowest point {LowestAboveGround(skins) * 100f:0.0} cm over the sand)");
@@ -231,7 +246,7 @@ namespace Lulu
             if (skins.Length == 0) return 0f;
             Bounds b = skins[0].bounds;
             foreach (var s in skins) b.Encapsulate(s.bounds);
-            float gy = Ground(lulu.transform.position, out _);
+            float gy = GroundUnder(lulu.transform.position);
             return b.min.y - gy;
         }
 
@@ -355,7 +370,7 @@ namespace Lulu
                 var b = lulu.body;
                 b.BoatPose.handsFree = true;
                 Transform t = lulu.transform;
-                float gy = Ground(t.position, out _);
+                float gy = GroundUnder(t.position);
                 Vector3 l = t.TransformPoint(new Vector3(-handSide.x, 0f, handSide.z)), r = t.TransformPoint(new Vector3(handSide.x, 0f, handSide.z));
                 // (the boat pose lowers the targets by its seatedTargetDrop: given back here, so the hands rest on the sand)
                 float up = b.BoatPose.seatedTargetDrop;
