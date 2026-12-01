@@ -98,8 +98,12 @@ namespace Lulu
             bool crestDone = false;
             int shot = 0;
             float end = WalkLength - endRadius;
-            while (WalkProgress(Lulu.transform.position) < end)
+            // (Eva 2026-12-01) the ending comes when the night's last sound is collected (LakeFinale), not on reaching the
+            // water: she may walk on to the water and about while a sound is still out there
+            bool atWater = false;
+            while (!LastSoundHome())
             {
+                if (!atWater && WalkProgress(Lulu.transform.position) >= end) { atWater = true; Mark("at the water's edge; a sound of the night is still out there"); }
                 var nd = NightDesertDirector.Current;
                 float s = nd != null ? nd.CurrentS : -1000f;
                 if (shot < Shots.Length && s >= Shots[shot].s)
@@ -111,7 +115,32 @@ namespace Lulu
                 if (!crestDone && s >= crestS) { crestDone = true; yield return Crest(); }
                 yield return null;
             }
-            yield return End();
+            yield return Finale();
+        }
+
+        /// <summary>(Eva 2026-12-01) All of the night's sounds collected (s4), and no collecting going on.</summary>
+        bool LastSoundHome()
+        {
+            var sg = SoundGarden.I;
+            if (sg == null) return WalkProgress(Lulu.transform.position) >= WalkLength - endRadius;   // (no garden: the old end)
+            return sg.SceneComplete("s4") && (Cal == null || !Cal.Busy);
+        }
+
+        /// <summary>For LakeFinale: the beat (EndingTitle brings up LULU on "end").</summary>
+        public void SetBeat(string b) => Beat = b;
+
+        /// <summary>(Eva 2026-12-01) The ending: LakeFinale (she walks to the water by herself, sits, the lights rise, the
+        /// camera draws back, LULU).</summary>
+        IEnumerator Finale()
+        {
+            Beat = "finale";
+            Mark("the last sound is home: the finale");
+            yield return new WaitForSeconds(1.5f);       // (the last sound's music comes in first)
+            var f = LakeFinale.Play(gameObject);
+            Vector3 dir = Line.Direction(Line.Length);
+            yield return f.Run(this, dir);
+            Done = true;
+            if (Autopilot.I != null) { Autopilot.I.BeatShot("nd_end"); yield return new WaitForSeconds(4f); Autopilot.I.RouteComplete("night desert: the finale"); }
         }
 
         static readonly (string name, float s)[] Shots = { ("start", 3f), ("mid1", 95f), ("mid2", 185f), ("crest", 335f), ("descent", 362f), ("lake", 403f) };
@@ -133,7 +162,8 @@ namespace Lulu
             if (Autopilot.I != null) Autopilot.I.BeatShot("nd_crest_view");
             Beat = "walk";                     // (she may walk on; the view holds)
             float t0 = Time.time, p0 = WalkProgress(Lulu.transform.position);
-            while (Time.time - t0 < crestHold || WalkProgress(Lulu.transform.position) - p0 < crestRelease) yield return null;
+            // (Eva 2026-12-01) the held view lets go at once when the night's last sound is home: the finale takes the camera
+            while ((Time.time - t0 < crestHold || WalkProgress(Lulu.transform.position) - p0 < crestRelease) && !LastSoundHome()) yield return null;
             Cam.ClearOverride(crestBlendOut);
         }
 

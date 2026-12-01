@@ -155,6 +155,21 @@ namespace Lulu
         Transform spin;
         Vector3 rest;
         float radius = 0.4f;
+        // (Eva 2026-12-01) the one at the tumbleweed's sound itself: it rolls once the sand wind is collected (the wind
+        // drives it); the others stay where they grew until the tumbleweed is collected (Roma's wake)
+        bool hero;
+        float heroA;
+        int index;
+        float grown;
+        CapsuleCollider body;
+        /// <summary>The sand wind (s3's first element): once collected, the tumbleweed at the sound starts to roll.</summary>
+        public const string WindId = "s3_sandwind";
+        /// <summary>(tests) the tumbleweeds placed now.</summary>
+        public static readonly List<GrooveTumble> All = new List<GrooveTumble>();
+        void OnEnable() { if (!All.Contains(this)) All.Add(this); }
+        void OnDisable() => All.Remove(this);
+        public bool Hero => hero;
+        public float Grown => grown;
         double startBar = -1;
         readonly RaycastHit[] hits = new RaycastHit[8];
 
@@ -167,7 +182,10 @@ namespace Lulu
             if (props == null || props.tumbleweed == null) { Debug.LogWarning("[Lulu] groove: no Resources/SoundGarden/garden_props (tumbleweed): no tumbleweeds"); return; }
             float len = new Polyline(walk).Length;
             int i = 0;
-            foreach (var o in Around)
+            // the first is the one at the sound itself (a little to its side, so it does not sit in the sound's light)
+            var spots = new List<Vector2> { new Vector2(0f, 1.8f) };
+            spots.AddRange(Around);
+            foreach (var o in spots)
             {
                 float share = Mathf.Clamp01(along + o.x / Mathf.Max(1f, len));
                 Vector3 at = GardenPlacements.OnWalk(walk, share, o.y);
@@ -191,8 +209,16 @@ namespace Lulu
                     inst.transform.position += sp.position - b.center;
                 }
                 var t = root.AddComponent<GrooveTumble>();
-                t.spin = sp; t.radius = h * 0.5f; t.rest = at;
+                t.spin = sp; t.radius = h * 0.5f; t.rest = at; t.hero = i == 0; t.index = i;
                 sp.localPosition = Vector3.up * t.radius;
+                // (Eva 2026-12-01) a body: Lulu walks round it, not through it. An upright capsule on the root (it moves and
+                // grows with it but does not turn with the roll), as wide as the twigs a little inside, and taller than her step
+                // (CharacterController.stepOffset 0.32 m): a low ball she would climb over (tested 2026-12-01)
+                t.body = root.AddComponent<CapsuleCollider>();
+                t.body.direction = 1;
+                t.body.radius = t.radius * 0.85f;
+                t.body.height = Mathf.Max(1.2f, t.radius * 2f);
+                t.body.center = new Vector3(0f, t.body.height * 0.5f, 0f);
                 i++;
             }
             Debug.Log($"[Lulu] groove: {i} tumbleweeds placed round the tumbleweed's sound");
@@ -205,19 +231,43 @@ namespace Lulu
             for (int i = 0; i < n; i++)
             {
                 var c = hits[i].collider;
-                if (c == null || c.GetComponentInParent<LuluController>() != null) continue;
+                if (c == null || c.GetComponentInParent<LuluController>() != null || c.GetComponentInParent<GrooveTumble>() != null) continue;
                 if (hits[i].point.y > best) best = hits[i].point.y;
             }
             return float.IsNegativeInfinity(best) ? p.y : best;
         }
 
+        /// <summary>(Eva 2026-12-01) Before the wind: they grow where they lie as Lulu comes up the gorge (from a small knot to
+        /// full size, each a little later than the one before), still. Grown, they stay grown.</summary>
+        float Grow()
+        {
+            var g = Game.I;
+            if (g == null || g.lulu == null) return grown;
+            Vector3 p = g.lulu.transform.position;
+            float d = new Vector2(p.x - rest.x, p.z - rest.z).magnitude;
+            float target = Mathf.InverseLerp(95f - index * 6f, 30f - index * 2f, d);
+            grown = Mathf.Max(grown, Mathf.MoveTowards(grown, target, Time.deltaTime * 0.25f));
+            return grown;
+        }
+
+        bool WindCollected()
+        {
+            var sg = SoundGarden.I;
+            return sg != null && sg.Collected(RhythmBook.Get(WindId));
+        }
+
         void LateUpdate()
         {
             var sd = Groove.Fx.sand;
+            float size = Mathf.Lerp(0.2f, 1f, GrooveMath.Smooth01(Grow()));
+            body.enabled = size > 0.45f;
             float a = GrooveFluid.Fluid && sd.tumbleweeds > 0f ? GrooveFluid.AwakeAt(Id, rest) * GrooveFluid.Gain : 0f;
+            // the one at the sound rolls as soon as the sand wind is collected (and the wind is what rolls it)
+            if (hero && WindCollected()) { heroA = Mathf.MoveTowards(heroA, 1f, Time.deltaTime * 0.5f); a = Mathf.Max(a, heroA); }
             if (a <= 0.0001f)
             {
-                transform.position = rest; transform.localScale = Vector3.one; spin.localRotation = Quaternion.identity;
+                Vector3 r = rest; r.y = Ground(rest) - radius * (1f - size);   // a small one sits down in the sand
+                transform.position = r; transform.localScale = Vector3.one * size; spin.localRotation = Quaternion.identity;
                 startBar = -1;
                 return;
             }
@@ -252,7 +302,7 @@ namespace Lulu
             Vector3 p = rest + w * dist;
             p.y = Ground(p);
             transform.position = p + Vector3.up * hop;
-            transform.localScale = GrooveMath.Squash(s);
+            transform.localScale = GrooveMath.Squash(s) * size;
             spin.localRotation = Quaternion.AngleAxis(dist / Mathf.Max(0.05f, radius) * Mathf.Rad2Deg, Vector3.Cross(Vector3.up, w));
         }
     }

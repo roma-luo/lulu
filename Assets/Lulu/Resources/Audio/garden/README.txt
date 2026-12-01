@@ -3,7 +3,7 @@ One folder per element id, 3-5 short clips each (any file names; the first alpha
 the rest come back now and then in the music):
   s1_grass     s1_wind        s1_geese        (花海山)
   s2_fish      s2_waves       s2_frog         (荷花河)
-  s3_sandwind  s3_tumbleweed  s3_footsteps    (岩壁日落; tumbleweed and footsteps: no recording yet, woodblock only)
+  s3_sandwind  s3_tumbleweed  s3_footsteps    (岩壁日落; tumbleweed and footsteps from Eva's 风滚草 / 步伐, 2026-12-01)
   s4_ripples   s4_insects     s4_nightbird    (沙漠湖夜)
 Short one-shots played on each woodblock beat while listening and tapping: Resources/Audio/garden_hits/<id>/.
 The music: Resources/Music/garden_amb_<s1..s4> (ambience, from the start), Resources/Music/<id> (an element's instruments,

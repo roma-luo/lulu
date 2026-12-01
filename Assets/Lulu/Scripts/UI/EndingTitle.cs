@@ -12,6 +12,7 @@ namespace Lulu
     {
         public static float after = 6f;         // s at the water before the title starts (the last view takes ~5 s to settle)
         public static float fadeIn = 4f;        // s
+        public static float centreY = -1f;      // (Eva 2026-12-01) where its middle is on the screen (0..1 from the top; below 0: near the top)
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Init()
@@ -32,7 +33,7 @@ namespace Lulu
             }
             yield return new WaitForSeconds(after);
             Debug.Log("[Lulu] ending: LULU in the sky over the lake");
-            GameUI.I.ShowTitle("LULU", fadeIn, -1f, 0f);
+            GameUI.I.ShowTitle("LULU", fadeIn, -1f, 0f, centreY);
         }
     }
 }
