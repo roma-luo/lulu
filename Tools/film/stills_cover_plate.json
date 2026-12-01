@@ -1,0 +1,11 @@
+{
+  "items": [
+    { "name": "plate_j0_45_up30",  "beat": "ch1_jump",  "delay": 0.0, "kind": "still", "scale": 2, "cam": { "mode": "orbit", "yaw0": 0,  "dist": 0.1, "height": 3.5, "lookUp": 30, "lookAhead": 200, "fov": 45 } },
+    { "name": "plate_j1_45_up45",  "beat": "ch1_jump",  "delay": 0.7, "kind": "still", "scale": 2, "cam": { "mode": "orbit", "yaw0": 0,  "dist": 0.1, "height": 3.5, "lookUp": 45, "lookAhead": 200, "fov": 45 } },
+    { "name": "plate_j2_55_up40",  "beat": "ch1_jump",  "delay": 1.4, "kind": "still", "scale": 2, "cam": { "mode": "orbit", "yaw0": 0,  "dist": 0.1, "height": 3.5, "lookUp": 40, "lookAhead": 200, "fov": 55 } },
+    { "name": "plate_j3_45_l15",   "beat": "ch1_jump",  "delay": 2.1, "kind": "still", "scale": 2, "cam": { "mode": "orbit", "yaw0": 15, "dist": 0.1, "height": 3.5, "lookUp": 35, "lookAhead": 200, "fov": 45 } },
+    { "name": "plate_j4_45_r15",   "beat": "ch1_jump",  "delay": 2.8, "kind": "still", "scale": 2, "cam": { "mode": "orbit", "yaw0": -15, "dist": 0.1, "height": 3.5, "lookUp": 35, "lookAhead": 200, "fov": 45 } },
+    { "name": "plate_l0_45_up35",  "beat": "ch1_leave", "delay": 0.2, "kind": "still", "scale": 2, "cam": { "mode": "orbit", "yaw0": 8,  "dist": 0.1, "height": 3.5, "lookUp": 35, "lookAhead": 200, "fov": 45 } },
+    { "name": "plate_l1_60_up50",  "beat": "ch1_leave", "delay": 0.9, "kind": "still", "scale": 2, "cam": { "mode": "orbit", "yaw0": 8,  "dist": 0.1, "height": 3.5, "lookUp": 50, "lookAhead": 200, "fov": 60 } }
+  ]
+}

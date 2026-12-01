@@ -1,0 +1,12 @@
+{
+  "out": "D:/harvard/ADV 9672/w12-lulu/05_deliverable/itch_promo/lulu_cover_face.png",
+  "size": [3840, 2160],
+  "plate": { "file": "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Logs/run_20261201_cover4/film/plate_j1_45_up45.png", "crop": [0, 0, 1, 1], "blur": 4, "lift": 0.0, "flip": true },
+  "lulu": { "solo": "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Logs/run_20261201_cover3/film/face_b_solo.png",
+            "empty": "D:/harvard/ADV 9672/w12-lulu/04_script/lulu/Logs/run_20261201_cover3/film/face_b_empty.png",
+            "t0": 8, "t1": 24, "stem_tol": 14, "stem_open": 16, "stem_x": [0.40, 0.462],
+            "stem_fit": { "x": [0.385, 0.475], "y_fit": [0.0, 0.54], "y_fix": 0.5 },
+            "scale": 1.0, "dx": 0.08, "dy": 0.0, "shade": 0.0 },
+  "title": { "font": "../../Assets/Lulu/Resources/Fonts/Quicksand.ttf", "text": "LULU", "weight": 700, "tracking": 0.22,
+             "width": 0.36, "cx": 0.265, "cy": 0.2, "color": [46, 52, 92], "alpha": 0.96, "behind": true }
+}

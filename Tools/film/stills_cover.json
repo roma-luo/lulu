@@ -1,0 +1,13 @@
+{
+  "items": [
+    { "name": "face_a", "chapter": 1, "afterSeconds": 5.2, "kind": "still", "scale": 2, "matte": true, "cam": { "mode": "orbit", "yaw0": 165, "dist": 1.6, "height": 0.9, "lookUp": 0.85, "fov": 30 } },
+    { "name": "face_b", "chapter": 1, "afterSeconds": 5.8, "kind": "still", "scale": 2, "matte": true, "cam": { "mode": "orbit", "yaw0": 165, "dist": 1.6, "height": 0.9, "lookUp": 0.85, "fov": 30 } },
+    { "name": "face_c", "chapter": 1, "afterSeconds": 6.4, "kind": "still", "scale": 2, "matte": true, "cam": { "mode": "orbit", "yaw0": 165, "dist": 1.6, "height": 0.9, "lookUp": 0.85, "fov": 30 } },
+    { "name": "face_wide", "chapter": 1, "afterSeconds": 7.0, "kind": "still", "scale": 2, "matte": true, "cam": { "mode": "orbit", "yaw0": 165, "dist": 2.4, "height": 0.9, "lookUp": 1.0, "fov": 30 } },
+
+    { "name": "plate_40", "beat": "ch1_leave", "delay": 0.5, "kind": "still", "scale": 2, "cam": { "mode": "orbit", "yaw0": 0, "dist": 0.1, "height": 3.5, "lookUp": 3.5, "lookAhead": 200, "fov": 40 } },
+    { "name": "plate_30", "beat": "ch1_leave", "delay": 1.2, "kind": "still", "scale": 2, "cam": { "mode": "orbit", "yaw0": 0, "dist": 0.1, "height": 3.5, "lookUp": 3.5, "lookAhead": 200, "fov": 30 } },
+    { "name": "plate_30_l", "beat": "ch1_leave", "delay": 1.9, "kind": "still", "scale": 2, "cam": { "mode": "orbit", "yaw0": 20, "dist": 0.1, "height": 3.5, "lookUp": 3.5, "lookAhead": 200, "fov": 30 } },
+    { "name": "plate_50_l", "beat": "ch1_leave", "delay": 2.6, "kind": "still", "scale": 2, "cam": { "mode": "orbit", "yaw0": 15, "dist": 0.1, "height": 4.5, "lookUp": 4.5, "lookAhead": 200, "fov": 50 } }
+  ]
+}

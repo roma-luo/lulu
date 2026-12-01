@@ -99,6 +99,36 @@ namespace Lulu
             File.WriteAllBytes(full, png ? tex.EncodeToPNG() : tex.EncodeToJPG(Mathf.Clamp(jpgQuality, 1, 100)));
         }
 
+        /// <summary>
+        /// (2026-12-01, the cover image) Two more renders of the same frame, for cutting Lulu out: `solo` with every
+        /// Renderer off but hers and the glide flower's, `empty` with all of them off. Where the two differ is her
+        /// matte (Tools/film/cover_cutout.py). Things drawn without a Renderer (instanced grass) are in both.
+        /// </summary>
+        public static void GrabSolo(int n, out Texture2D solo, out Texture2D empty)
+        {
+            solo = empty = null;
+            var keep = new HashSet<Renderer>();
+            if (Game.I != null && Game.I.lulu != null)
+                foreach (var r in Game.I.lulu.GetComponentsInChildren<Renderer>()) keep.Add(r);
+            foreach (var g in Object.FindObjectsByType<GlideFlower>(FindObjectsSortMode.None))
+                foreach (var r in g.GetComponentsInChildren<Renderer>()) keep.Add(r);
+            var off = new List<Renderer>();
+            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+                if (r.enabled && !keep.Contains(r)) { r.enabled = false; off.Add(r); }
+            var offKeep = new List<Renderer>();
+            try
+            {
+                solo = RenderScaled(Mathf.Max(1, n));
+                foreach (var r in keep) if (r != null && r.enabled) { r.enabled = false; offKeep.Add(r); }
+                empty = RenderScaled(Mathf.Max(1, n));
+            }
+            finally
+            {
+                foreach (var r in off) if (r != null) r.enabled = true;
+                foreach (var r in offKeep) if (r != null) r.enabled = true;
+            }
+        }
+
         static RenderTexture rt;
 
         /// <summary>The main camera rendered into an N-times target, with the pixel-sized effects matched (see the summary).

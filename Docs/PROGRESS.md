@@ -53,7 +53,9 @@ IN_PROGRESS · 接手先读 `CLAUDE.md` 的「每次开工先读」。2026-11-12
 
 - 成品 `05_deliverable\itch_promo\lulu_cover.png`（3840×2160）。底图是 Roma 点名的 `itch_photos\lulu_04_meadow_leap.png`，片名 `LULU`（Quicksand，字重 500，深蓝紫）排在天空正中，红花的花瓣按颜色抠出来压在字前面。
 - 重出：`C:/Users/romal/anaconda3/python.exe Tools/film/cover_title.py <底图> <输出> [--size --cy --cx --tracking --weight --color --front]`。
-- `Tools/film/stills_cover.json` 是先前想拍正面机位时写的计划，里面的 `matte` 字段游戏里没有实现（改动已撤回），不用了，没有删除命令所以还留着、没进 Git。
+- **第二版（Roma 点名的脸部特写，背景换云海）**：`05_deliverable\itch_promo\lulu_cover_face.png`。标题现在是 Quicksand 占位，**等 Roma 给他做的 LULU 字的原图文件**（聊天里贴的那张没落到盘上），拿到后在 `Tools/film/cover_layout.json` 的 `title` 里写 `"image": "<路径>"` 重跑即可。人物参考截图十张在 `itch_promo\lulu_character\`。
+- 抠图的做法：`-film` 计划里静帧加 `"matte": true`，同一帧多存 `<名字>_solo.png`（只留 Lulu 和滑翔花的 Renderer）和 `<名字>_empty.png`（全关），两张相减就是遮罩（`ShotCapture.GrabSolo`）。实例化画的草不是 Renderer，两张里都有，所以花茎穿过草的那一段减不出来，`cover_compose.py` 用 `stem_fit` 把茎的两条边拟合成曲线重画。
+- 重出：`Lulu.exe … -ch1-end -film … -film-plan Tools/film/stills_cover.json`（人物）和 `stills_cover_plate.json`（背景），再 `C:/Users/romal/anaconda3/python.exe Tools/film/cover_compose.py Tools/film/cover_layout.json`。layout 里引用的是 `Logs\run_20261201_cover3`、`cover4` 的帧，清 Logs 前先重拍或挪走。
 
 **2026-12-01 · itch 的十张截图和三版预告片：做完，等 Roma 看；结局合并后要重出带 wip 的那几样**
 

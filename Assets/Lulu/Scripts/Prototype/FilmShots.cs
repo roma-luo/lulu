@@ -48,7 +48,8 @@ namespace Lulu
             public float seconds = 4f;          // clip length (s of game time = s of film)
             public int fps = 30;
             public bool hold = false;           // the autopilot stands still (and stops rowing) while this is taken
-            public int settle = 6;              // frames after the camera is in place before a still is saved / a clip starts
+            public bool matte = false;          // a still: also <name>_solo.png (Lulu and the glide flower alone) and <name>_empty.png, to cut her out
+            public int settle = 6;             // frames after the camera is in place before a still is saved / a clip starts
             public int count = 1;               // repeat: this many, every `every` game seconds (names get _00, _01 …)
             public float every = 0f;
             public FilmCam cam = new FilmCam();
@@ -341,6 +342,13 @@ namespace Lulu
                     ShotCapture.Save(tex, file, png, j.survey ? 90 : it.quality);
                     Line(j, "still", file, $"{tex.width}x{tex.height}");
                     Destroy(tex);
+                    if (!j.survey && it.matte)
+                    {
+                        // (the cover) the same frame twice more: Lulu and her flower alone, and nothing: see ShotCapture.GrabSolo
+                        ShotCapture.GrabSolo(scale, out var solo, out var empty);
+                        if (solo != null) { ShotCapture.Save(solo, Path.Combine(outDir, j.name + "_solo.png"), true, 95); Destroy(solo); }
+                        if (empty != null) { ShotCapture.Save(empty, Path.Combine(outDir, j.name + "_empty.png"), true, 95); Destroy(empty); }
+                    }
                 }
                 else Log($"ERROR {j.name}: no picture (no camera)");
             }
