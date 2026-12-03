@@ -75,6 +75,47 @@ def draw(fig, w, h, x0, y0, tw, rh, gap, envs):
         ax.axis("off")
 
 
+LIGHT = ["#9AA0AE", "#FF6C18", "#00AEEF", "#009868", "#161616"]  # the same layers, for a white slide
+
+
+def draw_mix(envs):
+    """23_tracks_mix.png, for a white slide: the five stems as thin rows, and under them the one song you hear,
+    every layer stacked into it from the moment it comes in."""
+    w, h, rh, gap, my, mh = 1400, 760, 64, 20, 470, 290
+    fig = plt.figure(figsize=(w / 100, h / 100), dpi=200)
+    t = np.linspace(0, T, len(envs[0]))
+    vs = [e * gain(t, tr[3]) for e, tr in zip(envs, TRACKS)]
+    for i, (v, col) in enumerate(zip(vs, LIGHT)):
+        y = i * (rh + gap)
+        ax = fig.add_axes([0, 1 - (y + rh) / h, 1, rh / h])
+        ax.plot([0, T], [0, 0], color=col, lw=0.8, alpha=0.35)
+        ax.fill_between(t, -v, v, color=col, lw=0)
+        ax.set_xlim(0, T)
+        ax.set_ylim(-1, 1)
+        ax.axis("off")
+    cum = np.cumsum(np.array(vs), axis=0)
+    top = cum[-1].max()
+    ax = fig.add_axes([0, 1 - (my + mh) / h, 1, mh / h])
+    for i in range(len(vs) - 1, -1, -1):
+        ax.fill_between(t, -cum[i] / top, cum[i] / top, color=LIGHT[i], lw=0)
+    ax.set_xlim(0, T)
+    ax.set_ylim(-1.02, 1.02)
+    ax.axis("off")
+    # each layer's moment, from its own row down into the song
+    ov = fig.add_axes([0, 0, 1, 1])
+    for i, tr in enumerate(TRACKS):
+        if tr[3] > 0:
+            y0 = i * (rh + gap) + rh / 2
+            ov.plot([tr[3], tr[3]], [y0, my + mh], color=LIGHT[i], lw=1.4, dashes=(3, 3))
+            ov.plot([tr[3]], [y0], "o", color=LIGHT[i], ms=8)
+    ov.set_xlim(0, T)
+    ov.set_ylim(h, 0)
+    ov.axis("off")
+    fig.savefig(os.path.join(OUT, "23_tracks_mix.png"), transparent=True)
+    plt.close(fig)
+    print("23_tracks_mix.png")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     envs = []
@@ -91,6 +132,7 @@ def main():
     fig.savefig(os.path.join(OUT, "20_tracks.png"), transparent=True)
     plt.close(fig)
     print("20_tracks.png")
+    draw_mix(envs)
 
     import qrcode
     qr = qrcode.QRCode(box_size=24, border=2, error_correction=qrcode.constants.ERROR_CORRECT_M)
